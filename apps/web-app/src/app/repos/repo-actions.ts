@@ -6,6 +6,7 @@ import { can, EDIT_REFUSAL, REPO_ADMIN_REFUSAL } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { createUploadToken, regenerateUploadToken, revokeUploadToken, type TokenResult } from "@/lib/repo-upload-tokens";
 import { errorClass } from "@/lib/scan-jobs";
+import { getStorage } from "@/lib/storage";
 import { deleteStoredRepo, type RemovalResult, removeStoredScan } from "@/lib/scan-removal";
 
 export async function removeScan(repoId: string, scanId: string): Promise<RemovalResult> {
@@ -74,4 +75,41 @@ export async function revokeToken(repoId: string): Promise<RemovalResult> {
     await revokeUploadToken(getPool(), repoId);
     return { ok: true as const };
   });
+}
+
+/** Marks `repoId` as the source of `packageName`, which its latest scan must declare components of and no other repo is the source of. */
+export async function markPackageSource(repoId: string, packageName: string): Promise<RemovalResult> {
+  const identity = await identify({ browser: true });
+  if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
+  if (!can(identity, "edit", { repoId })) return { ok: false, error: EDIT_REFUSAL };
+  try {
+    const storage = getStorage();
+    const declared = await storage.listDeclaredPackages(repoId);
+    if (!declared.some(p => p.packageName === packageName)) {
+      return { ok: false, error: `This repo's latest scan has no components of ${packageName}, so it can't be its source.` };
+    }
+    const source = await storage.setPackageSource(packageName, repoId, identity.userId);
+    if (source === null) return { ok: false, error: "Couldn't mark the package. Try again." };
+    if (source !== repoId) return { ok: false, error: `${packageName} already has a source: ${source}. Unmark it there first.` };
+  } catch (err) {
+    console.error(`[repos] marking a package source failed: ${errorClass(err)}`);
+    return { ok: false, error: "Couldn't mark the package. Try again." };
+  }
+  revalidatePath("/repos", "layout");
+  return { ok: true };
+}
+
+/** Unmarks `repoId` as the source of `packageName`. */
+export async function unmarkPackageSource(repoId: string, packageName: string): Promise<RemovalResult> {
+  const identity = await identify({ browser: true });
+  if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
+  if (!can(identity, "edit", { repoId })) return { ok: false, error: EDIT_REFUSAL };
+  try {
+    await getStorage().removePackageSource(packageName, repoId);
+  } catch (err) {
+    console.error(`[repos] unmarking a package source failed: ${errorClass(err)}`);
+    return { ok: false, error: "Couldn't unmark the package. Try again." };
+  }
+  revalidatePath("/repos", "layout");
+  return { ok: true };
 }

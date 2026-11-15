@@ -5,7 +5,7 @@ import { sql } from "drizzle-orm";
 import { GovernanceTargetConflictError, ReadModelUnavailableError, type ScanFallback, type SkippedScans, type StorageDriver } from "../storage.js";
 import type {
   Tag, TagColour, TagInput, Dashboard, DashboardInput, DashboardConfig, DashboardScope, ChartVisibility,
-  GovernanceRecord, GovernanceInput, Disposition,
+  GovernanceRecord, GovernanceInput, Disposition, ComponentRow, PackageSource, PackageSourceSuggestion,
 } from "../dto.js";
 import {
   CHART_RESULTS_FORMAT_VERSION, chartResultKey, enqueueChartResults, type DashboardPreview, type RegistryResult, type StoredPreview, type StoredRegistry,
@@ -19,7 +19,9 @@ import {
 } from "../read-model-reducers.js";
 import { repoDeltas } from "../scan-diff.js";
 import { newestScanFirst, newestScanFirstSql } from "../scan-order.js";
-import { ReadModelReader, scanModelReady, type ScanModelHeader } from "./read-model-reader.js";
+import { ReadModelReader, scanModelReady, type ScanModelHeader, type ScanSelection } from "./read-model-reader.js";
+import { matchSourceComponent, sourceApiUsage, withSourceDeclaredApi, type SourceDeclaredApi } from "../package-sources.js";
+import type { Identity } from "@scoutui/scan-format";
 
 type DashboardDbRow = {
   id: string; name: string; description: string | null; config: DashboardConfig; visibility: ChartVisibility;
@@ -182,13 +184,73 @@ export class PostgresDriver implements StorageDriver {
     return this.read(async reader => reader.digests(await reader.select(repoId, { ...opts, record: !opts?.componentIds }), opts?.componentIds));
   }
 
-  async listComponentsForRepo(repoId: string, q: string, scanId?: string) {
+  async listComponentsForRepo(repoId: string, q: string, scanId?: string, options: { sourceApis?: boolean } = {}) {
     return this.read(async (reader, snapshot) => {
       const scans = await reader.select(repoId, scanId ? { scanId } : { latestOnly: true });
       const fact = (await reader.facts(scans, rowFields))[0];
-      if (!fact) return [];
-      return reduceComponentRows(fact, q, await snapshot.listGovernance(), await snapshot.listTags());
+      const [scan] = scans;
+      if (!fact || !scan) return [];
+      const rows = reduceComponentRows(fact, q, await snapshot.listGovernance(), await snapshot.listTags());
+      // A use of a package with a source repo, and no declared API of its own, counts its props against the source's.
+      // Only a scan that keeps its details has the prop names to count.
+      if (options.sourceApis === false || !scanModelReady(scan, true)) return rows;
+      const listed = new Set(rows.map(row => row.componentId));
+      const using = fact.components.filter(c => !c.apiUsage && listed.has(c.id));
+      const sources = await this.sourceDeclaredApis(reader, using);
+      if (!sources.size) return rows;
+      const passed = await reader.passedPropNames(scan, [...sources.keys()]);
+      return rows.map((row): ComponentRow => {
+        const source = sources.get(row.componentId);
+        const names = passed.get(row.componentId);
+        const apiUsage = source && names ? sourceApiUsage(names, source.head) : null;
+        return apiUsage && source ? { ...row, apiUsage, declaredIn: source.repoId } : row;
+      });
     });
+  }
+
+  /**
+   * For each of `components` that is a package export of a package with a source repo, the declared API of the
+   * component that the source repo's latest scan declares for it (see `matchSourceComponent`), keyed by the using
+   * component's id. Left out: a component of a package without a source, one the source's latest scan doesn't match
+   * or declares no API for, and every one whose source repo has no ready scan keeping its details.
+   */
+  private async sourceDeclaredApis(reader: ReadModelReader, components: { id: string; identity: Identity }[]): Promise<Map<string, SourceDeclaredApi>> {
+    const exports = components.flatMap(c => (c.identity.kind === "package-export" ? [{ id: c.id, ...c.identity }] : []));
+    const found = new Map<string, SourceDeclaredApi>();
+    if (!exports.length) return found;
+    const links = await reader.packageSources([...new Set(exports.map(e => e.packageName))]);
+    for (const [repoId, packageNames] of groupBy(links, link => link.repoId, link => link.packageName)) {
+      const scan = await this.latestWithDetails(reader, repoId);
+      if (!scan) continue;
+      const wanted = new Map<string, string>();
+      for (const packageName of packageNames) {
+        const [declaring] = await reader.facts([scan], ["id", "identity", "apiUsage"], { packageName });
+        const candidates = (declaring?.components ?? []).flatMap(c => (c.identity.kind === "repository-declaration" && c.apiUsage
+          ? [{ componentId: c.id, exportName: c.identity.exportName, filePath: c.identity.filePath }] : []));
+        for (const use of exports) {
+          if (use.packageName !== packageName) continue;
+          const match = matchSourceComponent(use, candidates);
+          if (match) wanted.set(use.id, match.componentId);
+        }
+      }
+      const heads = await reader.declaringHeads(scan, [...new Set(wanted.values())]);
+      for (const [useId, sourceId] of wanted) {
+        const head = heads.get(sourceId);
+        if (head?.hasDeclaredApi) found.set(useId, { repoId, head });
+      }
+    }
+    return found;
+  }
+
+  /** `repoId`'s newest ready scan when it keeps its details, or null; never fails the read it is part of. */
+  private async latestWithDetails(reader: ReadModelReader, repoId: string): Promise<ScanSelection | null> {
+    try {
+      const [scan] = await reader.select(repoId, { latestOnly: true, record: false });
+      return scan && scanModelReady(scan, true) ? scan : null;
+    } catch (error) {
+      if (error instanceof ReadModelUnavailableError) return null;
+      throw error;
+    }
   }
 
   async getComponentDetailHead(repoId: string, componentId: string, scanId?: string) {
@@ -198,8 +260,11 @@ export class PostgresDriver implements StorageDriver {
       if (scanId && (!scan || !scanModelReady(scan, true))) return null;
       const row = await reader.detail(scans, componentId);
       if (!row) return null;
-      const fact = (await reader.facts(scans, ["attribution"], { componentId }))[0]?.components[0];
-      return reduceComponentDetailHead(row, await snapshot.listGovernance(), fact);
+      const fact = (await reader.facts(scans, ["id", "identity", "attribution", "apiUsage"], { componentId }))[0]?.components[0];
+      const head = reduceComponentDetailHead(row, await snapshot.listGovernance(), fact);
+      if (!fact || fact.apiUsage) return head;
+      const source = (await this.sourceDeclaredApis(reader, [fact])).get(componentId);
+      return source ? withSourceDeclaredApi(head, source) : head;
     });
   }
 
@@ -261,6 +326,46 @@ export class PostgresDriver implements StorageDriver {
       if (!shown) return null;
       const others = (await reader.select(undefined, { latestOnly: true, record: false })).filter(scan => scan.repo_id !== repoId);
       return reader.countHolders(shown, others);
+    });
+  }
+
+  // ---- Package sources ----
+
+  async listPackageSources(repoId?: string): Promise<PackageSource[]> {
+    const result = await this.db.execute(sql`
+      SELECT package_name, repo_id FROM package_sources WHERE ${repoId ?? null}::text IS NULL OR repo_id = ${repoId ?? null}
+      ORDER BY package_name`);
+    return (result.rows as { package_name: string; repo_id: string }[]).map(r => ({ packageName: r.package_name, repoId: r.repo_id }));
+  }
+
+  async setPackageSource(packageName: string, repoId: string, userId?: string): Promise<string | null> {
+    const result = await this.db.execute(sql`
+      WITH added AS (
+        INSERT INTO package_sources (package_name, repo_id, created_by_user_id) VALUES (${packageName}, ${repoId}, ${userId ?? null})
+        ON CONFLICT (package_name) DO NOTHING RETURNING repo_id
+      )
+      SELECT repo_id FROM added UNION ALL SELECT repo_id FROM package_sources WHERE package_name = ${packageName}`);
+    const [source] = result.rows as { repo_id: string }[];
+    return source?.repo_id ?? null;
+  }
+
+  async removePackageSource(packageName: string, repoId: string): Promise<void> {
+    await this.db.execute(sql`DELETE FROM package_sources WHERE package_name = ${packageName} AND repo_id = ${repoId}`);
+  }
+
+  async listDeclaredPackages(repoId: string): Promise<PackageSourceSuggestion[]> {
+    return this.read(async reader => {
+      let latest: ScanSelection[];
+      try {
+        latest = await reader.select(undefined, { latestOnly: true, record: false });
+      } catch (error) {
+        if (error instanceof ReadModelUnavailableError) return [];
+        throw error;
+      }
+      const mine = latest.find(scan => scan.repo_id === repoId);
+      if (!mine) return [];
+      const others = latest.filter(scan => scan.repo_id !== repoId).map(scan => scan.scan_id);
+      return reader.declaredPackages(mine, others);
     });
   }
 
@@ -455,4 +560,10 @@ export class PostgresDriver implements StorageDriver {
     const latest = (result.rows as { arrived_at: string | Date | null }[])[0]?.arrived_at;
     return latest ? new Date(latest).toISOString() : null;
   }
+}
+
+function groupBy<T, V>(items: readonly T[], key: (item: T) => string, value: (item: T) => V): Map<string, V[]> {
+  const groups = new Map<string, V[]>();
+  for (const item of items) groups.set(key(item), [...(groups.get(key(item)) ?? []), value(item)]);
+  return groups;
 }

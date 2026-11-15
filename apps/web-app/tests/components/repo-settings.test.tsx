@@ -2,10 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-const actions = vi.hoisted(() => ({ createToken: vi.fn(), regenerateToken: vi.fn(), revokeToken: vi.fn(), deleteRepo: vi.fn() }));
+const actions = vi.hoisted(() => ({
+  createToken: vi.fn(), regenerateToken: vi.fn(), revokeToken: vi.fn(), deleteRepo: vi.fn(), markPackageSource: vi.fn(), unmarkPackageSource: vi.fn(),
+}));
 vi.mock("@/app/repos/repo-actions", () => actions);
 
-import { DeleteRepoSection, UploadTokenSection } from "@/components/repos/repo-settings";
+import { DeleteRepoSection, PackageSourceSection, UploadTokenSection } from "@/components/repos/repo-settings";
 
 const REPO = "payloadcms/payload";
 const TOKEN = "scout_r_q7Lm2vT9wXc4RbN8pKd3YhF6uZa1GgVt5oWsEj0Dx1y";
@@ -119,6 +121,36 @@ describe("UploadTokenSection", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Only Editors can make changes. Ask an Admin for access.");
     expect(screen.queryByRole("button", { name: "Copy" })).toBeNull();
+  });
+});
+
+describe("PackageSourceSection", () => {
+  it("marks the repo the source of a suggested package and unmarks one it is the source of, in one click each", async () => {
+    actions.markPackageSource.mockResolvedValue({ ok: true });
+    actions.unmarkPackageSource.mockResolvedValue({ ok: true });
+    render(<PackageSourceSection repoId={REPO} sources={["@example/ui"]} suggestions={[{ packageName: "@example/icons", repoCount: 2 }]} />);
+    expect(screen.getByText(/^Source of/).textContent).toBe("Source of @example/ui");
+    expect(screen.getByText(/^Mark this repo/).textContent).toBe("Mark this repo as the source of @example/icons? 2 other repos use it.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Mark as the source of @example/icons" }));
+    await waitFor(() => expect(actions.markPackageSource).toHaveBeenCalledExactlyOnceWith(REPO, "@example/icons"));
+    fireEvent.click(screen.getByRole("button", { name: "Unmark as the source of @example/ui" }));
+    await waitFor(() => expect(actions.unmarkPackageSource).toHaveBeenCalledExactlyOnceWith(REPO, "@example/ui"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows why a mark was refused", async () => {
+    actions.markPackageSource.mockResolvedValue({ ok: false, error: "Only Editors can make changes. Ask an Admin for access." });
+    render(<PackageSourceSection repoId={REPO} sources={[]} suggestions={[{ packageName: "@example/icons", repoCount: 1 }]} />);
+    expect(screen.getByText(/^Mark this repo/).textContent).toBe("Mark this repo as the source of @example/icons? 1 other repo uses it.");
+    fireEvent.click(screen.getByRole("button", { name: "Mark as the source of @example/icons" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Only Editors can make changes. Ask an Admin for access.");
+  });
+
+  it("says when the repo is the source of no package and has none to suggest", () => {
+    render(<PackageSourceSection repoId={REPO} sources={[]} suggestions={[]} />);
+    expect(screen.getByText(/^Not the source of any package/)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
 

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import Link from "next/link";
 import { BackLink } from "@/components/ui/back-link";
 import { AlertTriangle } from "lucide-react";
 import type { ComponentDetail } from "@scoutui/web-shared";
@@ -45,6 +46,15 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
         </span>
         {detail.publicEntry ? (<><Sep /><span className="font-mono">{detail.publicEntry}</span></>) : null}
         {detail.version ? (<><Sep /><span className="font-mono">v{detail.version}</span></>) : null}
+        {detail.declaredIn ? (
+          <>
+            <Sep />
+            <span>
+              props declared in{" "}
+              <Link href={`/repos/${encodeURIComponent(detail.declaredIn)}`} className="font-mono text-foreground underline-offset-4 hover:underline">{detail.declaredIn}</Link>
+            </span>
+          </>
+        ) : null}
         {detail.definedAt ? (
           <>
             {/* Below sm the path always starts its own line, so it needs no separator. */}

@@ -28,6 +28,12 @@ describe("ComponentDetailHeader", () => {
     expect(identityLine()).toBe("From @example/ui·dist/button");
   });
 
+  it("names and links the repo whose scan declared a package export's props", () => {
+    render(<ComponentDetailHeader detail={makeDetail({ hasDeclaredApi: true, declaredIn: "example/ui" })} />);
+    expect(identityLine()).toBe("From @example/ui·dist/button·props declared in example/ui");
+    expect(screen.getByRole("link", { name: "example/ui" })).toHaveAttribute("href", "/repos/example%2Fui");
+  });
+
   it("shows no entry for a package export at the package root", () => {
     render(<ComponentDetailHeader detail={makeDetail({ publicEntry: "" })} />);
     expect(identityLine()).toBe("From @example/ui");

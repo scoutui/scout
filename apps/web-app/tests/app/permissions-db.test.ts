@@ -4,7 +4,7 @@ import type { DashboardInput, GovernanceInput, TagInput } from "@scoutui/web-sha
 import { deleteDashboard, saveDashboard, setDashboardVisibility } from "@/app/charts/dashboard-actions";
 import { deleteGovernance, saveGovernance } from "@/app/governance/governance-actions";
 import { deleteTag, quickTagPackage, saveTag } from "@/app/packages/tag-actions";
-import { createToken, regenerateToken, revokeToken } from "@/app/repos/repo-actions";
+import { createToken, markPackageSource, regenerateToken, revokeToken, unmarkPackageSource } from "@/app/repos/repo-actions";
 import { removeFromPeople } from "@/app/settings/people-actions";
 import { getPool } from "@/db/client";
 import { identify } from "@/lib/identity";
@@ -12,6 +12,8 @@ import { CHART_REFUSAL, EDIT_REFUSAL } from "@/lib/access";
 import { repoSettings, TOKEN_CHANGED } from "@/lib/repo-upload-tokens";
 import { getStorage } from "@/lib/storage";
 import { insertPerson } from "../helpers/people";
+import { publishScan } from "@/lib/scan-projection";
+import { artifact, component, repoDeclaration } from "../../../../packages/web-shared/tests/helpers/builders.js";
 import { openReadModelDatabase } from "../helpers/read-model-db";
 
 const session = vi.hoisted(() => ({ current: null as { user: { id: string } } | null }));
@@ -284,6 +286,48 @@ describe.skipIf(!RUN_DB)("edit actions against PostgreSQL", () => {
       expect(await regenerateToken("repo-a")).toMatchObject({ ok: true, token: expect.stringMatching(/^scout_r_/) });
       expect(await revokeToken("repo-a")).toEqual({ ok: true });
       expect(await tokens()).toEqual([]);
+    });
+  });
+  describe("package sources", () => {
+    const sources = async () => (await pool.query("SELECT package_name, repo_id, created_by_user_id FROM package_sources")).rows;
+    const refused = { ok: false, error: EDIT_REFUSAL };
+
+    beforeEach(async () => {
+      const button = component(repoDeclaration("example/ui", "src/Button.tsx", "Button"), { owningPackage: "@example/ui", declared: { props: {}, hasRest: false } });
+      await publishScan(pool, artifact({ repoId: "example/ui", scanId: "example-ui-scan", components: [button], occurrences: [] }), { uploadedByUserId: null });
+    });
+
+    it("refuses a Viewer's mark and unmark, and marks and unmarks the repo for an Editor", async () => {
+      signInAs(viewer);
+      expect(await markPackageSource("example/ui", "@example/ui")).toEqual(refused);
+      expect(await sources()).toEqual([]);
+      signInAs(editor);
+      expect(await markPackageSource("example/ui", "@example/ui")).toEqual({ ok: true });
+      expect(await sources()).toEqual([{ package_name: "@example/ui", repo_id: "example/ui", created_by_user_id: editor }]);
+      signInAs(viewer);
+      expect(await unmarkPackageSource("example/ui", "@example/ui")).toEqual(refused);
+      expect(await sources()).toHaveLength(1);
+      signInAs(editor);
+      expect(await unmarkPackageSource("example/ui", "@example/ui")).toEqual({ ok: true });
+      expect(await sources()).toEqual([]);
+    });
+
+    it("refuses to mark a repo the source of a package another repo is the source of, and keeps that one", async () => {
+      await pool.query("INSERT INTO repos (repo_id) VALUES ('example/web')");
+      await pool.query("INSERT INTO package_sources (package_name, repo_id) VALUES ('@example/ui', 'example/web')");
+      signInAs(editor);
+      expect(await markPackageSource("example/ui", "@example/ui")).toEqual({
+        ok: false, error: "@example/ui already has a source: example/web. Unmark it there first.",
+      });
+      expect(await sources()).toEqual([{ package_name: "@example/ui", repo_id: "example/web", created_by_user_id: null }]);
+    });
+
+    it("refuses to mark a repo the source of a package its latest scan has no components of", async () => {
+      signInAs(editor);
+      expect(await markPackageSource("example/ui", "@example/other")).toEqual({
+        ok: false, error: "This repo's latest scan has no components of @example/other, so it can't be its source.",
+      });
+      expect(await sources()).toEqual([]);
     });
   });
 });

@@ -20,6 +20,8 @@ import type {
   GovernanceRecord,
   GovernanceInput,
   DashboardScope,
+  PackageSource,
+  PackageSourceSuggestion,
 } from "./dto.js";
 import type { GovernanceTracking } from "./governance-tracking.js";
 import type { RecordAuthors } from "./governance.js";
@@ -100,6 +102,8 @@ export interface StorageDriver {
     repoId: string,
     q: string,
     scanId?: string,
+    /** `sourceApis: false` leaves out declared APIs from packages' source repos, for a read that needs only the rows. */
+    options?: { sourceApis?: boolean },
   ): Promise<ComponentRow[]>;
 
   /**
@@ -130,6 +134,27 @@ export interface StorageDriver {
 
   /** Every component one repo's scans, or every repo's, hold, presented as `listComponents` presents them. */
   listScannedComponents(repoId?: string): Promise<ScannedComponent[]>;
+
+  // ---- Package sources (org-scoped, web-authored config) ----
+
+  /** The packages marked with a source repo, by package name; only `repoId`'s when given. */
+  listPackageSources(repoId?: string): Promise<PackageSource[]>;
+
+  /**
+   * Marks `repoId` as `packageName`'s source, recording `userId` as who marked it, unless the package has a source
+   * already, which stays. Returns the package's source repo: `repoId` when marked or already its source, another
+   * repo's id when that one is.
+   */
+  setPackageSource(packageName: string, repoId: string, userId?: string): Promise<string | null>;
+
+  /** Unmarks `repoId` as `packageName`'s source. No-op when it isn't. */
+  removePackageSource(packageName: string, repoId: string): Promise<void>;
+
+  /**
+   * The packages `repoId`'s latest scan declares components of, by name, each with how many other repos' latest scans
+   * import it. Empty when the repo has no ready scan.
+   */
+  listDeclaredPackages(repoId: string): Promise<PackageSourceSuggestion[]>;
 
   // ---- Tags (org-scoped, web-authored config) ----
 

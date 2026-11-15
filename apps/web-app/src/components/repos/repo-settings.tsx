@@ -1,10 +1,11 @@
 "use client";
 import { type RefObject, useEffect, useId, useRef, useState, useTransition } from "react";
 import { Check, Copy } from "lucide-react";
-import { createToken, regenerateToken, revokeToken } from "@/app/repos/repo-actions";
+import { createToken, markPackageSource, regenerateToken, revokeToken, unmarkPackageSource } from "@/app/repos/repo-actions";
 import { Button } from "@/components/ui/button";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { TokenResult } from "@/lib/repo-upload-tokens";
+import type { PackageSourceSuggestion } from "@scoutui/web-shared";
 import { DeleteRepoDialog } from "./delete-repo-dialog";
 
 /** When the repo's CI upload token was created, relative (`when`) and absolute (`at`), and by whom, or null when no one is recorded. */
@@ -166,6 +167,72 @@ export function UploadTokenSection({ repoId, created }: { repoId: string; create
           </div>
         </div>
       )}
+      {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
+    </section>
+  );
+}
+
+/**
+ * The repo Settings page's package source section: the packages this repo is marked the source of, each with Unmark,
+ * then each package its latest scan declares that other repos import and no repo is the source of yet, with Mark as
+ * source.
+ */
+export function PackageSourceSection({ repoId, sources, suggestions }: { repoId: string; sources: string[]; suggestions: PackageSourceSuggestion[] }) {
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  const change = (action: typeof markPackageSource, packageName: string, failure: string) => {
+    setError(null);
+    startTransition(async () => {
+      const result = await action(repoId, packageName);
+      if (!result.ok) setError(actionErrorMessage(result.error, "change the package source", failure));
+    });
+  };
+
+  return (
+    <section aria-labelledby="package-source-title" className={SECTION}>
+      <h2 id="package-source-title" className="text-base font-medium">Package source</h2>
+      <p className="text-sm text-muted-foreground">
+        Repos that use a package this repo is the source of take its components' declared props from this repo's latest scan, so their unused props show.
+      </p>
+      {sources.map((packageName) => (
+        <div key={packageName} className={ROW}>
+          <p className={ROW_TEXT}>Source of <code className="font-mono text-xs wrap-anywhere">{packageName}</code></p>
+          <div className={ACTIONS}>
+            <Button
+              variant="ghost"
+              disabled={pending}
+              aria-label={`Unmark as the source of ${packageName}`}
+              onClick={() => change(unmarkPackageSource, packageName, "Couldn't unmark the package. Try again.")}
+              className="text-muted-foreground"
+            >
+              Unmark
+            </Button>
+          </div>
+        </div>
+      ))}
+      {suggestions.map(({ packageName, repoCount }) => (
+        <div key={packageName} className={ROW}>
+          <p className={ROW_TEXT}>
+            Mark this repo as the source of <code className="font-mono text-xs wrap-anywhere">{packageName}</code>?{" "}
+            <span className="text-muted-foreground">{repoCount.toLocaleString()} other {repoCount === 1 ? "repo uses" : "repos use"} it.</span>
+          </p>
+          <div className={ACTIONS}>
+            <Button
+              disabled={pending}
+              aria-label={`Mark as the source of ${packageName}`}
+              onClick={() => change(markPackageSource, packageName, "Couldn't mark the package. Try again.")}
+            >
+              Mark as source
+            </Button>
+          </div>
+        </div>
+      ))}
+      {sources.length === 0 && suggestions.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          Not the source of any package. When this repo's latest scan has components of a package other repos use, you can mark it here.
+        </p>
+      ) : null}
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </section>
   );

@@ -113,6 +113,9 @@ describe("ComponentDetailsPanel", () => {
     ["a component whose declared props are all passed", {}, { props: { kept: true, uses: 40, top: [variant], unused: [] } }, () => {
       expect(screen.queryByRole("heading", { name: /Unused props/ })).toBeNull();
     }],
+    ["the repo that declared a package's props, in the unused props note", { row: { ...row, declaredIn: "example/ui" } }, { props: { kept: true, uses: 40, top: [], unused: ["size", "tone"] } }, () => {
+      expect(screen.getByText((_, el) => el?.tagName === "P" && el.textContent === "Declared in example/ui, but no use passes them.")).toBeInTheDocument();
+    }],
     ["an older scan, whose prop values aren't kept, with a note in place of the props", {}, { props: { kept: false } }, () => {
       expect(screen.queryByRole("heading", { name: "Top props" })).toBeNull();
       expect(screen.getByText("Top props are kept for the latest scan only.")).toBeInTheDocument();

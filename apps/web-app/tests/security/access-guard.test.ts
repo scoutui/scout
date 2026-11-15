@@ -22,6 +22,8 @@ const CHECKED = [
   "repos/repo-actions.ts#createToken",
   "repos/repo-actions.ts#regenerateToken",
   "repos/repo-actions.ts#revokeToken",
+  "repos/repo-actions.ts#markPackageSource",
+  "repos/repo-actions.ts#unmarkPackageSource",
   "login/device/actions.ts#approveDevice",
   "login/device/actions.ts#denyDevice",
   "login/device/actions.ts#switchDeviceAccount",

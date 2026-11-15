@@ -4,6 +4,8 @@ import type { ComponentFact, FactScan, RepoViewRow, DetailRow, OccurrenceModelRo
 import { READ_MODEL_FORMAT_VERSION } from "../read-models.js";
 import { ReadModelUnavailableError, type SkippedScan, type SkippedScans } from "../storage.js";
 import { newestScanFirstSql } from "../scan-order.js";
+import type { PackageSource, PackageSourceSuggestion } from "../dto.js";
+import type { DeclaringHead } from "../package-sources.js";
 
 export type ScanSelection = {
   scan_id: string;
@@ -286,6 +288,63 @@ export class ReadModelReader {
     const { rows } = await this.client.query<{ payload: DetailRow }>(
       "SELECT payload FROM scan_component_details WHERE scan_id = $1 AND selector = $2", [scans[0]?.scan_id, selector]);
     return rows[0]?.payload ?? null;
+  }
+
+  /**
+   * The declared API in the detail heads of `selectors` in `scan`, which must keep its details: each head's
+   * `hasDeclaredApi`, `hasRest` and its props' names, statuses and declarations, without their values. Keyed by
+   * selector; a selector the scan doesn't hold is left out.
+   */
+  async declaringHeads(scan: ScanSelection, selectors: string[]): Promise<Map<string, DeclaringHead>> {
+    this.requireReady([scan], true);
+    if (!selectors.length) return new Map();
+    const { rows } = await this.client.query<{ selector: string; head: DeclaringHead }>(`
+      SELECT selector, jsonb_build_object(
+        'hasDeclaredApi', payload->'head'->'hasDeclaredApi', 'hasRest', payload->'head'->'hasRest',
+        'props', COALESCE((SELECT jsonb_agg(jsonb_build_object('name', p->'name', 'status', p->'status', 'declared', p->'declared'))
+          FROM jsonb_array_elements(payload->'head'->'props') p), '[]'::jsonb)) AS head
+      FROM scan_component_details WHERE scan_id = $1 AND selector = ANY($2::text[])`, [scan.scan_id, selectors]);
+    return new Map(rows.map(row => [row.selector, row.head]));
+  }
+
+  /**
+   * The names of the props calls pass to each of `selectors` in `scan`, which must keep its details, from its detail
+   * head; a declared prop no call passes isn't one. Keyed by selector; a selector the scan doesn't hold is left out.
+   */
+  async passedPropNames(scan: ScanSelection, selectors: string[]): Promise<Map<string, string[]>> {
+    this.requireReady([scan], true);
+    if (!selectors.length) return new Map();
+    const { rows } = await this.client.query<{ selector: string; names: string[] }>(`
+      SELECT selector, ARRAY(SELECT p->>'name' FROM jsonb_array_elements(payload->'head'->'props') p
+        WHERE p->>'status' IS DISTINCT FROM 'unused') AS names
+      FROM scan_component_details WHERE scan_id = $1 AND selector = ANY($2::text[])`, [scan.scan_id, selectors]);
+    return new Map(rows.map(row => [row.selector, row.names]));
+  }
+
+  /** The source repo of each of `packageNames` that has one. */
+  async packageSources(packageNames: string[]): Promise<PackageSource[]> {
+    if (!packageNames.length) return [];
+    const { rows } = await this.client.query<{ package_name: string; repo_id: string }>(
+      "SELECT package_name, repo_id FROM package_sources WHERE package_name = ANY($1::text[]) ORDER BY package_name", [packageNames]);
+    return rows.map(row => ({ packageName: row.package_name, repoId: row.repo_id }));
+  }
+
+  /** The packages `scan` declares components of, each with how many of `others` (scan ids) import one of its components. */
+  async declaredPackages(scan: ScanSelection, others: string[]): Promise<PackageSourceSuggestion[]> {
+    const { rows } = await this.client.query<{ package_name: string; repo_count: number }>(`
+      SELECT declared.package_name, (
+        SELECT COUNT(DISTINCT used.scan_id)::int FROM scan_package_contributions used
+        JOIN scan_component_facts fact ON fact.scan_id = used.scan_id AND fact.component_id = used.component_id
+        WHERE used.package_name = declared.package_name AND used.scan_id = ANY($2::text[])
+          AND fact.payload->'fact'->'identity'->>'kind' = 'package-export'
+      ) AS repo_count
+      FROM (
+        SELECT DISTINCT mine.package_name FROM scan_package_contributions mine
+        JOIN scan_component_facts fact ON fact.scan_id = mine.scan_id AND fact.component_id = mine.component_id
+        WHERE mine.scan_id = $1 AND fact.payload->'fact'->'identity'->>'kind' = 'repository-declaration'
+      ) declared
+      ORDER BY declared.package_name`, [scan.scan_id, others]);
+    return rows.map(row => ({ packageName: row.package_name, repoCount: row.repo_count }));
   }
 
   async occurrences(scans: ScanSelection[], componentId: string): Promise<OccurrenceModelRow[]> {

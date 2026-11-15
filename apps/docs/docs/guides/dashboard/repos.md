@@ -43,7 +43,7 @@ To narrow the table:
 
 - Type part of a component's name into the search box. It also finds a component by a name files render it under, such as `SettingsHeader` after `import SettingsHeader from "./Header"`. A row found that way reads `written as SettingsHeader` under its name.
 - Press the **deprecated** chip to show only deprecated components in use. While other filters are on, it reads, for example, **deprecated 3 of 12**: 3 of the 12 deprecated components in use match the other filters.
-- Under **Filter**, pick **Props** > **Has unused props** to show only components with a declared prop this scan never saw passed. Each row then says how many, for example `3 unused props`. It only counts components whose declared props the scan could read, such as your repo's own; a component from a package without readable source never shows here.
+- Under **Filter**, pick **Props** > **Has unused props** to show only components with a declared prop this scan never saw passed. Each row then says how many, for example `3 unused props`. It only counts components whose declared props the dashboard has, such as your repo's own. A component from a package counts too once its package has a [source repo](#mark-a-repo-as-a-packages-source); otherwise it never shows here.
 - Press the **since previous scan** chip to show what was added, removed or changed, with a **Change** column of each component's change in uses, biggest drop first. New components carry an **Added** badge and removed ones a **Removed** badge.
 - Press **Filter** to choose by **Origin** ([**External**](/docs/reference/glossary#external) or [**Local**](/docs/reference/glossary#local)), **Type**, **Package**, **Used in**, [**Tag**](/docs/reference/glossary#tag) or **Uses**. Picking two values in **Type**, **Package** or **Tag** shows components matching either; filters in different facets must all match.
 
@@ -122,6 +122,23 @@ If a repo's latest scan isn't ready, its pages show its newest scan that is, und
 If a page shows **Preparing scan data** instead of its content, the dashboard is still getting that scan's data ready, and the page loads by itself when it's done. See [Preparing scan data](/docs/explanation/cli-and-dashboard#scan-preparing).
 
 **Scan data can't be read** means the dashboard can't read a stored scan the page needs. See [Scan data can't be read](/docs/explanation/cli-and-dashboard#scan-cant-be-read).
+:::
+
+## Mark a repo as a package's source
+
+When your design system lives in its own repo, such as `acme/ui` publishing `@acme/ui`, other repos' scans see its components only as imports, without the props they declare. Mark `acme/ui` as the source of `@acme/ui`, and those repos take the declared props from `acme/ui`'s latest scan. Their **Has unused props** filter then counts `@acme/ui` components, and a component's page and details say **declared in acme/ui**.
+
+On the repo page, press **Settings**. Under **Package source**, Editors and Admins see:
+
+- **Mark this repo as the source of `@acme/ui`?** for each package the repo's latest scan has components of that other repos use and that has no source repo yet. Press **Mark as source**.
+- **Source of `@acme/ui`** for each package the repo is the source of, with **Unmark**.
+
+A package has one source repo: to move it, unmark it on the repo that's its source first. A use of `Button` from `@acme/ui` takes the props of the component `acme/ui` declares as `Button`, or of a default export in a file named `Button`. A default import, such as `import Modal from "@acme/ui/modal"`, takes the props of a default export in a file or folder named `modal`. A component the source repo doesn't declare under that name keeps no declared props, and a component with declared props of its own keeps those.
+
+Matching reads names, not the package's entry points, so a component exported under a name the source repo doesn't declare it as isn't matched: a renamed re-export such as `export { BaseButton as Button }`, or a subpath export such as `@acme/ui/button` that renames it.
+
+:::note
+The declared props always come from the source repo's latest scan, whichever version of the package a repo uses. A prop added in a newer version reads as unused in a repo on an older one. There's no history of declared props either: on an older scan of a repo, its components show none from the source repo.
 :::
 
 ## Remove a scan or delete a repo

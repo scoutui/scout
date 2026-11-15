@@ -296,13 +296,16 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
           </ul>
         </section>
       ) : null}
-      {props.unused?.length ? <UnusedProps names={props.unused} /> : null}
+      {props.unused?.length ? <UnusedProps names={props.unused} declaredIn={row.declaredIn} /> : null}
     </>
   );
 }
 
-/** The declared props no use passes, by name: the first few, then how many more. */
-function UnusedProps({ names }: { names: string[] }) {
+/**
+ * The declared props no use passes, by name: the first few, then how many more. `declaredIn` names the repo whose
+ * declarations they come from, for a package marked with its source repo.
+ */
+function UnusedProps({ names, declaredIn }: { names: string[]; declaredIn?: string | undefined }) {
   const shown = names.length > UNUSED_SHOWN + 1 ? names.slice(0, UNUSED_SHOWN) : names;
   const more = names.length - shown.length;
   return (
@@ -316,7 +319,9 @@ function UnusedProps({ names }: { names: string[] }) {
         ))}
         {more > 0 ? <li className="self-center text-xs text-muted-foreground">and {more.toLocaleString()} more</li> : null}
       </ul>
-      <p id="details-unused-note" className="mt-2 text-xs text-muted-foreground">Declared, but no use passes {names.length === 1 ? "it" : "them"}.</p>
+      <p id="details-unused-note" className="mt-2 text-xs text-muted-foreground">
+        {declaredIn ? <>Declared in <span className="font-mono">{declaredIn}</span></> : "Declared"}, but no use passes {names.length === 1 ? "it" : "them"}.
+      </p>
     </section>
   );
 }

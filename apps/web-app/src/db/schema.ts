@@ -18,6 +18,17 @@ export const repoUploadTokens = pgTable("repo_upload_tokens", {
   createdByEmail: text("created_by_email").notNull(),
 });
 
+/**
+ * A package and the repo whose scans declare its components. A package has at most one source repo; a repo can be
+ * the source of several packages. Other repos' uses of the package's components take their declared props from it.
+ */
+export const packageSources = pgTable("package_sources", {
+  packageName: text("package_name").primaryKey(),
+  repoId: text("repo_id").notNull().references(() => repos.repoId, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdByUserId: text("created_by_user_id").references((): AnyPgColumn => users.id, { onDelete: "set null" }),
+}, t => ({ repo: index("package_sources_repo_id").on(t.repoId) }));
+
 export const scans = pgTable(
   "scans",
   {

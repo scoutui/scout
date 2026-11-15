@@ -344,7 +344,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
             <Badge
               variant="outline"
               className={MARK_BADGE}
-              title={`${r.apiUsage.neverUsedCount} of ${r.apiUsage.declaredCount} declared props never passed`}
+              title={`${r.apiUsage.neverUsedCount} of ${r.apiUsage.declaredCount} declared props never passed${r.declaredIn ? `, declared in ${r.declaredIn}` : ""}`}
             >
               {r.apiUsage.neverUsedCount.toLocaleString()} unused {r.apiUsage.neverUsedCount === 1 ? "prop" : "props"}
             </Badge>

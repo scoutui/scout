@@ -52,7 +52,7 @@ export default async function RepoDetailPage({
     const recentScans = await snapshot.listScans(repoId);
     const rows = await snapshot.listComponentsForRepo(repoId, "", scanId);
     const latestIds = isOlderScan(scanId, recentScans[0]?.scanId, detail.scanId)
-      ? new Set((await snapshot.listComponentsForRepo(repoId, "")).map(row => row.componentId))
+      ? new Set((await snapshot.listComponentsForRepo(repoId, "", undefined, { sourceApis: false })).map(row => row.componentId))
       : null;
     const notInLatest = latestIds ? rows.filter(row => !latestIds.has(row.componentId)).map(row => row.componentId) : [];
     const governance = await snapshot.listGovernance();

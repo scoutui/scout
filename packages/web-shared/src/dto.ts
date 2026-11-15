@@ -325,6 +325,9 @@ export const ComponentRowSchema = z.object({
   migration: z.object({ status: MigrationStatusSchema, recordId: z.string().nullable() }).optional(),
   tags: z.array(TagRefSchema).optional(),
   apiUsage: ComponentApiUsageSchema.optional(), // absent when the component has no declared API
+  // The repo whose latest scan declared the props `apiUsage` counts, for an external component whose package has a
+  // source repo; absent when the declared API is the component's own or there is none.
+  declaredIn: z.string().optional(),
 });
 export type ComponentRow = z.infer<typeof ComponentRowSchema>;
 
@@ -345,6 +348,14 @@ export const PackageSummarySchema = z.object({
   tags: z.array(TagRefSchema).optional(),
 });
 export type PackageSummary = z.infer<typeof PackageSummarySchema>;
+
+// ---- Package sources ----
+
+/** A package and the repo marked as its source: the repo whose scans declare the package's components. */
+export type PackageSource = { packageName: string; repoId: string };
+
+/** A package a repo's latest scan declares components of, which other repos' latest scans import: `repoCount` of them. */
+export type PackageSourceSuggestion = { packageName: string; repoCount: number };
 
 // ---- Package detail (per-package page) ----
 export const PackageRepoVersionCellSchema = z.object({
@@ -533,6 +544,8 @@ export const ComponentDetailSchema = z.object({
   deprecated: z.boolean(),
   hasDeclaredApi: z.boolean(),
   hasRest: z.boolean(),
+  /** The repo whose latest scan declared the props, for an external component whose package has a source repo. */
+  declaredIn: z.string().optional(),
   migrationStatus: MigrationStatusSchema,
   /** The record that governs this identity, for the edge back to /governance. Null when ungoverned. */
   governedByRecordId: z.string().nullable(),

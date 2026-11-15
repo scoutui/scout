@@ -187,6 +187,12 @@ describe("ComponentsTable", () => {
       expect(screen.getAllByRole("columnheader")).toHaveLength(5);
     });
 
+    it("names the repo that declared the props in the pill's title, for a package whose source repo declared them", () => {
+      const sourced: ComponentRow = { ...row, componentId: "s", displayName: "Badge", scope: "external", apiUsage: { declaredCount: 4, neverUsedCount: 1 }, declaredIn: "example/ui" };
+      render(<ComponentsTable repoId="r1" rows={[sourced]} showUnusedProps />);
+      expect(within(trOf("Badge")).getByText("1 unused prop")).toHaveAttribute("title", "1 of 4 declared props never passed, declared in example/ui");
+    });
+
     it("gives no pill to a component with every declared prop passed, or without a declared API", () => {
       render(<ComponentsTable repoId="r1" rows={[allUsed, undeclared]} showUnusedProps />);
       expect(within(trOf("Card")).queryByText(/unused/)).toBeNull();

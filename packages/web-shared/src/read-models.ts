@@ -77,6 +77,38 @@ export function deriveApiUsageCounts(component: Component): ComponentApiUsage & 
   return { declaredCount: declaredKeys.size, usedCount, neverUsedCount: declaredKeys.size - usedCount, undeclaredCount };
 }
 
+/** A prop as calls pass it, before it is checked against a declared API. */
+export type ObservedProp = Omit<PropUsage, "status" | "declared">;
+
+/**
+ * The observed props checked against a declared API (prop name → what its declaration states): each one used or
+ * undeclared, then each declared prop no call passes, as unused, in declaration order. Without a declared API every
+ * status and declaration is null. Shared by a component's own detail head and one whose declared API comes from its
+ * package's source repo, so the two can't drift on what counts as used.
+ */
+export function markDeclaredProps(observed: readonly ObservedProp[], declared: ReadonlyMap<string, DeclaredMeta> | null): PropUsage[] {
+  const props: PropUsage[] = observed.map(p => ({
+    ...p,
+    status: declared === null ? null : declared.has(p.name) ? "used" : "undeclared",
+    declared: declared?.get(p.name) ?? null,
+  }));
+  if (declared === null) return props;
+  const passed = new Set(observed.map(p => p.name));
+  for (const [name, meta] of declared) {
+    if (passed.has(name)) continue;
+    props.push({ name, written: [], references: [], dynamicCount: 0, omittedCount: 0, truncatedWrittenCount: 0, status: "unused", declared: meta });
+  }
+  return props;
+}
+
+/** How many of `props` (as `markDeclaredProps` marks them) are declared, used, never used and undeclared. */
+export function declaredPropCounts(props: readonly Pick<PropUsage, "status">[]): ComponentSummaryBand["apiUsage"] {
+  const count = (status: PropUsage["status"]) => props.filter(p => p.status === status).length;
+  const usedCount = count("used");
+  const neverUsedCount = count("unused");
+  return { declaredCount: usedCount + neverUsedCount, usedCount, neverUsedCount, undeclaredCount: count("undeclared") };
+}
+
 function deriveComponentFact(context: ComponentProjectionContext, component: Component, stats?: OccurrenceStatistics): ComponentFact {
   const presented = presentIdentity(component);
   const displayName = context.names.get(component.id) ?? displayNameOf(component);
@@ -189,19 +221,13 @@ export function deriveComponentDetailHead(context: ProjectionContext, componentI
   const declaredApi = component.declared ?? null;
   const hasDeclaredApi = declaredApi !== null;
   const hasRest = declaredApi?.hasRest ?? false;
-  const declaredKeys = new Set(Object.keys(declaredApi?.props ?? {}));
+  const declared = declaredApi === null ? null : new Map(Object.entries(declaredApi.props).map(([name, d]): [string, DeclaredMeta] => [name, {
+    type: d.type ?? null,
+    required: d.required ?? null,
+    default: d.default === undefined ? null : String(d.default),
+  }]));
 
-  const declaredMetaFor = (name: string): DeclaredMeta | null => {
-    const d = declaredApi?.props[name];
-    if (!d) return null;
-    return {
-      type: d.type ?? null,
-      required: d.required ?? null,
-      default: d.default === undefined ? null : String(d.default),
-    };
-  };
-
-  const props: PropUsage[] = Object.entries(component.props).map(([name, dist]) => {
+  const observed: ObservedProp[] = Object.entries(component.props).map(([name, dist]) => {
     const written: WrittenValue[] = [];
     const references: ReferenceSource[] = [];
     for (const e of dist.values) {
@@ -221,23 +247,9 @@ export function deriveComponentDetailHead(context: ProjectionContext, componentI
       dynamicCount: dist.dynamic,
       omittedCount: dist.omitted,
       truncatedWrittenCount: dist.truncated ?? 0,
-      status: !hasDeclaredApi ? null : declaredKeys.has(name) ? "used" : "undeclared",
-      declared: declaredMetaFor(name),
     };
   });
-
-  if (hasDeclaredApi) {
-    for (const name of declaredKeys) {
-      if (name in component.props) continue;
-      props.push({
-        name,
-        written: [], references: [], dynamicCount: 0,
-        omittedCount: 0, truncatedWrittenCount: 0,
-        status: "unused",
-        declared: declaredMetaFor(name),
-      });
-    }
-  }
+  const props = markDeclaredProps(observed, declared);
 
   const events: EventUsage[] = Object.entries(component.events ?? {})
     .map(([name, dist]) => ({ name, boundCount: dist.boundCount }))

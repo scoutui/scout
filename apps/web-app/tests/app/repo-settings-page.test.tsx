@@ -9,7 +9,21 @@ const identity = vi.hoisted(() => ({
 }));
 const repoSettings = vi.hoisted(() => vi.fn(async () => ({ scanCount: 5, token: null }) as { scanCount: number; token: null } | null));
 
+const storage = vi.hoisted(() => ({
+  listPackageSources: vi.fn(async () => [
+    { packageName: "@example/forms", repoId: "example/forms" },
+    { packageName: "@example/ui", repoId: "payloadcms/payload" },
+  ]),
+  listDeclaredPackages: vi.fn(async () => [
+    { packageName: "@example/forms", repoCount: 1 },
+    { packageName: "@example/icons", repoCount: 2 },
+    { packageName: "@example/tools", repoCount: 0 },
+    { packageName: "@example/ui", repoCount: 4 },
+  ]),
+}));
+
 vi.mock("@/lib/identity", () => ({ identify: async () => identity }));
+vi.mock("@/lib/storage", () => ({ getStorage: () => storage }));
 vi.mock("@/db/client", () => ({ getPool: () => ({}) }));
 vi.mock("@/lib/repo-upload-tokens", () => ({ repoSettings }));
 vi.mock("next/navigation", () => ({
@@ -20,7 +34,9 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT ${url}`);
   }),
 }));
-vi.mock("@/app/repos/repo-actions", () => ({ createToken: vi.fn(), regenerateToken: vi.fn(), revokeToken: vi.fn(), deleteRepo: vi.fn() }));
+vi.mock("@/app/repos/repo-actions", () => ({
+  createToken: vi.fn(), regenerateToken: vi.fn(), revokeToken: vi.fn(), deleteRepo: vi.fn(), markPackageSource: vi.fn(), unmarkPackageSource: vi.fn(),
+}));
 
 const page = () => RepoSettingsPage({ params: Promise.resolve({ repoId: "payloadcms%2Fpayload" }) });
 
@@ -53,6 +69,18 @@ describe("RepoSettingsPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Delete repo" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "payloadcms/payload" })).toHaveAttribute("href", "/repos/payloadcms%2Fpayload");
     expect(repoSettings).toHaveBeenCalledExactlyOnceWith({}, "payloadcms/payload");
+  });
+
+  it("lists the packages the repo is the source of, and suggests the ones it declares that other repos use and no repo is the source of", async () => {
+    identity.role = "editor";
+    render(await page());
+
+    expect(screen.getByRole("heading", { level: 2, name: "Package source" })).toBeInTheDocument();
+    expect(storage.listDeclaredPackages).toHaveBeenCalledExactlyOnceWith("payloadcms/payload");
+    expect(screen.getAllByRole("button", { name: /source of/ }).map(button => button.getAttribute("aria-label"))).toEqual([
+      "Unmark as the source of @example/ui",
+      "Mark as the source of @example/icons",
+    ]);
   });
 
   it("is not found when the dashboard doesn't have the repo", async () => {
