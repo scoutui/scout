@@ -58,6 +58,14 @@ export type LibraryComponent = {
   declaredAs: { file: string; className: string };
   /** Template-facing input names (each input's alias). */
   inputs: string[];
+  /** The template-facing names of the inputs its typings mark `required: true`; a subset of `inputs`. */
+  requiredInputs: string[];
+  /**
+   * False when `inputs` may be missing some: a base class in its `extends` chain that can't be read (a mixin, a
+   * name that doesn't resolve to a class, a cycle or the depth cap), or `hostDirectives` exposing inputs, which a
+   * template can bind but its own declaration doesn't list.
+   */
+  inputsComplete: boolean;
   /** Template-facing output names (each output's alias). */
   outputs: string[];
 };
@@ -197,7 +205,9 @@ function indexSpecifier(ctx: Ctx, specifier: string, fromDir: string): void {
         exportName,
         selector: decl.selector,
         declaredAs: { file, className: decl.className },
-        inputs: Object.values(merged.inputs),
+        inputs: Object.values(merged.inputs).map((i) => i.alias),
+        requiredInputs: Object.values(merged.inputs).flatMap((i) => (i.required ? [i.alias] : [])),
+        inputsComplete: merged.complete,
         outputs: Object.values(merged.outputs),
       });
     } else if (decl.kind === "module") {
@@ -213,7 +223,9 @@ function indexSpecifier(ctx: Ctx, specifier: string, fromDir: string): void {
         exportName,
         selector: decl.selector,
         declaredAs: { file, className: decl.className },
-        inputs: Object.values(merged.inputs),
+        inputs: Object.values(merged.inputs).map((i) => i.alias),
+        requiredInputs: Object.values(merged.inputs).flatMap((i) => (i.required ? [i.alias] : [])),
+        inputsComplete: merged.complete,
         outputs: Object.values(merged.outputs),
       });
     }
@@ -330,21 +342,25 @@ function mergedInputsOutputs(
   decl: ClassDecl,
   file: string,
   visited: Set<ClassDecl>,
-): { inputs: Record<string, string>; outputs: Record<string, string> } {
-  if (visited.has(decl) || visited.size >= MAX_EXTENDS_DEPTH) return { inputs: {}, outputs: {} };
+): { inputs: Record<string, InputDecl>; outputs: Record<string, string>; complete: boolean } {
+  if (visited.has(decl) || visited.size >= MAX_EXTENDS_DEPTH) return { inputs: {}, outputs: {}, complete: false };
   visited.add(decl);
 
-  let baseInputs: Record<string, string> = {};
+  let baseInputs: Record<string, InputDecl> = {};
   let baseOutputs: Record<string, string> = {};
+  // A base that can't be read may carry inputs this walk never sees, and so may host directives.
+  let complete = !decl.hostDirectiveInputs && !decl.extendsUnreadable;
   if (decl.extendsRef !== undefined) {
     const base = resolveExtendsRef(ctx, decl.extendsRef, file);
-    if (base !== undefined) {
+    if (base === undefined) complete = false;
+    else {
       const merged = mergedInputsOutputs(ctx, base.decl, base.file, visited);
       baseInputs = merged.inputs;
       baseOutputs = merged.outputs;
+      complete &&= merged.complete;
     }
   }
-  return { inputs: { ...baseInputs, ...decl.inputs }, outputs: { ...baseOutputs, ...decl.outputs } };
+  return { inputs: { ...baseInputs, ...decl.inputs }, outputs: { ...baseOutputs, ...decl.outputs }, complete };
 }
 
 /** The name `exportsMap` exports `localName`'s class (declared in `file`) under, if any. */
@@ -448,20 +464,27 @@ function resolveReexportTarget(ctx: Ctx, fromFile: string, source: string): stri
 
 type TypeofRef = { kind: "bare"; name: string } | { kind: "qualified"; ns: string; name: string };
 
+/** One input as an `ɵcmp`/`ɵdir` declares it: the name templates bind, and its `required` flag (false when absent). */
+type InputDecl = { alias: string; required: boolean };
+
 type ClassDecl = {
   /** The name the class is declared under in its own file. */
   className: string;
   kind: "component" | "module" | "directive" | "other";
   /** Set for `kind: "component"` or `"directive"` when its selector is a readable string literal; one without it is never reported. */
   selector: string | undefined;
-  /** Input property name -> its template-facing alias. */
-  inputs: Record<string, string>;
+  /** Input property name -> its template-facing alias, and whether it's required. */
+  inputs: Record<string, InputDecl>;
   /** Output property name -> its template-facing alias. */
   outputs: Record<string, string>;
   /** Set only for `kind: "module"`: its `ɵmod`'s Exports type argument, unresolved. */
   moduleExportRefs: TypeofRef[];
   /** This class's `extends` clause, as a `TypeofRef`, when it names a base class with a readable name; undefined with no `extends` or a dynamic one. Resolved and merged into `inputs`/`outputs` by `mergedInputsOutputs`. */
   extendsRef: TypeofRef | undefined;
+  /** True when the class `extends` something with no name to resolve, such as a mixin call (`extends mixin(Base)`). */
+  extendsUnreadable: boolean;
+  /** True when its `ɵcmp`/`ɵdir` lists `hostDirectives` that expose inputs, which aren't among its own. */
+  hostDirectiveInputs: boolean;
 };
 
 type FileInfo = {
@@ -575,9 +598,10 @@ function moduleExportName(node: ModuleExportName): string {
 function classDeclFrom(node: OxcClass): ClassDecl {
   let kind: ClassDecl["kind"] = "other";
   let selector: string | undefined;
-  const inputs: Record<string, string> = {};
+  const inputs: Record<string, InputDecl> = {};
   const outputs: Record<string, string> = {};
   let moduleExportRefs: TypeofRef[] = [];
+  let hostDirectiveInputs = false;
 
   for (const member of node.body.body) {
     if (member.type !== "PropertyDefinition" || !member.static) continue;
@@ -596,6 +620,7 @@ function classDeclFrom(node: OxcClass): ClassDecl {
       selector = literalStringOf(params[1]);
       Object.assign(inputs, readAliasMap(params[3]));
       Object.assign(outputs, readStringLiteralMap(params[4]));
+      hostDirectiveInputs = hostDirectivesExposeInputs(params[8]);
     } else if (keyName === "ɵmod" && declName === "ɵɵNgModuleDeclaration") {
       kind = "module";
       moduleExportRefs = readTypeofRefs(params[3]);
@@ -604,10 +629,41 @@ function classDeclFrom(node: OxcClass): ClassDecl {
       selector = literalStringOf(params[1]);
       Object.assign(inputs, readAliasMap(params[3]));
       Object.assign(outputs, readStringLiteralMap(params[4]));
+      hostDirectiveInputs = hostDirectivesExposeInputs(params[8]);
     }
   }
 
-  return { className: node.id?.name ?? "", kind, selector, inputs, outputs, moduleExportRefs, extendsRef: superClassRef(node) };
+  const extendsRef = superClassRef(node);
+  return {
+    className: node.id?.name ?? "",
+    kind,
+    selector,
+    inputs,
+    outputs,
+    moduleExportRefs,
+    extendsRef,
+    extendsUnreadable: node.superClass !== null && extendsRef === undefined,
+    hostDirectiveInputs,
+  };
+}
+
+/**
+ * Whether a declaration's HostDirectives type argument (the ninth, after IsStandalone) may expose inputs its own
+ * Inputs map doesn't list. `never` or an empty tuple has no host directives; a tuple of `{ directive: typeof X;
+ * inputs: {...}; outputs: {...} }` exposes inputs when any element's `inputs` has a member, or can't be read as a
+ * type literal. A host directive that exposes none (NG-ZORRO's `NzSpaceCompactItemDirective`, `inputs: {}`) hides
+ * nothing.
+ */
+function hostDirectivesExposeInputs(t: TSType | undefined): boolean {
+  if (t === undefined || t.type === "TSNeverKeyword") return false;
+  if (t.type !== "TSTupleType") return true;
+  return t.elementTypes.some((el) => {
+    if (el.type !== "TSTypeLiteral") return true;
+    const inputs = el.members.find((m) => m.type === "TSPropertySignature" && propertyKeyName(m.key) === "inputs");
+    if (inputs === undefined || inputs.type !== "TSPropertySignature") return false;
+    const value = inputs.typeAnnotation?.typeAnnotation;
+    return value?.type !== "TSTypeLiteral" || value.members.length > 0;
+  });
 }
 
 /**
@@ -640,24 +696,39 @@ function literalStringOf(t: TSType | undefined): string | undefined {
   return typeof v === "string" ? v : undefined;
 }
 
-/** `{ "name": { "alias": "..."; "required": false; ... } }` -> property name -> alias (falling back to the name itself when `alias` isn't a readable string literal). */
-function readAliasMap(t: TSType | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
+/**
+ * An Inputs type argument -> property name -> alias and `required`. Angular 16 on writes `{ "name": { "alias": "...";
+ * "required": false; ... } }` (the alias falls back to the name itself when it isn't a readable string literal;
+ * `required` is true only when it's the literal `true`); earlier versions write `{ "name": "alias" }`, with no
+ * required inputs.
+ */
+function readAliasMap(t: TSType | undefined): Record<string, InputDecl> {
+  const out: Record<string, InputDecl> = {};
   if (t?.type !== "TSTypeLiteral") return out;
   for (const member of t.members) {
     if (member.type !== "TSPropertySignature") continue;
     const name = propertyKeyName(member.key);
     if (name === undefined) continue;
     let alias = name;
+    let required = false;
     const valueType = member.typeAnnotation?.typeAnnotation;
-    if (valueType?.type === "TSTypeLiteral") {
+    if (valueType?.type === "TSLiteralType") {
+      const v = literalStringOf(valueType);
+      if (v !== undefined) alias = v;
+    } else if (valueType?.type === "TSTypeLiteral") {
       for (const inner of valueType.members) {
-        if (inner.type !== "TSPropertySignature" || propertyKeyName(inner.key) !== "alias") continue;
-        const v = literalStringOf(inner.typeAnnotation?.typeAnnotation);
-        if (v !== undefined) alias = v;
+        if (inner.type !== "TSPropertySignature") continue;
+        const key = propertyKeyName(inner.key);
+        const innerType = inner.typeAnnotation?.typeAnnotation;
+        if (key === "alias") {
+          const v = literalStringOf(innerType);
+          if (v !== undefined) alias = v;
+        } else if (key === "required") {
+          required = innerType?.type === "TSLiteralType" && readLiteralValue(innerType.literal as never) === true;
+        }
       }
     }
-    out[name] = alias;
+    out[name] = { alias, required };
   }
   return out;
 }

@@ -1909,6 +1909,14 @@
           "omitted": 0
         }
       },
+      "declared": {
+        "props": {
+          "exTooltip": {},
+          "exTooltipPosition": {}
+        },
+        "hasRest": false,
+        "source": "metadata"
+      },
       "version": "0.0.0-test",
       "composition": {
         "rendersByCount": {},
@@ -1934,6 +1942,11 @@
       },
       "usage": "direct",
       "props": {},
+      "declared": {
+        "props": {},
+        "hasRest": false,
+        "source": "metadata"
+      },
       "version": "0.0.0-test",
       "composition": {
         "rendersByCount": {},
@@ -1970,6 +1983,13 @@
           "dynamic": 0,
           "omitted": 0
         }
+      },
+      "declared": {
+        "props": {
+          "ngModel": {}
+        },
+        "hasRest": false,
+        "source": "metadata"
       },
       "version": "0.0.0-test",
       "composition": {
@@ -2024,6 +2044,16 @@
           "boundCount": 1
         }
       },
+      "declared": {
+        "props": {
+          "elevation": {},
+          "title": {
+            "required": true
+          }
+        },
+        "hasRest": false,
+        "source": "metadata"
+      },
       "version": "0.0.0-test",
       "composition": {
         "rendersByCount": {},
@@ -2072,6 +2102,14 @@
           "omitted": 0
         }
       },
+      "declared": {
+        "props": {
+          "color": {},
+          "disabled": {}
+        },
+        "hasRest": false,
+        "source": "metadata"
+      },
       "version": "0.0.0-test",
       "composition": {
         "rendersByCount": {},
@@ -2097,6 +2135,11 @@
       },
       "usage": "direct",
       "props": {},
+      "declared": {
+        "props": {},
+        "hasRest": false,
+        "source": "metadata"
+      },
       "version": "0.0.0-test",
       "composition": {
         "rendersByCount": {},
@@ -2122,6 +2165,11 @@
       },
       "usage": "direct",
       "props": {},
+      "declared": {
+        "props": {},
+        "hasRest": false,
+        "source": "metadata"
+      },
       "version": "0.0.0-test",
       "composition": {
         "rendersByCount": {},
