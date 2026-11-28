@@ -2,7 +2,7 @@
 import { Fragment, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, Code, X } from "lucide-react";
-import type { ComponentRow, DeclaredVerdictLists, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
+import type { ComponentRow, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
 import { friendlyKind, plural, topValueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -35,14 +35,14 @@ export type PanelFactsState = PanelFactsResult | { state: "loading"; previous: P
 export type PanelMode = "column" | "sheet";
 
 const TOP = 3;
-/** Declared props named in a verdict row before "Show N more"; a list one longer shows in full rather than hide a single name. */
-const UNUSED_SHOWN = 6;
+/** Declared props named in a verdict list before "Show N more"; a list one longer shows in full rather than hide a single name. */
+const UNUSED_SHOWN = 4;
 /** A prop value or a declared prop's name: the one chip shape the panel uses. */
 const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md border bg-secondary px-1.5 font-mono text-xs";
 const LINK = "rounded-sm underline decoration-border underline-offset-3 hover:decoration-current";
 const ROW = "grid grid-cols-[minmax(0,1fr)_6rem_3.5rem] items-center gap-x-2.5 gap-y-1.5 text-sm";
-/** A Top props row: the name and its bar, with the values on the line below. */
-const PROP_ROW = "grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-2.5 gap-y-1.5 text-sm";
+/** A Top props row: the name, with its values on the line below. */
+const PROP_ROW = "space-y-1.5 text-sm";
 /** The name row sticks to the top of its scroll container and covers the container's padding there. */
 const STICKY: Record<PanelMode, string> = { column: "-top-5 -mx-5 -mt-5 px-5 pt-5", sheet: "-top-3 -mx-4 -mt-3 px-4 pt-3" };
 
@@ -259,11 +259,9 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
         <div className="mb-2 h-[0.825rem] w-20 rounded bg-muted" />
         <ul className="space-y-3">
           {["first", "second", "third"].map((key) => (
-            <li key={key} className={ROW}>
-              <span className="h-5 rounded bg-muted" />
-              <span className="h-1.5 rounded-full bg-muted" />
-              <span />
-              <span className="col-span-full h-6 w-2/3 rounded-md bg-muted" />
+            <li key={key} className={PROP_ROW}>
+              <span className="block h-5 w-1/3 rounded bg-muted" />
+              <span className="block h-6 w-2/3 rounded-md bg-muted" />
             </li>
           ))}
         </ul>
@@ -272,9 +270,9 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
   }
   const { props } = facts.facts;
   if (!props.kept) return <p className="text-xs text-muted-foreground">Top props are kept for the latest scan only.</p>;
-  const declared = props.declared;
-  const showDeclared = declared !== null && (props.uses === 0 || declared.unused.length + declared.possiblyUnused.length > 0);
-  if (props.top.length === 0 && !showDeclared) return null;
+  const unused = props.declared?.unused ?? [];
+  const possiblyUnused = props.declared?.possiblyUnused ?? [];
+  if (props.top.length === 0 && unused.length + possiblyUnused.length === 0) return null;
   return (
     <>
       {props.top.length > 0 ? (
@@ -282,10 +280,9 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
           <ListHead id="details-props" title="Top props" uses={false} />
           <ul className="space-y-3">
             {props.top.map((p) => (
-              <li key={p.name} className={PROP_ROW} aria-label={`${p.name}, set on ${p.set.toLocaleString()} of ${plural(props.uses, "use")}`}>
-                <span className="truncate font-mono" title={p.name}>{p.name}</span>
-                <Track share={p.set / props.uses} />
-                <span className="col-span-full flex flex-wrap gap-1.5">
+              <li key={p.name} className={PROP_ROW}>
+                <span className="block truncate font-mono" title={p.name}>{p.name}</span>
+                <span className="flex flex-wrap gap-1.5">
                   {p.values.slice(0, TOP).map((v) => (
                     <ValueChip
                       key={`${v.kind}:${v.label}`}
@@ -300,54 +297,36 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
           </ul>
         </section>
       ) : null}
-      {showDeclared ? <DeclaredProps key={row.componentId} declared={declared} uses={props.uses} /> : null}
+      <VerdictList key={`unused:${row.componentId}`} id="details-unused" title="Unused props" names={unused} />
+      <VerdictList key={`possibly-unused:${row.componentId}`} id="details-possibly-unused" title="Possibly unused props" names={possiblyUnused} />
     </>
   );
 }
 
-/** The declared props no use passes, a row for each verdict that has any, or "No uses" for a component with none. */
-function DeclaredProps({ declared, uses }: { declared: DeclaredVerdictLists; uses: number }) {
-  return (
-    <section aria-labelledby="details-declared">
-      <ListHead id="details-declared" title="Declared props" more={declared.declaredCount.toLocaleString()} uses={false} />
-      {uses === 0 ? (
-        <p className="text-xs text-muted-foreground">No uses</p>
-      ) : (
-        <dl className="space-y-3 text-sm">
-          <VerdictRow id="details-unused" term="Unused" names={declared.unused} />
-          <VerdictRow id="details-possibly-unused" term="Possibly unused" names={declared.possiblyUnused} />
-        </dl>
-      )}
-    </section>
-  );
-}
-
-/** One verdict's props by name: the first few, then a button that shows the rest. Nothing when it has none. */
-function VerdictRow({ id, term, names }: { id: string; term: string; names: string[] }) {
+/** The declared props with one verdict, by name: the first few, then a button that shows the rest. Nothing when it has none. */
+function VerdictList({ id, title, names }: { id: string; title: string; names: string[] }) {
   const [open, setOpen] = useState(false);
   if (names.length === 0) return null;
   const capped = names.length > UNUSED_SHOWN + 1;
   const shown = capped && !open ? names.slice(0, UNUSED_SHOWN) : names;
   return (
-    <div className="space-y-1.5">
-      <dt id={id}>{term}</dt>
-      <dd>
-        <ul aria-labelledby={id} className="flex flex-wrap gap-1.5">
-          {shown.map((name) => (
-            <li key={name} className="min-w-0 max-w-full">
-              <span className={CHIP} title={name}><span className="truncate">{name}</span></span>
-            </li>
-          ))}
-          {capped ? (
-            <li className="flex items-center">
-              <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(LINK, "text-xs text-muted-foreground hover:text-foreground")}>
-                {open ? "Show fewer" : `Show ${(names.length - UNUSED_SHOWN).toLocaleString()} more`}
-              </button>
-            </li>
-          ) : null}
-        </ul>
-      </dd>
-    </div>
+    <section aria-labelledby={id}>
+      <ListHead id={id} title={title} more={names.length.toLocaleString()} uses={false} />
+      <ul className="flex flex-wrap gap-1.5">
+        {shown.map((name) => (
+          <li key={name} className="min-w-0 max-w-full">
+            <span className={CHIP} title={name}><span className="truncate">{name}</span></span>
+          </li>
+        ))}
+        {capped ? (
+          <li className="flex items-center">
+            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={cn(LINK, "text-xs text-muted-foreground hover:text-foreground")}>
+              {open ? "Show fewer" : `Show ${(names.length - UNUSED_SHOWN).toLocaleString()} more`}
+            </button>
+          </li>
+        ) : null}
+      </ul>
+    </section>
   );
 }
 

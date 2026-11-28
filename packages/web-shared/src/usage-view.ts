@@ -213,23 +213,17 @@ export function topValueLabel(value: Pick<TopPropValue, "kind" | "label">): stri
   return valueLabel({ kind, label });
 }
 
-/** The declared props no use passes, by verdict and name, out of `declaredCount`. */
-export type DeclaredVerdictLists = { declaredCount: number; unused: string[]; possiblyUnused: string[] };
+/** The declared props no use passes, by verdict and name. */
+export type DeclaredVerdictLists = { unused: string[]; possiblyUnused: string[] };
 
 /**
- * The declared props no use passes, by verdict, each list by name, out of the declared props Top props would list (no
- * styling props, test ids or attributes). Empty lists for a component with no uses. Null for a component without
- * declared props, and for a head projected before verdicts existed.
+ * The declared props no use passes, by verdict, each list by name. Null for a component without declared props or
+ * without uses, and for a head projected before verdicts existed: none of them has verdict counts.
  */
-export function declaredVerdicts(head: Pick<ComponentDetailHead, "props" | "events" | "hasDeclaredApi" | "summary">): DeclaredVerdictLists | null {
-  if (!head.hasDeclaredApi) return null;
-  const events = new Set(head.events.map((e) => e.name));
-  const declaredCount = head.props.filter((p) => isDeclared(p.status) && groupOf(p.name, p.status, events, true) === "prop").length;
-  const { unusedCount } = head.summary.apiUsage;
-  if (head.summary.footprint.callCount === 0) return { declaredCount, unused: [], possiblyUnused: [] };
-  if (unusedCount === undefined) return null;
+export function declaredVerdicts(head: Pick<ComponentDetailHead, "props" | "hasDeclaredApi" | "summary">): DeclaredVerdictLists | null {
+  if (!head.hasDeclaredApi || head.summary.apiUsage.unusedCount === undefined) return null;
   const named = (verdict: PropUsage["verdict"]) => head.props.filter((p) => p.verdict === verdict).map((p) => p.name).sort((a, b) => a.localeCompare(b));
-  return { declaredCount, unused: named("unused"), possiblyUnused: named("possibly-unused") };
+  return { unused: named("unused"), possiblyUnused: named("possibly-unused") };
 }
 
 /** The leading directories every path shares. */
