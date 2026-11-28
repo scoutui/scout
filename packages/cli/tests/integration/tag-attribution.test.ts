@@ -33,14 +33,24 @@ function writeFiles(root: string, files: Record<string, string>): void {
 const tagNamed = (artifact: ScanArtifact, tagName: string) =>
   artifact.components.find((c) => c.identity.kind === "tag" && c.identity.tagName === tagName);
 
-/** The files of a package installed at `dir` whose CEM declares `tags`. */
+/** The files of a package installed at `dir` whose CEM declares `tags`, each with a `label` field. */
 function cemPackage(dir: string, name: string, tags: string[], version = "1.0.0"): Record<string, string> {
   return {
     [`${dir}/package.json`]: JSON.stringify({ name, version, main: "index.js", customElements: "custom-elements.json" }),
     [`${dir}/index.js`]: "export {};\n",
     [`${dir}/custom-elements.json`]: JSON.stringify({
       schemaVersion: "1.0.0",
-      modules: [{ declarations: tags.map((tagName) => ({ kind: "class", customElement: true, tagName, name: "C" })) }],
+      modules: [
+        {
+          declarations: tags.map((tagName) => ({
+            kind: "class",
+            customElement: true,
+            tagName,
+            name: "C",
+            members: [{ kind: "field", name: "label" }],
+          })),
+        },
+      ],
     }),
   };
 }
@@ -157,6 +167,9 @@ describe("integration: CEM discovery is bounded by the repository root", () => {
         { kind: "package", packageName: "@example/old-kit" },
       ],
     });
+    // Declared props come only from the package a tag resolves to.
+    expect(tagNamed(artifact, "kit-card")?.declared).toBeUndefined();
+    expect(tagNamed(artifact, "kit-button")?.declared).toEqual({ props: { label: {} }, hasRest: false, source: "manifest" });
   });
 
   it("reads a nested repository that holds the scanned config when the repository root is set above it and its .gitignore lists it", () => {

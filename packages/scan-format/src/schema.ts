@@ -217,8 +217,8 @@ const propDistributionSchema = z.object({
 export type PropDistribution = z.infer<typeof propDistributionSchema>;
 
 /**
- * One prop in a source-derived declared API. Every field is explicit-only:
- * present iff the declaration site literally states it.
+ * One prop in a declared API. Every field is explicit-only: present iff the
+ * declaration (the component's code, or what its package ships) states it.
  */
 export type DeclaredProp = {
   /** Inline type annotation as verbatim source text (Vue type-literal only;
@@ -253,14 +253,17 @@ function invalidDefaultFields(prop: DeclaredProp): (keyof DeclaredProp)[] {
 }
 
 /**
- * Source-derived declared prop API for a local component. Absent on a
- * component when the declaration site is unreadable (see readability gate).
+ * Declared prop API: for a local component, read from its own code; for a
+ * package export or a tag attributed to a package, read from what the
+ * installed package ships. Absent on a component when neither can be read.
  */
 export type DeclaredPropApi = {
   /** Prop name → what the site explicitly states. Keys in source order. */
   props: Record<string, DeclaredProp>;
-  /** Component destructures `...rest` / declares an index signature. */
+  /** Component destructures `...rest` / declares an index signature, or its package's declaration inherits props the scan can't list. */
   hasRest: boolean;
+  /** For a package component, what the API was read from: `"manifest"` for the package's Custom Elements Manifest. Open-valued; absent for a local component. */
+  source?: string;
 };
 
 export type CompositionRollup = {
@@ -289,7 +292,7 @@ const componentSchema = z
     /** The distinct `writtenName` values of the component's occurrences, most used first. Absent when none. */
     writtenNames: z.array(nonEmptyString).optional(),
     composition: plainObject<CompositionRollup>(),
-    /** Repository declarations only. */
+    /** Repository declarations, and package exports and tags whose package ships a declaration. */
     declared: plainObject<DeclaredPropApi>().optional(),
     /** Repository declarations only: declaration position in `identity.filePath`. */
     definition: z.object({ line: finiteNumber, column: finiteNumber }).optional(),

@@ -1,5 +1,5 @@
 ---
-description: "Point your package of web components at its Custom Elements Manifest, so its tags in other repos belong to your package, with a version that lifecycle records can cover."
+description: "Point your package of web components at its Custom Elements Manifest, so its tags in other repos belong to your package, with a version that lifecycle records can cover and the props your elements declare."
 sidebar_label: "Link web components to your package"
 ---
 
@@ -11,7 +11,7 @@ Type declarations that list a tag in `HTMLElementTagNameMap` also link it, but o
 
 ## 1. Ship the manifest
 
-Generate a `custom-elements.json` with your usual tooling, or write one by hand. The scan reads only which tags you declare: each declaration needs `"customElement": true` and a `tagName`.
+Generate a `custom-elements.json` with your usual tooling, or write one by hand. Each declaration needs `"customElement": true` and a `tagName` to link the tag. Its `members` and `attributes` give the tag its [declared props](/docs/reference/artifact#declared), so the dashboard can show which of them each repo passes.
 
 ```json title="dist/custom-elements.json"
 {
@@ -19,12 +19,43 @@ Generate a `custom-elements.json` with your usual tooling, or write one by hand.
   "modules": [{
     "kind": "javascript-module",
     "path": "src/button.js",
-    "declarations": [{ "kind": "class", "customElement": true, "name": "AcmeButton", "tagName": "acme-button" }]
+    "declarations": [{
+      "kind": "class",
+      "customElement": true,
+      "name": "AcmeButton",
+      "tagName": "acme-button",
+      "members": [
+        { "kind": "field", "name": "size", "default": "'medium'" },
+        { "kind": "field", "name": "fullWidth", "default": "false" }
+      ],
+      "attributes": [{ "name": "full-width", "fieldName": "fullWidth" }]
+    }]
   }]
 }
 ```
 
+Record each field's `default` as the source text of its initialiser, as manifest generators do. A prop with no `default` in the manifest can show in the dashboard only as possibly unused, never as unused.
+
 Make sure the file is published with the package. If your `package.json` has a `files` list, it must include the manifest.
+
+### React and Vue wrappers
+
+If your package also exports React or Vue components that wrap your elements, export each one as a call whose first argument names the tag. The wrapper then gets the tag's declared props:
+
+```js title="dist/react.js"
+import * as React from "react";
+import { createComponent } from "@lit/react";
+import { AcmeButton } from "./button.js";
+
+export const Button = createComponent({
+  tagName: "acme-button",
+  elementClass: AcmeButton,
+  react: React,
+  events: { onPress: "press" },
+});
+```
+
+The first argument can be an object with a `tagName`, as above, or the tag name itself, as in `wrap("acme-button")`. In a React wrapper, each key of `events` is a declared prop too. A wrapper whose tag isn't in your manifest gets no declared props.
 
 ## 2. Point `package.json` at it
 
@@ -48,23 +79,24 @@ In a repo that uses the tag, install the new version, then scan.
 
 ```bash
 npx scout scan --dry-run
-jq '.components[] | select(.identity.tagName == "acme-button") | {status: .attribution.status, package: .attribution.target.packageName, version}' scout-scan.json
+jq '.components[] | select(.identity.tagName == "acme-button") | {status: .attribution.status, package: .attribution.target.packageName, version, props: .declared.props}' scout-scan.json
 ```
 
-The tag's `attribution` is `resolved` to your package, and its `version` is set:
+The tag's `attribution` is `resolved` to your package, its `version` is set, and `props` lists what the manifest declares:
 
 ```json
 {
   "status": "resolved",
   "package": "@acme/elements",
-  "version": "2.1.0"
+  "version": "2.1.0",
+  "props": { "size": { "default": "medium" }, "fullWidth": { "default": false } }
 }
 ```
 
 Once you upload a scan with `npx scout scan`, open the tag's page in the dashboard. A badge beside its name reads **Web component**, and the line under the name now gives your package and version: **From** `@acme/elements · v2.1.0`. The tag is also listed in the **Components** table of the package's page (see [Read a package page](/docs/guides/dashboard/packages#read-a-package-page)), and a lifecycle record on `@acme/elements` now covers it.
 
 :::note
-The manifest only tells the scan which package a tag belongs to. Descriptions, props, events and deprecation notes in it don't reach the scan or the dashboard. A tag's props and events are counted from what each place in the code passes, and only a lifecycle record marks it [deprecated](/docs/reference/glossary#deprecated).
+The manifest tells the scan which package a tag belongs to and which props it declares. Descriptions, events and deprecation notes in it don't reach the scan or the dashboard. A tag's prop and event counts come from what each place in the code passes, and only a lifecycle record marks it [deprecated](/docs/reference/glossary#deprecated).
 :::
 
 ## If it still has no package

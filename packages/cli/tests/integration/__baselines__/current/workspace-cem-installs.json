@@ -119,6 +119,15 @@
       },
       "usage": "direct",
       "props": {},
+      "declared": {
+        "props": {
+          "size": {
+            "default": "medium"
+          }
+        },
+        "hasRest": false,
+        "source": "manifest"
+      },
       "version": "0.0.0",
       "composition": {
         "rendersByCount": {},

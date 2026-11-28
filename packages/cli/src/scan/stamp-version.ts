@@ -1,9 +1,10 @@
 import { readFile } from "node:fs/promises";
 import { join, dirname, resolve } from "node:path";
 import { resolvedOccurrences, type Component, type Occurrence } from "@scoutui/scan-format";
+import { installedPackageDir } from "./package-types.js";
 
 /** The package a component comes from: its own, or its tag's attributed package. */
-function packageOf(c: Component): string | undefined {
+export function packageOf(c: Pick<Component, "identity" | "attribution">): string | undefined {
   if (c.identity.kind === "package-export") return c.identity.packageName;
   if (c.attribution?.status === "resolved" && c.attribution.target.kind === "package") {
     return c.attribution.target.packageName;
@@ -40,24 +41,12 @@ export async function withInstalledVersions(
   occurrences: readonly Occurrence[],
   readVersion: PackageVersionReader,
 ): Promise<Component[]> {
-  // componentId → packageName for fast occurrence → package lookup.
-  const pkgByComponentId = new Map<string, string>();
-  for (const c of components) {
-    const pkg = packageOf(c);
-    if (pkg) pkgByComponentId.set(c.id, pkg);
-  }
-
-  // packageName → the file of its first occurrence. A package with none is
-  // read from the scan's root.
-  const fromFileByPackage = new Map<string, string>();
-  for (const o of resolvedOccurrences(occurrences)) {
-    const pkg = pkgByComponentId.get(o.resolution.componentId);
-    if (pkg && !fromFileByPackage.has(pkg)) fromFileByPackage.set(pkg, o.filePath);
-  }
+  const fromFileByPackage = firstUseFiles(components, occurrences);
+  const packages = new Set(components.flatMap((c) => packageOf(c) ?? []));
 
   const versionByPackage = new Map<string, string | null>();
   await Promise.all(
-    [...new Set(pkgByComponentId.values())].map(async (name) => {
+    [...packages].map(async (name) => {
       versionByPackage.set(name, await readVersion(name, fromFileByPackage.get(name)));
     }),
   );
@@ -66,6 +55,28 @@ export async function withInstalledVersions(
     const pkg = packageOf(c);
     return { ...c, version: pkg ? (versionByPackage.get(pkg) ?? manifestVersion(c, pkg)) : null };
   });
+}
+
+/**
+ * Each package's first use: package name → the file of the first resolved
+ * occurrence of a component from it (`packageOf`). A package with no
+ * occurrence has no entry, and is read from the scan's root.
+ */
+export function firstUseFiles(
+  components: readonly Pick<Component, "id" | "identity" | "attribution">[],
+  occurrences: readonly Occurrence[],
+): Map<string, string> {
+  const pkgByComponentId = new Map<string, string>();
+  for (const c of components) {
+    const pkg = packageOf(c);
+    if (pkg) pkgByComponentId.set(c.id, pkg);
+  }
+  const fromFileByPackage = new Map<string, string>();
+  for (const o of resolvedOccurrences(occurrences)) {
+    const pkg = pkgByComponentId.get(o.resolution.componentId);
+    if (pkg && !fromFileByPackage.has(pkg)) fromFileByPackage.set(pkg, o.filePath);
+  }
+  return fromFileByPackage;
 }
 
 /** The version a tag's Custom Elements Manifest or tag map evidence records for `packageName`, or null. */
@@ -79,34 +90,17 @@ function manifestVersion(c: Component, packageName: string): string | null {
 }
 
 /**
- * Walk up the directory tree from `startDir`, trying
- * `<dir>/node_modules/<packageName>/package.json` at each level.
- * Returns the `version` string, or null when not found anywhere.
+ * The `version` in the `package.json` of `packageName`'s install, found from
+ * `startDir` (`installedPackageDir`). Null when it isn't installed on that
+ * path, or its `package.json` can't be read.
  */
-async function resolvePackageVersion(
-  startDir: string,
-  packageName: string,
-): Promise<string | null> {
-  let dir = startDir;
-  while (true) {
-    const pkgPath = join(dir, "node_modules", packageName, "package.json");
-    try {
-      const raw = await readFile(pkgPath, "utf8");
-      try {
-        const pkg = JSON.parse(raw) as { version?: string };
-        return pkg.version ?? null;
-      } catch {
-        // Malformed JSON: the file exists but its version is unreadable.
-        return null;
-      }
-    } catch {
-      // File not found or unreadable: try the parent directory.
-    }
-    const parent = dirname(dir);
-    if (parent === dir) {
-      // Reached filesystem root.
-      return null;
-    }
-    dir = parent;
+async function resolvePackageVersion(startDir: string, packageName: string): Promise<string | null> {
+  const dir = installedPackageDir(startDir, packageName);
+  if (dir === null) return null;
+  try {
+    const pkg = JSON.parse(await readFile(join(dir, "package.json"), "utf8")) as { version?: string };
+    return pkg.version ?? null;
+  } catch {
+    return null;
   }
 }

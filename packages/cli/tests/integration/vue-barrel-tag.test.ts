@@ -28,4 +28,13 @@ describe("integration: vue-barrel-tag, a CEM reachable only through a barrel's n
       confidence: "declared",
     });
   });
+
+  it("reads <web-button>'s declared props from that nested install's manifest", () => {
+    const comp = scan.components.find((c) => c.identity.kind === "tag" && c.identity.tagName === "web-button");
+    expect(comp?.declared).toEqual({
+      props: { variant: { default: "primary" }, size: { default: "medium" } },
+      hasRest: false,
+      source: "manifest",
+    });
+  });
 });

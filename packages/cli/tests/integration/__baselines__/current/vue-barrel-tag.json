@@ -103,6 +103,18 @@
           "omitted": 0
         }
       },
+      "declared": {
+        "props": {
+          "variant": {
+            "default": "primary"
+          },
+          "size": {
+            "default": "medium"
+          }
+        },
+        "hasRest": false,
+        "source": "manifest"
+      },
       "version": "1.13.4",
       "composition": {
         "rendersByCount": {},

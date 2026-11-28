@@ -11,19 +11,36 @@
           "tagName": "web-button",
           "name": "WebButton",
           "description": "A button web component",
+          "superclass": { "name": "BaseButton", "module": "/base.js" },
+          "members": [
+            { "kind": "field", "name": "variant", "type": { "text": "'primary' | 'secondary'" }, "default": "'primary'", "attribute": "variant" },
+            { "kind": "field", "name": "size", "type": { "text": "'small' | 'medium' | 'large'" }, "attribute": "size" },
+            { "kind": "field", "name": "label", "type": { "text": "string" }, "default": "\"Default\"" },
+            { "kind": "field", "name": "icon", "type": { "text": "string | undefined" }, "default": "undefined" },
+            { "kind": "field", "name": "items", "type": { "text": "Map<string, string>" }, "default": "new Map()" },
+            { "kind": "field", "name": "tone", "type": { "text": "string" } },
+            { "kind": "field", "name": "_tone", "privacy": "private", "type": { "text": "string" }, "default": "'neutral'" },
+            { "kind": "field", "name": "fullWidth", "type": { "text": "boolean" }, "attribute": "full-width" },
+            { "kind": "field", "name": "step", "type": { "text": "number" } },
+            { "kind": "field", "name": "styles", "static": true, "default": "[]" },
+            { "kind": "field", "name": "slot", "type": { "text": "string" } },
+            { "kind": "method", "name": "focus" }
+          ],
           "attributes": [
             {
               "name": "variant",
+              "fieldName": "variant",
               "type": { "text": "'primary' | 'secondary'" },
-              "default": "'primary'",
               "description": "Visual variant"
             },
             {
               "name": "size",
+              "fieldName": "size",
               "type": { "text": "'small' | 'medium' | 'large'" },
               "default": "'medium'",
               "description": "Button size"
-            }
+            },
+            { "name": "full-width", "fieldName": "fullWidth", "type": { "text": "boolean" } }
           ],
           "events": [
             { "name": "click", "type": { "text": "MouseEvent" }, "description": "Fires on click" }
@@ -32,6 +49,28 @@
             { "name": "", "description": "Default slot" }
           ]
         }
+      ],
+      "exports": [
+        { "kind": "js", "name": "WebButton", "declaration": { "name": "WebButton", "module": "index.js" } },
+        { "kind": "custom-element-definition", "name": "web-button", "declaration": { "name": "WebButton", "module": "index.js" } }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "base.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "name": "BaseButton",
+          "superclass": { "name": "HTMLElement" },
+          "members": [
+            { "kind": "field", "name": "disabled", "type": { "text": "boolean" } },
+            { "kind": "field", "name": "id", "type": { "text": "string" } }
+          ]
+        }
+      ],
+      "exports": [
+        { "kind": "js", "name": "BaseButton", "declaration": { "name": "BaseButton", "module": "base.js" } }
       ]
     }
   ]

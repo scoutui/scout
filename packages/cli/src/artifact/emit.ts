@@ -22,7 +22,8 @@ import { collectTagEvidence, type TagEvidenceSources } from "./tag-evidence.js";
 import { toCreditAndTrace } from "./trace.js";
 import { packagesNotInstalled } from "./not-installed.js";
 import { withDeclaredPropNames } from "./declared-prop-names.js";
-import { type PackageVersionReader, withInstalledVersions } from "../scan/stamp-version.js";
+import { firstUseFiles, type PackageVersionReader, withInstalledVersions } from "../scan/stamp-version.js";
+import { type PackageApiReader, withPackageApis } from "../scan/package-api.js";
 
 export type EmitInput = {
   meta: StampedMeta;
@@ -38,6 +39,8 @@ export type EmitInput = {
   declaredIn: ReadonlyMap<string, string>;
   /** Reads a package's installed version (`installedVersionReader`). */
   readVersion: PackageVersionReader;
+  /** Reads a package component's declared API from the same install (`packageApiReader`). */
+  readPackageApi: PackageApiReader;
   /** The package each occurrence's file belongs to, by output-space path; given only when the scope has more than one package. */
   usedIn?: (filePath: string) => string | undefined;
 };
@@ -46,17 +49,19 @@ export type EmitInput = {
  * Builds the scan file. Occurrence and owner ids are the scan-file ids of the
  * engine's components (`scanIdOf`). An unresolved engine occurrence becomes an unresolved
  * occurrence, its id keyed on `unresolved:` + its written reference. Each
- * component carries its package's installed version, and each declared
- * package that isn't installed adds a `dependency-not-installed` diagnostic
- * after the engine's.
+ * component from a package carries its package's installed version and the
+ * declared API that install ships, and each declared package that isn't
+ * installed adds a `dependency-not-installed` diagnostic after the engine's.
+ * Occurrences record props by the names the declared API gives them
+ * (`withDeclaredPropNames`).
  */
 export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagnostic>> {
   const { meta, repoId } = input;
 
-  const rows = input.seeds.map((seed) => toRow(seed, input.tagEvidence));
+  const seeded = input.seeds.map((seed) => toRow(seed, input.tagEvidence));
   const idOf = (raw: ComponentId): string => scanIdOf(raw, repoId);
 
-  const occurrences: Occurrence[] = withDeclaredPropNames(input.occurrences.map((eo) => {
+  const written: Occurrence[] = input.occurrences.map((eo) => {
     const { resolution, idKey } = resolutionOf(eo, idOf);
     const ownerComponentId = eo.rawOwnerComponentId !== undefined ? idOf(eo.rawOwnerComponentId) : undefined;
     const authoredTag = eo.rawComponentId?.kind === "custom-element" ? eo.rawComponentId.tagName : undefined;
@@ -78,7 +83,9 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
       ...(eo.events.length > 0 ? { events: eo.events } : {}),
       ...(ownerComponentId !== undefined ? { ownerComponentId } : {}),
     };
-  }), rows);
+  });
+  const rows = await withPackageApis(seeded, firstUseFiles(seeded, written), input.readPackageApi);
+  const occurrences = withDeclaredPropNames(written, rows);
 
   const resolved = resolvedOccurrences(occurrences);
   const components = await withInstalledVersions(

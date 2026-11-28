@@ -2,8 +2,9 @@
  * Global CEM (Custom Elements Manifest) index, built once at scan startup.
  *
  * Finds every package installed in the repository, reads the CEM a package
- * declares through `package.json#customElements`, and maps each canonical tag
- * name to every package's claim on it (`byTag`).
+ * declares through `package.json#customElements`, maps each canonical tag
+ * name to every package's claim on it (`byTag`), and keeps each manifest it
+ * read by install folder (`manifests`).
  */
 import { lstat, readdir, readFile, readlink, realpath } from "node:fs/promises";
 import { existsSync, type Dirent } from "node:fs";
@@ -12,25 +13,57 @@ import { isGitIgnored } from "globby";
 import { canonicalTagName } from "@scoutui/reference-graph";
 import { isNestedRepository } from "../walker/files.js";
 
-/** One package's claim on a tag in `CemIndex.byTag`, with the installed version. */
-export type CemIndexEntry = { packageName: string; version: string | null };
+/** One package's claim on a tag in `CemIndex.byTag`, with the installed version and the realpath of the install it was read from. */
+export type CemIndexEntry = { packageName: string; version: string | null; dir: string };
 
 export type CemIndex = {
   /** Canonical tag name → one claim per package, ordered by package name. */
   byTag: Map<string, CemIndexEntry[]>;
+  /** Install folder (a realpath) → the manifest read there. */
+  manifests: Map<string, CemJson>;
 };
 
-type CemDecl = {
-  customElement?: boolean;
-  tagName?: string;
+/** A reference from one declaration to another: a `superclass` or `mixins` entry, or a module export's `declaration`. */
+export type CemReference = { name?: unknown; module?: unknown; package?: unknown };
+
+/** A class field or other member of a declaration. */
+export type CemMember = {
+  kind?: unknown;
+  name?: unknown;
+  static?: unknown;
+  privacy?: unknown;
+  readonly?: unknown;
+  default?: unknown;
   [key: string]: unknown;
 };
 
-type CemJson = {
-  modules?: Array<{
-    declarations?: CemDecl[];
-    [key: string]: unknown;
-  }>;
+/** An attribute of a declaration, and the field it sets. */
+export type CemAttribute = { name?: unknown; fieldName?: unknown; default?: unknown; [key: string]: unknown };
+
+/** A declaration in a module: a class, a custom element, a mixin, a function or a variable. */
+export type CemDecl = {
+  kind?: unknown;
+  name?: unknown;
+  customElement?: boolean;
+  tagName?: string;
+  members?: unknown;
+  attributes?: unknown;
+  superclass?: unknown;
+  mixins?: unknown;
+  [key: string]: unknown;
+};
+
+/** One module of a Custom Elements Manifest. */
+export type CemModule = {
+  path?: unknown;
+  declarations?: CemDecl[];
+  exports?: unknown;
+  [key: string]: unknown;
+};
+
+/** A Custom Elements Manifest, as far as the scan reads it. */
+export type CemJson = {
+  modules?: CemModule[];
   [key: string]: unknown;
 };
 
@@ -148,7 +181,7 @@ function compareRank(a: InstallRank, b: InstallRank): number {
   return a[0] - b[0] || a[1] - b[1] || (a[2] < b[2] ? -1 : a[2] > b[2] ? 1 : 0);
 }
 
-type PackageCem = { packageName: string; version: string | null; cem: CemJson };
+type PackageCem = { packageName: string; version: string | null; cem: CemJson; dir: string };
 
 /** A package whose `package.json#customElements` names a manifest that is missing or isn't valid JSON. */
 export type UnreadableCem = { packageName: string; manifest: string; problem: "missing" | "invalid" };
@@ -173,10 +206,21 @@ async function readPackageCem(dir: string): Promise<PackageCem | UnreadableCem |
   if (!existsSync(cemPath)) return { packageName: pkg.name, manifest, problem: "missing" };
   try {
     const cem = JSON.parse(await readFile(cemPath, "utf8")) as CemJson;
-    return { packageName: pkg.name, version: typeof pkg.version === "string" ? pkg.version : null, cem };
+    return { packageName: pkg.name, version: typeof pkg.version === "string" ? pkg.version : null, cem, dir };
   } catch {
     return { packageName: pkg.name, manifest, problem: "invalid" };
   }
+}
+
+/**
+ * The manifest the package installed at `dir` declares through
+ * `package.json#customElements`; null when it declares none or it can't be
+ * read. For an install the CEM index didn't read, such as one above the
+ * repository root.
+ */
+export async function readInstalledCem(dir: string): Promise<CemJson | null> {
+  const found = await readPackageCem(dir);
+  return found !== null && "cem" in found ? found.cem : null;
 }
 
 /** How many packages `readPackageCems` reads at once; each read holds a file descriptor open. */
@@ -206,8 +250,8 @@ async function readPackageCems(dirs: readonly string[]): Promise<(PackageCem | U
  * is indexed. Each package directory is read once, by realpath. Each
  * declaration with a `tagName` adds its package's claim to `byTag` under the
  * canonical tag name, once per package name. When one package name is
- * installed more than once, the claim's version comes from the install that
- * ranks first among those declaring the tag: the one Node resolves from
+ * installed more than once, the claim's version and folder come from the
+ * install that ranks first among those declaring the tag: the one Node resolves from
  * `configDir` (the nearest on its lookup path), else the shallowest under
  * `root`, then by path. `unreadable` lists, once per package name and ordered
  * by it, the packages whose declared manifest is missing or isn't valid JSON
@@ -238,7 +282,7 @@ export async function buildCemIndex(input: {
   });
   const ranked = [...rankByRealpath].sort(([, a], [, b]) => compareRank(a, b));
 
-  const index: CemIndex = { byTag: new Map() };
+  const index: CemIndex = { byTag: new Map(), manifests: new Map() };
   const unreadable = new Map<string, UnreadableCem>();
   const read = new Set<string>();
   for (const found of await readPackageCems(ranked.map(([dir]) => dir))) {
@@ -248,12 +292,13 @@ export async function buildCemIndex(input: {
       continue;
     }
     read.add(found.packageName);
-    const { packageName, version, cem } = found;
+    const { packageName, version, cem, dir } = found;
+    index.manifests.set(dir, cem);
     for (const tagName of cemTagNames(cem)) {
       const tag = canonicalTagName(tagName);
       const claims = index.byTag.get(tag) ?? [];
       if (claims.some((c) => c.packageName === packageName)) continue;
-      claims.push({ packageName, version });
+      claims.push({ packageName, version, dir });
       index.byTag.set(tag, claims);
     }
   }

@@ -52,6 +52,17 @@ type LeafCrossing = { specifier: string; exportName: string };
  *  import reached; or the reason the walk bailed. */
 type LeafWalk = { leafPackage: string; crossing?: LeafCrossing } | { bailed: ChainBailedCode };
 
+type PackageRoot = { name: string; dir: string };
+
+/** The file a re-export chain ends in, and the name that file exports. */
+export type ExportTerminal = { filePath: string; exportName: string };
+
+/** Where a re-export walk ended: the file and the name it exports there, that
+ *  file's package and the walk's last `crossing` into it; or why it bailed. */
+type ChainEnd =
+  | { filePath: string; exportName: string; pkg: PackageRoot | null; crossing?: LeafCrossing }
+  | { bailed: ChainBailedCode };
+
 export interface LazyResolver {
   /**
    * Engine-adapter entry point (`resolveExternalLeaf`): walks the import's
@@ -60,6 +71,12 @@ export interface LazyResolver {
    * walk bailed. The terminal file is never returned.
    */
   lookupExternalLeaf(fromFile: string, specifier: string, exportName: string): ExternalLeafResult;
+  /**
+   * Where the file `absFile` gets its export `exportName` from: the file its
+   * re-export chain ends in, inside one package or across several, and the
+   * name that file exports it under; or the reason the walk bailed.
+   */
+  terminalOf(absFile: string, exportName: string): ExportTerminal | { bailed: ChainBailedCode };
   diagnostics(): Diagnostic[];
   /**
    * Test-only: how many times the barrel at this path was parsed. Parses are
@@ -150,38 +167,18 @@ export function createLazyResolver(opts: CreateLazyResolverOptions): LazyResolve
     return firstStar ? { from: firstStar.from, targetExport: exportName } : null;
   }
 
-  // The walk and cache behind `lookupExternalLeaf`.
-  function resolveLeaf(fromFile: string, specifier: string, exportName: string): LeafWalk | null {
-    const initialAbs = resolveImport(fromFile, specifier);
-    if (!initialAbs) return null;
-
-    // A target in the importer's own package is local: return null and leave
-    // it to the engine. A target in another named package, installed or a
-    // workspace sibling, is external and walked to its leaf package, so it
-    // gets package identity. findPackageRoot skips package.json files without
-    // a `name`.
-    const fromPkg = findPackageRoot(fromFile);
-    const initialPkg = findPackageRoot(initialAbs);
-    if (fromPkg && initialPkg && fromPkg.name === initialPkg.name) {
-      return null;
-    }
-
-    const cacheKey = `${initialAbs}::${exportName}`;
-    if (hitCache.has(cacheKey)) return hitCache.get(cacheKey) ?? null;
-
+  // Walks `exportName`'s re-export chain from `startAbs` (in package
+  // `startPkg`) to the file that declares it, or as far as the chain can be
+  // followed. Returns that file, the name it exports there, its package and
+  // the last `crossing` into that package; or the reason the walk bailed,
+  // after reporting it, past MAX_REEXPORT_HOPS hops or on a cycle.
+  function walkChain(startAbs: string, exportName: string, startPkg: PackageRoot | null): ChainEnd {
     const visited = new Set<string>();
-    let currentAbs: string = initialAbs;
+    let currentAbs: string = startAbs;
     let currentExport: string = exportName;
-    let currentPkg = initialPkg;
+    let currentPkg = startPkg;
     let crossing: LeafCrossing | undefined;
-    const bail = (code: ChainBailedCode): LeafWalk => {
-      const bailed: LeafWalk = { bailed: code };
-      hitCache.set(cacheKey, bailed);
-      return bailed;
-    };
 
-    // Walk the re-export chain, bailing with `chain-too-deep` after
-    // MAX_REEXPORT_HOPS hops.
     let hops = 0;
     while (true) {
       const visitKey = `${currentAbs}::${currentExport}`;
@@ -194,7 +191,7 @@ export function createLazyResolver(opts: CreateLazyResolverOptions): LazyResolve
           exportName: currentExport,
           ...(cyclePkg !== undefined ? { packageName: cyclePkg } : {}),
         });
-        return bail("cycle-detected");
+        return { bailed: "cycle-detected" };
       }
       visited.add(visitKey);
 
@@ -220,7 +217,7 @@ export function createLazyResolver(opts: CreateLazyResolverOptions): LazyResolve
           depth: MAX_REEXPORT_HOPS,
           ...(deepPkg !== undefined ? { packageName: deepPkg } : {}),
         });
-        return bail("chain-too-deep");
+        return { bailed: "chain-too-deep" };
       }
       // A hop into another package enters it through `next.from`, asking its
       // entry for `next.targetExport`. The last crossing names the leaf's
@@ -235,15 +232,38 @@ export function createLazyResolver(opts: CreateLazyResolverOptions): LazyResolve
       hops++;
       if (next.namespace) break; // terminal: the name is this module
     }
+    return { filePath: currentAbs, exportName: currentExport, pkg: currentPkg, ...(crossing !== undefined ? { crossing } : {}) };
+  }
 
-    // The terminal file's package root.
-    const pkg = currentPkg;
-    if (!pkg) {
-      hitCache.set(cacheKey, null);
+  // The walk and cache behind `lookupExternalLeaf`.
+  function resolveLeaf(fromFile: string, specifier: string, exportName: string): LeafWalk | null {
+    const initialAbs = resolveImport(fromFile, specifier);
+    if (!initialAbs) return null;
+
+    // A target in the importer's own package is local: return null and leave
+    // it to the engine. A target in another named package, installed or a
+    // workspace sibling, is external and walked to its leaf package, so it
+    // gets package identity. findPackageRoot skips package.json files without
+    // a `name`.
+    const fromPkg = findPackageRoot(fromFile);
+    const initialPkg = findPackageRoot(initialAbs);
+    if (fromPkg && initialPkg && fromPkg.name === initialPkg.name) {
       return null;
     }
 
-    const walk: LeafWalk = crossing === undefined ? { leafPackage: pkg.name } : { leafPackage: pkg.name, crossing };
+    const cacheKey = `${initialAbs}::${exportName}`;
+    if (hitCache.has(cacheKey)) return hitCache.get(cacheKey) ?? null;
+
+    const end = walkChain(initialAbs, exportName, initialPkg);
+    // The terminal file's package root.
+    const walk: LeafWalk | null =
+      "bailed" in end
+        ? end
+        : end.pkg === null
+          ? null
+          : end.crossing === undefined
+            ? { leafPackage: end.pkg.name }
+            : { leafPackage: end.pkg.name, crossing: end.crossing };
     hitCache.set(cacheKey, walk);
     return walk;
   }
@@ -266,8 +286,20 @@ export function createLazyResolver(opts: CreateLazyResolverOptions): LazyResolve
     };
   }
 
+  const terminalCache = new Map<string, ExportTerminal | { bailed: ChainBailedCode }>();
+  function terminalOf(absFile: string, exportName: string): ExportTerminal | { bailed: ChainBailedCode } {
+    const cacheKey = `${absFile}::${exportName}`;
+    const hit = terminalCache.get(cacheKey);
+    if (hit !== undefined) return hit;
+    const end = walkChain(absFile, exportName, findPackageRoot(absFile));
+    const terminal = "bailed" in end ? end : { filePath: end.filePath, exportName: end.exportName };
+    terminalCache.set(cacheKey, terminal);
+    return terminal;
+  }
+
   return {
     lookupExternalLeaf,
+    terminalOf,
     diagnostics: () => collector.drain(),
     _barrelParseCount(absPath: string): number {
       return barrelParseCounts.get(absPath) ?? 0;
@@ -281,7 +313,7 @@ export function createLazyResolver(opts: CreateLazyResolverOptions): LazyResolve
 
 /** The package `absFile` is in: the nearest directory above it whose
  *  `package.json` has a `name`, with that name. Null when there is none. */
-export function findPackageRoot(absFile: string): { name: string; dir: string } | null {
+export function findPackageRoot(absFile: string): PackageRoot | null {
   let dir = dirname(absFile);
   while (dir !== dirname(dir)) {
     const pkgJson = join(dir, "package.json");
