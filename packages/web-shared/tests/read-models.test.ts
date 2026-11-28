@@ -233,9 +233,12 @@ describe("declared-prop verdicts: unused only when every use is fully seen and t
     ["spreads props", SPREAD],
     ["is passed as an argument", { credit: { kind: "argument" as const, callee: "useModal", index: 0 } }],
     ["goes through a wrapper that may add props", { trace: [{ kind: "hoc" as const, callee: "withTheme", mayAddProps: true as const }] }],
-    ["goes through a wrapper with no mark", { trace: [{ kind: "hoc" as const, callee: "memo" }] }],
   ])("makes a never-passed prop with no default possibly unused when one use %s", (_case, use) => {
     expect(project({ size: { hasDefault: false } }, [RENDER, use]).verdicts.size).toBe("possibly-unused");
+  });
+
+  it("keeps a never-passed prop with no default unused when a use goes through a wrapper that passes props through", () => {
+    expect(project({ size: { hasDefault: false } }, [RENDER, { trace: [{ kind: "hoc" as const, callee: "memo" }] }]).verdicts.size).toBe("unused");
   });
 
   it("gives styling props, test ids and attributes no verdict, as Top props leaves them out", () => {

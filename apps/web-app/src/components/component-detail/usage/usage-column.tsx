@@ -2,8 +2,6 @@
 import { ChevronRight, ListFilter, X } from "lucide-react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import {
-  defaultSplit,
-  isDefaultValue,
   oneFolderText,
   plural,
   propSections,
@@ -18,6 +16,7 @@ import {
   whereHeading,
 } from "@scoutui/web-shared/client";
 import { useKept } from "@/lib/usage-url";
+import { InfoNote } from "@/components/info-note";
 import { PackageName } from "@/components/package-name";
 import { cn } from "@/lib/utils";
 import { SWAP, SWAP_OFF, SWAP_ON } from "./usage-toolbar";
@@ -255,27 +254,27 @@ function FolderRows({ view, onArea }: { view: UsageView; onArea: (area: string |
 }
 
 /**
- * Which props, sections and Not set are open. Each starts closed, or open while it or one of its props is filtered,
- * until it's opened or closed by hand or `keepOpen` holds it open.
+ * Which props, sections and Unused props are open. Each starts closed, or open while it or one of its props is
+ * filtered, until it's opened or closed by hand or `keepOpen` holds it open.
  */
 function useColumnOpen() {
   const [props, setProps] = useKept<ReadonlyMap<string, boolean>>("props", new Map());
   const [sections, setSections] = useKept<ReadonlyMap<string, boolean>>("sections", new Map());
-  // The prop `keepOpen` last held: Not set stays open while it holds that prop, until Not set is toggled by hand.
+  // The prop `keepOpen` last held: Unused props stays open while it holds that prop, until it's toggled by hand.
   const [held, setHeld] = useKept<string | null>("held", null);
   const propOpen = (row: UsagePropRow) => props.get(row.name) ?? row.picked;
   const sectionOpen = (key: string, rows: readonly UsagePropRow[]) =>
-    (key === "unset" && rows.some((r) => r.name === held)) || (sections.get(key) ?? rows.some((r) => r.picked));
+    (key === "unused" && rows.some((r) => r.name === held)) || (sections.get(key) ?? rows.some((r) => r.picked));
   return {
     propOpen,
     toggleProp: (row: UsagePropRow) => setProps((prev) => new Map(prev).set(row.name, !propOpen(row))),
     sectionOpen,
     toggleSection: (key: string, rows: readonly UsagePropRow[]) => {
       const open = sectionOpen(key, rows);
-      if (key === "unset") setHeld(null);
+      if (key === "unused") setHeld(null);
       setSections((prev) => new Map(prev).set(key, !open));
     },
-    /** Holds a prop open, and the section or Not set it's in, whether or not it stays filtered. */
+    /** Holds a prop open, and the section or Unused props it's in, whether or not it stays filtered. */
     keepOpen: (row: UsagePropRow) => {
       setProps((prev) => new Map(prev).set(row.name, true));
       setHeld(row.name);
@@ -289,7 +288,7 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
   const column = useColumnOpen();
   const sections = propSections(view, find);
   const shown = (key: string, rows: readonly UsagePropRow[]) => sections.finding || column.sectionOpen(key, rows);
-  const nothing = sections.listed.length === 0 && sections.unset.length === 0 && sections.groups.length === 0;
+  const nothing = sections.listed.length === 0 && sections.unused.length === 0 && sections.groups.length === 0;
 
   const pick = (row: UsagePropRow, value: UsageValue) => {
     column.keepOpen(row);
@@ -301,9 +300,23 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
     <>
       <section aria-labelledby="usage-props">
         <div data-column-pinned className="-mt-2 bg-card pb-1.5 pt-2 lg:sticky lg:z-10" style={{ top: "var(--column-pin, var(--pin-top, 3.5rem))" }}>
-          <h3 id="usage-props" className="text-label px-1.5 text-muted-foreground">
-            Prop values
-          </h3>
+          <div className="flex items-center gap-1.5 px-1.5">
+            <h3 id="usage-props" className="text-label text-muted-foreground">
+              Prop values
+            </h3>
+            <InfoNote label="What the values mean">
+              <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1">
+                <dt className="font-mono">{"{…}"}</dt>
+                <dd>A variable or an expression</dd>
+                <dt>(default)</dt>
+                <dd>Left out, so it gets the default</dd>
+                <dt>Can't tell</dt>
+                <dd>Left out, but might be set another way</dd>
+                <dt>Not set</dt>
+                <dd>Left out, with no known default</dd>
+              </dl>
+            </InfoNote>
+          </div>
           {sections.findable ? (
             <div className="mt-2.5 px-1.5">
               <input
@@ -325,18 +338,18 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
           {sections.finding && nothing ? <li className="px-1.5 py-1 text-xs text-muted-foreground">No props match.</li> : null}
           {sections.listed.map(renderProp)}
         </ul>
-        {sections.unset.length > 0 ? (
+        {sections.unused.length > 0 ? (
           <div className="mt-1">
             <button
               type="button"
-              onClick={() => column.toggleSection("unset", sections.unset)}
-              aria-expanded={shown("unset", sections.unset)}
+              onClick={() => column.toggleSection("unused", sections.unused)}
+              aria-expanded={shown("unused", sections.unused)}
               className={cn(PROP_ROW, PROP_ROW_BUTTON, "text-muted-foreground hover:text-foreground")}
             >
-              <ChevronRight aria-hidden className={cn(CHEVRON, shown("unset", sections.unset) && "rotate-90")} />
-              <span className="col-span-4">Not set</span>
+              <ChevronRight aria-hidden className={cn(CHEVRON, shown("unused", sections.unused) && "rotate-90")} />
+              <span className="col-span-4">Unused props</span>
             </button>
-            {shown("unset", sections.unset) ? <ul className={cn("space-y-px", NEST)}>{sections.unset.map(renderProp)}</ul> : null}
+            {shown("unused", sections.unused) ? <ul className={cn("space-y-px", NEST)}>{sections.unused.map(renderProp)}</ul> : null}
           </div>
         ) : null}
       </section>
@@ -390,16 +403,12 @@ export function declaredFacts(declared: Declared): ReactElement[] {
   return out;
 }
 
-/**
- * A prop's bar and count are the calls that get a value for it. A prop the component declares that no call sets and
- * no call gets a default for has no bar or count, and opens to its declared facts and any value row but Not set.
- */
+/** An unused prop has no bar or count, and opens only to its declared facts. */
 function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: boolean; onToggle: () => void; onPick: (value: UsageValue) => void }) {
-  const never = row.status === "unused" && row.gets === 0;
+  const never = row.verdict === "unused";
   const undeclared = row.status === "undeclared";
   const facts = row.declared ? declaredFacts(row.declared) : [];
-  const values = never && !row.picked && row.values.every((v) => v.kind === "unset") ? [] : row.values;
-  const expandable = !never || values.length > 0 || facts.length > 0;
+  const expandable = !never || facts.length > 0;
   const head = (
     <>
       {expandable ? <ChevronRight aria-hidden className={cn(CHEVRON, "text-muted-foreground", open && "rotate-90")} /> : <span aria-hidden />}
@@ -409,13 +418,12 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
         </span>
         {undeclared ? <span className="shrink-0 text-muted-foreground">Undeclared</span> : null}
       </span>
-      {never ? <span aria-hidden /> : <Track share={row.gets / Math.max(1, row.of)} />}
-      <span className="text-right tabular-nums text-muted-foreground">{never ? "" : row.gets.toLocaleString()}</span>
+      {never ? <span aria-hidden /> : <Track share={row.set / Math.max(1, row.of)} />}
+      <span className="text-right tabular-nums text-muted-foreground">{never ? "" : row.set.toLocaleString()}</span>
       <span aria-hidden />
     </>
   );
-  const gets = `${row.gets.toLocaleString()} of ${plural(row.of, "use")} ${row.gets === 1 ? "gets" : "get"} a value`;
-  const label = `${row.name}${undeclared ? ", Undeclared" : ""}${never ? "" : `, ${gets}`}${row.picked ? ", filtered" : ""}`;
+  const label = `${row.name}${undeclared ? ", Undeclared" : ""}${never ? "" : `, set on ${row.set.toLocaleString()} of ${plural(row.of, "use")}`}${row.picked ? ", filtered" : ""}`;
   const of = Math.max(1, row.of);
 
   return (
@@ -444,29 +452,26 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
               ))}
             </p>
           ) : null}
-          {values.length > 0 ? (
+          {never ? null : (
             <ul className="space-y-px">
-              {values.map((value) => {
-                const split = isDefaultValue(value) ? defaultSplit(valueLabel(value), value.count, value.leftOut ?? 0) : null;
-                return (
-                  <li key={`${value.kind}:${value.label}`}>
-                    <FilterRow
-                      filterKey={valueFilterKey({ prop: row.name, kind: value.kind, label: value.label })}
-                      label={<ValueText value={value} />}
-                      count={value.count}
-                      share={value.count / of}
-                      selected={value.picked}
-                      dim={row.picked && !value.picked}
-                      muted={value.kind === "unset" || value.kind === "spread" || value.kind === "via"}
-                      ariaLabel={split ? `${row.name} ${valueSpeech(value)} (default), ${split}` : `${row.name} ${valueSpeech(value)}, ${plural(value.count, "use")}`}
-                      title={split ?? (value.kind === "dynamic" ? "Expression" : valueLabel(value).length > 18 ? valueLabel(value) : undefined)}
-                      onClick={() => onPick(value)}
-                    />
-                  </li>
-                );
-              })}
+              {row.values.map((value) => (
+                <li key={`${value.kind}:${value.label}`}>
+                  <FilterRow
+                    filterKey={valueFilterKey({ prop: row.name, kind: value.kind, label: value.label })}
+                    label={<ValueText value={value} />}
+                    count={value.count}
+                    share={value.count / of}
+                    selected={value.picked}
+                    dim={row.picked && !value.picked}
+                    muted={value.kind === "unset" || value.kind === "unseen"}
+                    ariaLabel={`${row.name} ${valueSpeech(value)}${value.kind === "default" ? " (default)" : ""}, ${plural(value.count, "use")}`}
+                    title={value.kind === "dynamic" ? "Expression" : valueLabel(value).length > 18 ? valueLabel(value) : undefined}
+                    onClick={() => onPick(value)}
+                  />
+                </li>
+              ))}
             </ul>
-          ) : null}
+          )}
         </div>
       ) : null}
     </li>
@@ -475,6 +480,15 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
 
 function ValueText({ value }: { value: UsageValue }) {
   if (value.kind === "unset") return <span className="text-muted-foreground">Not set</span>;
+  if (value.kind === "unseen") return <span className="text-muted-foreground">Can't tell</span>;
+  if (value.kind === "default") {
+    return (
+      <span className="flex min-w-0 items-baseline gap-1">
+        <span className="truncate font-mono text-foreground">{valueLabel(value)}</span>
+        <span className="shrink-0 text-muted-foreground">(default)</span>
+      </span>
+    );
+  }
   if (value.kind === "dynamic") {
     return (
       <span className="font-mono text-muted-foreground">
@@ -483,19 +497,5 @@ function ValueText({ value }: { value: UsageValue }) {
       </span>
     );
   }
-  if (value.kind === "spread") {
-    return (
-      <span className="text-muted-foreground">
-        <span className="font-mono">{"{…}"}</span> spread
-      </span>
-    );
-  }
-  if (value.kind === "via") return <span className="font-mono text-muted-foreground">{valueLabel(value)}</span>;
-  if (!isDefaultValue(value)) return <span className="font-mono text-foreground">{valueLabel(value)}</span>;
-  return (
-    <span className="flex min-w-0 items-baseline gap-1">
-      <span className="truncate font-mono text-foreground">{valueLabel(value)}</span>
-      <span className="shrink-0 text-muted-foreground">(default)</span>
-    </span>
-  );
+  return <span className="font-mono text-foreground">{valueLabel(value)}</span>;
 }

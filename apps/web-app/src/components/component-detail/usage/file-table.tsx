@@ -340,28 +340,23 @@ function NotSet({ prop, className }: { prop: string; className: string }) {
   );
 }
 
-/**
- * A call's value under a value column, as written, or faint for the default it gets by leaving the prop out, set heavier
- * when the filters pick it; a dash when the call doesn't set it and gets no default.
- */
+/** A call's value under a value column, as written, set heavier when the filters pick it; a dash when the call doesn't set it. */
 function CallValue({ prop, cell }: { prop: string; cell: UsageLineCell | null }) {
   if (!cell) return <NotSet prop={prop} className="py-0.5 leading-5" />;
   return (
     <span
-      title={cell.isDefault ? `${cell.text} (default)` : cell.expression ? "Expression" : cell.text}
-      className={cn("block truncate py-0.5 font-mono text-xs leading-5", cell.isDefault ? "text-faint" : cell.expression ? "text-muted-foreground" : "text-foreground", cell.picked && "font-medium")}
+      title={cell.expression ? "Expression" : cell.text}
+      className={cn("block truncate py-0.5 font-mono text-xs leading-5", cell.expression ? "text-muted-foreground" : "text-foreground", cell.picked && "font-medium")}
     >
       <span className="sr-only">{prop}: </span>
       {cell.text}
-      {cell.isDefault ? <span className="sr-only"> default</span> : null}
     </span>
   );
 }
 
 /**
- * One call site of an opened file: its line, the props without a column, then faint, the defaults it gets for filtered
- * props it leaves out, how it's imported or reached, and who renders it. When the line has cells, each column's value
- * sits under that column.
+ * One call site of an opened file: its line, the props without a column, how it's imported or reached, and who renders
+ * it. When the line has cells, each column's value sits under that column.
  */
 function CallRow({
   path,
@@ -413,12 +408,6 @@ function CallRow({
                 </span>
               );
             })}
-            {line.defaults.map((chip) => (
-              <span key={`default:${chip.name}`} title={`${callJsx(chip)} (default)`} className="min-w-0 max-w-full truncate text-faint">
-                {shortJsx(chip)}
-                <span className="sr-only"> default</span>
-              </span>
-            ))}
             {line.writtenName ? (
               <span className="whitespace-nowrap font-sans">
                 Imported as <span className="font-mono">{line.writtenName}</span>

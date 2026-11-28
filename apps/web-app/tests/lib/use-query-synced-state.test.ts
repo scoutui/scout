@@ -85,9 +85,7 @@ describe("usage URL", () => {
     ["tone~dynamic~", [{ prop: "tone", kind: "dynamic", label: "" }]],
     ["gap~value~1%2C2", [{ prop: "gap", kind: "value", label: "1,2" }]],
     ["a~value~x,a~value~x", [{ prop: "a", kind: "value", label: "x" }]],
-    ["icon~default~defaultIcon", [{ prop: "icon", kind: "default", label: "" }]],
-    ["size~spread~", [{ prop: "size", kind: "spread", label: "" }]],
-    ["size~via~withTheme", [{ prop: "size", kind: "via", label: "withTheme" }]],
+    ["size~default~md", [{ prop: "size", kind: "default", label: "" }]],
     ["size~unseen~", [{ prop: "size", kind: "unseen", label: "" }]],
     ["nonsense", []],
   ])("reads sel %s", (raw, picks) => {
@@ -99,8 +97,8 @@ describe("usage URL", () => {
     expect(parseSel(serializeSel(picks))).toEqual(picks);
   });
 
-  it("writes a default's pick without the variable it names or its default mark", () => {
-    expect(serializeSel([{ prop: "icon", kind: "default", label: "defaultIcon" }, { prop: "size", kind: "value", label: "md", isDefault: true }])).toBe("icon~default~,size~value~md");
+  it("writes a default's pick without the default", () => {
+    expect(serializeSel([{ prop: "size", kind: "default", label: "md", literal: true }])).toBe("size~default~");
   });
 
   it.each([

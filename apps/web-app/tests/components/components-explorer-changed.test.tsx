@@ -515,7 +515,7 @@ describe("ComponentsExplorer details", () => {
     explorer({ remote: { host: "github.com", href: "https://github.com/example/app" } as never, commit: "abc" });
     await act(() => vi.advanceTimersByTimeAsync(200));
     await land("grew", topProp("variant", "primary", 9));
-    expect(screen.getByRole("link", { name: "variant primary, 9 uses" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "primary, 9 uses, variant" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Grew source" })).toBeInTheDocument();
     fireEvent.keyDown(within(screen.getByRole("table")).getByRole("link", { name: "Grew" }), { key: "ArrowDown" });
     expect(within(aside()).getByRole("heading", { level: 2, name: "Same" })).toBeInTheDocument();
@@ -524,15 +524,15 @@ describe("ComponentsExplorer details", () => {
     expect(busy().map((el) => el.className)).toEqual(["opacity-60", "opacity-60"]);
     expect(within(story as HTMLElement).getByRole("heading", { name: "Uses · 3 months" })).toBeInTheDocument();
     expect(story).toHaveTextContent("8 to 9 uses in 3 months");
-    expect(within(props as HTMLElement).getByLabelText("variant primary, 9 uses").tagName).toBe("SPAN");
+    expect(within(props as HTMLElement).getByText("primary").closest("a, span.rounded-md")?.tagName).toBe("SPAN");
     expect(screen.queryByRole("link", { name: /source/ })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(busy()[1]).toHaveTextContent("variant");
     await land("same", topProp("size", "small", 4));
     expect(busy()).toEqual([]);
     expect(within(aside()).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 to 4 uses in 3 months")).toBeInTheDocument();
-    expect(screen.queryByLabelText("variant primary, 9 uses")).toBeNull();
-    expect(screen.getByRole("link", { name: "size small, 4 uses" })).toBeInTheDocument();
+    expect(screen.queryByText("primary")).toBeNull();
+    expect(screen.getByRole("link", { name: "small, 4 uses, size" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Same source" })).toHaveAttribute("href", "https://github.com/example/app/blob/abc/src/size.tsx#L1");
   });
 
@@ -581,13 +581,13 @@ describe("ComponentsExplorer details", () => {
     await act(() => vi.advanceTimersByTimeAsync(200));
     await land("card", topProp("variant", "primary", 27));
     expect(within(aside()).getByRole("heading", { name: "Migration · 3 months" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "variant primary, 27 uses" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "primary, 27 uses, variant" })).toBeInTheDocument();
     fireEvent.keyDown(within(screen.getByRole("table")).getByRole("link", { name: "Card" }), { key: "ArrowDown" });
     expect(within(aside()).getByRole("heading", { level: 2, name: "Grew" })).toBeInTheDocument();
     const busy = [...aside().querySelectorAll<HTMLElement>('[aria-busy="true"]')];
     expect(busy).toHaveLength(1);
     const props = busy[0] as HTMLElement;
-    expect(within(props).getByLabelText("variant primary, 27 uses").tagName).toBe("SPAN");
+    expect(within(props).getByText("primary").closest("a, span.rounded-md")?.tagName).toBe("SPAN");
     expect(within(aside()).queryByRole("img")).toBeNull();
     // The story's placeholder sits just above the props'.
     expect(props.previousElementSibling).toHaveAttribute("aria-hidden", "true");

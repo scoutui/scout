@@ -539,7 +539,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
         props: { kept: true, uses: 1, top: [{ name: "size", set: 1, values: [{ kind: "value", label: "small", count: 1 }] }], declared: null },
         history: [{ t: "2026-06-01T00:00:00.000Z", value: 1 }, { t: "2026-06-02T00:00:00.000Z", value: 1 }],
       });
-      expect(await served(detailsOf(panel, "scan-current"))).toMatchObject({ source: { filePath: "src/panel.tsx", line: 3 }, props: { kept: true, declared: { unused: [], possiblyUnused: [{ name: "label", reason: "unread-default" }], packageComponentId: null } } });
+      expect(await served(detailsOf(panel, "scan-current"))).toMatchObject({ source: { filePath: "src/panel.tsx", line: 3 }, props: { kept: true, declared: { unused: [], possiblyUnused: ["label"] } } });
       expect(await served(detailsOf(panel, "scan-previous"))).toEqual({
         source: { filePath: "src/panel.tsx", line: null }, props: { kept: false }, history: [{ t: "2026-06-01T00:00:00.000Z", value: 1 }],
       });
