@@ -2,18 +2,21 @@
  * Declared props for components from installed packages, read from what the
  * package ships, at the install the version stamp reads.
  */
+import { realpathSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import type { ObjectExpression } from "@oxc-project/types";
 import { canonicalTagName } from "@scoutui/reference-graph";
 import { parseCompoundExport, type DeclaredPropApi } from "@scoutui/scan-format";
+import type { CemModule } from "./cem-index.js";
 import type { ComponentRow } from "../rollup.js";
 import { findPackageRoot } from "../barrels/lazy-resolver.js";
 import { staticKeyName } from "../local-index/declared-props.js";
 import { readInstalledCem, type CemIndex, type CemIndexEntry, type CemJson } from "./cem-index.js";
-import { findCustomElement, manifestApi, type ManifestApi } from "./manifest-props.js";
+import { findCustomElement, manifestApi, modulePathOf, type ManifestApi, type ManifestElement } from "./manifest-props.js";
 import { installedPackageDir, resolvePackageCode } from "./package-types.js";
-import { shippedModules, wrapperTag } from "./shipped-module.js";
+import { readShippedClass, type ShippedClass } from "./shipped-defaults.js";
+import { isClassNode, shippedModules, wrapperTag, type ShippedModules, type ShippedValue } from "./shipped-module.js";
 import { packageOf } from "./stamp-version.js";
 
 /** A package component's declared API, and for a tag each attribute whose name differs from the prop it sets, attribute → prop. */
@@ -56,6 +59,11 @@ export async function withPackageApis(
  *   names a tag (`wrapperTag`), and a manifest must claim that tag: the
  *   wrapper's own package when it does, else the only package that does. A
  *   React wrapper's `events` keys are declared props too.
+ *
+ * A manifest prop whose default is left unread is then read from the
+ * element's shipped class (`withShippedDefaults`): for a wrapper, the class
+ * its `elementClass` names; for a tag, the export of the package's main entry
+ * that the manifest names for the element.
  */
 export function packageApiReader(input: { cemIndex: CemIndex; root: string }): PackageApiReader {
   const { cemIndex, root } = input;
@@ -73,10 +81,15 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string }): P
     }
     return found;
   };
-  const elementApi = async (dir: string, tagName: string): Promise<ManifestApi | null> => {
+  const elementApi = async (dir: string, tagName: string, elementClass?: ShippedValue | null): Promise<ManifestApi | null> => {
     const manifest = await manifestAt(dir);
     const element = manifest === null ? null : findCustomElement(manifest, tagName);
-    return manifest === null || element === null ? null : manifestApi(manifest, element);
+    const api = manifest === null || element === null ? null : manifestApi(manifest, element);
+    if (manifest === null || element === null || api === null) return null;
+    if (Object.values(api.declared.props).every(statesDefault)) return api;
+    const cls = elementClass === undefined ? exportedClass(modules, dir, manifest, element) : elementClass !== null && isClassNode(elementClass.node) ? elementClass : null;
+    const shipped = cls === null ? null : readShippedClass(modules, cls);
+    return shipped === null ? api : { ...api, declared: withShippedDefaults(api.declared, shipped) };
   };
 
   const tagApi = async (tagName: string, pkg: string, fromDir: string): Promise<PackageApi | null> => {
@@ -99,7 +112,8 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string }): P
     const claim = claimFor(cemIndex.byTag.get(canonicalTagName(wrapper.tagName)) ?? [], own?.name);
     if (claim === undefined) return null;
     const dir = claim.packageName === own?.name ? own.dir : (installedPackageDir(dirname(value.file), claim.packageName) ?? claim.dir);
-    const api = await elementApi(dir, wrapper.tagName);
+    const elementClass = wrapper.options === null ? null : optionValue(modules, value.file, wrapper.options, "elementClass");
+    const api = await elementApi(dir, wrapper.tagName, elementClass);
     if (api === null) return null;
     const declared: DeclaredPropApi = { ...api.declared, source: "manifest" };
     return { declared: row.framework === "react" ? withEvents(declared, wrapper.options) : declared };
@@ -114,6 +128,59 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string }): P
     }
     return wrapperApi(row, fromDir);
   };
+}
+
+/** Whether a declared prop states its default, read as a value or as none. */
+const statesDefault = (prop: DeclaredPropApi["props"][string]): boolean => prop.default !== undefined || prop.hasDefault !== undefined;
+
+/**
+ * `declared` with each prop whose default is unread filled from its
+ * element's shipped class: the default the class sets; else
+ * `hasDefault: false` when the whole chain was read, the prop isn't an
+ * accessor anywhere in it and nothing assigns it; else still unread.
+ */
+function withShippedDefaults(declared: DeclaredPropApi, shipped: ShippedClass): DeclaredPropApi {
+  const props: DeclaredPropApi["props"] = {};
+  for (const [name, prop] of Object.entries(declared.props)) {
+    const state = statesDefault(prop)
+      ? undefined
+      : (shipped.defaults.get(name) ??
+        (shipped.chainRead && !shipped.accessors.has(name) && !shipped.assignedElsewhere.has(name) ? { hasDefault: false } : undefined));
+    props[name] = state === undefined ? prop : { ...prop, ...state };
+  }
+  return { ...declared, props };
+}
+
+/**
+ * The class the package installed at `dir` exports for `element` from its
+ * main entry, under a name one of the manifest's `js` exports gives the
+ * element's declaration; null when none leads to a class.
+ */
+function exportedClass(modules: ShippedModules, dir: string, manifest: CemJson, element: ManifestElement): ShippedValue | null {
+  let entry: string | null;
+  try {
+    entry = resolvePackageCode(realpathSync(dir), "");
+  } catch {
+    entry = null;
+  }
+  if (entry === null) return null;
+  for (const mod of (Array.isArray(manifest.modules) ? manifest.modules : []) as CemModule[]) {
+    for (const exported of Array.isArray(mod.exports) ? mod.exports : []) {
+      const { kind, name, declaration } = (exported ?? {}) as { kind?: unknown; name?: unknown; declaration?: { name?: unknown; module?: unknown } };
+      if (kind !== "js" || typeof name !== "string" || declaration === undefined || declaration.name !== element.decl.name) continue;
+      if (typeof declaration.module === "string" && modulePathOf(declaration.module) !== element.modulePath) continue;
+      const value = modules.exportedValue(entry, name);
+      if (value !== null && isClassNode(value.node)) return value;
+    }
+  }
+  return null;
+}
+
+/** The value an options object's `key` property holds, followed through the bindings of `file`. */
+function optionValue(modules: ShippedModules, file: string, options: ObjectExpression, key: string): ShippedValue | null {
+  const property = options.properties.find((p) => p.type === "Property" && staticKeyName(p) === key);
+  if (property?.type !== "Property") return null;
+  return property.value.type === "Identifier" ? modules.bindingValue(file, property.value.name) : { file, node: property.value };
 }
 
 /** The claim a wrapper links to: its own package's, else the only one. */

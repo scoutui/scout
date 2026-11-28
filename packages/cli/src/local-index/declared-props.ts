@@ -32,15 +32,34 @@ export type DeclaredDefault = Pick<DeclaredProp, "default" | "hasDefault" | "def
 
 const NO_DEFAULT: DeclaredDefault = { hasDefault: false };
 
-/** What a default's initialiser states: its literal value; for another
- *  expression, that a default exists, with the identifier or dotted path it
- *  names; and no default for a missing initialiser or `undefined`. */
+/** What a default's initialiser states: its literal value, including the
+ *  `!0`, `!1` and `-1` a minifier writes; for another expression, that a
+ *  default exists, with the identifier or dotted path it names; and no
+ *  default for a missing initialiser, `undefined` or `void 0`. */
 export function readDefault(node: Expression | null | undefined): DeclaredDefault {
-  if (!node || (node.type === "Identifier" && node.name === "undefined")) return NO_DEFAULT;
+  if (!node || isUndefinedValue(node)) return NO_DEFAULT;
   const literal = readLiteralValue(node);
   if (literal !== undefined) return { default: literal };
+  const folded = foldedLiteral(node);
+  if (folded !== undefined) return { default: folded };
   const ref = memberPath(node);
   return ref ? { hasDefault: true, defaultRef: ref } : { hasDefault: true };
+}
+
+/** Whether `node` is `undefined`, or `void` of a literal (`void 0`). */
+function isUndefinedValue(node: Expression): boolean {
+  if (node.type === "Identifier") return node.name === "undefined";
+  return node.type === "UnaryExpression" && node.operator === "void" && node.argument.type === "Literal";
+}
+
+/** The value of `!` before a number (`!0` is `true`, `!1` is `false`), or of `-` or `+` before one. */
+function foldedLiteral(node: Expression): boolean | number | undefined {
+  if (node.type !== "UnaryExpression") return undefined;
+  const operand = readLiteralValue(node.argument);
+  if (typeof operand !== "number") return undefined;
+  if (node.operator === "!") return !operand;
+  if (node.operator === "-") return -operand;
+  return node.operator === "+" ? operand : undefined;
 }
 
 /** `prop` with its default fields replaced by `state`. */

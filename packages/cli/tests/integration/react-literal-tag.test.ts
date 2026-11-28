@@ -14,6 +14,9 @@ import { scanFixture } from "../helpers/stage-fixture.js";
 //   5. Declared props from the package's Custom Elements Manifest, for the
 //      tag and for the `WebButton` wrapper, a call whose options name the
 //      tag. `WebBadge` wraps a tag no manifest declares.
+//   6. Defaults the manifest doesn't record, read from the element's shipped
+//      class: a decorated `let` that extends a mixin of a base class.
+//      `<web-chip>`'s class extends one that can't be resolved.
 
 describe("integration: react-literal-tag fixture", () => {
   let scan: ScanArtifact;
@@ -32,13 +35,17 @@ describe("integration: react-literal-tag fixture", () => {
     );
     expect(webButton, "WebButton package-export identity must surface").toBeTruthy();
 
-    // (2) The literal `<web-button>`s in app/page.tsx are a custom element:
-    // one tag row, backed by those two occurrences.
-    const tag = scan.components.filter((c) => c.identity.kind === "tag");
-    expect(tag.map((c) => c.identity)).toEqual([{ kind: "tag", tagName: "web-button" }]);
+    // (2) The literal `<web-button>`s and `<web-chip>` in app/page.tsx are
+    // custom elements: one tag row each, `web-button`'s backed by its two
+    // occurrences.
+    const tags = scan.components.filter((c) => c.identity.kind === "tag");
+    expect(tags.map((c) => c.identity)).toEqual([
+      { kind: "tag", tagName: "web-button" },
+      { kind: "tag", tagName: "web-chip" },
+    ]);
     expect(
       scan.occurrences
-        .filter((o) => o.resolution.status === "resolved" && o.resolution.componentId === tag[0]?.id)
+        .filter((o) => o.resolution.status === "resolved" && o.resolution.componentId === tags[0]?.id)
         .map((o) => o.filePath),
     ).toEqual(["app/page.tsx", "app/page.tsx"]);
 
@@ -105,9 +112,13 @@ describe("integration: react-literal-tag fixture", () => {
       scan.occurrences.filter((o) => o.resolution.status === "resolved" && o.resolution.componentId === id);
 
     // Own fields merged with attributes, in manifest order, then the
-    // superclass's: each default format, a private `_tone` default for
-    // `tone`, and none for a field that records none. `static` and `slot`
-    // fields, and the inherited `id`, aren't props.
+    // superclass's: each default format, and a private `_tone` default for
+    // `tone`. `static` and `slot` fields, and the inherited `id`, aren't
+    // props. The fields whose default the manifest doesn't record take the
+    // shipped class's: `!1` and `-1` read from an imported object in the
+    // constructor, `!1` set by the base class; none for `count`, which
+    // nothing assigns; unread for `pressed`, assigned in a method, and
+    // `value`, a getter in the mixin.
     const manifestProps = {
       variant: { default: "primary" },
       size: { default: "medium" },
@@ -115,9 +126,12 @@ describe("integration: react-literal-tag fixture", () => {
       icon: { hasDefault: false },
       items: { hasDefault: true },
       tone: { default: "neutral" },
-      fullWidth: {},
-      step: {},
-      disabled: {},
+      fullWidth: { default: false },
+      step: { default: -1 },
+      count: { hasDefault: false },
+      pressed: {},
+      value: {},
+      disabled: { default: false },
     };
 
     it("gives the tag its manifest declaration's props, attributes and defaults", () => {
@@ -128,6 +142,11 @@ describe("integration: react-literal-tag fixture", () => {
       expect(wrapper("WebButton")?.declared).toEqual({ props: { ...manifestProps, onPress: {} }, hasRest: false, source: "manifest" });
       expect(wrapper("WebBadge")).toBeDefined();
       expect(wrapper("WebBadge")?.declared).toBeUndefined();
+    });
+
+    it("leaves a default unread when a superclass of the element's class can't be read", () => {
+      const chip = scan.components.find((c) => c.identity.kind === "tag" && c.identity.tagName === "web-chip");
+      expect(chip?.declared).toEqual({ props: { label: {} }, hasRest: true, source: "manifest" });
     });
 
     it("records a tag's attribute under the prop it sets, and a wrapper's props as written", () => {

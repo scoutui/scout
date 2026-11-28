@@ -125,7 +125,8 @@ function inheritanceChain(manifest: CemJson, element: ManifestElement): { chain:
   return { chain, complete };
 }
 
-const BUILT_IN_ELEMENT = /^HTML(?:[A-Z][A-Za-z]*)?Element$/;
+/** Whether `name` is a platform element class: `HTMLElement` or an `HTML…Element`. */
+export const isBuiltInElementClass = (name: string): boolean => /^HTML(?:[A-Z][A-Za-z]*)?Element$/.test(name);
 
 /** The declaration a `superclass` or `mixins` entry names in `manifest`, `"built-in"` for a platform element class, or null. */
 function referencedDecl(manifest: CemJson, reference: unknown): CemDecl | "built-in" | null {
@@ -133,7 +134,7 @@ function referencedDecl(manifest: CemJson, reference: unknown): CemDecl | "built
   const { name, module, package: pkg } = reference;
   if (typeof name !== "string") return null;
   if (pkg !== undefined && pkg !== "global:") return null;
-  if (typeof module !== "string") return module === undefined && BUILT_IN_ELEMENT.test(name) ? "built-in" : null;
+  if (typeof module !== "string") return module === undefined && isBuiltInElementClass(name) ? "built-in" : null;
   const path = modulePathOf(module);
   for (const mod of objectsIn(manifest.modules) as CemModule[]) {
     if (modulePathOf(mod.path) !== path) continue;
@@ -143,8 +144,8 @@ function referencedDecl(manifest: CemJson, reference: unknown): CemDecl | "built
   return null;
 }
 
-/** A module path without a leading `/` or `./`. */
-function modulePathOf(path: unknown): string {
+/** A manifest module path without a leading `/` or `./`; `""` for one that isn't a string. */
+export function modulePathOf(path: unknown): string {
   return typeof path === "string" ? path.replace(/^\.?\//, "") : "";
 }
 

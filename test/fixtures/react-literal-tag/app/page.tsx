@@ -8,6 +8,7 @@ export default function Page() {
       <SubmitButton variant="secondary" />
       <web-button variant="primary">Hello</web-button>
       <web-button full-width label="x">Wide</web-button>
+      <web-chip>New</web-chip>
     </main>
   );
 }
