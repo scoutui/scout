@@ -29,12 +29,15 @@ Generate a `custom-elements.json` with your usual tooling, or write one by hand.
         { "kind": "field", "name": "fullWidth", "default": "false" }
       ],
       "attributes": [{ "name": "full-width", "fieldName": "fullWidth" }]
-    }]
+    }],
+    "exports": [{ "kind": "js", "name": "AcmeButton", "declaration": { "name": "AcmeButton", "module": "src/button.js" } }]
   }]
 }
 ```
 
-Record each field's `default` as the source text of its initialiser, as manifest generators do, so a string keeps its quotes: `"'medium'"`, not `"medium"`, which reads as a variable named `medium`. A prop with no `default` in the manifest can show in the dashboard only as possibly unused, never as unused.
+Record each field's `default` as the source text of its initialiser, as manifest generators do, so a string keeps its quotes: `"'medium'"`, not `"medium"`, which reads as a variable named `medium`.
+
+For a field with no `default`, the scan reads your element's shipped class instead. For the tag, that's the class your package's main entry exports under a name the manifest's `exports` list for the element: generators write these, and a hand-written manifest needs them too. For a wrapper, it's the class its `elementClass` names. When neither the manifest nor the class shows whether a prop has a default, the dashboard can list it as possibly unused but never as unused.
 
 Make sure the file is published with the package. If your `package.json` has a `files` list, it must include the manifest.
 

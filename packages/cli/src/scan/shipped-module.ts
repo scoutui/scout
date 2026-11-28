@@ -4,7 +4,7 @@
  * imports and aliases to the expression or declaration that gives it.
  */
 import { readFileSync } from "node:fs";
-import type { AssignmentExpression, Node, ObjectExpression, Program, UpdateExpression } from "@oxc-project/types";
+import type { AssignmentExpression, Class, Node, ObjectExpression, Program, UpdateExpression } from "@oxc-project/types";
 import { walk } from "oxc-walker";
 import { isValidCustomElementName } from "@scoutui/reference-graph";
 import { parseByExt } from "../parse-by-ext.js";
@@ -34,13 +34,17 @@ export type ShippedModules = {
   exportedValue(file: string, name: string): ShippedValue | null;
   /** The value module-level binding `name` in `file` holds, followed through imports and aliases; null when it can't be followed. */
   bindingValue(file: string, name: string): ShippedValue | null;
+  /** Whether `file` declares or imports `name` at module level. */
+  isBound(file: string, name: string): boolean;
 };
 
 /**
  * A reader of shipped modules, resolving imports with
  * `shippedModuleResolver` and parsing each file once. A binding is followed
  * through a `const`, a `let` or `var` nothing reassigns, an import, and an
- * identifier initialiser naming another binding. Reading reports no
+ * identifier initialiser naming another binding. A `let` holding a class may
+ * also be reassigned as `c = f([…], c)`, a call that passes it the class, as
+ * compiled decorators do; it still holds that class. Reading reports no
  * diagnostics.
  */
 export function shippedModules(): ShippedModules {
@@ -77,7 +81,8 @@ export function shippedModules(): ShippedModules {
       const target = shippedModuleResolver(file, binding.source);
       return target === null ? null : exportedValue(target, binding.imported, seen);
     }
-    if (binding.node === null || (binding.mutable && binding.assignments.length > 0)) return null;
+    if (binding.node === null) return null;
+    if (binding.mutable && !binding.assignments.every((a) => isClassNode(binding.node) && rewrapsItself(a, name))) return null;
     return heldValue(file, binding.node, seen);
   };
 
@@ -89,6 +94,7 @@ export function shippedModules(): ShippedModules {
   return {
     exportedValue: (file, name) => exportedValue(file, name, new Set()),
     bindingValue: (file, name) => bindingValue(file, name, new Set()),
+    isBound: (file, name) => scopeOf(file)?.bindings.has(name) ?? false,
   };
 }
 
@@ -123,7 +129,17 @@ function stringValue(modules: ShippedModules, file: string, node: Node): string 
   return typeof literal === "string" ? literal : null;
 }
 
-function unwrapParens(node: Node): Node {
+/** Whether `node` is a class expression or declaration. */
+export const isClassNode = (node: Node | null): node is Class => node?.type === "ClassExpression" || node?.type === "ClassDeclaration";
+
+/** Whether `assignment` is `name = f(…, name, …)`. */
+function rewrapsItself(assignment: AssignmentExpression | UpdateExpression, name: string): boolean {
+  if (assignment.type !== "AssignmentExpression" || assignment.operator !== "=") return false;
+  const right = unwrapParens(assignment.right);
+  return right.type === "CallExpression" && right.arguments.some((a) => a.type === "Identifier" && a.name === name);
+}
+
+export function unwrapParens(node: Node): Node {
   let current = node;
   while (current.type === "ParenthesizedExpression") current = current.expression;
   return current;

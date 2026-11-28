@@ -22,6 +22,9 @@
             { "kind": "field", "name": "_tone", "privacy": "private", "type": { "text": "string" }, "default": "'neutral'" },
             { "kind": "field", "name": "fullWidth", "type": { "text": "boolean" }, "attribute": "full-width" },
             { "kind": "field", "name": "step", "type": { "text": "number" } },
+            { "kind": "field", "name": "count", "type": { "text": "number" } },
+            { "kind": "field", "name": "pressed", "type": { "text": "boolean" } },
+            { "kind": "field", "name": "value", "type": { "text": "string" } },
             { "kind": "field", "name": "styles", "static": true, "default": "[]" },
             { "kind": "field", "name": "slot", "type": { "text": "string" } },
             { "kind": "method", "name": "focus" }
@@ -71,6 +74,23 @@
       ],
       "exports": [
         { "kind": "js", "name": "BaseButton", "declaration": { "name": "BaseButton", "module": "base.js" } }
+      ]
+    },
+    {
+      "kind": "javascript-module",
+      "path": "chip.js",
+      "declarations": [
+        {
+          "kind": "class",
+          "customElement": true,
+          "tagName": "web-chip",
+          "name": "WebChip",
+          "superclass": { "name": "Missing", "module": "missing.js" },
+          "members": [{ "kind": "field", "name": "label", "type": { "text": "string" } }]
+        }
+      ],
+      "exports": [
+        { "kind": "js", "name": "WebChip", "declaration": { "name": "WebChip", "module": "chip.js" } }
       ]
     }
   ]

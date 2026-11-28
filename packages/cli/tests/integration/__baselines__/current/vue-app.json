@@ -784,9 +784,20 @@
           "tone": {
             "default": "neutral"
           },
-          "fullWidth": {},
-          "step": {},
-          "disabled": {}
+          "fullWidth": {
+            "default": false
+          },
+          "step": {
+            "default": -1
+          },
+          "count": {
+            "hasDefault": false
+          },
+          "pressed": {},
+          "value": {},
+          "disabled": {
+            "default": false
+          }
         },
         "hasRest": false,
         "source": "manifest"

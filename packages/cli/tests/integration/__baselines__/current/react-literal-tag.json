@@ -87,7 +87,8 @@
         "rendersByCount": {
           "292f9cb89f29bd3a": 1,
           "4b9fa6b03427ee56": 1,
-          "fa902f4e2fbcb80c": 2
+          "fa902f4e2fbcb80c": 2,
+          "d1d1f067bae34211": 1
         },
         "renderedByCount": {},
         "isRootCount": 0,
@@ -243,9 +244,20 @@
           "tone": {
             "default": "neutral"
           },
-          "fullWidth": {},
-          "step": {},
-          "disabled": {},
+          "fullWidth": {
+            "default": false
+          },
+          "step": {
+            "default": -1
+          },
+          "count": {
+            "hasDefault": false
+          },
+          "pressed": {},
+          "value": {},
+          "disabled": {
+            "default": false
+          },
           "onPress": {}
         },
         "hasRest": false,
@@ -405,9 +417,20 @@
           "tone": {
             "default": "neutral"
           },
-          "fullWidth": {},
-          "step": {},
-          "disabled": {}
+          "fullWidth": {
+            "default": false
+          },
+          "step": {
+            "default": -1
+          },
+          "count": {
+            "hasDefault": false
+          },
+          "pressed": {},
+          "value": {},
+          "disabled": {
+            "default": false
+          }
         },
         "hasRest": false,
         "source": "manifest"
@@ -420,6 +443,58 @@
         },
         "isRootCount": 0,
         "isLeafCount": 2
+      }
+    },
+    {
+      "id": "d1d1f067bae34211",
+      "identity": {
+        "kind": "tag",
+        "tagName": "web-chip"
+      },
+      "attribution": {
+        "status": "resolved",
+        "target": {
+          "kind": "package",
+          "packageName": "@example/web-button"
+        },
+        "confidence": "declared",
+        "evidence": [
+          {
+            "source": "cem",
+            "strength": "declared",
+            "locator": {
+              "packageName": "@example/web-button",
+              "version": "1.13.4"
+            },
+            "target": {
+              "kind": "package",
+              "packageName": "@example/web-button"
+            },
+            "disposition": "supports"
+          }
+        ]
+      },
+      "stats": {
+        "occurrenceCount": 1,
+        "fileCount": 1
+      },
+      "usage": "direct",
+      "props": {},
+      "declared": {
+        "props": {
+          "label": {}
+        },
+        "hasRest": true,
+        "source": "manifest"
+      },
+      "version": "1.13.4",
+      "composition": {
+        "rendersByCount": {},
+        "renderedByCount": {
+          "4d6d9d59c3b0db27": 1
+        },
+        "isRootCount": 0,
+        "isLeafCount": 1
       }
     },
     {
@@ -588,6 +663,22 @@
           "value": "x"
         }
       },
+      "ownerComponentId": "4d6d9d59c3b0db27"
+    },
+    {
+      "occurrenceId": "d8bc615f3ce28b2c",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "d1d1f067bae34211"
+      },
+      "filePath": "app/page.tsx",
+      "line": 11,
+      "column": 7,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [],
+      "props": {},
       "ownerComponentId": "4d6d9d59c3b0db27"
     },
     {

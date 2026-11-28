@@ -205,6 +205,12 @@ A manifest element's props are:
 
 The manifest never gives a prop named `id`, `slot`, `class`, `className`, `style`, `children`, `key` or `ref`, a `data-*` or `aria-*` attribute, or a name of `on` plus a capital letter, such as `onClose`. A prop's default is the `default` the manifest gives its field or attribute, else the `default` of a private or protected field named after it with a leading `_`, such as `_size` for `size`.
 
+When the manifest records no default for a prop, it's read from the element's shipped JavaScript class: for a React or Vue component, the class its call's `elementClass` names, so a call that passes only the tag name gets none; for a tag, the class the package's main entry exports under the name of a `"js"` export the manifest lists for the element.
+
+- A value the class, or a class it extends, assigns in a field or in a statement directly in its constructor's body is the default, and the nearest class wins: a literal, or the value of a key of an object literal the file defines or imports, as in `this.size = defaults.size`. Minified booleans such as `!1` read as `false`. A field with no value, `undefined` or `void 0` gives none. Any other value gives `hasDefault: true`.
+- The prop has no default when nothing in the class or the classes it extends assigns it, it has no getter, setter or `accessor`, and every class up to `HTMLElement` can be read.
+- Otherwise its default isn't read, for example when a method assigns the prop.
+
 | Field | Type | Description |
 | --- | --- | --- |
 | `props` | object | Prop name to `{ type, required, default, hasDefault, defaultRef }`, in source order. Each field is present only when the code states it. `type`: Vue only, such as `"number"` or `"String"`. `required`: in React, `false` for a prop with a default in its destructure or `defaultProps`, else `true` for a `propTypes` value ending `.isRequired` and `false` for another `prop-types` validator; in Vue, from `?` in a type or `required:` in a props object; in Angular, `true` for a required input. The other three fields give the prop's default, as the next table shows. |
@@ -216,9 +222,9 @@ The manifest never gives a prop named `id`, `slot`, `class`, `className`, `style
 | A literal | `default` holds the value | `size = "md"` |
 | Another expression | `hasDefault: true`, and `defaultRef` when the expression is a variable or a dotted path | `icon = defaultIcon`, `items = () => []` |
 | None | `hasDefault: false` | `title`, `size = undefined`, a manifest `default` of `undefined` |
-| Not read | none of the three | an Angular setter input, Vue `withDefaults` with a variable, or a manifest field with no `default` |
+| Not read | none of the three | an Angular setter input, Vue `withDefaults` with a variable, or a manifest field with no `default` whose shipped class doesn't settle it |
 
-The scan reads only defaults declared with the prop. A default set in the component's body, such as `size ?? "md"`, isn't read. In React, a destructured default comes first, then `defaultProps`. A prop that a fully read `defaultProps` doesn't name has no default, and when `defaultProps` can't be read in full, such as an imported object or a spread, the props it could set aren't read. React 19 ignores `defaultProps` on function components, so with React 19 or later installed they have no default from it, and when the scan can't find which React is installed, the props it names aren't read. Class components keep their `defaultProps` in every version. Scans from CLI versions before `hasDefault` existed write only `default`.
+For a component defined in the repo, the scan reads only defaults declared with the prop. A default set in the component's body, such as `size ?? "md"`, isn't read. In React, a destructured default comes first, then `defaultProps`. A prop that a fully read `defaultProps` doesn't name has no default, and when `defaultProps` can't be read in full, such as an imported object or a spread, the props it could set aren't read. React 19 ignores `defaultProps` on function components, so with React 19 or later installed they have no default from it, and when the scan can't find which React is installed, the props it names aren't read. Class components keep their `defaultProps` in every version. Scans from CLI versions before `hasDefault` existed write only `default`.
 
 ```json title="declared for a React ProductCard component"
 { "props": { "title": { "hasDefault": false }, "size": { "required": false, "default": "md" } }, "hasRest": false }
