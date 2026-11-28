@@ -75,7 +75,7 @@ You see it in the **Version** columns and in the range of versions on a package 
 
 ## Custom Elements Manifest
 
-A `custom-elements.json` file that a package of web components ships to list them. The scan reads it only to learn which package a tag such as `<acme-button>` belongs to, and only when the package's `package.json` points at it with a `customElements` field. Nothing else in it, such as descriptions, props or deprecations, reaches the scan or the dashboard.
+A `custom-elements.json` file that a package of web components ships to list them. The scan reads it to learn which package a tag such as `<acme-button>` belongs to and which props the tag declares, and only when the package's `package.json` points at it with a `customElements` field. Nothing else in it, such as descriptions, events or deprecations, reaches the scan or the dashboard.
 
 See [Link web components to your package](/docs/guides/link-web-components-to-your-package).
 
