@@ -65,9 +65,18 @@ const chipCalls = [
   ...Array.from({ length: 2 }, (_, n) => resolvedAt(chip, `apps/web/src/home/Hero${n}.tsx`, 1, { usedIn: "@example/web" })),
   resolvedAt(chip, "apps/web/src/cart/Cart.tsx", 1, { usedIn: "@example/web" }),
 ];
+const field = component(repoDeclaration("shop", "src/Field.tsx", "Field"), {
+  declared: { props: { label: { default: "Name" }, size: { default: "md" } }, hasRest: false },
+  props: { label: { values: [{ provenance: "written", value: "Email", count: 1 }], dynamic: 0, omitted: 2 }, "...rest": { values: [], dynamic: 1, omitted: 2 } },
+});
+const fieldCalls = [
+  resolvedAt(field, "src/forms/Signup.tsx", 4, { props: { label: written("Email") } }),
+  resolvedAt(field, "src/forms/Signup.tsx", 8),
+  resolvedAt(field, "src/forms/Wrapped.tsx", 3, { props: { "...rest": { tier: "dynamic" } } }),
+];
 /** Every component the page tests open. */
-const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip];
-const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls];
+const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field];
+const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls];
 
 async function show(componentId: string, search = "") {
   window.history.replaceState(null, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
@@ -139,7 +148,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   it("reopens the rows, props and filter panel the reader left open on Back from Composition, and keeps rows opened later through an empty list", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Used in and prop values" }));
-    fireEvent.click(screen.getByRole("button", { name: /^size, set on/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^size, .+ a value/ }));
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
     fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
     await screen.findByTestId("canvas-stub");
@@ -148,7 +157,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
       window.history.back();
     }));
     const expanded = (name: string | RegExp) => screen.getByRole("button", { name }).getAttribute("aria-expanded");
-    expect([expanded("Used in and prop values"), expanded(/^size, set on/), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
+    expect([expanded("Used in and prop values"), expanded(/^size, .+ a value/), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));
     const search = screen.getByRole("textbox", { name: "Search files and props" });
     fireEvent.change(search, { target: { value: "zzz" } });
@@ -328,7 +337,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
 
   it("filters by two values of one prop, matching either", async () => {
     await show(button.id);
-    fireEvent.click(screen.getByRole("button", { name: /^size, set on 6 of 7 uses/ }));
+    fireEvent.click(screen.getByRole("button", { name: "size, 6 of 7 uses get a value" }));
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
     fireEvent.click(screen.getByRole("button", { name: "size small, 2 uses" }));
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
@@ -351,7 +360,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   it("keeps a prop the link filtered open after its last value is unpicked", async () => {
     await show(button.id, "?sel=size~value~large");
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
-    expect([query().get("sel"), screen.getByRole("button", { name: /^size, set on/ }).getAttribute("aria-expanded")]).toEqual([null, "true"]);
+    expect([query().get("sel"), screen.getByRole("button", { name: /^size, .+ a value/ }).getAttribute("aria-expanded")]).toEqual([null, "true"]);
   });
 
   it("opens Not set on a filtered prop that moves there when its last value is unpicked, and focuses its line", async () => {
@@ -359,7 +368,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     const pressed = screen.getByRole("button", { name: "size large, 0 uses" });
     pressed.focus();
     fireEvent.click(pressed);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "size, set on 0 of 1 use" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "size, 0 of 1 use get a value" }));
   });
 
   it("focuses the search on /", async () => {
@@ -405,6 +414,17 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     await show(oldButton.id);
     expect(document.body).toHaveTextContent("still to migrate");
     expect(screen.getByRole("heading", { name: "Still used in" })).toBeInTheDocument();
+  });
+
+  it("opens a link to the uses Scout doesn't fully see on their rows, shows a default faint on a use that leaves the prop out, and counts a default no use writes", async () => {
+    await show(field.id, "?sel=label~unseen~");
+    const spread = screen.getByRole("button", { name: "label spread, 1 use" });
+    expect([screen.getByRole("button", { name: "label, 2 of 3 uses get a value, filtered" }).getAttribute("aria-expanded"), spread.getAttribute("aria-pressed"), fileButtons()]).toEqual(["true", "true", ["Uses in src/forms/Wrapped.tsx"]]);
+    fireEvent.click(spread);
+    fireEvent.click(screen.getByRole("button", { name: "label Name (default), 1 use gets Name: 1 leaves it out" }));
+    const chip = within(screen.getByText(":8").closest("tr") as HTMLElement).getByText('label="Name"');
+    expect([query().get("sel"), chip.textContent, chip.classList.contains("text-faint")]).toEqual(["label~value~Name", 'label="Name" default', true]);
+    expect(screen.getByRole("button", { name: "size, 1 of 1 use gets a value" })).toHaveTextContent("size1");
   });
 
   it("moves focus to the next filter after removing one", async () => {

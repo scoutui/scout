@@ -8,6 +8,7 @@ import { deriveScanFindings } from "./scan-findings.js";
 import { propGroup } from "./prop-group.js";
 import { createProjectionContext, displayNameCollisionKey, packageExportKey, type ComponentProjectionContext, type OccurrenceStatistics, type ProjectionContext } from "./projection-context.js";
 import { usedComponentKey, isUsed } from "./usage.js";
+import { possiblyUnusedReason } from "./use-visibility.js";
 
 // A stored-format change increments READ_MODEL_FORMAT_VERSION and PROJECTION_VERSION together.
 // PROJECTION_VERSION alone, bumped for an additive change (a new optional field
@@ -118,7 +119,6 @@ export function deriveDeclaredVerdicts(context: ComponentProjectionContext, comp
     identity.kind === "repository-declaration" && component.owningPackage !== undefined
       ? (context.packageExports.get(packageExportKey(component.owningPackage, identity.exportName)) ?? null)
       : null;
-  const othersMayPass = unseen > 0 || packageComponentId !== null;
   const events = new Set(Object.keys(component.events ?? {}));
   const verdicts = new Map<string, DeclaredPropVerdict>();
   const defaultCounts = new Map<string, number>();
@@ -126,7 +126,7 @@ export function deriveDeclaredVerdicts(context: ComponentProjectionContext, comp
     const hasDefault = hasDefaultOf(prop);
     if (hasDefault === true) defaultCounts.set(name, seen - (stats?.seenNamed.get(name) ?? 0));
     if (uses === 0 || Object.hasOwn(component.props, name) || hasDefault === true || propGroup(name, true, events, true) !== "prop") continue;
-    verdicts.set(name, othersMayPass || hasDefault === null ? "possibly-unused" : "unused");
+    verdicts.set(name, possiblyUnusedReason({ unseenCount: unseen, packageComponentId, hasDefault }) ? "possibly-unused" : "unused");
   }
   const tally = (verdict: DeclaredPropVerdict) => [...verdicts.values()].filter((v) => v === verdict).length;
   return {

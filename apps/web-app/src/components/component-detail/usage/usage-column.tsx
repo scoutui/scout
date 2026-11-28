@@ -2,6 +2,8 @@
 import { ChevronRight, ListFilter, X } from "lucide-react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import {
+  defaultSplit,
+  isDefaultValue,
   oneFolderText,
   plural,
   propSections,
@@ -389,14 +391,15 @@ export function declaredFacts(declared: Declared): ReactElement[] {
 }
 
 /**
- * A prop the component declares that no call sets (`unused`) has no bar or count, and opens only to its declared
- * facts.
+ * A prop's bar and count are the calls that get a value for it. A prop the component declares that no call sets and
+ * no call gets a default for has no bar or count, and opens to its declared facts and any value row but Not set.
  */
 function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: boolean; onToggle: () => void; onPick: (value: UsageValue) => void }) {
-  const never = row.status === "unused";
+  const never = row.status === "unused" && row.gets === 0;
   const undeclared = row.status === "undeclared";
   const facts = row.declared ? declaredFacts(row.declared) : [];
-  const expandable = !never || facts.length > 0;
+  const values = never && !row.picked && row.values.every((v) => v.kind === "unset") ? [] : row.values;
+  const expandable = !never || values.length > 0 || facts.length > 0;
   const head = (
     <>
       {expandable ? <ChevronRight aria-hidden className={cn(CHEVRON, "text-muted-foreground", open && "rotate-90")} /> : <span aria-hidden />}
@@ -406,12 +409,13 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
         </span>
         {undeclared ? <span className="shrink-0 text-muted-foreground">Undeclared</span> : null}
       </span>
-      {never ? <span aria-hidden /> : <Track share={row.set / Math.max(1, row.of)} />}
-      <span className="text-right tabular-nums text-muted-foreground">{never ? "" : row.set.toLocaleString()}</span>
+      {never ? <span aria-hidden /> : <Track share={row.gets / Math.max(1, row.of)} />}
+      <span className="text-right tabular-nums text-muted-foreground">{never ? "" : row.gets.toLocaleString()}</span>
       <span aria-hidden />
     </>
   );
-  const label = `${row.name}${undeclared ? ", Undeclared" : ""}${never ? "" : `, set on ${row.set.toLocaleString()} of ${plural(row.of, "use")}`}${row.picked ? ", filtered" : ""}`;
+  const gets = `${row.gets.toLocaleString()} of ${plural(row.of, "use")} ${row.gets === 1 ? "gets" : "get"} a value`;
+  const label = `${row.name}${undeclared ? ", Undeclared" : ""}${never ? "" : `, ${gets}`}${row.picked ? ", filtered" : ""}`;
   const of = Math.max(1, row.of);
 
   return (
@@ -440,26 +444,29 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
               ))}
             </p>
           ) : null}
-          {never ? null : (
+          {values.length > 0 ? (
             <ul className="space-y-px">
-              {row.values.map((value) => (
-                <li key={`${value.kind}:${value.label}`}>
-                  <FilterRow
-                    filterKey={valueFilterKey({ prop: row.name, kind: value.kind, label: value.label })}
-                    label={<ValueText value={value} />}
-                    count={value.count}
-                    share={value.count / of}
-                    selected={value.picked}
-                    dim={row.picked && !value.picked}
-                    muted={value.kind === "unset"}
-                    ariaLabel={`${row.name} ${valueSpeech(value)}, ${plural(value.count, "use")}`}
-                    title={value.kind === "dynamic" ? "Expression" : valueLabel(value).length > 18 ? valueLabel(value) : undefined}
-                    onClick={() => onPick(value)}
-                  />
-                </li>
-              ))}
+              {values.map((value) => {
+                const split = isDefaultValue(value) ? defaultSplit(valueLabel(value), value.count, value.leftOut ?? 0) : null;
+                return (
+                  <li key={`${value.kind}:${value.label}`}>
+                    <FilterRow
+                      filterKey={valueFilterKey({ prop: row.name, kind: value.kind, label: value.label })}
+                      label={<ValueText value={value} />}
+                      count={value.count}
+                      share={value.count / of}
+                      selected={value.picked}
+                      dim={row.picked && !value.picked}
+                      muted={value.kind === "unset" || value.kind === "spread" || value.kind === "via"}
+                      ariaLabel={split ? `${row.name} ${valueSpeech(value)} (default), ${split}` : `${row.name} ${valueSpeech(value)}, ${plural(value.count, "use")}`}
+                      title={split ?? (value.kind === "dynamic" ? "Expression" : valueLabel(value).length > 18 ? valueLabel(value) : undefined)}
+                      onClick={() => onPick(value)}
+                    />
+                  </li>
+                );
+              })}
             </ul>
-          )}
+          ) : null}
         </div>
       ) : null}
     </li>
@@ -476,5 +483,19 @@ function ValueText({ value }: { value: UsageValue }) {
       </span>
     );
   }
-  return <span className="font-mono text-foreground">{valueLabel(value)}</span>;
+  if (value.kind === "spread") {
+    return (
+      <span className="text-muted-foreground">
+        <span className="font-mono">{"{…}"}</span> spread
+      </span>
+    );
+  }
+  if (value.kind === "via") return <span className="font-mono text-muted-foreground">{valueLabel(value)}</span>;
+  if (!isDefaultValue(value)) return <span className="font-mono text-foreground">{valueLabel(value)}</span>;
+  return (
+    <span className="flex min-w-0 items-baseline gap-1">
+      <span className="truncate font-mono text-foreground">{valueLabel(value)}</span>
+      <span className="shrink-0 text-muted-foreground">(default)</span>
+    </span>
+  );
 }

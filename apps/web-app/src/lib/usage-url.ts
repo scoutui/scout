@@ -17,12 +17,19 @@ const PICK_KINDS = new Map<string, UsagePickKind>([
   ["value", "value"],
   ["ref", "dynamic"],
   ["dynamic", "dynamic"],
+  ["default", "default"],
+  ["spread", "spread"],
+  ["via", "via"],
   ["unset", "unset"],
+  ["unseen", "unseen"],
 ]);
+
+/** The kinds whose picks keep their label: a written value and a call row. */
+const LABELLED = new Set<UsagePickKind>(["value", "via"]);
 
 /**
  * Reads `sel`: picks written `prop~kind~label` and joined by `,`, with `%` and `,` escaped inside each pick.
- * Only a written value keeps its label. Repeated picks and parts that aren't a pick are dropped.
+ * Only a written value and a call row keep their label. Repeated picks and parts that aren't a pick are dropped.
  */
 export function parseSel(raw: string): UsagePick[] {
   const picks: UsagePick[] = [];
@@ -31,15 +38,16 @@ export function parseSel(raw: string): UsagePick[] {
     const [prop, kindText, ...rest] = part.replace(/%2C|%25/gi, (escaped) => (escaped === "%25" ? "%" : ",")).split("~");
     const kind = PICK_KINDS.get(kindText ?? "");
     if (!prop || !kind) continue;
-    const label = kind === "value" ? rest.join("~") : "";
+    const label = LABELLED.has(kind) ? rest.join("~") : "";
     if (picks.some((p) => p.prop === prop && p.kind === kind && p.label === label)) continue;
     picks.push({ prop, kind, label });
   }
   return picks;
 }
 
+/** Writes `sel`, each pick's label only for the kinds that keep it. */
 export function serializeSel(picks: readonly UsagePick[]): string {
-  return picks.map((p) => `${p.prop}~${p.kind}~${p.label}`.replaceAll("%", "%25").replaceAll(",", "%2C")).join(",");
+  return picks.map((p) => `${p.prop}~${p.kind}~${LABELLED.has(p.kind) ? p.label : ""}`.replaceAll("%", "%25").replaceAll(",", "%2C")).join(",");
 }
 
 const SORT = /^(uses|file|prop:[^~]+)~(asc|desc)$/;

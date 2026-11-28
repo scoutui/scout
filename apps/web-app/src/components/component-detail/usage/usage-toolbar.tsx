@@ -1,7 +1,7 @@
 "use client";
 import { AlertTriangle, Check, CircleX, Copy, ListFilter, Search, X } from "lucide-react";
 import { type ReactNode, type RefObject, useState, useSyncExternalStore } from "react";
-import { countText, filterText, pickGroups, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
+import { countText, filterText, isDefaultValue, pickGroups, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -284,12 +284,13 @@ export function FilterPills({
   );
 }
 
-/** A prop's picked values as its pill shows them: `ghost or outline`, with `not set` in words. */
+/** A prop's picked values as its pill shows them: `ghost or outline`, with `not set` in words and a default marked `(default)`. */
 function PickedValues({ picks }: { picks: readonly UsagePick[] }) {
   return picks.map((pick, i) => (
     <span key={`${pick.kind}:${pick.label}`}>
       {i > 0 ? <span className="font-sans font-normal text-muted-foreground">{i === picks.length - 1 ? " or " : ", "}</span> : null}
       {pick.kind === "unset" ? <span className="font-sans font-normal text-muted-foreground">not set</span> : <span className="font-mono">{valueLabel(pick)}</span>}
+      {isDefaultValue(pick) ? <span className="font-sans font-normal text-muted-foreground"> (default)</span> : null}
     </span>
   ));
 }

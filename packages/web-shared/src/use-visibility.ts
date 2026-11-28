@@ -21,3 +21,20 @@ export function unseenBy(use: UseShape): UnseenBy | null {
   for (const step of use.trace) if (isKind(step, "hoc")) return { kind: "via", callee: step.callee };
   return null;
 }
+
+/**
+ * Why a declared prop no use names may still be passed: a use Scout doesn't fully see may pass it, uses of the package
+ * component with the declaration's package and export name may pass it, or Scout didn't read its default.
+ */
+export type PossiblyUnusedReason = "unseen-uses" | "package-uses" | "unread-default";
+
+/**
+ * Why a declared prop no use names is possibly unused, the first that applies in this order; null when none does, so
+ * the prop is unused. `hasDefault` is null when the scan didn't read the prop's default.
+ */
+export function possiblyUnusedReason(facts: { unseenCount: number; packageComponentId: string | null; hasDefault: boolean | null }): PossiblyUnusedReason | null {
+  if (facts.unseenCount > 0) return "unseen-uses";
+  if (facts.packageComponentId !== null) return "package-uses";
+  if (facts.hasDefault === null) return "unread-default";
+  return null;
+}

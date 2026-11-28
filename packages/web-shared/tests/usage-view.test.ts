@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { PropValueState, ResolvedOccurrence } from "@scoutui/scan-format";
 import type { ComponentDetailHead, OccurrencePropChip, OccurrenceRow, PropUsage } from "../src/dto.js";
-import { deriveOccurrenceRow } from "../src/read-models.js";
-import { callJsx, cellTitle, copyListText, countText, declaredVerdicts, DEFAULT_USAGE_SORT, emptyText, filterText, nextUsageSort, oneFolderText, pickGroups, propSections, togglePick, topProps, usageDue, usageIndex, usageView, valueColumns, valueLabel, valueSpeech, whereHeading, type CopyListInput, type UsageDue, type UsageFilters, type UsageInput, type UsagePick, type UsageSortKey, type UsageView } from "../src/usage-view.js";
+import { createProjectionContext } from "../src/projection-context.js";
+import { deriveComponentDetailHead, deriveOccurrenceRow } from "../src/read-models.js";
+import { callJsx, cellTitle, copyListText, countText, declaredVerdicts, DEFAULT_USAGE_SORT, defaultSplit, emptyText, filterText, isDefaultValue, nextUsageSort, oneFolderText, pickGroups, propSections, resolvePicks, togglePick, topProps, usageDue, usageIndex, usageView, valueColumns, valueLabel, valueSpeech, whereHeading, type CopyListInput, type UsageDue, type UsageFilters, type UsageInput, type UsagePick, type UsageSortKey, type UsageView } from "../src/usage-view.js";
+import { artifact, component, repoDeclaration, resolvedAt } from "./helpers/builders.js";
 
 const lit = (name: string, value: string): OccurrencePropChip => ({ kind: "literal", name, value });
 const ref = (name: string, target: string): OccurrencePropChip => ({ kind: "reference", name, ref: target });
@@ -19,6 +21,13 @@ function scanned(line: number, name: string, state: PropValueState): OccurrenceR
 function prop(name: string, extra: Partial<PropUsage> = {}): PropUsage {
   return { name, written: [], references: [], dynamicCount: 0, omittedCount: 0, truncatedWrittenCount: 0, status: null, declared: null, ...extra };
 }
+const declared = (extra: Partial<NonNullable<PropUsage["declared"]>>): PropUsage["declared"] => ({ type: null, required: null, default: null, hasDefault: null, defaultRef: null, ...extra });
+/** A declared prop with a literal default, `md` unless given. */
+const withLiteral = (name: string, value = "md") => prop(name, { status: "used", declared: declared({ default: value, hasDefault: true }) });
+/** A declared prop with a non-literal default naming `ref`. */
+const withRef = (name: string, ref: string) => prop(name, { status: "used", declared: declared({ hasDefault: true, defaultRef: ref }) });
+const spreads = (filePath: string, line: number, props: OccurrencePropChip[] = []) => call(filePath, line, [...props, dyn("...rest")]);
+const wrapped = (filePath: string, line: number, callee: string) => call(filePath, line, [], { trace: [{ kind: "hoc", callee }] });
 /** A component's input: its props are every name its calls set, unless given. It has declared props when a prop has a status. */
 function input(occurrences: OccurrenceRow[], props?: PropUsage[], events: string[] = []): UsageInput {
   const names = props ?? [...new Set(occurrences.flatMap(o => o.props.map(chip => chip.name)))].map(name => prop(name));
@@ -28,7 +37,8 @@ function view(given: UsageInput, filters: Partial<UsageFilters> = {}): UsageView
   return usageView(usageIndex(given), { find: "", area: null, picks: [], sort: DEFAULT_USAGE_SORT, ...filters });
 }
 const pick = (name: string, kind: UsagePick["kind"], label = ""): UsagePick => ({ prop: name, kind, label });
-const valuesOf = (v: UsageView, name: string) => v.props.find(row => row.name === name)?.values.map(value => [value.kind, value.label, value.count]);
+/** Each of a prop's values as kind, label and count, then for a default the uses that leave the prop out. */
+const valuesOf = (v: UsageView, name: string) => v.props.find(row => row.name === name)?.values.map(value => [value.kind, value.label, value.count, ...(value.leftOut !== undefined ? [value.leftOut] : [])]);
 
 describe("usageView values", () => {
   it.each<[string, UsageInput, Partial<UsageFilters>, string, unknown]>([
@@ -43,6 +53,13 @@ describe("usageView values", () => {
     ["not set stays last, after a picked value left at 0", input([call("a.tsx", 1, [lit("size", "large"), lit("tone", "red")]), call("a.tsx", 2, [lit("size", "small"), lit("tone", "blue")]), call("a.tsx", 3, [lit("tone", "red")])]), { picks: [pick("tone", "value", "red"), pick("size", "value", "small")] }, "size", [["value", "large", 1], ["value", "small", 0], ["unset", "", 1]]],
     ["a prop's own picks don't narrow its own list", input([call("a.tsx", 1, [lit("size", "large")]), call("a.tsx", 2, [lit("size", "small")])]), { picks: [pick("size", "value", "large")] }, "size", [["value", "large", 1], ["value", "small", 1]]],
     ["search narrows every list", input([call("a/One.tsx", 1, [lit("size", "large")]), call("b/Two.tsx", 1, [lit("size", "small")])]), { find: "a/" }, "size", [["value", "large", 1]]],
+    ["a literal default counts the uses that write it and the fully seen uses that leave it out, with no Not set", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2, [lit("size", "sm")]), call("a.tsx", 3), call("a.tsx", 4)], [withLiteral("size")]), {}, "size", [["value", "md", 3, 2], ["value", "sm", 1]]],
+    ["a non-literal default gets its own row, counting the fully seen uses that leave it out", input([call("a.tsx", 1, [ref("icon", "star")]), call("a.tsx", 2)], [withRef("icon", "defaultIcon")]), {}, "icon", [["default", "defaultIcon", 1, 1], ["dynamic", "", 1]]],
+    ["a use that spreads props and leaves the prop out counts on the spread row", input([call("a.tsx", 1, [lit("size", "md")]), spreads("a.tsx", 2), spreads("a.tsx", 3, [lit("size", "sm")])], [withLiteral("size")]), {}, "size", [["value", "md", 1, 0], ["value", "sm", 1], ["spread", "", 1]]],
+    ["a use through a wrapper or a call counts on that call's row", input([call("a.tsx", 1, [lit("size", "sm")]), wrapped("a.tsx", 2, "withTheme"), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4, [], { credit: { kind: "argument", callee: "useModal", index: 0 } })], [prop("size")]), {}, "size", [["value", "sm", 1], ["via", "withTheme", 2], ["via", "useModal", 1]]],
+    ["styling, events and attributes get spread rows too", input([call("a.tsx", 1, [lit("className", "x")]), spreads("a.tsx", 2)], [prop("className")]), {}, "className", [["value", "x", 1], ["spread", "", 1]]],
+    ["not set counts only fully seen uses that leave out a prop with no known default", input([call("a.tsx", 1, [lit("size", "sm")]), call("a.tsx", 2), spreads("a.tsx", 3)], [prop("size", { status: "used", declared: declared({ hasDefault: false }) })]), {}, "size", [["value", "sm", 1], ["spread", "", 1], ["unset", "", 1]]],
+    ["a prop from a head projected before defaults were read keeps a literal default's uses under not set", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2)], [prop("size", { status: "used", declared: { type: null, required: null, default: "md" } })]), {}, "size", [["value", "md", 1], ["unset", "", 1]]],
   ])("%s", (_title, given, filters, name, expected) => {
     expect(valuesOf(view(given, filters), name)).toEqual(expected);
   });
@@ -51,9 +68,11 @@ describe("usageView values", () => {
     expect(view(input([call("a.tsx", 1, [dyn("...rest"), lit("size", "large")])])).props.map(row => row.name)).toEqual(["size"]);
   });
 
-  it("orders props by how many calls set them, then by name", () => {
-    const calls = [call("a.tsx", 1, [lit("b", "1"), lit("a", "1")]), call("a.tsx", 2, [lit("c", "1")]), call("a.tsx", 3, [lit("c", "1")])];
-    expect(view(input(calls, [prop("a"), prop("b"), prop("c"), prop("d", { status: "unused" })])).props.map(row => [row.name, row.set])).toEqual([["c", 2], ["a", 1], ["b", 1], ["d", 0]]);
+  it("orders props by how many uses get a value, then by how many set one, then by name", () => {
+    const calls = [call("a.tsx", 1, [lit("b", "1"), lit("a", "1"), lit("e", "1")]), call("a.tsx", 2, [lit("c", "1")]), call("a.tsx", 3, [lit("c", "1")])];
+    const price = { ...withLiteral("price", "0"), status: "unused" as const };
+    const props = [prop("a"), prop("b"), prop("c"), prop("d", { status: "unused" }), withLiteral("e"), price];
+    expect(view(input(calls, props)).props.map(row => [row.name, row.gets, row.set])).toEqual([["e", 3, 1], ["price", 3, 0], ["c", 2, 2], ["a", 1, 1], ["b", 1, 1], ["d", 0, 0]]);
   });
 });
 
@@ -110,12 +129,10 @@ describe("topProps", () => {
     ]);
   });
 
-  const declared = (extra: Partial<NonNullable<PropUsage["declared"]>>): PropUsage["declared"] => ({ type: null, required: null, default: null, hasDefault: null, defaultRef: null, ...extra });
-
   it("adds the uses that leave a prop out to its literal default's value, marked as the default", () => {
     const size = prop("size", { status: "used", written: [{ value: "sm", count: 7 }, { value: "md", count: 5 }], omittedCount: 23, defaultCount: 23, declared: declared({ default: "md", hasDefault: true }) });
     expect(topProps({ props: [size], events: [], hasDeclaredApi: true }, 35).top[0]?.values).toEqual([
-      { kind: "value", label: "md", count: 28, isDefault: true },
+      { kind: "value", label: "md", count: 28, isDefault: true, leftOut: 23 },
       { kind: "value", label: "sm", count: 7 },
     ]);
   });
@@ -123,7 +140,7 @@ describe("topProps", () => {
   it("gives a non-literal default its own value, counting only the uses that leave the prop out", () => {
     const icon = prop("icon", { status: "used", references: [{ ref: "defaultIcon", count: 2 }], omittedCount: 6, defaultCount: 6, declared: declared({ hasDefault: true, defaultRef: "defaultIcon" }) });
     expect(topProps({ props: [icon], events: [], hasDeclaredApi: true }, 8).top[0]?.values).toEqual([
-      { kind: "default", label: "defaultIcon", count: 6 },
+      { kind: "default", label: "defaultIcon", count: 6, leftOut: 6 },
       { kind: "dynamic", label: "", count: 2 },
     ]);
   });
@@ -135,15 +152,25 @@ describe("topProps", () => {
 });
 
 describe("declaredVerdicts", () => {
-  const summary = (apiUsage: Partial<ComponentDetailHead["summary"]["apiUsage"]>) => ({
-    footprint: { callCount: 4, fileCount: 1, rendersCount: 0, renderedByCount: 0 },
+  const summary = (apiUsage: Partial<ComponentDetailHead["summary"]["apiUsage"]>, unseenCount = 0) => ({
+    footprint: { callCount: 4, fileCount: 1, rendersCount: 0, renderedByCount: 0, unseenCount },
     apiUsage: { declaredCount: 3, usedCount: 1, neverUsedCount: 2, undeclaredCount: 0, ...apiUsage },
     provenance: { written: 0, reference: 0, dynamic: 0 },
   });
   const props = [prop("tone", { status: "unused", verdict: "unused" }), prop("align", { status: "unused", verdict: "possibly-unused" }), prop("label", { status: "unused", verdict: "unused" }), prop("size", { status: "used" })];
 
   it("names the declared props of each verdict, by name", () => {
-    expect(declaredVerdicts({ props, hasDeclaredApi: true, summary: summary({ unusedCount: 2, possiblyUnusedCount: 1 }) })).toEqual({ unused: ["label", "tone"], possiblyUnused: ["align"] });
+    expect(declaredVerdicts({ props, hasDeclaredApi: true, summary: summary({ unusedCount: 2, possiblyUnusedCount: 1 }) })).toEqual({ unused: ["label", "tone"], possiblyUnused: [{ name: "align", reason: "unread-default" }], packageComponentId: null });
+  });
+
+  it.each<[string, number, string | undefined, boolean | null, string]>([
+    ["a use Scout doesn't fully see may pass it", 1, "pkg", null, "unseen-uses"],
+    ["uses of the package component may pass it", 0, "pkg", null, "package-uses"],
+    ["Scout didn't read its default", 0, undefined, null, "unread-default"],
+  ])("says a possibly unused prop is so because %s", (_title, unseenCount, packageComponentId, hasDefault, reason) => {
+    const align = prop("align", { status: "unused", verdict: "possibly-unused", declared: declared({ hasDefault }) });
+    const head = { props: [align], hasDeclaredApi: true, summary: summary({ unusedCount: 0, possiblyUnusedCount: 1 }, unseenCount), ...(packageComponentId ? { packageComponentId } : {}) };
+    expect(declaredVerdicts(head)?.possiblyUnused).toEqual([{ name: "align", reason }]);
   });
 
   it("is null without declared props, and for a head without verdict counts: no uses, or projected before verdicts", () => {
@@ -172,6 +199,10 @@ describe("usageView filters", () => {
     ["search matches a prop without quotes", sizes, { find: "size=large" }, 1],
     ["search matches a written false as a call line shows it", input([call("a.tsx", 1, [lit("disabled", "false")]), call("a.tsx", 2)]), { find: "disabled={false}" }, 1],
     ["search and a filter apply together", both, { find: "tone=red", picks: [pick("size", "value", "small")] }, 1],
+    ["a literal default's pick matches uses that write it and fully seen uses that leave the prop out", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2), spreads("a.tsx", 3), call("a.tsx", 4, [lit("size", "sm")])], [withLiteral("size")]), { picks: [pick("size", "value", "md")] }, 2],
+    ["a non-literal default's pick matches fully seen uses that leave the prop out", input([call("a.tsx", 1), wrapped("a.tsx", 2, "withTheme"), call("a.tsx", 3, [ref("icon", "star")])], [withRef("icon", "defaultIcon")]), { picks: [pick("icon", "default")] }, 1],
+    ["a spread pick matches uses that spread props and leave the prop out", input([spreads("a.tsx", 1), spreads("a.tsx", 2, [lit("size", "sm")]), call("a.tsx", 3)]), { picks: [pick("size", "spread")] }, 1],
+    ["a call row's pick matches uses through that call that leave the prop out", input([wrapped("a.tsx", 1, "withTheme"), wrapped("a.tsx", 2, "memo"), call("a.tsx", 3)]), { picks: [pick("size", "via", "withTheme")] }, 1],
   ])("%s", (_title, given, filters, shown) => {
     expect(view(given, filters).shown).toBe(shown);
   });
@@ -298,6 +329,12 @@ describe("the filter column", () => {
     expect([names(sections.listed), names(sections.unset)]).toEqual([listed, unset]);
   });
 
+  it("lists a prop no use writes under Prop values when its uses get its known default", () => {
+    const given = input([call("a.tsx", 1, [lit("size", "large")]), spreads("a.tsx", 2)], [prop("size"), { ...withLiteral("price", "0"), status: "unused" }, prop("tone", { status: "unused" })]);
+    const sections = propSections(view(given), "");
+    expect([names(sections.listed), names(sections.unset)]).toEqual([["size", "price"], ["tone"]]);
+  });
+
   it("lists styling, events and attributes in that order, each with its props set or not", () => {
     const given = input([call("a.tsx", 1, [lit("className", "x"), dyn("onClick")])], [prop("size"), prop("className"), prop("onClick"), prop("data-state"), prop("style")], ["onClick"]);
     expect(propSections(view(given), "").groups.map(g => [g.group, names(g.props)])).toEqual([["styling", ["className", "style"]], ["event", ["onClick"]], ["attribute", ["data-state"]]]);
@@ -337,8 +374,68 @@ describe("the filter column", () => {
   it.each<[string, UsagePick[], UsagePick, UsagePick[]]>([
     ["removes a picked value and keeps the others", [pick("size", "value", "large"), pick("size", "value", "small")], pick("size", "value", "large"), [pick("size", "value", "small")]],
     ["adds a value another prop has picked too, and keeps that pick", [pick("disabled", "value", "true")], pick("fullWidth", "value", "true"), [pick("disabled", "value", "true"), pick("fullWidth", "value", "true")]],
+    ["removes a call row's pick by its call", [pick("size", "via", "withTheme"), pick("size", "via", "memo")], pick("size", "via", "withTheme"), [pick("size", "via", "memo")]],
   ])("togglePick %s", (_title, picks, toggled, after) => {
     expect(togglePick(picks, toggled)).toEqual(after);
+  });
+});
+
+describe("resolvePicks", () => {
+  const index = usageIndex(input(
+    [call("a.tsx", 1, [lit("size", "sm")]), call("a.tsx", 2), spreads("a.tsx", 3), wrapped("a.tsx", 4, "memo"), wrapped("a.tsx", 5, "withTheme"), wrapped("a.tsx", 6, "withTheme"), call("a.tsx", 7, [lit("tone", "red")], { trace: [{ kind: "hoc", callee: "forwardRef" }] })],
+    [withLiteral("size"), withRef("icon", "defaultIcon"), prop("tone"), prop("label")],
+  ));
+  const defaultPick = (name: string, kind: UsagePick["kind"], label: string): UsagePick => ({ ...pick(name, kind, label), isDefault: true });
+
+  it.each<[string, UsagePick[], UsagePick[]]>([
+    ["not set on a prop with a literal default picks the default's row", [pick("size", "unset")], [defaultPick("size", "value", "md")]],
+    ["not set on a prop with a non-literal default picks the default's row, named", [pick("icon", "unset")], [pick("icon", "default", "defaultIcon")]],
+    ["not set on a prop with no known default stays not set", [pick("label", "unset")], [pick("label", "unset")]],
+    ["the literal default's written value is marked as the default", [pick("size", "value", "md"), pick("size", "value", "sm")], [defaultPick("size", "value", "md"), pick("size", "value", "sm")]],
+    ["uses Scout doesn't fully see pick the spread row, then each call row by uses", [pick("label", "unseen")], [pick("label", "spread"), pick("label", "via", "withTheme"), pick("label", "via", "forwardRef"), pick("label", "via", "memo")]],
+    ["uses Scout doesn't fully see pick only rows with a use that leaves the prop out", [pick("tone", "unseen")], [pick("tone", "spread"), pick("tone", "via", "withTheme"), pick("tone", "via", "memo")]],
+    ["two links to one row pick it once", [pick("size", "unset"), pick("size", "value", "md")], [defaultPick("size", "value", "md")]],
+  ])("%s", (_title, picks, resolved) => {
+    expect(resolvePicks(index, picks)).toEqual(resolved);
+  });
+
+  it("drops uses Scout doesn't fully see when every one sets the prop", () => {
+    expect(resolvePicks(usageIndex(input([call("a.tsx", 1), spreads("a.tsx", 2, [lit("size", "sm")])])), [pick("size", "unseen")])).toEqual([]);
+  });
+
+  it("removes a resolved pick when its row is pressed again", () => {
+    const resolved = resolvePicks(index, [pick("size", "unset")]);
+    expect(togglePick(resolved, pick("size", "value", "md"))).toEqual([]);
+  });
+
+  it("counts a default's row as its Top props chip does, on the usage the chip links to", () => {
+    const field = component(repoDeclaration("shop", "src/Field.tsx", "Field"), {
+      declared: { props: { size: { default: "md" }, icon: { hasDefault: true, defaultRef: "defaultIcon" } }, hasRest: false },
+      props: {
+        size: { values: [{ provenance: "written", value: "md", count: 1 }, { provenance: "written", value: "sm", count: 1 }], dynamic: 0, omitted: 3 },
+        icon: { values: [{ provenance: "reference", ref: "myIcon", count: 1 }], dynamic: 0, omitted: 4 },
+        "...rest": { values: [], dynamic: 1, omitted: 4 },
+      },
+    });
+    const uses = [
+      resolvedAt(field, "src/App.tsx", 1, { props: { size: { tier: "written", value: "md" } } }),
+      resolvedAt(field, "src/App.tsx", 2, { props: { size: { tier: "written", value: "sm" }, icon: { tier: "reference", ref: "myIcon" } } }),
+      resolvedAt(field, "src/App.tsx", 3),
+      resolvedAt(field, "src/App.tsx", 4, { props: { "...rest": { tier: "dynamic" } } }),
+      resolvedAt(field, "src/App.tsx", 5, { trace: [{ kind: "hoc", callee: "withTheme" }] }),
+    ];
+    const context = createProjectionContext(artifact({ repoId: "shop", components: [field], occurrences: uses }));
+    const head = deriveComponentDetailHead(context, field.id);
+    if (!head) throw new Error("no head");
+    const detail = { ...head, occurrences: context.occurrences.map(o => deriveOccurrenceRow(o, context.names)) };
+    const index = usageIndex(detail);
+    const chips = topProps(head, head.summary.footprint.callCount).top.flatMap(p => p.values.filter(isDefaultValue).map(v => ({ prop: p.name, value: v })));
+    const landed = chips.map(({ prop: name, value }) => {
+      const picks = resolvePicks(index, [pick(name, value.kind, value.kind === "default" ? "" : value.label)]);
+      const row = usageView(index, { find: "", area: null, picks, sort: DEFAULT_USAGE_SORT }).props.find(r => r.name === name)?.values.find(v => v.picked);
+      return [name, row?.count, row?.leftOut];
+    });
+    expect({ chips: chips.map(({ prop: name, value }) => [name, value.count, value.leftOut]), landed }).toEqual({ chips: [["size", 2, 1], ["icon", 2, 2]], landed: [["size", 2, 1], ["icon", 2, 2]] });
   });
 });
 
@@ -539,6 +636,20 @@ describe("value columns", () => {
     ]);
   });
 
+  it("a call line's cell shows the known default, marked, where a fully seen call leaves the prop out, and nothing where a call that spreads props does", () => {
+    const v = viewWith(input([call("src/A.tsx", 1, [lit("size", "sm")]), call("src/A.tsx", 2), spreads("src/A.tsx", 3)], [withLiteral("size")]), {}, ["size"]);
+    expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.size)).toEqual([{ text: "sm", expression: false, picked: false }, { text: "md", expression: false, picked: false, isDefault: true }, null]);
+  });
+
+  it.each<[string, UsagePick[], string[], OccurrencePropChip[][]]>([
+    ["a filtered prop without a column gets its known default on fully seen calls that leave it out", [pick("size", "value", "md"), pick("icon", "default")], [], [[lit("size", "md"), ref("icon", "defaultIcon")]]],
+    ["a prop with a column gets none", [pick("size", "value", "md")], ["size"], [[]]],
+    ["a prop that isn't filtered gets none", [], [], [[], []]],
+  ])("call line defaults: %s", (_title, picks, columns, defaults) => {
+    const v = viewWith(input([call("src/A.tsx", 1), spreads("src/B.tsx", 1)], [withLiteral("size"), withRef("icon", "defaultIcon")]), { picks }, columns);
+    expect(v.sections.flatMap(s => s.files.flatMap(f => f.lines.map(l => l.defaults)))).toEqual(defaults);
+  });
+
   it("a one-line file's call line has no cells, with two rows at that one place", () => {
     const v = viewWith(input([call("src/A.tsx", 6, [lit("size", "large")], owned("form")), call("src/A.tsx", 6, [lit("size", "large")], owned("dialog"))]), {}, ["size"]);
     expect(v.sections[0]?.files[0]?.lines.map(l => [l.rows, l.cells])).toEqual([[2, {}]]);
@@ -588,12 +699,24 @@ describe("copy list", () => {
     [[], "src/a", "", "folder src/a"],
     [[], null, " Pay ", "search “pay”"],
     [[pick("size", "value", "large")], "src/a", "", "size = large; folder src/a"],
+    [[{ ...pick("size", "value", "md"), isDefault: true }, pick("size", "spread"), pick("size", "via", "withTheme")], null, "", "size = md (default), {…} spread or withTheme(…)"],
+    [[pick("icon", "default", "defaultIcon")], null, "", "icon = {defaultIcon} (default)"],
   ])("filterText(%j, %j, %j) is %s", (picks, area, find, text) => {
     expect(filterText(picks, area, find)).toBe(text);
   });
 
-  it("reads an expression aloud as the word", () => {
-    expect(filterText([pick("size", "value", "large"), pick("size", "dynamic")], null, "", valueSpeech)).toBe("size = large or expression");
+  it("reads an expression, a default, the spread row and a call row aloud in words", () => {
+    expect(filterText([pick("size", "dynamic"), pick("size", "default", "defaultSize"), pick("size", "spread"), pick("size", "via", "withTheme")], null, "", valueSpeech)).toBe("size = expression, defaultSize (default), spread or via withTheme");
+  });
+
+  it.each<[number, number, string]>([
+    [33, 28, "33 uses get md: 5 set it, 28 leave it out"],
+    [6, 6, "6 uses get md: 6 leave it out"],
+    [5, 0, "5 uses get md: 5 set it"],
+    [1, 0, "1 use gets md: 1 sets it"],
+    [1, 1, "1 use gets md: 1 leaves it out"],
+  ])("defaultSplit for %i uses, %i leaving the prop out, is %s", (count, leftOut, text) => {
+    expect(defaultSplit("md", count, leftOut)).toBe(text);
   });
 
   it("groups the picks by prop in the order first picked, each value once", () => {

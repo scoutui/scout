@@ -54,13 +54,20 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 ### Filter by prop value
 
-**Prop values** lists each prop the uses set, most set first, with how many uses set it. Press a prop to open its values, each with how many uses set it:
+**Prop values** lists each prop with how many uses get a value for it, most first. A use gets a value when it sets the prop, or when it leaves out a prop with a default and Scout sees all the props it passes. So a prop with a default is listed even when no use sets it.
+
+Press a prop to open its values, each with how many uses get it:
 
 - `primary`: a value written in the code, as in `variant="primary"`.
+- `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout sees in full that leave the prop out. When the default is a variable, the row shows its name, as in `{defaultIcon} (default)`.
 - `{…}`: a variable or an expression, as in `variant={tone}` or `label={t("save")}`.
-- **Not set**: the uses that don't set the prop.
+- `{…} spread`: uses that leave the prop out but spread props, as in `{...rest}`. The spread may pass it.
+- A call, such as `withTheme(…)`: uses that leave the prop out but reach the component through that call or wrapper, as in `withTheme(Card)` or `useModal(Modal)`. The call may pass it.
+- **Not set**: uses Scout sees in full that leave out a prop with no default.
 
-Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both.
+Props that no use gets a value for sit in a **Not set** group at the end.
+
+Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that get either. Filters on two props, or on a prop and a folder, keep only the uses that match both.
 
 **Undeclared** after a prop's name means the component's declaration doesn't list it. When the component has many props, type part of a name into **Find a prop** to narrow the list.
 
@@ -85,6 +92,8 @@ Press a file's row to open it. It lists one line per use, in line order, with th
 - **Rendered by** and the component whose code renders it, or each one when several do. Select a name to draw its route on **Composition**.
 - **Imported as** and the name the file gives the component, as in `import { Button as ShopButton } from "@acme/ui"`.
 - **via** and a name, when the code doesn't render the component by its own name: the function it's passed to, as `makeControl` in `makeControl(Input)`, or a wrapper such as `memo`. The [scan file reference](/docs/reference/artifact#trace) describes each.
+- A faded prop, such as `size="md"`, for a prop you filter on that the use leaves out: the default the use gets. A use that spreads props or goes through a call or wrapper shows none, because it may pass the prop.
+- In a file with more than one use, a faded value under a prop's column for a use that leaves the prop out: its default.
 
 Select a line number such as `:42` to open that line in the repo's git host, at the commit that was scanned. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
 
