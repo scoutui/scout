@@ -451,6 +451,34 @@
           "omitted": 0
         }
       },
+      "declared": {
+        "props": {
+          "variant": {
+            "default": "primary"
+          },
+          "size": {
+            "default": "medium"
+          },
+          "label": {
+            "default": "Default"
+          },
+          "icon": {
+            "hasDefault": false
+          },
+          "items": {
+            "hasDefault": true
+          },
+          "tone": {
+            "default": "neutral"
+          },
+          "fullWidth": {},
+          "step": {},
+          "disabled": {},
+          "onPress": {}
+        },
+        "hasRest": false,
+        "source": "manifest"
+      },
       "version": "1.13.4",
       "composition": {
         "rendersByCount": {},

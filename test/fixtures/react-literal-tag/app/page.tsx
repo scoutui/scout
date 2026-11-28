@@ -7,6 +7,7 @@ export default function Page() {
       <Button variant="outlined" color="primary">Pay</Button>
       <SubmitButton variant="secondary" />
       <web-button variant="primary">Hello</web-button>
+      <web-button full-width label="x">Wide</web-button>
     </main>
   );
 }

@@ -36,6 +36,12 @@ export type ComponentRow = Pick<
    * every non-Angular row, so React/Vue usage stamping is unaffected.
    */
   isBootstrapped?: boolean;
+  /**
+   * A tag's attributes whose name differs from the declared prop they set,
+   * attribute → prop, so a use that writes the attribute is recorded under
+   * the prop (`withDeclaredPropNames`). Never written to the scan file.
+   */
+  attributeOf?: ReadonlyMap<string, string>;
 };
 
 /** A rolled-up component before `applyCompositionRollup` adds its composition. */

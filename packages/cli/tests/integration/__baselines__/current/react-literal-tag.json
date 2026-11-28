@@ -87,7 +87,7 @@
         "rendersByCount": {
           "292f9cb89f29bd3a": 1,
           "4b9fa6b03427ee56": 1,
-          "fa902f4e2fbcb80c": 1
+          "fa902f4e2fbcb80c": 2
         },
         "renderedByCount": {},
         "isRootCount": 0,
@@ -139,6 +139,37 @@
       }
     },
     {
+      "id": "1ca6cf10ab177537",
+      "identity": {
+        "kind": "repository-declaration",
+        "repoId": "react-literal-tag",
+        "filePath": "components/submit-button.tsx",
+        "exportName": "WideButton"
+      },
+      "framework": "react",
+      "stats": {
+        "occurrenceCount": 0,
+        "fileCount": 0
+      },
+      "usage": "none",
+      "props": {},
+      "definition": {
+        "line": 7,
+        "column": 8
+      },
+      "owningPackage": "react-literal-tag",
+      "version": null,
+      "composition": {
+        "rendersByCount": {
+          "2be238a45c4d2e55": 1,
+          "8cd1b565b780b4bd": 1
+        },
+        "renderedByCount": {},
+        "isRootCount": 0,
+        "isLeafCount": 0
+      }
+    },
+    {
       "id": "2be238a45c4d2e55",
       "identity": {
         "kind": "package-export",
@@ -148,7 +179,7 @@
       },
       "framework": "react",
       "stats": {
-        "occurrenceCount": 2,
+        "occurrenceCount": 3,
         "fileCount": 2
       },
       "usage": "direct",
@@ -162,7 +193,7 @@
             }
           ],
           "dynamic": 1,
-          "omitted": 0
+          "omitted": 1
         },
         "disabled": {
           "values": [
@@ -173,23 +204,63 @@
             }
           ],
           "dynamic": 0,
-          "omitted": 1
+          "omitted": 2
         },
         "children": {
           "values": [],
-          "dynamic": 2,
+          "dynamic": 3,
           "omitted": 0
+        },
+        "fullWidth": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": true,
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 2
         }
+      },
+      "declared": {
+        "props": {
+          "variant": {
+            "default": "primary"
+          },
+          "size": {
+            "default": "medium"
+          },
+          "label": {
+            "default": "Default"
+          },
+          "icon": {
+            "hasDefault": false
+          },
+          "items": {
+            "hasDefault": true
+          },
+          "tone": {
+            "default": "neutral"
+          },
+          "fullWidth": {},
+          "step": {},
+          "disabled": {},
+          "onPress": {}
+        },
+        "hasRest": false,
+        "source": "manifest"
       },
       "version": "1.13.4",
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
           "807ef2087b018965": 1,
-          "4b9fa6b03427ee56": 1
+          "4b9fa6b03427ee56": 1,
+          "1ca6cf10ab177537": 1
         },
         "isRootCount": 0,
-        "isLeafCount": 2
+        "isLeafCount": 3
       }
     },
     {
@@ -275,7 +346,7 @@
         ]
       },
       "stats": {
-        "occurrenceCount": 1,
+        "occurrenceCount": 2,
         "fileCount": 1
       },
       "usage": "direct",
@@ -289,14 +360,88 @@
             }
           ],
           "dynamic": 0,
-          "omitted": 0
+          "omitted": 1
+        },
+        "fullWidth": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": true,
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 1
+        },
+        "label": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": "x",
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 1
         }
+      },
+      "declared": {
+        "props": {
+          "variant": {
+            "default": "primary"
+          },
+          "size": {
+            "default": "medium"
+          },
+          "label": {
+            "default": "Default"
+          },
+          "icon": {
+            "hasDefault": false
+          },
+          "items": {
+            "hasDefault": true
+          },
+          "tone": {
+            "default": "neutral"
+          },
+          "fullWidth": {},
+          "step": {},
+          "disabled": {}
+        },
+        "hasRest": false,
+        "source": "manifest"
       },
       "version": "1.13.4",
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "4d6d9d59c3b0db27": 1
+          "4d6d9d59c3b0db27": 2
+        },
+        "isRootCount": 0,
+        "isLeafCount": 2
+      }
+    },
+    {
+      "id": "8cd1b565b780b4bd",
+      "identity": {
+        "kind": "package-export",
+        "packageName": "@example/web-button",
+        "publicEntry": "dist/react",
+        "exportName": "WebBadge"
+      },
+      "framework": "react",
+      "stats": {
+        "occurrenceCount": 1,
+        "fileCount": 1
+      },
+      "usage": "direct",
+      "props": {},
+      "version": "1.13.4",
+      "composition": {
+        "rendersByCount": {},
+        "renderedByCount": {
+          "1ca6cf10ab177537": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -421,6 +566,31 @@
       "ownerComponentId": "4d6d9d59c3b0db27"
     },
     {
+      "occurrenceId": "ea3c467da796c480",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "fa902f4e2fbcb80c"
+      },
+      "filePath": "app/page.tsx",
+      "line": 10,
+      "column": 7,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [],
+      "props": {
+        "fullWidth": {
+          "tier": "written",
+          "value": true
+        },
+        "label": {
+          "tier": "written",
+          "value": "x"
+        }
+      },
+      "ownerComponentId": "4d6d9d59c3b0db27"
+    },
+    {
       "occurrenceId": "987a3f4680b70454",
       "resolution": {
         "status": "resolved",
@@ -448,6 +618,58 @@
         }
       },
       "ownerComponentId": "4b9fa6b03427ee56"
+    },
+    {
+      "occurrenceId": "1620eb1de6c246aa",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "2be238a45c4d2e55"
+      },
+      "filePath": "components/submit-button.tsx",
+      "line": 10,
+      "column": 7,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/web-button/dist/react.js",
+          "name": "WebButton"
+        }
+      ],
+      "props": {
+        "fullWidth": {
+          "tier": "written",
+          "value": true
+        },
+        "children": {
+          "tier": "dynamic"
+        }
+      },
+      "ownerComponentId": "1ca6cf10ab177537"
+    },
+    {
+      "occurrenceId": "8c7f4b5dd7786c13",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "8cd1b565b780b4bd"
+      },
+      "filePath": "components/submit-button.tsx",
+      "line": 11,
+      "column": 7,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/web-button/dist/react.js",
+          "name": "WebBadge"
+        }
+      ],
+      "props": {},
+      "ownerComponentId": "1ca6cf10ab177537"
     }
   ],
   "diagnostics": []

@@ -764,6 +764,33 @@
           "boundCount": 1
         }
       },
+      "declared": {
+        "props": {
+          "variant": {
+            "default": "primary"
+          },
+          "size": {
+            "default": "medium"
+          },
+          "label": {
+            "default": "Default"
+          },
+          "icon": {
+            "hasDefault": false
+          },
+          "items": {
+            "hasDefault": true
+          },
+          "tone": {
+            "default": "neutral"
+          },
+          "fullWidth": {},
+          "step": {},
+          "disabled": {}
+        },
+        "hasRest": false,
+        "source": "manifest"
+      },
       "version": "1.13.4",
       "composition": {
         "rendersByCount": {},
@@ -876,6 +903,15 @@
       },
       "usage": "direct",
       "props": {},
+      "declared": {
+        "props": {
+          "size": {
+            "default": "medium"
+          }
+        },
+        "hasRest": false,
+        "source": "manifest"
+      },
       "version": "0.0.0",
       "composition": {
         "rendersByCount": {},

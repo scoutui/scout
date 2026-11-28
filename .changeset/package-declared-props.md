@@ -1,0 +1,5 @@
+---
+"@scoutui/cli": minor
+---
+
+Components from installed packages now have declared props when the package ships a Custom Elements Manifest. A tag attributed to a package gets the props the package's manifest declares for its element: its public fields and attributes, including those of superclasses and mixins declared in the same manifest, with the defaults the manifest records. A React or Vue component from the package gets the same props when the package exports it as a call that names the tag, such as `createComponent({ tagName: "acme-button", … })`, and a React component's `events` keys are declared props too. Both are read from the install the component's `version` comes from, and `declared.source` is `"manifest"`. A use of a tag that writes an attribute whose field has another name, such as `full-width` for `fullWidth`, is now recorded under the field's name. A prop the manifest gives no default has no default fields, so the dashboard can show it as possibly unused but not as unused. The scan format version doesn't change.

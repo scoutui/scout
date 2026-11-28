@@ -66,6 +66,7 @@ const emit = (seeds: ComponentSeed[], occurrences: EngineOccurrence[], cem: [str
     tagEvidence: { registrations: new Map(), cem: new Map(cem), globalDeclarations: new Map(), tagMaps: new Map() },
     declaredIn: new Map(),
     readVersion: async () => null,
+    readPackageApi: async () => null,
   } satisfies EmitInput);
 
 describe("emitArtifact", () => {
@@ -156,6 +157,7 @@ describe("emitArtifact", () => {
       tagEvidence: { registrations: new Map(), cem: new Map(), globalDeclarations: new Map(), tagMaps: new Map() },
       declaredIn: new Map([["@example/ui", "apps/web/package.json"]]),
       readVersion: async () => null,
+      readPackageApi: async () => null,
     });
     assertValidArtifact(out);
     expect(out.diagnostics).toEqual([
