@@ -21,7 +21,7 @@ The file is one JSON object with four keys:
 Most questions are answered from `components` and `occurrences`. Each use the scan matched names its component by the component's `id`.
 
 :::note
-A newer CLI can add values to some lists: a component's `framework`, `credit.kind`, a `trace` step's `kind`, an unmatched use's `reason.kind` and `reason.code`, and the `confidence`, `strongestClass`, `reason`, `source`, `strength` and `disposition` values in a tag's `attribution`. If you read the file with your own scripts, skip values you don't recognise. The other lists of values in `components[]` and `occurrences[]` change only with a new `meta.schemaVersion`.
+A newer CLI can add values to some lists: a component's `framework` and `declared.source`, `credit.kind`, a `trace` step's `kind`, an unmatched use's `reason.kind` and `reason.code`, and the `confidence`, `strongestClass`, `reason`, `source`, `strength` and `disposition` values in a tag's `attribution`. If you read the file with your own scripts, skip values you don't recognise. The other lists of values in `components[]` and `occurrences[]` change only with a new `meta.schemaVersion`.
 :::
 
 ## Paths {#paths}
@@ -51,7 +51,7 @@ These fields are less often needed:
 | `attribution` | object \| absent | Tags only: which package or repo file defines the web component. See [`attribution`](#attribution). |
 | `events` | object \| absent | Event name to `{ "boundCount": number }`, the number of uses that bind it: Vue listeners such as `@click`, and props named `on` plus a capital letter, such as `onClick` in React or `:onClick` in Vue, unless their value is written, as in `onLabel="On"`. Absent when no use binds an event. |
 | `writtenNames` | `string[]` \| absent | The other names files render the component under: every distinct [`writtenName`](#occurrences) of its uses, most used first. Absent when none has one. |
-| `declared` | object \| absent | The props the component declares: in its own code for a component defined in the repo, or in its package's Custom Elements Manifest for a package export or a tag. See [`declared`](#declared). |
+| `declared` | object \| absent | The props the component declares: read from its own code for a component defined in the repo, or from a Custom Elements Manifest for a tag or a React or Vue component that wraps one. See [`declared`](#declared). |
 | `definition` | `{ line, column }` \| absent | React components defined in the repo only: where the declaration starts in `identity.filePath`. `line` and `column` count from 1. |
 | `owningPackage` | `string` \| absent | Components defined in the repo only: the name of the package the file belongs to. That is the deepest workspace package whose folder holds the file, else the [root package](#root-package). Absent when the file is outside the root package's folder. |
 
@@ -192,18 +192,24 @@ The props a component declares. Absent when the props can't be read.
 
 For a component defined in the repo, they're read from its own code: a destructured first parameter in React (`function ProductCard({ title, size = "md" })`) and its `propTypes` and `defaultProps` (`ProductCard.propTypes = {…}` at module level, or `static propTypes = {…}` in a class), `defineProps` and `defineModel()` in Vue, and inputs in Angular. `defineModel()` declares `modelValue`, and `defineModel("open")` declares `open`.
 
-For a component from an installed package, they're read from the package's [Custom Elements Manifest](/docs/reference/glossary#custom-elements-manifest), in the same install the component's `version` comes from:
+For a component from an installed package, they're read from a [Custom Elements Manifest](/docs/reference/glossary#custom-elements-manifest):
 
-- **A tag** gets the props the manifest of the package in its `attribution` declares for its element. A tag whose `attribution.status` is `conflict` or `unknown` gets none.
-- **A React or Vue component** gets the props of the element it wraps, when the package exports it as a call whose first argument names a tag the manifest declares: an object with a `tagName`, as in `createComponent({ tagName: "acme-button", … })`, or the tag name itself. A React component's `events` keys, such as `onPress`, are props too.
+- **A tag** attributed to a package gets the props that package's manifest declares for its element, read from the same install as the tag's `version`. Any other tag gets none.
+- **A React or Vue component** exported from a package gets the props of the element it wraps, when its export is a call whose first argument names the tag: an object with a `tagName`, as in `createComponent({ tagName: "acme-button", … })`, or the tag name itself. The props come from its own package's manifest when that declares the tag, else from the one installed package whose manifest does. For a React component, each key of the call's `events` object, such as `onPress`, is a prop too.
 
-A manifest element's props are its fields that aren't `static`, `private`, `protected` or `readonly`, and its attributes, each under the name of the field it sets. They include the fields and attributes of the superclasses and mixins declared in the same manifest. Names every element has, such as `id`, `slot`, `class`, `style`, `data-*` and `aria-*`, aren't props. A prop's default is the `default` the manifest gives its field or attribute, else the `default` of a private field named after it with a leading `_`, such as `_size` for `size`.
+A manifest element's props are:
+
+- its fields that aren't `static`, `private`, `protected` or `readonly`
+- its attributes, each under the name in its `fieldName`, or under its own name when it has none
+- the same from the superclasses and mixins declared in the same manifest
+
+The manifest never gives a prop named `id`, `slot`, `class`, `className`, `style`, `children`, `key` or `ref`, a `data-*` or `aria-*` attribute, or a name of `on` plus a capital letter, such as `onClose`. A prop's default is the `default` the manifest gives its field or attribute, else the `default` of a private or protected field named after it with a leading `_`, such as `_size` for `size`.
 
 | Field | Type | Description |
 | --- | --- | --- |
 | `props` | object | Prop name to `{ type, required, default, hasDefault, defaultRef }`, in source order. Each field is present only when the code states it. `type`: Vue only, such as `"number"` or `"String"`. `required`: in React, `false` for a prop with a default in its destructure or `defaultProps`, else `true` for a `propTypes` value ending `.isRequired` and `false` for another `prop-types` validator; in Vue, from `?` in a type or `required:` in a props object; in Angular, `true` for a required input. The other three fields give the prop's default, as the next table shows. |
-| `hasRest` | `boolean` | `true` when the component collects the remaining props (`...rest`), declares an index signature, spreads its whole props object (`{...props}`), or has `propTypes` the scan can't fully read, such as a spread of another component's. For a component from a package, `true` when its element inherits from a class the manifest doesn't declare, such as one from another package. |
-| `source` | `string` \| absent | Components from a package only: what the props were read from. `"manifest"` is the package's Custom Elements Manifest. |
+| `hasRest` | `boolean` | `true` when the component collects the remaining props (`...rest`), declares an index signature, spreads its whole props object (`{...props}`), or has `propTypes` the scan can't fully read, such as a spread of another component's. For a component from a package, `true` when its element extends a class or mixin the manifest doesn't declare, such as `LitElement` from `lit`, or when a React component's `events` object has a spread or isn't an object literal. |
+| `source` | `string` \| absent | Components from a package only: what the props were read from. `"manifest"` is a Custom Elements Manifest. |
 
 | Default | Fields | Example |
 | --- | --- | --- |

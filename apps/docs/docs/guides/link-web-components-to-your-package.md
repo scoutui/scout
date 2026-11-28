@@ -1,17 +1,17 @@
 ---
-description: "Point your package of web components at its Custom Elements Manifest, so its tags in other repos belong to your package, with a version that lifecycle records can cover and the props your elements declare."
+description: "Point your package of web components at its Custom Elements Manifest, so its tags in other repos belong to your package, carry a version that lifecycle records can cover, and get the props your elements declare."
 sidebar_label: "Link web components to your package"
 ---
 
 # Link web components to your package
 
-In a repo that uses your [web components](/docs/reference/glossary#web-component), a tag such as `<acme-button>` has no package unless something links it to yours. With no package it has no [version](/docs/reference/glossary#version), and a [lifecycle record](/docs/reference/glossary#lifecycle-record) on your package can't cover it. To link your tags in every repo that installs your package, ship a [Custom Elements Manifest](/docs/reference/glossary#custom-elements-manifest) and point your `package.json` at it.
+In a repo that uses your [web components](/docs/reference/glossary#web-component), a tag such as `<acme-button>` has no package unless something links it to yours. With no package it has no [version](/docs/reference/glossary#version), and a [lifecycle record](/docs/reference/glossary#lifecycle-record) on your package can't cover it. To link your tags in every repo that installs your package, ship a [Custom Elements Manifest](/docs/reference/glossary#custom-elements-manifest) and point your `package.json` at it. The manifest also gives each tag, and the React or Vue components that wrap it, the props your elements declare.
 
 Type declarations that list a tag in `HTMLElementTagNameMap` also link it, but only in repos that import the module they describe (see [Web components](/docs/reference/framework-support#web-components)).
 
 ## 1. Ship the manifest
 
-Generate a `custom-elements.json` with your usual tooling, or write one by hand. Each declaration needs `"customElement": true` and a `tagName` to link the tag. Its `members` and `attributes` give the tag its [declared props](/docs/reference/artifact#declared), so the dashboard can show which of them each repo passes.
+Generate a `custom-elements.json` with your usual tooling, or write one by hand. Each declaration needs `"customElement": true` and a `tagName` to link the tag. Its `members` and `attributes` give the tag its [declared props](/docs/reference/artifact#declared), so the dashboard can list the ones no use passes and count the uses that get a default (see [Repos](/docs/guides/dashboard/repos#see-a-components-details)).
 
 ```json title="dist/custom-elements.json"
 {
@@ -34,13 +34,13 @@ Generate a `custom-elements.json` with your usual tooling, or write one by hand.
 }
 ```
 
-Record each field's `default` as the source text of its initialiser, as manifest generators do. A prop with no `default` in the manifest can show in the dashboard only as possibly unused, never as unused.
+Record each field's `default` as the source text of its initialiser, as manifest generators do, so a string keeps its quotes: `"'medium'"`, not `"medium"`, which reads as a variable named `medium`. A prop with no `default` in the manifest can show in the dashboard only as possibly unused, never as unused.
 
 Make sure the file is published with the package. If your `package.json` has a `files` list, it must include the manifest.
 
 ### React and Vue wrappers
 
-If your package also exports React or Vue components that wrap your elements, export each one as a call whose first argument names the tag. The wrapper then gets the tag's declared props:
+If you export React or Vue components that wrap your elements, from this package or another one such as `@acme/react`, export each one as a call whose first argument names the tag. The wrapper then gets the tag's declared props:
 
 ```js title="dist/react.js"
 import * as React from "react";
@@ -55,7 +55,7 @@ export const Button = createComponent({
 });
 ```
 
-The first argument can be an object with a `tagName`, as above, or the tag name itself, as in `wrap("acme-button")`. In a React wrapper, each key of `events` is a declared prop too. A wrapper whose tag isn't in your manifest gets no declared props.
+The first argument can be an object with a `tagName`, as above, or the tag name itself, as in `wrap("acme-button")`. In a React wrapper, each key of the call's `events` object, such as `onPress`, is a declared prop too. A wrapper takes the props from its own package's manifest when that declares the tag, else from the one installed package whose manifest does, so don't copy your manifest into a wrapper package. A wrapper whose tag no manifest declares gets no declared props.
 
 ## 2. Point `package.json` at it
 

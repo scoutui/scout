@@ -91,7 +91,7 @@ A directive that only rides along on a name another class owns isn't counted eit
    When two packages declare the tag, it gets no package.
 3. No package, when neither applies. The tag is still counted, and the dashboard's **Type** filter shows it as **Undefined element**.
 
-**Declared props:** a tag linked to a package by its manifest gets the props the manifest declares, and so does a React or Vue component of that package that wraps the tag. See [`declared`](/docs/reference/artifact#declared).
+**Declared props:** a tag linked to a package gets the props that package's manifest declares for it. So does a React or Vue component from any installed package that's exported as a call whose first argument names the tag, such as `createComponent({ tagName: "acme-button", … })`. See [`declared`](/docs/reference/artifact#declared).
 
 **Renders and rendered by:** a web component counts for the React, Vue or Angular component whose code contains it. On its **Composition** tab it renders nothing, because what a web component draws inside itself isn't read.
 
