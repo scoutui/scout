@@ -125,7 +125,7 @@ export function deriveDeclaredVerdicts(context: ComponentProjectionContext, comp
   for (const [name, prop] of Object.entries(declared.props)) {
     const hasDefault = hasDefaultOf(prop);
     if (hasDefault === true) defaultCounts.set(name, seen - (stats?.seenNamed.get(name) ?? 0));
-    if (uses === 0 || name in component.props || hasDefault === true || propGroup(name, true, events, true) !== "prop") continue;
+    if (uses === 0 || Object.hasOwn(component.props, name) || hasDefault === true || propGroup(name, true, events, true) !== "prop") continue;
     verdicts.set(name, othersMayPass || hasDefault === null ? "possibly-unused" : "unused");
   }
   const tally = (verdict: DeclaredPropVerdict) => [...verdicts.values()].filter((v) => v === verdict).length;
@@ -301,7 +301,7 @@ export function deriveComponentDetailHead(context: ProjectionContext, componentI
 
   if (hasDeclaredApi) {
     for (const name of declaredKeys) {
-      if (name in component.props) continue;
+      if (Object.hasOwn(component.props, name)) continue;
       props.push({
         name,
         written: [], references: [], dynamicCount: 0,

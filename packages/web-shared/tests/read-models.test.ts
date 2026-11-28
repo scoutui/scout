@@ -244,6 +244,10 @@ describe("declared-prop verdicts: unused only when every use is fully seen and t
     expect({ verdicts, counts: head?.summary.apiUsage }).toMatchObject({ verdicts: { size: "unused" }, counts: { unusedCount: 1, possiblyUnusedCount: 0 } });
   });
 
+  it("gives a verdict to never-passed props named like Object members", () => {
+    expect(project({ toString: { hasDefault: false }, constructor: { hasDefault: false } }, [RENDER]).verdicts).toEqual({ toString: "unused", constructor: "unused" });
+  });
+
   it("gives a prop a use passes no verdict, whatever its default", () => {
     expect(project({ size: { hasDefault: false } }, [{ props: { size: { tier: "written", value: "sm" } } }, SPREAD]).verdicts).toEqual({});
   });
