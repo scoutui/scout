@@ -76,9 +76,9 @@ const fieldCalls = [
 ];
 const tagline = component(repoDeclaration("shop", "src/Tagline.tsx", "Tagline"), {
   declared: { props: { text: { hasDefault: false }, size: { hasDefault: false } }, hasRest: false },
-  props: { text: { values: [{ provenance: "written", value: "Hi", count: 1 }], dynamic: 0, omitted: 0 } },
+  props: { text: { values: [{ provenance: "written", value: "Hi", count: 1 }], dynamic: 0, omitted: 0 }, grid: { values: [{ provenance: "written", value: true, count: 1 }], dynamic: 0, omitted: 0 } },
 });
-const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { text: written("Hi") } })];
+const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { text: written("Hi"), grid: { tier: "written", value: true } } })];
 /** Every component the page tests open. */
 const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline];
 const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls];
@@ -365,6 +365,14 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     await show(tagline.id);
     fireEvent.click(screen.getByRole("button", { name: "Unused props" }));
     expect([screen.getByRole("button", { name: /^text, set on/ }), screen.getByText("size")]).toEqual([expect.anything(), expect.anything()]);
+  });
+
+  it("lists a name a component with complete declared props doesn't declare under Undeclared", async () => {
+    await show(tagline.id);
+    const listed = () => within(screen.getByRole("region", { name: "Prop values" })).queryAllByRole("button").map(b => b.getAttribute("aria-label"));
+    expect(listed()).not.toContain("grid, set on 1 of 1 use");
+    fireEvent.click(screen.getByRole("button", { name: "Undeclared" }));
+    expect(screen.getByRole("button", { name: "grid, set on 1 of 1 use" })).toBeInTheDocument();
   });
 
   it("lists a possibly unused prop under Prop values, opening to its can't tell row", async () => {

@@ -68,13 +68,14 @@ Press **ⓘ** beside **Prop values** for a key to these.
 
 Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both.
 
-**Undeclared** after a prop's name means the component's declaration doesn't list it. When the component has many props, type part of a name into **Find a prop** to narrow the list.
+When the component has many props, type part of a name into **Find a prop** to narrow the list.
 
-Three more groups below **Prop values** filter the same way. Press a group's heading to open it:
+Four more groups below **Prop values** filter the same way. Press a group's heading to open it:
 
 - **Styling**: `className`, `class`, `style`, `sx` and `css`.
 - **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`.
 - **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`.
+- **Undeclared**: any other name the uses set that the component doesn't declare, when its [declared props](/docs/reference/artifact#declared) are complete. They can't be its props. When the declared props aren't complete, such as for a component that collects `...rest` or reads `$attrs` in Vue, the component might use any name, so those names stay under **Prop values**.
 
 ### Search and remove filters
 

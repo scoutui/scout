@@ -32,7 +32,7 @@ const wrapped = (filePath: string, line: number, callee: string, passesThrough =
 /** A component's input: its props are every name its calls set, unless given. It has declared props when a prop has a status. */
 function input(occurrences: OccurrenceRow[], props?: PropUsage[], events: string[] = []): UsageInput {
   const names = props ?? [...new Set(occurrences.flatMap(o => o.props.map(chip => chip.name)))].map(name => prop(name));
-  return { occurrences, props: names, events: events.map(name => ({ name, boundCount: 1 })), hasDeclaredApi: names.some(p => p.status !== null) };
+  return { occurrences, props: names, events: events.map(name => ({ name, boundCount: 1 })), hasDeclaredApi: names.some(p => p.status !== null), hasRest: false };
 }
 function view(given: UsageInput, filters: Partial<UsageFilters> = {}): UsageView {
   return usageView(usageIndex(given), { find: "", area: null, picks: [], sort: DEFAULT_USAGE_SORT, ...filters });
@@ -85,14 +85,18 @@ describe("usageView groups", () => {
     expect(view(input([call("a.tsx", 1, [lit(name, "x")])])).props.find(row => row.name === name)?.group).toBe(group);
   });
 
-  it.each<[string, string, string, PropUsage["status"]]>([
-    ["title", "without declared props", "prop", null],
-    ["id", "without declared props", "attribute", null],
-    ["title", "that doesn't declare it", "attribute", "undeclared"],
-    ["title", "that declares it", "prop", "used"],
-    ["id", "that declares it", "prop", "used"],
-  ])("%s on a component %s is listed under %s", (name, _component, group, status) => {
-    expect(view(input([call("a.tsx", 1, [lit(name, "x")])], [prop(name, { status })])).props.find(row => row.name === name)?.group).toBe(group);
+  it.each<[string, string, string, PropUsage["status"], boolean]>([
+    ["title", "without declared props", "prop", null, false],
+    ["id", "without declared props", "attribute", null, false],
+    ["title", "whose declared props have a rest and don't name it", "attribute", "undeclared", true],
+    ["title", "whose declared props are complete and don't name it", "undeclared", "undeclared", false],
+    ["gap-3", "whose declared props are complete and don't name it", "undeclared", "undeclared", false],
+    ["gap-3", "whose declared props have a rest and don't name it", "prop", "undeclared", true],
+    ["id", "whose declared props are complete and don't name it", "attribute", "undeclared", false],
+    ["title", "that declares it", "prop", "used", false],
+    ["id", "that declares it", "prop", "used", false],
+  ])("%s on a component %s is listed under %s", (name, _component, group, status, hasRest) => {
+    expect(view({ ...input([call("a.tsx", 1, [lit(name, "x")])], [prop(name, { status })]), hasRest }).props.find(row => row.name === name)?.group).toBe(group);
   });
 
   it("lists a prop the scan counts among the component's events under events", () => {
@@ -110,7 +114,7 @@ describe("topProps", () => {
       prop("variant", { omittedCount: 2 }), prop("size", { omittedCount: 5 }), prop("tone", { omittedCount: 5 }), prop("label", { omittedCount: 8 }),
       prop("className"), prop("onClick"), prop("data-state"), prop("...rest"), prop("hidden", { status: "unused" }),
     ];
-    const { top } = topProps({ props, events: [{ name: "onClick", boundCount: 10 }], hasDeclaredApi: false }, 10);
+    const { top } = topProps({ props, events: [{ name: "onClick", boundCount: 10 }], hasDeclaredApi: false, hasRest: false }, 10);
     expect(top.map(p => [p.name, p.set])).toEqual([["variant", 8], ["size", 5], ["tone", 5]]);
   });
 
@@ -120,7 +124,7 @@ describe("topProps", () => {
       references: [{ ref: "tone", count: 2 }],
       dynamicCount: 3,
     });
-    expect(topProps({ props: [tone], events: [], hasDeclaredApi: false }, 15).top[0]?.values).toEqual([
+    expect(topProps({ props: [tone], events: [], hasDeclaredApi: false, hasRest: false }, 15).top[0]?.values).toEqual([
       { kind: "value", label: "true", count: 5 },
       { kind: "dynamic", label: "", count: 5 },
       { kind: "value", label: "red", count: 4 },
@@ -129,7 +133,7 @@ describe("topProps", () => {
 
   it("gives a literal default its own value, counting the uses that leave the prop out apart from the uses that write it", () => {
     const size = prop("size", { status: "used", written: [{ value: "sm", count: 7 }, { value: "md", count: 5 }], omittedCount: 23, defaultCount: 23, declared: declared({ default: "md", hasDefault: true }) });
-    expect(topProps({ props: [size], events: [], hasDeclaredApi: true }, 35).top[0]?.values).toEqual([
+    expect(topProps({ props: [size], events: [], hasDeclaredApi: true, hasRest: false }, 35).top[0]?.values).toEqual([
       { kind: "default", label: "md", count: 23, literal: true },
       { kind: "value", label: "sm", count: 7 },
       { kind: "value", label: "md", count: 5 },
@@ -138,15 +142,23 @@ describe("topProps", () => {
 
   it("gives a non-literal default its own value, counting only the uses that leave the prop out", () => {
     const icon = prop("icon", { status: "used", references: [{ ref: "defaultIcon", count: 2 }], omittedCount: 6, defaultCount: 6, declared: declared({ hasDefault: true, defaultRef: "defaultIcon" }) });
-    expect(topProps({ props: [icon], events: [], hasDeclaredApi: true }, 8).top[0]?.values).toEqual([
+    expect(topProps({ props: [icon], events: [], hasDeclaredApi: true, hasRest: false }, 8).top[0]?.values).toEqual([
       { kind: "default", label: "defaultIcon", count: 6 },
       { kind: "dynamic", label: "", count: 2 },
     ]);
   });
 
+  it.each<[string, boolean, string[]]>([
+    ["leaves out a name a component with complete declared props doesn't declare", false, ["size"]],
+    ["keeps it when the declared props have a rest", true, ["gap-3", "size"]],
+  ])("%s", (_title, hasRest, names) => {
+    const props = [prop("size", { status: "used", omittedCount: 4 }), prop("gap-3", { status: "undeclared", omittedCount: 1 })];
+    expect(topProps({ props, events: [], hasDeclaredApi: true, hasRest }, 5).top.map(p => p.name)).toEqual(names);
+  });
+
   it("adds no default value for a prop without a known default", () => {
     const tone = prop("tone", { status: "used", written: [{ value: "red", count: 2 }], omittedCount: 3, declared: declared({ hasDefault: false }) });
-    expect(topProps({ props: [tone], events: [], hasDeclaredApi: true }, 5).top[0]?.values).toEqual([{ kind: "value", label: "red", count: 2 }]);
+    expect(topProps({ props: [tone], events: [], hasDeclaredApi: true, hasRest: false }, 5).top[0]?.values).toEqual([{ kind: "value", label: "red", count: 2 }]);
   });
 });
 
@@ -562,6 +574,11 @@ describe("value columns", () => {
     ["a cell's +N widens its column", [call("src/F0.tsx", 1, [lit("size", "large"), lit("tone", "red")]), call("src/F0.tsx", 2, [lit("size", "small"), lit("tone", "red")]), ...Array.from({ length: 4 }, (_, i) => call(`src/F${i + 1}.tsx`, 1, [lit("size", "large"), lit("tone", "red")]))], [], 140, ["size"]],
   ])("%s", (_title, given, picks, room, shown) => {
     expect(columnsFor(input(given), picks, room)).toEqual(shown);
+  });
+
+  it("gives no column to a name a component with complete declared props doesn't declare", () => {
+    const calls = Array.from({ length: 6 }, (_, i) => call(`src/F${i}.tsx`, 1, [lit("size", "large"), lit("gap-3", "true")]));
+    expect(columnsFor(input(calls, [prop("size", { status: "used" }), prop("gap-3", { status: "undeclared" })]))).toEqual(["size"]);
   });
 
   it("a file's cell lists its values most used first, with the rest as +N", () => {

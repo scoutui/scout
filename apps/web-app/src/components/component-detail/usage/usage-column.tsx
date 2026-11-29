@@ -24,7 +24,7 @@ import { SWAP, SWAP_OFF, SWAP_ON } from "./usage-toolbar";
 type Section = UsagePropSections["groups"][number]["group"];
 type Declared = NonNullable<UsagePropRow["declared"]>;
 
-const SECTION_LABEL: Record<Section, string> = { styling: "Styling", event: "Events", attribute: "Attributes" };
+const SECTION_LABEL: Record<Section, string> = { styling: "Styling", event: "Events", attribute: "Attributes", undeclared: "Undeclared" };
 
 /** A folder, package or value row: label, bar, count and filter cue. */
 const ROW_GRID = "grid-cols-[minmax(0,1fr)_3.5rem_2.5rem_0.75rem]";
@@ -406,7 +406,6 @@ export function declaredFacts(declared: Declared): ReactElement[] {
 /** An unused prop has no bar or count, and opens only to its declared facts. */
 function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: boolean; onToggle: () => void; onPick: (value: UsageValue) => void }) {
   const never = row.verdict === "unused";
-  const undeclared = row.status === "undeclared";
   const facts = row.declared ? declaredFacts(row.declared) : [];
   const expandable = !never || facts.length > 0;
   const head = (
@@ -416,14 +415,13 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
         <span className={cn("truncate font-mono font-medium", never ? "text-muted-foreground" : "text-foreground")} title={row.name.length > 22 ? row.name : undefined}>
           {row.name}
         </span>
-        {undeclared ? <span className="shrink-0 text-muted-foreground">Undeclared</span> : null}
       </span>
       {never ? <span aria-hidden /> : <Track share={row.set / Math.max(1, row.of)} />}
       <span className="text-right tabular-nums text-muted-foreground">{never ? "" : row.set.toLocaleString()}</span>
       <span aria-hidden />
     </>
   );
-  const label = `${row.name}${undeclared ? ", Undeclared" : ""}${never ? "" : `, set on ${row.set.toLocaleString()} of ${plural(row.of, "use")}`}${row.picked ? ", filtered" : ""}`;
+  const label = `${row.name}${never ? "" : `, set on ${row.set.toLocaleString()} of ${plural(row.of, "use")}`}${row.picked ? ", filtered" : ""}`;
   const of = Math.max(1, row.of);
 
   return (

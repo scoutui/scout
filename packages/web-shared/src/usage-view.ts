@@ -16,7 +16,7 @@ export type UsageSortKey = "uses" | "file" | `prop:${string}`;
 export type UsageSort = { key: UsageSortKey; dir: "asc" | "desc" };
 export const DEFAULT_USAGE_SORT: UsageSort = { key: "uses", dir: "desc" };
 export type UsageFilters = { find: string; area: string | null; picks: readonly UsagePick[]; sort: UsageSort };
-export type UsageInput = Pick<ComponentDetail, "occurrences" | "props" | "events" | "hasDeclaredApi">;
+export type UsageInput = Pick<ComponentDetail, "occurrences" | "props" | "events" | "hasDeclaredApi" | "hasRest">;
 export type UsagePropInfo = { name: string; group: UsageGroup; status: PropUsage["status"]; declared: DeclaredMeta | null; verdict?: PropUsage["verdict"] };
 
 /** The value a call gives a name it sets: a written value, or `{…}` for a variable, an expression or a bound listener. */
@@ -58,7 +58,7 @@ export type UsageValue = { kind: UsagePickKind; label: string; count: number; pi
 export type UsagePropRow = UsagePropInfo & { set: number; of: number; picked: boolean; values: UsageValue[] };
 export type UsageArea = { key: string; label: string; count: number; picked: boolean };
 export type UsageOwner = { componentId: string; displayName: string };
-/** A prop on a call line. `quiet` marks an event or an attribute. */
+/** A prop on a call line. `quiet` marks an event, an attribute or an undeclared name. */
 export type UsageCallChip = OccurrencePropChip & { quiet: boolean };
 /** One call site: the stored rows at one file, line and column. */
 export type UsageCallLine = {
@@ -148,8 +148,8 @@ const isSpread = (name: string) => name.startsWith("...");
 
 const isDeclared = (status: PropUsage["status"]) => status === "used" || status === "unused";
 
-function groupOf(name: string, status: PropUsage["status"], events: ReadonlySet<string>, hasDeclaredApi: boolean): UsageGroup {
-  return propGroup(name, isDeclared(status), events, hasDeclaredApi);
+function groupOf(name: string, status: PropUsage["status"], events: ReadonlySet<string>, api: Pick<UsageInput, "hasDeclaredApi" | "hasRest">): UsageGroup {
+  return propGroup(name, isDeclared(status), events, api.hasDeclaredApi, api.hasRest);
 }
 
 /**
@@ -160,11 +160,11 @@ function propRows(input: UsageInput): UsagePropInfo[] {
   const events = new Set(input.events.map((e) => e.name));
   const sum = (counts: readonly { count: number }[]) => counts.reduce((n, c) => n + c.count, 0);
   const set = new Map(input.props.map((p) => [p.name, sum(p.written) + sum(p.references) + p.dynamicCount]));
-  const rows: UsagePropInfo[] = input.props.map((p) => ({ name: p.name, group: groupOf(p.name, p.status, events, input.hasDeclaredApi), status: p.status, declared: p.declared, ...(p.verdict ? { verdict: p.verdict } : {}) }));
+  const rows: UsagePropInfo[] = input.props.map((p) => ({ name: p.name, group: groupOf(p.name, p.status, events, input), status: p.status, declared: p.declared, ...(p.verdict ? { verdict: p.verdict } : {}) }));
   for (const { name, boundCount } of input.events) {
     if (set.has(name)) continue;
     set.set(name, boundCount);
-    rows.push({ name, group: groupOf(name, null, events, input.hasDeclaredApi), status: null, declared: null });
+    rows.push({ name, group: groupOf(name, null, events, input), status: null, declared: null });
   }
   const setOf = (name: string) => set.get(name) ?? 0;
   return rows.filter((r) => !isSpread(r.name)).sort((a, b) => setOf(b.name) - setOf(a.name) || a.name.localeCompare(b.name));
@@ -218,10 +218,10 @@ function topValues(p: PropUsage): TopPropValue[] {
  * events, attributes or spreads), most set first, then by name, each with its three most used values. A prop is set on
  * the calls that don't leave it out.
  */
-export function topProps(input: Pick<UsageInput, "props" | "events" | "hasDeclaredApi">, uses: number): { top: TopProp[] } {
+export function topProps(input: Pick<UsageInput, "props" | "events" | "hasDeclaredApi" | "hasRest">, uses: number): { top: TopProp[] } {
   const events = new Set(input.events.map((e) => e.name));
   const top = input.props
-    .filter((p) => p.status !== "unused" && !isSpread(p.name) && groupOf(p.name, p.status, events, input.hasDeclaredApi) === "prop")
+    .filter((p) => p.status !== "unused" && !isSpread(p.name) && groupOf(p.name, p.status, events, input) === "prop")
     .map((p) => ({ name: p.name, set: uses - p.omittedCount, values: topValues(p) }))
     .filter((p) => p.set > 0)
     .sort((a, b) => b.set - a.set || a.name.localeCompare(b.name))
@@ -421,10 +421,11 @@ type ChipRank = { rank: number; quiet: boolean };
 
 /**
  * Each name's place on a call line, and whether it reads quiet: the props in the order `rows` lists them, then any name
- * it doesn't list (a spread), then the styling, events and attributes in that order. Events and attributes are quiet.
+ * it doesn't list (a spread), then the styling, events, attributes and undeclared names in that order. Events,
+ * attributes and undeclared names are quiet.
  */
 function chipRanks(rows: readonly UsagePropInfo[]): (name: string) => ChipRank {
-  const ranks = new Map(rows.map((r, i): [string, ChipRank] => [r.name, { rank: r.group === "prop" ? i : rows.length + 1 + i, quiet: r.group === "event" || r.group === "attribute" }]));
+  const ranks = new Map(rows.map((r, i): [string, ChipRank] => [r.name, { rank: r.group === "prop" ? i : rows.length + 1 + i, quiet: r.group === "event" || r.group === "attribute" || r.group === "undeclared" }]));
   const unlisted: ChipRank = { rank: rows.length, quiet: false };
   return (name) => ranks.get(name) ?? unlisted;
 }
@@ -817,7 +818,7 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
 
 /** Past this many props, the column offers Find a prop. */
 const FIND_PAST = 10;
-const SECTIONS = ["styling", "event", "attribute"] as const;
+const SECTIONS = ["styling", "event", "attribute", "undeclared"] as const;
 
 /** Where the column lists each prop, in the view's order. */
 export type UsagePropSections = {
@@ -830,8 +831,8 @@ export type UsagePropSections = {
   /** Under Unused props: each declared prop whose verdict is unused, unless it's filtered. */
   unused: UsagePropRow[];
   /**
-   * Styling, Events and Attributes, each with its props whether set or not; while no call is in view, only its
-   * filtered props. One with no props is left out.
+   * Styling, Events, Attributes and Undeclared, each with its props whether set or not; while no call is in view, only
+   * its filtered props. One with no props is left out.
    */
   groups: { group: (typeof SECTIONS)[number]; props: UsagePropRow[] }[];
 };
