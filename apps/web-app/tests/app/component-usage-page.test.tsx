@@ -190,9 +190,12 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(fileButtons()).toEqual(["Uses in src/checkout/Pay.tsx", "Uses in src/settings/Panel.tsx"]);
   });
 
-  it("reads a Not set filter's pill as prop = Not set, like any other", async () => {
-    await show(button.id, "?sel=size~unset~");
-    expect(screen.getByRole("button", { name: "Remove the filter size = Not set" }).parentElement).toHaveTextContent(/^size= Not set$/);
+  it.each([
+    ["a Not set filter's pill as prop = Not set, like any other", "?sel=size~unset~", "size = Not set", /^size= Not set$/],
+    ["a class filter's pill as className has the class", "?sel=className~value~wide", "className has wide", /^classNamehas wide$/],
+  ])("reads %s", async (_title, search, label, text) => {
+    await show(button.id, search);
+    expect(screen.getByRole("button", { name: `Remove the filter ${label}` }).parentElement).toHaveTextContent(text);
   });
 
   it("writes a search to the URL and narrows the files", async () => {

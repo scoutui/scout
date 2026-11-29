@@ -58,6 +58,9 @@ describe("usageView values", () => {
     ["a non-literal default's row counts the fully seen uses that leave the prop out, and sorts with the values before Expression", input([call("a.tsx", 1, [ref("icon", "star")]), call("a.tsx", 2), call("a.tsx", 3)], [withRef("icon", "defaultIcon")]), {}, "icon", [["default", "defaultIcon", 2], ["dynamic", "", 1]]],
     ["a use Scout can't fully see that leaves the prop out counts as Unknown: a spread, a call it's passed to, or a wrapper that can add props", input([call("a.tsx", 1, [lit("size", "md")]), spreads("a.tsx", 2), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4, [], { credit: { kind: "argument", callee: "useModal", index: 0 } }), call("a.tsx", 5)], [withLiteral("size")]), {}, "size", [["default", "md", 2], ["unseen", "", 3]]],
     ["a use through a wrapper that passes props through counts as fully seen", input([call("a.tsx", 1, [lit("size", "sm")]), wrapped("a.tsx", 2, "memo", true)], [withLiteral("size")]), {}, "size", [["value", "sm", 1], ["default", "md", 1]]],
+    ["a class list counts each class once per use, and a use without it as not set", input([call("a.tsx", 1, [lit("className", "w-full flex")]), call("a.tsx", 2, [lit("className", "flex flex")]), call("a.tsx", 3, [lit("className", "mt-2 w-fit | w-fit")]), call("a.tsx", 4)]), {}, "className", [["value", "flex", 2], ["value", "mt-2", 1], ["value", "w-fit", 1], ["value", "w-full", 1], ["unset", "", 1]]],
+    ["a Vue class list counts each class", input([call("a.vue", 1, [lit("class", "a b")])]), {}, "class", [["value", "a", 1], ["value", "b", 1]]],
+    ["a style keeps its whole value", input([call("a.tsx", 1, [lit("style", "a b")])]), {}, "style", [["value", "a b", 1]]],
     ["styling, events and attributes get Unknown too", input([call("a.tsx", 1, [lit("className", "x")]), spreads("a.tsx", 2)], [prop("className")]), {}, "className", [["value", "x", 1], ["unseen", "", 1]]],
     ["not set counts only fully seen uses that leave out a prop with no known default", input([call("a.tsx", 1, [lit("size", "sm")]), call("a.tsx", 2), spreads("a.tsx", 3)], [prop("size", { status: "used", declared: declared({ hasDefault: false }) })]), {}, "size", [["value", "sm", 1], ["unseen", "", 1], ["unset", "", 1]]],
     ["a prop from a head projected before defaults were read has no default row", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2)], [prop("size", { status: "used", declared: { type: null, required: null, default: "md" } })]), {}, "size", [["value", "md", 1], ["unset", "", 1]]],
@@ -210,6 +213,11 @@ describe("usageView filters", () => {
     ["an Unknown pick matches the uses Scout can't fully see that leave the prop out", input([spreads("a.tsx", 1), spreads("a.tsx", 2, [lit("size", "sm")]), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4)]), { picks: [pick("size", "unseen")] }, 2],
   ])("%s", (_title, given, filters, shown) => {
     expect(view(given, filters).shown).toBe(shown);
+  });
+
+  it("keeps the uses whose class list has a picked class, not a longer one, and counts the class on them", () => {
+    const v = view(input([call("a.tsx", 1, [lit("className", "w-full flex")]), call("a.tsx", 2, [lit("className", "flex")]), call("a.tsx", 3, [lit("className", "flex-col")])]), { picks: [pick("className", "value", "flex")] });
+    expect([v.shown, valuesOf(v, "className")?.[0]]).toEqual([2, ["value", "flex", 2]]);
   });
 
   it("counts a call that fails only one prop's filter in that prop's list, and nowhere else", () => {
@@ -721,6 +729,8 @@ describe("copy list", () => {
     [[pick("size", "value", "large")], "src/a", "", "size = large; folder src/a"],
     [[{ ...pick("size", "default", "md"), literal: true }, pick("size", "unseen")], null, "", "size = md (default) or Unknown"],
     [[pick("icon", "default", "defaultIcon")], null, "", "icon = {defaultIcon} (default)"],
+    [[pick("className", "value", "w-full"), pick("className", "value", "flex")], null, "", "className has w-full or flex"],
+    [[pick("className", "value", "w-full"), pick("className", "unset")], null, "", "className = w-full or Not set"],
   ])("filterText(%j, %j, %j) is %s", (picks, area, find, text) => {
     expect(filterText(picks, area, find)).toBe(text);
   });

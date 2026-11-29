@@ -1,6 +1,6 @@
 import { isKind } from "@scoutui/scan-format";
 import type { ComponentDetail, ComponentDetailHead, DeclaredMeta, OccurrencePropChip, OccurrenceRow, PropUsage } from "./dto.js";
-import { propGroup, type PropGroup } from "./prop-group.js";
+import { isClassList, propGroup, type PropGroup } from "./prop-group.js";
 import { unseenBy } from "./use-visibility.js";
 
 /** Which part of the Usage tab's column a prop is listed in. */
@@ -488,6 +488,21 @@ function rowKey(c: IndexedCall, prop: string, known: KnownDefault | undefined): 
   return known ? "default" : "unset";
 }
 
+/**
+ * The rows a written value counts on: each class of a class list, once, else the value itself. A `|` between the
+ * branches of a conditional value isn't a class.
+ */
+function writtenLabels(prop: string, label: string): string[] {
+  const classes = isClassList(prop) ? [...new Set(label.split(/\s+/).filter((c) => c && c !== "|"))] : [];
+  return classes.length > 0 ? classes : [label];
+}
+
+/** The keys of the rows a call counts on for `prop`: one per class of a written class list, else its one row. */
+function rowKeys(c: IndexedCall, prop: string, known: KnownDefault | undefined): string[] {
+  const value = c.values.get(prop);
+  return value?.kind === "value" ? writtenLabels(prop, value.label).map((label) => setKey({ kind: "value", label }, known)) : [rowKey(c, prop, known)];
+}
+
 export function usageIndex(input: UsageInput): UsageIndex {
   const prefix = sharedDirs(input.occurrences.map((o) => o.filePath));
   const packages = new Set(input.occurrences.map((o) => o.usedIn));
@@ -757,12 +772,12 @@ function sectionsOf(files: readonly UsageFile[], folderOf: ReadonlyMap<string, s
  */
 type Tally = { extra: number; set: number; dynamic: number; written: Map<string, number>; unseen: number; setUnseen: number };
 
-function count(tally: Tally, c: IndexedCall, value: SetValue | undefined): void {
+function count(tally: Tally, c: IndexedCall, prop: string, value: SetValue | undefined): void {
   if (!value) return;
   tally.set++;
   if (c.unseen) tally.setUnseen++;
   if (value.kind === "dynamic") tally.dynamic++;
-  else tally.written.set(value.label, (tally.written.get(value.label) ?? 0) + 1);
+  else for (const label of writtenLabels(prop, value.label)) tally.written.set(label, (tally.written.get(label) ?? 0) + 1);
 }
 
 /**
@@ -787,7 +802,7 @@ function valuesOf(tally: Tally, seen: number, unseen: number, known: KnownDefaul
 
 /**
  * Every count the Usage tab shows under some filters, and the files shown. A call passes a prop's filter when it has
- * any value picked for that prop. The calls shown match the search, every prop's filter and the folder; each prop's
+ * any value picked for that prop, or of a class list, any class picked. The calls shown match the search, every prop's filter and the folder; each prop's
  * list skips that prop's own filter; the folder counts skip the folder. `columns` are the value columns shown, which
  * get a cell in every file and call line. `lineProps` are the props each file's JSX line shows.
  */
@@ -808,7 +823,7 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
     let failed: string | null = null;
     let failures = 0;
     for (const [prop, byKey] of picks) {
-      if (byKey.has(rowKey(c, prop, index.defaults.get(prop)))) continue;
+      if (rowKeys(c, prop, index.defaults.get(prop)).some((key) => byKey.has(key))) continue;
       failed = prop;
       failures++;
       if (failures > 1) break;
@@ -824,14 +839,14 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
       folderOf.set(c.row.filePath, c.area);
       for (const [name, value] of c.values) {
         const tally = tallies.get(name);
-        if (tally) count(tally, c, value);
+        if (tally) count(tally, c, name, value);
       }
     } else if (inArea) {
       const tally = tallies.get(failed);
       if (tally) {
         tally.extra++;
         if (c.unseen) tally.unseen++;
-        count(tally, c, c.values.get(failed));
+        count(tally, c, failed, c.values.get(failed));
       }
     }
   }
@@ -948,12 +963,15 @@ function orList(items: readonly string[]): string {
   return items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} or ${items.at(-1)}`;
 }
 
+/** How a prop's picks read: `has` when they're all classes of a class list, as in `className has w-full`, else `=`. */
+export const pickVerb = (prop: string, picks: readonly UsagePick[]) => (isClassList(prop) && picks.every((p) => p.kind === "value") ? "has" : "=");
+
 /**
- * The active filters in words: `size = large or small; folder src/a; search “x”`, naming a package as
- * `package @example/web` when `byPackage`. `say` reads each value, and a default reads with `(default)`.
+ * The active filters in words: `size = large or small; className has w-full; folder src/a; search “x”`, naming a
+ * package as `package @example/web` when `byPackage`. `say` reads each value, and a default reads with `(default)`.
  */
 export function filterText(picks: readonly UsagePick[], area: string | null, find: string, say: (value: UsagePick) => string = valueLabel, byPackage = false): string {
-  const parts = pickGroups(picks).map(({ prop, picks: values }) => `${prop} = ${orList(values.map((v) => `${say(v)}${v.kind === "default" ? " (default)" : ""}`))}`);
+  const parts = pickGroups(picks).map(({ prop, picks: values }) => `${prop} ${pickVerb(prop, values)} ${orList(values.map((v) => `${say(v)}${v.kind === "default" ? " (default)" : ""}`))}`);
   if (area) parts.push(`${byPackage ? "package" : "folder"} ${areaName(area)}`);
   const needle = find.trim().toLowerCase();
   if (needle) parts.push(`search “${needle}”`);

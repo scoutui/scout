@@ -1,7 +1,7 @@
 "use client";
 import { AlertTriangle, Check, CircleX, Copy, ListFilter, Search, X } from "lucide-react";
 import { type ReactNode, type RefObject, useState, useSyncExternalStore } from "react";
-import { countText, filterText, isWordValue, pickGroups, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
+import { countText, filterText, isWordValue, pickGroups, pickVerb, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -253,7 +253,7 @@ export function FilterPills({
         >
           <span className="truncate font-mono">{group.prop}</span>
           <span className="truncate font-medium">
-            <span className="font-mono">= </span>
+            {pickVerb(group.prop, group.picks) === "has" ? <span className="font-sans font-normal text-muted-foreground">has </span> : <span className="font-mono">= </span>}
             <PickedValues picks={group.picks} />
           </span>
         </Pill>
