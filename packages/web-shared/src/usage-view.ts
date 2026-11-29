@@ -80,14 +80,15 @@ export type UsageCallLine = {
 };
 /**
  * A call's value as written: `large`, `""`, `{tone}` for a variable, `{…}` for an expression. Where the call leaves the
- * prop out, `text` is null and `left` is the row it counts on: `div (default)`, `Unknown` or `Not set`. `picked` when
- * the filters pick it.
+ * prop out, `text` is null and `left` is the row it counts on: `div (default)`, `Unknown` or `Not set`, with `value` the
+ * default's value (`div`) when it gets the default. `picked` when the filters pick it.
  */
-export type UsageLineCell = { text: string; expression: boolean; picked: boolean } | { text: null; left: string; picked: boolean };
+export type UsageLineCell = { text: string; expression: boolean; picked: boolean } | { text: null; left: string; value?: string; picked: boolean };
 /**
- * One of a file's rows for a prop, as the column counts it. `text` is what the cell shows: the value, `{…}` for
- * Expression, the default's value, `Unknown`, or `–` for Not set. `label` is what its title and screen readers say:
- * the value, `Expression`, `div (default)`, `Unknown` or `Not set`. `picked` when the filters pick it.
+ * One of a file's rows for a prop, as the column counts it, except that a written value that reads as the default is a
+ * value of its own. `text` is what the cell shows: the value, `{…}` for Expression, the default's value for the uses
+ * that leave the prop out, `Unknown`, or `–` for Not set. `label` is what its title and screen readers say: the value,
+ * `Expression`, `div (default)`, `Unknown` or `Not set`. `picked` when the filters pick it.
  */
 export type UsageCellValue = { kind: UsagePickKind; text: string; label: string; count: number; picked: boolean };
 /**
@@ -400,11 +401,11 @@ function filesOf(calls: readonly IndexedCall[]): Map<string, IndexedCall[]> {
   return byPath;
 }
 
-/** How a call's row for `prop` shows in a cell and reads, from its `rowKey`. */
+/** How a call's row for `prop` shows in a cell and reads, from its `rowKey`: a value the call writes as written. */
 function cellText(c: IndexedCall, prop: string, key: string, known: KnownDefault | undefined): Pick<UsageCellValue, "kind" | "text" | "label"> {
   if (key === "unseen") return { kind: "unseen", text: "Unknown", label: "Unknown" };
   if (key === "unset") return { kind: "unset", text: "–", label: "Not set" };
-  if (key === "default" && known) {
+  if (key === "default" && known && !c.values.has(prop)) {
     const text = "literal" in known ? quoted(known.literal) : known.ref ? `{${known.ref}}` : "{…}";
     return { kind: "default", text, label: `${valueLabel(defaultPick(prop, known))} (default)` };
   }
@@ -418,16 +419,19 @@ function cellText(c: IndexedCall, prop: string, key: string, known: KnownDefault
 const CELL_LAST: Partial<Record<UsagePickKind, number>> = { unseen: 1, unset: 2 };
 
 /**
- * A file's rows for one prop, keyed as the column's rows: the values, Expression and the default most used first, ties
- * in location order, then Unknown and Not set. `picked` holds the prop's picked values, and `known` is its default.
+ * A file's rows for one prop, keyed as the column's rows, with a written value that reads as the default apart from the
+ * uses that leave the prop out: the values, Expression and the default most used first, ties in location order, then
+ * Unknown and Not set. `picked` holds the prop's picked values, and `known` is its default.
  */
 function cellOf(calls: readonly IndexedCall[], prop: string, picked?: ReadonlyMap<string, UsagePick>, known?: KnownDefault): UsageCell {
   const byKey = new Map<string, UsageCellValue>();
   for (const c of calls) {
     const key = rowKey(c, prop, known);
-    const found = byKey.get(key);
+    const value = c.values.get(prop);
+    const own = value ? valueKey(value) : key;
+    const found = byKey.get(own);
     if (found) found.count++;
-    else byKey.set(key, { ...cellText(c, prop, key, known), count: 1, picked: picked?.has(key) ?? false });
+    else byKey.set(own, { ...cellText(c, prop, key, known), count: 1, picked: picked?.has(key) ?? false });
   }
   const values = [...byKey.values()].sort((a, b) => (CELL_LAST[a.kind] ?? 0) - (CELL_LAST[b.kind] ?? 0) || b.count - a.count);
   return { values, more: Math.max(0, values.length - 1) };
@@ -518,9 +522,9 @@ export function usageIndex(input: UsageInput): UsageIndex {
 }
 
 /**
- * A value column's width: its header with the sort glyph, or its widest cell, with any "+N", that leads with text
- * common among all the uses, whichever is wider, plus the cell padding, up to VALUE_COL_MAX. `chPx` is the width of one
- * character.
+ * A value column's width: its header with the sort glyph, or its widest cell, with any "+N" and a default's
+ * `(default)`, that leads with text common among all the uses, whichever is wider, plus the cell padding, up to
+ * VALUE_COL_MAX. `chPx` is the width of one character.
  */
 function columnWidth(prop: string, cells: readonly UsageCell[], chPx: number): number {
   const uses = new Map<string, number>();
@@ -535,22 +539,26 @@ function columnWidth(prop: string, cells: readonly UsageCell[], chPx: number): n
   for (const { values, more } of cells) {
     const head = values[0];
     if (!head || (uses.get(head.text) ?? 0) < all * VALUE_COMMON) continue;
-    widest = Math.max(widest, head.text.length * chPx + (more ? 6 + (String(more).length + 1) * chPx : 0));
+    const text = head.kind === "default" ? `${head.text} (default)` : head.text;
+    widest = Math.max(widest, text.length * chPx + (more ? 6 + (String(more).length + 1) * chPx : 0));
   }
   return Math.min(VALUE_COL_MAX, Math.ceil(widest + 24));
 }
 
 /**
- * The value columns to show: the props that can be columns, minus any filtered to one value, added in order while each
- * fits in `roomPx`, stopping at the first that doesn't. Widths come from every file, so filters don't change them.
+ * The value columns to show: first each prop filtered to its default alone, in the order picked, then the props that can
+ * be columns, minus any filtered to one value, added in order while each fits in `roomPx`, stopping at the first that
+ * doesn't. Widths come from every file, so filters don't change them.
  */
 export function valueColumns(index: UsageIndex, picks: readonly UsagePick[], roomPx: number, chPx: number): UsageValueColumn[] {
   const out: UsageValueColumn[] = [];
   if (roomPx <= 0 || chPx <= 0) return out;
   const picked = picksByProp(picks);
+  const defaults = [...picked].filter(([, byKey]) => byKey.size === 1 && byKey.has("default")).map(([prop]) => prop);
+  const props = [...defaults, ...[...index.columns.keys()].filter((prop) => picked.get(prop)?.size !== 1)];
   let room = roomPx;
-  for (const [prop, cells] of index.columns) {
-    if (picked.get(prop)?.size === 1) continue;
+  for (const prop of props) {
+    const cells = index.columns.get(prop) ?? [...filesOf(index.calls).values()].map((list) => cellOf(list, prop, undefined, index.defaults.get(prop)));
     const width = columnWidth(prop, cells, chPx);
     if (width > room) break;
     out.push({ prop, width });
@@ -590,7 +598,10 @@ function lineCell(c: IndexedCall, prop: string, picked: ReadonlyMap<string, Usag
   const chip = c.chips.find((chip) => chip.name === prop);
   const key = rowKey(c, prop, known);
   const isPicked = picked?.has(key) ?? false;
-  if (!chip) return { text: null, left: cellText(c, prop, key, known).label, picked: isPicked };
+  if (!chip) {
+    const { kind, text, label } = cellText(c, prop, key, known);
+    return { text: null, left: label, ...(kind === "default" ? { value: text } : {}), picked: isPicked };
+  }
   return { text: writtenText(chip), expression: chip.kind === "dynamic", picked: isPicked };
 }
 

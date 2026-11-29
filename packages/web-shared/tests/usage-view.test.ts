@@ -579,6 +579,15 @@ describe("value columns", () => {
     expect(columnsFor(input(given), picks, room)).toEqual(shown);
   });
 
+  it.each<[string, OccurrenceRow[], UsagePick[], string[]]>([
+    ["first, ahead of the props set more often", six(), [pick("tone", "default")], ["tone", "size"]],
+    ["at 5 uses or fewer", six().slice(0, 5), [pick("tone", "default")], ["tone"]],
+    ["with no written value", six().map(c => ({ ...c, props: c.props.filter(chip => chip.name !== "tone") })), [pick("tone", "default")], ["tone", "size"]],
+    ["but not with a written value picked too, where it keeps its place", six(), [pick("tone", "default"), pick("tone", "value", "blue")], ["size", "tone"]],
+  ])("a prop filtered to its default keeps a column: %s", (_title, given, picks, shown) => {
+    expect(columnsFor(input(given, [prop("size", { status: "used" }), withLiteral("tone", "red")]), picks)).toEqual(shown);
+  });
+
   it.each<[number, string[]]>([[100, []], [200, ["as"]]])("widens a column to the default's value its files show: at %ipx, %j", (room, shown) => {
     const calls = Array.from({ length: 6 }, (_, i) => call(`src/F${i}.tsx`, 1, i < 2 ? [lit("as", "x")] : []));
     expect(columnsFor(input(calls, [withLiteral("as", "a-very-long-default")]), [], room)).toEqual(shown);
@@ -602,9 +611,9 @@ describe("value columns", () => {
 
   it.each<[string, UsageInput, unknown]>([
     [
-      "on the default's row, with a written default, then Unknown",
+      "on the default's row, apart from a written default, then Unknown",
       input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), call("src/A.tsx", 3), spreads("src/A.tsx", 4), call("src/A.tsx", 5, [lit("as", "div")])], [withLiteral("as", "div")]),
-      [["default", "div", "div (default)", 3], ["value", "span", "span", 1], ["unseen", "Unknown", "Unknown", 1]],
+      [["default", "div", "div (default)", 2], ["value", "span", "span", 1], ["value", "div", "div", 1], ["unseen", "Unknown", "Unknown", 1]],
     ],
     [
       "on Unknown, then Not set, after the values whatever their uses",
@@ -656,9 +665,9 @@ describe("value columns", () => {
     ]);
   });
 
-  it("a call line's cell names the row a call that leaves the prop out counts on", () => {
-    const v = viewWith(input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), spreads("src/A.tsx", 3)], [withLiteral("as", "div")]), {}, ["as"]);
-    expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.as && "left" in l.cells.as ? l.cells.as.left : null)).toEqual([null, "div (default)", "Unknown"]);
+  it("a call line's cell names the row a call that leaves the prop out counts on, with the default's value", () => {
+    const v = viewWith(input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), spreads("src/A.tsx", 3), call("src/A.tsx", 4, [lit("as", "div")])], [withLiteral("as", "div")]), {}, ["as"]);
+    expect(v.sections[0]?.files[0]?.lines.map(l => (l.cells.as?.text === null ? [l.cells.as.left, l.cells.as.value ?? null] : l.cells.as?.text))).toEqual(["span", ["div (default)", "div"], ["Unknown", null], "div"]);
   });
 
   it("a one-line file's call line has no cells, with two rows at that one place", () => {

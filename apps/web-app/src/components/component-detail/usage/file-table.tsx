@@ -316,8 +316,8 @@ function shortJsx(chip: OccurrencePropChip): string {
 
 /**
  * A file's first row for a prop, as the column counts it, with "+N" for its other rows, each in the title: a value, the
- * default's value muted, `{…}` for Expression, Unknown, or a dash for Not set. The first row is set heavier when the
- * filters pick it.
+ * default's value muted and marked `(default)`, `{…}` for Expression, Unknown, or a dash for Not set. The first row is
+ * set heavier when the filters pick it.
  */
 function ValueCell({ prop, cell }: { prop: string; cell: UsageCell | undefined }) {
   const head = cell?.values[0];
@@ -340,6 +340,7 @@ function ValueCell({ prop, cell }: { prop: string; cell: UsageCell | undefined }
 /** A cell row's text, read as its label where the two differ. */
 function CellText({ value }: { value: UsageCellValue }) {
   if (value.kind === "unset") return <Dash label={value.label} />;
+  if (value.kind === "default") return <DefaultText text={value.text} label={value.label} picked={value.picked} />;
   const text = value.text === value.label ? value.text : (
     <>
       <span aria-hidden>{value.text}</span>
@@ -347,6 +348,21 @@ function CellText({ value }: { value: UsageCellValue }) {
     </>
   );
   return <span className={cn("min-w-0 truncate", value.kind !== "unseen" && "font-mono", value.kind === "value" ? "text-foreground" : "text-muted-foreground", value.picked && "font-medium")}>{text}</span>;
+}
+
+/** A default's value in code type and `(default)`, both muted, read as `label`. */
+function DefaultText({ text, label, picked }: { text: string; label: string; picked: boolean }) {
+  return (
+    <span className="flex min-w-0 items-baseline gap-1 text-muted-foreground">
+      <span aria-hidden className={cn("min-w-0 truncate font-mono", picked && "font-medium")}>
+        {text}
+      </span>
+      <span aria-hidden className="shrink-0">
+        (default)
+      </span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
 }
 
 /** A faint dash, read as `label`. */
@@ -360,10 +376,18 @@ function Dash({ label }: { label: string }) {
 }
 
 /**
- * A call's value under a value column, as written, set heavier when the filters pick it; a dash, read as the row the
- * call counts on, when the call doesn't set it.
+ * A call's value under a value column, as written, set heavier when the filters pick it; when the call doesn't set it,
+ * the default it gets, or else a dash, read as the row the call counts on.
  */
 function CallValue({ prop, cell }: { prop: string; cell: UsageLineCell }) {
+  if (cell.text === null && cell.value !== undefined) {
+    return (
+      <span className="block py-0.5 text-xs leading-5" title={cell.left}>
+        <span className="sr-only">{prop}: </span>
+        <DefaultText text={cell.value} label={cell.left} picked={cell.picked} />
+      </span>
+    );
+  }
   if (cell.text === null) {
     return (
       <span className="block py-0.5 text-xs leading-5">

@@ -90,7 +90,7 @@ Press a file's row to open it. It lists one line per use, in line order, with th
 
 Select a line number such as `:42` to open that line in the repo's git host, at the commit that was scanned. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
 
-When the list has room, it adds a column for up to three of the props the uses set most. A file's cell shows the row its uses count on: a written value such as `primary`, the default's value dimmed (`md`), `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. On a file's lines, a dash marks any use that leaves the prop out.
+When the list has room, it adds a column for up to three of the props the uses set most. While a prop's default is the only value picked for it, that prop keeps a column too, first, even when the component has only a few uses. A file's cell shows what its uses give the prop: a written value such as `primary`, or `md` where the code writes the default, `md (default)` dimmed for uses Scout sees in full that leave the prop out, `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. A file's lines show the written value or `md (default)`, and a dash for any other use that leaves the prop out.
 
 Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order. A prop's column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order.
 
