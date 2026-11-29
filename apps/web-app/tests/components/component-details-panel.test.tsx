@@ -202,12 +202,12 @@ describe("ComponentDetailsPanel", () => {
     expect(chips.map(chip => [chip.textContent, chip.getAttribute("aria-label")])).toEqual([["primary20 uses", null], ["Expression10 uses", null]]);
   });
 
-  it.each<[string, Partial<DeclaredVerdictLists["why"]>, string]>([
-    ["to the uses Scout can't fully see, when it has some", { unseenUses: 3 }, "/repos/r1/components/c1?sel=label~unseen~"],
-    ["to its uses that leave it out, when Scout sees every use in full", { packageComponentId: "pkg" }, "/repos/r1/components/c1?sel=label~unset~"],
+  it.each<[string, Partial<DeclaredVerdictLists["why"]>, string | null]>([
+    ["to its Unknown uses when the component has uses Scout can't fully see", { unseenUses: 3 }, "/repos/r1/components/c1?sel=label~unseen~"],
+    ["to nothing when Scout sees every use in full", { packageComponentId: "pkg" }, null],
   ])("links a possibly unused prop %s, and leaves an unused one plain", (_title, why, href) => {
     panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts(["tone"], ["label"], why) } });
-    expect([screen.getByRole("link", { name: "label" }).getAttribute("href"), screen.queryByRole("link", { name: "tone" })]).toEqual([href, null]);
+    expect([screen.queryByRole("link", { name: "label" })?.getAttribute("href") ?? null, screen.queryByRole("link", { name: "tone" })]).toEqual([href, null]);
   });
 
   it.each<[string, Partial<DeclaredVerdictLists["why"]>, string[]]>([

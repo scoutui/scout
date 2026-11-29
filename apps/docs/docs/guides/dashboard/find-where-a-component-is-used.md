@@ -66,7 +66,7 @@ Press a value to keep only its uses, and press it again to remove the filter. Pi
 
 Five more groups sit below the list. Press a group's heading to open it. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
 
-- **Possibly unused props**: props that something Scout can't read might set or give a default. Each opens to **Unknown**, **Not set**, or both.
+- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses can't be pressed.
 - **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a name, with no values to open.
 - **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them.
 - **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`, each with its number of uses.

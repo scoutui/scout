@@ -75,7 +75,7 @@ const fieldCalls = [
   resolvedAt(field, "src/forms/Wrapped.tsx", 3, { props: { "...rest": { tier: "dynamic" } } }),
 ];
 const tagline = component(repoDeclaration("shop", "src/Tagline.tsx", "Tagline"), {
-  declared: { props: { text: { hasDefault: false }, size: { hasDefault: false } }, hasRest: false },
+  declared: { props: { text: { hasDefault: false }, size: { hasDefault: false }, align: {} }, hasRest: false },
   props: { text: { values: [{ provenance: "written", value: "Hi", count: 1 }], dynamic: 0, omitted: 0 }, grid: { values: [{ provenance: "written", value: true, count: 1 }], dynamic: 0, omitted: 0 } },
 });
 const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { text: written("Hi"), grid: { tier: "written", value: true } } })];
@@ -360,10 +360,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(screen.getByRole("button", { name: "size" })).toBeInTheDocument();
   });
 
-  it("lists a prop no use passes under Unused props, as a name with nothing to open", async () => {
+  it("lists an unused prop, and a possibly unused one with no Unknown uses, as a name with nothing to open or pick", async () => {
     await show(tagline.id);
     fireEvent.click(screen.getByRole("button", { name: /^Unused props/ }));
-    expect([screen.getByRole("button", { name: "text" }), screen.getByText("size").closest("button")]).toEqual([expect.anything(), null]);
+    fireEvent.click(screen.getByRole("button", { name: /^Possibly unused props/ }));
+    expect([screen.getByRole("button", { name: "text" }), screen.getByText("size").closest("button"), screen.getByText("align").closest("button")]).toEqual([expect.anything(), null, null]);
   });
 
   it("lists a name a component with declared props doesn't declare under Attributes", async () => {
@@ -372,10 +373,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(within(screen.getByRole("region", { name: "Attributes" })).getByText("grid")).toBeInTheDocument();
   });
 
-  it("opens a link to a possibly unused prop's Unknown row in Possibly unused props, beside its Not set row", async () => {
+  it("opens a link to a possibly unused prop's Unknown uses on its name in Possibly unused props, which opens to nothing", async () => {
     await show(field.id, "?sel=tone~unseen~");
-    const row = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
-    expect([screen.getByRole("button", { name: /^Possibly unused props/ }).getAttribute("aria-expanded"), row("tone Unknown, 1 use"), row("tone Not set, 2 uses"), fileButtons()]).toEqual(["true", "true", "false", ["Uses in src/forms/Wrapped.tsx"]]);
+    const group = screen.getByRole("button", { name: /^Possibly unused props/ }).getAttribute("aria-expanded");
+    const name = screen.getByRole("button", { name: "tone Unknown, 1 use" });
+    expect([group, name.getAttribute("aria-pressed"), name.textContent, screen.queryByRole("button", { name: "tone Not set, 2 uses" }), fileButtons()]).toEqual(["true", "true", "tone", null, ["Uses in src/forms/Wrapped.tsx"]]);
   });
 
   it("opens an old not set link on the default's row, which unpicks with one press", async () => {

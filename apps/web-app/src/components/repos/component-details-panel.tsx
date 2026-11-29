@@ -244,8 +244,9 @@ function ListHead({ id, title, more, uses = true, info }: { id: string; title: s
 
 /**
  * The three most set props with their most used values, each linking to usage filtered to it, then the declared props no
- * use passes, by verdict, each possibly unused one linking to its uses in usage. While they load, the last ones shown,
- * faded and unlinked, or with none, a skeleton once the read is slow, its space held until then.
+ * use passes, by verdict, each possibly unused one linking to its Unknown uses in usage when the component has some.
+ * While they load, the last ones shown, faded and unlinked, or with none, a skeleton once the read is slow, its space
+ * held until then.
  */
 function TopProps({ repoId, row, linked, facts }: { repoId: string; row: ComponentRow; linked: boolean; facts: PanelFactsState }) {
   if (facts.state === "error") return <p className="text-xs text-muted-foreground">Couldn't load some details.</p>;
@@ -309,7 +310,7 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
         title="Possibly unused props"
         names={possiblyUnused}
         info={props.declared ? <WhyPossiblyUnused repoId={repoId} row={row} why={props.declared.why} /> : null}
-        hrefOf={linked ? (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: (props.declared?.why.unseenUses ?? 0) > 0 ? "unseen" : "unset", label: "" }])]]) : undefined}
+        hrefOf={linked && (props.declared?.why.unseenUses ?? 0) > 0 ? (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: "unseen", label: "" }])]]) : undefined}
       />
     </>
   );
