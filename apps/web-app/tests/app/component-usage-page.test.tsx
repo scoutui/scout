@@ -280,6 +280,15 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect([narrowed, expanded("src/checkout/Pay.tsx"), expanded("src/settings/Panel.tsx")]).toEqual(["true", "true", "false"]);
   });
 
+  it.each<[string, Component, string[]]>([
+    ["gives each folder heading of a grouped list its uses under Uses", card, ["Uses: 13", "Uses: 13"]],
+    ["gives a flat list's heading no count", button, []],
+  ])("%s", async (_title, shown, counts) => {
+    await show(shown.id);
+    const rows = [...document.querySelectorAll('th[scope="rowgroup"]')].map(th => th.closest("tr") as HTMLElement);
+    expect([rows.length > 0, rows.some(row => /uses? in/.test(row.textContent ?? "")), rows.flatMap(row => within(row).queryAllByRole("cell").map(cell => cell.textContent))]).toEqual([true, false, counts]);
+  });
+
   it("lists where it's used with each folder's calls", async () => {
     await show(button.id);
     expect(screen.getByRole("heading", { name: "Used in" })).toBeInTheDocument();
@@ -342,7 +351,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     const folder = screen.getByRole("button", { name: "Folder home, 1 use" });
     folder.focus();
     fireEvent.click(folder);
-    expect(document.activeElement).toBe(screen.getByText(/^The only use is in/));
+    expect(document.activeElement).toBe(screen.getByText(/^All in/));
   });
 
   it("filters by two values of one prop, matching either", async () => {

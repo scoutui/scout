@@ -151,8 +151,8 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
 }
 
 /**
- * The calls in view, and from sm the files they're in, with the warning glyph at every width while `due`. A screen
- * reader hears the long form as it changes.
+ * The count's short form below sm and its long form from sm, with the warning glyph at every width while `due`. A
+ * screen reader hears the long form as it changes.
  */
 function CountText({ view, due }: { view: UsageView; due: UsageDue | null }) {
   const { short, long } = countText(view, due);

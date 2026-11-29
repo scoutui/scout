@@ -3,7 +3,7 @@ import type { PropValueState, ResolvedOccurrence } from "@scoutui/scan-format";
 import type { ComponentDetailHead, OccurrencePropChip, OccurrenceRow, PropUsage } from "../src/dto.js";
 import { createProjectionContext } from "../src/projection-context.js";
 import { deriveComponentDetailHead, deriveOccurrenceRow } from "../src/read-models.js";
-import { callJsx, cellTitle, copyListText, countText, declaredVerdicts, DEFAULT_USAGE_SORT, emptyText, filterText, nextUsageSort, oneFolderText, pickGroups, propSections, resolvePicks, togglePick, topProps, usageDue, usageIndex, usageView, valueColumns, valueLabel, valueSpeech, whereHeading, type CopyListInput, type UsageDue, type UsageFilters, type UsageInput, type UsagePick, type UsageSortKey, type UsageView } from "../src/usage-view.js";
+import { callJsx, cellTitle, copyListText, countText, declaredVerdicts, DEFAULT_USAGE_SORT, emptyText, filterText, nextUsageSort, oneFolder, pickGroups, propSections, resolvePicks, togglePick, topProps, usageDue, usageIndex, usageView, valueColumns, valueLabel, valueSpeech, whereHeading, type CopyListInput, type UsageDue, type UsageFilters, type UsageInput, type UsagePick, type UsageSortKey, type UsageView } from "../src/usage-view.js";
 import { artifact, component, repoDeclaration, resolvedAt } from "./helpers/builders.js";
 
 const lit = (name: string, value: string): OccurrencePropChip => ({ kind: "literal", name, value });
@@ -234,7 +234,7 @@ describe("count and empty-list text", () => {
   const calls = input([call("src/a/Pay.tsx", 1, [lit("size", "large")]), call("src/a/Pay.tsx", 2), call("src/b/Panel.tsx", 1, [lit("size", "small")])]);
 
   it.each<[string, Partial<UsageFilters>, UsageDue | null, ReturnType<typeof countText>]>([
-    ["every call without filters", {}, null, { short: "3 uses", long: "3 uses · 2 files" }],
+    ["the files without filters", {}, null, { short: "2 files", long: "2 files" }],
     ["the calls in view of every call under a filter", { picks: [pick("size", "value", "large")] }, null, { short: "1 of 3 uses", long: "1 of 3 uses · 1 file" }],
     ["the calls in view of every call under a folder filter", { area: "src/b" }, null, { short: "1 of 3 uses", long: "1 of 3 uses · 1 file" }],
     ["a deprecated component's calls as still to migrate", {}, "to migrate", { short: "3 to migrate", long: "3 uses still to migrate · 2 files" }],
@@ -363,14 +363,12 @@ describe("the filter column", () => {
   });
 
   const inOne = (n: number) => input(Array.from({ length: n }, (_, i) => call(`src/a/F${i}.tsx`, 1)));
-  it.each<[string, UsageInput, Partial<UsageFilters>, ReturnType<typeof oneFolderText>]>([
-    ["names the folder of a single call", inOne(1), {}, { lead: "The only use is in", label: "a/" }],
-    ["names the folder of both calls", inOne(2), {}, { lead: "Both uses are in", label: "a/" }],
-    ["names the folder of every call", inOne(3), {}, { lead: "All 3 uses are in", label: "a/" }],
+  it.each<[string, UsageInput, Partial<UsageFilters>, ReturnType<typeof oneFolder>]>([
+    ["names the folder of every call", inOne(3), {}, "a/"],
     ["says nothing for calls in two folders", input([call("src/a/One.tsx", 1), call("src/b/Two.tsx", 1)]), {}, null],
     ["says nothing while the folder is filtered", inOne(2), { area: "src/a" }, null],
-  ])("one-folder sentence: %s", (_title, given, filters, sentence) => {
-    expect(oneFolderText(view(given, filters))).toEqual(sentence);
+  ])("one-folder sentence: %s", (_title, given, filters, folder) => {
+    expect(oneFolder(view(given, filters))).toEqual(folder);
   });
 
   it.each<[string, UsagePick[], UsagePick, UsagePick[]]>([

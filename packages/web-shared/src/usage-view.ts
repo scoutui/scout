@@ -904,12 +904,10 @@ export function propSections(view: UsageView, find: string): UsagePropSections {
   };
 }
 
-/** What the column says in place of the package or folder rows while every call it counts is in one that isn't filtered. */
-export function oneFolderText(view: UsageView): { lead: string; label: string } | null {
+/** The package or folder the column names, as `All in …`, in place of its rows while every call it counts is in that one and it isn't filtered. */
+export function oneFolder(view: UsageView): string | null {
   const only = view.areas.length === 1 ? view.areas[0] : undefined;
-  if (!only || only.picked) return null;
-  const lead = only.count === 1 ? "The only use is in" : only.count === 2 ? "Both uses are in" : `All ${only.count.toLocaleString()} uses are in`;
-  return { lead, label: only.label };
+  return only && !only.picked ? only.label : null;
 }
 
 /**
@@ -983,14 +981,16 @@ export function usageDue(deprecated: boolean, status: ComponentDetail["migration
 }
 
 /**
- * The toolbar's count: the uses, as `n of N uses` under filters, and in the long form the files they're in. With
- * `due`, the short form reads `N to migrate` or `n of N to migrate` and the long form `… uses still to migrate`, or
- * the same with `to remove`.
+ * The toolbar's count. Without filters it's the files. Under filters it's `n of N uses`, then in the long form the
+ * files they're in. With `due`, the short form reads `N to migrate` or `n of N to migrate` and the long form
+ * `… uses still to migrate` then the files, or the same with `to remove`.
  */
 export function countText(view: UsageView, due: UsageDue | null): { short: string; long: string } {
+  const files = plural(view.files, "file");
+  if (!view.filtered && !due) return { short: files, long: files };
   const calls = view.filtered ? `${view.shown.toLocaleString()} of ${plural(view.total, "use")}` : plural(view.total, "use");
   const short = due ? `${view.filtered ? `${view.shown.toLocaleString()} of ${view.total.toLocaleString()}` : view.total.toLocaleString()} ${due}` : calls;
-  return { short, long: `${calls}${due ? ` still ${due}` : ""} · ${plural(view.files, "file")}` };
+  return { short, long: `${calls}${due ? ` still ${due}` : ""} · ${files}` };
 }
 
 /** The heading over the packages or the folders the calls are in. */

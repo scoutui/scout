@@ -3,7 +3,7 @@ import { ChevronRight, ListFilter, X } from "lucide-react";
 import type { ReactElement, ReactNode, RefObject } from "react";
 import {
   isWordValue,
-  oneFolderText,
+  oneFolder,
   plural,
   propSections,
   type UsageDue,
@@ -230,12 +230,12 @@ function FilterCue({ selected }: { selected: boolean }) {
 }
 
 function FolderRows({ view, onArea }: { view: UsageView; onArea: (area: string | null) => void }) {
-  const sentence = oneFolderText(view);
-  if (sentence) {
+  const only = oneFolder(view);
+  if (only) {
     return (
       // Takes focus in place of a folder or package row that unpicking replaced with this sentence.
       <p tabIndex={-1} data-filter={areaFilterKey("")} className="px-1.5 text-xs text-muted-foreground">
-        {sentence.lead} <span className="font-mono text-foreground">{sentence.label}</span>.
+        All in <span className="font-mono text-foreground">{only}</span>.
       </p>
     );
   }

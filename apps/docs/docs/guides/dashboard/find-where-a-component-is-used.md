@@ -80,7 +80,7 @@ Each filter shows as a pill above the list, such as `variant = secondary` or `si
 
 ### Read the file list
 
-The list has one row per file, the file with most uses first. A long list that spans several packages or folders is grouped under a heading for each.
+The list has one row per file, the file with most uses first. A long list that spans several packages or folders is grouped under a heading for each, with that package's or folder's uses under **Uses**.
 
 Press a file's row to open it. It lists one line per use, in line order, with the props written there, such as `:42 variant="secondary" size="sm"`. A line can also show:
 

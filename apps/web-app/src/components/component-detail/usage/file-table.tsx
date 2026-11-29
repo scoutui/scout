@@ -2,7 +2,7 @@
 import { ArrowUpRight, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { OccurrencePropChip } from "@scoutui/web-shared";
-import { callJsx, cellTitle, plural, type UsageCallLine, type UsageCell, type UsageCellValue, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
+import { callJsx, cellTitle, type UsageCallLine, type UsageCell, type UsageCellValue, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
 import { ariaSort, SortButton } from "@/components/ui/sortable";
 import { TableHead } from "@/components/ui/table";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
@@ -141,14 +141,17 @@ function headingTitle(section: UsageSection, byPackage: boolean): string | undef
 }
 
 /**
- * A package's or a folder's label, the folders its files share and its own Copy, shown on hover or focus and always on
- * touch; or for a flat list only the folders every file shares. `byPackage` when the section is a package's.
+ * A package's or a folder's label, the folders its files share, its own Copy, shown on hover or focus and always on
+ * touch, and its uses under Uses; or for a flat list only the folders every file shares. `byPackage` when the section
+ * is a package's.
  */
 function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCopy }: { section: UsageSection; byPackage: boolean; cols: number; first: boolean; pinned: boolean; outcome: CopyOutcome | null; onCopy: () => void }) {
   if (section.label === null && section.shared === null) return null;
+  const cell = cn("bg-card pb-1 pt-2", pinned && "sticky z-[5]", !first && "border-t");
+  const top = pinned ? SECTION_TOP : undefined;
   return (
     <tr className="group/g">
-      <th colSpan={cols} scope="rowgroup" className={cn("bg-card px-4 pb-1 pt-2 text-left font-normal", pinned && "sticky z-[5]", !first && "border-t")} style={pinned ? SECTION_TOP : undefined}>
+      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, "px-4 text-left font-normal")} style={top}>
         <div className="flex min-h-6 min-w-0 items-center gap-2">
           <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-xs" title={headingTitle(section, byPackage)}>
             {section.label !== null ? <span className="shrink-0 font-medium">{section.label}</span> : null}
@@ -158,9 +161,6 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
               </span>
             ) : null}
             {section.shared !== null ? <span className="min-w-0 truncate text-muted-foreground">{section.shared}</span> : null}
-          </span>
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {plural(section.calls, "use")} in {plural(section.files.length, "file")}
           </span>
           {section.label !== null ? (
             <span
@@ -174,6 +174,12 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
           ) : null}
         </div>
       </th>
+      {section.label !== null ? (
+        <td className={cn(cell, "pl-2 pr-3 text-right text-xs leading-6 tabular-nums text-muted-foreground md:pl-3 md:pr-4")} style={top}>
+          <span className="sr-only">Uses: </span>
+          {section.calls.toLocaleString()}
+        </td>
+      ) : null}
     </tr>
   );
 }
