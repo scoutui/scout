@@ -13,7 +13,7 @@ import { usedComponentKey, isUsed } from "./usage.js";
 // PROJECTION_VERSION alone, bumped for an additive change (a new optional field
 // a reader can treat as absent), reprojects every scan without making its
 // current rows unreadable in the meantime.
-export const PROJECTION_VERSION: number = 12;
+export const PROJECTION_VERSION: number = 13;
 export const READ_MODEL_FORMAT_VERSION: number = 6;
 
 export type ImmutableDetailHead = Omit<ComponentDetailHead, "claimedBy" | "deprecated" | "migrationStatus" | "governedByRecordId">;

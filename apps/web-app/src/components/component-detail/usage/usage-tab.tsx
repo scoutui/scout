@@ -7,6 +7,7 @@ import {
   filterText,
   nextUsageSort,
   plural,
+  resolvePicks,
   togglePick,
   type UsageSection,
   type UsageValue,
@@ -61,7 +62,8 @@ export function UsageTab({ detail, source }: { detail: ComponentDetail; source: 
 function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef | null }) {
   const index = useMemo(() => usageIndex(detail), [detail]);
   const due = usageDue(detail.deprecated, detail.migrationStatus);
-  const { filters, setFind, setArea, setPicks, setSort, clearFilters } = useUsageFilters();
+  const { filters: written, setFind, setArea, setPicks, setSort, clearFilters } = useUsageFilters();
+  const filters = useMemo(() => ({ ...written, picks: resolvePicks(index, written.picks) }), [index, written]);
   const rootRef = useRef<HTMLDivElement>(null);
   const filesRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);

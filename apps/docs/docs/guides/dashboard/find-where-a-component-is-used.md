@@ -54,31 +54,33 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 ### Filter by prop value
 
-**Prop values** lists each prop the uses set, most set first, with how many uses set it. Press a prop to open its values, each with how many uses set it:
+**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its values, each with its number of uses:
 
 - `primary`: a value written in the code, as in `variant="primary"`.
-- `{…}`: a variable or an expression, as in `variant={tone}` or `label={t("save")}`.
-- **Not set**: the uses that don't set the prop.
+- `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout sees in full that leave the prop out. A default that's a variable shows its name, as in `{defaultIcon} (default)`.
+- **Expression**: a variable or an expression, as in `variant={tone}` or `label={t("save")}`.
+- **Unknown**: uses that leave the prop out but might set it another way. They spread props (`{...rest}`), pass the component to a function (`useModal(Modal)`), or come through a wrapper that can add props (`withTheme(Card)`).
+- **Not set**: uses Scout sees in full that leave out a prop with no known default.
 
-Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both.
+Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, type part of a name into **Find a prop** to narrow the list.
 
-**Undeclared** after a prop's name means the component's declaration doesn't list it. When the component has many props, type part of a name into **Find a prop** to narrow the list.
+Up to five more groups sit below **Prop values**. Press a group's heading to open it. Only **Styling**'s names open, and only **Possibly unused props** names can be pressed. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
 
-Three more groups below **Prop values** filter the same way. Press a group's heading to open it:
-
-- **Styling**: `className`, `class`, `style`, `sx` and `css`.
+- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses is dimmed and can't be pressed.
+- **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a dimmed name, with no values to open.
+- **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them.
 - **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`.
-- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`.
+- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too.
 
 ### Search and remove filters
 
 Type into **Search files and props** to keep the uses whose file path or props hold the text, such as `checkout/` or `size=large`. A component with only a few uses has no search box.
 
-Each filter shows as a pill above the list, such as `variant = secondary`. Press a pill's × to remove it, or **Clear filters** to remove them all and keep the search.
+Each filter shows as a pill above the list, such as `variant = secondary` or `size = Not set`. Press a pill's × to remove it, or **Clear filters** to remove them all and keep the search.
 
 ### Read the file list
 
-The list has one row per file, the file with most uses first. A long list that spans several packages or folders is grouped under a heading for each.
+The list has one row per file, the file with most uses first. A long list that spans several packages or folders is grouped under a heading for each, with that package's or folder's uses under **Uses**.
 
 Press a file's row to open it. It lists one line per use, in line order, with the props written there, such as `:42 variant="secondary" size="sm"`. A line can also show:
 
@@ -88,7 +90,9 @@ Press a file's row to open it. It lists one line per use, in line order, with th
 
 Select a line number such as `:42` to open that line in the repo's git host, at the commit that was scanned. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
 
-A count such as `+2` beside a prop's value means the file's uses set other values too. Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order.
+When the list has room, it adds a column for up to three of the props the uses set most. A file's cell shows the row its uses count on: a written value such as `primary`, the default's value dimmed (`md`), `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. On a file's lines, a dash marks any use that leaves the prop out.
+
+Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order. A prop's column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order.
 
 ### Copy the list
 
@@ -114,7 +118,7 @@ The selection is kept in the page's link, so a copied link opens with the same r
 
 ## Good to know
 
-- **`{…}` is not missing data.** It's a variable or an expression, whose value is worked out when the app runs, so the scan can't know it. Event handlers such as `onClick={save}` always read `{…}` under **Events**. On a file's lines, a variable keeps its name, as in `variant={tone}`, and a spread such as `{...props}` reads `{...rest}`.
+- **Expression is not missing data.** It's a variable or an expression, whose value is worked out when the app runs, so the scan can't know it. The file list shows an expression as code, `{…}`, as in `label={…}`. On a file's lines, a variable keeps its name, as in `variant={tone}`, and a spread such as `{...props}` reads `{...rest}`.
 - **One tag can count as more than one use.** A tag inside a helper function, such as a `renderRow()` that returns JSX, counts once for every component that calls the helper. It shows as one line, with each of those components after **Rendered by**.
 - **The import path is part of the component.** `Button` from `@acme/ui` and `Button` from `@acme/ui/button` are two components, each with its own page. A [lifecycle record](/docs/reference/glossary#lifecycle-record) on `Button` covers both.
 

@@ -12,11 +12,13 @@ import {
 import { hrefWithQuery } from "@/lib/query-string";
 import { useQuerySyncedState } from "@/lib/use-query-synced-state";
 
-/** The kinds a `sel` pick can name, and the kind each reads as: a variable (`ref`) reads as `{…}`. */
+/** The kinds a `sel` pick can name, and the kind each reads as: a variable (`ref`) reads as Expression. */
 const PICK_KINDS = new Map<string, UsagePickKind>([
   ["value", "value"],
   ["ref", "dynamic"],
   ["dynamic", "dynamic"],
+  ["default", "default"],
+  ["unseen", "unseen"],
   ["unset", "unset"],
 ]);
 
@@ -38,8 +40,9 @@ export function parseSel(raw: string): UsagePick[] {
   return picks;
 }
 
+/** Writes `sel`, a label only for a written value. */
 export function serializeSel(picks: readonly UsagePick[]): string {
-  return picks.map((p) => `${p.prop}~${p.kind}~${p.label}`.replaceAll("%", "%25").replaceAll(",", "%2C")).join(",");
+  return picks.map((p) => `${p.prop}~${p.kind}~${p.kind === "value" ? p.label : ""}`.replaceAll("%", "%25").replaceAll(",", "%2C")).join(",");
 }
 
 const SORT = /^(uses|file|prop:[^~]+)~(asc|desc)$/;

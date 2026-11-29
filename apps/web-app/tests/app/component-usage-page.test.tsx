@@ -65,9 +65,23 @@ const chipCalls = [
   ...Array.from({ length: 2 }, (_, n) => resolvedAt(chip, `apps/web/src/home/Hero${n}.tsx`, 1, { usedIn: "@example/web" })),
   resolvedAt(chip, "apps/web/src/cart/Cart.tsx", 1, { usedIn: "@example/web" }),
 ];
+const field = component(repoDeclaration("shop", "src/Field.tsx", "Field"), {
+  declared: { props: { label: { default: "Name" }, tone: { hasDefault: false } }, hasRest: false },
+  props: { label: { values: [{ provenance: "written", value: "Email", count: 1 }], dynamic: 0, omitted: 2 }, "...rest": { values: [], dynamic: 1, omitted: 2 } },
+});
+const fieldCalls = [
+  resolvedAt(field, "src/forms/Signup.tsx", 4, { props: { label: written("Email") } }),
+  resolvedAt(field, "src/forms/Signup.tsx", 8),
+  resolvedAt(field, "src/forms/Wrapped.tsx", 3, { props: { "...rest": { tier: "dynamic" } } }),
+];
+const tagline = component(repoDeclaration("shop", "src/Tagline.tsx", "Tagline"), {
+  declared: { props: { text: { hasDefault: false }, size: { hasDefault: false }, align: {} }, hasRest: false },
+  props: { text: { values: [{ provenance: "written", value: "Hi", count: 1 }], dynamic: 0, omitted: 0 }, grid: { values: [{ provenance: "written", value: true, count: 1 }], dynamic: 0, omitted: 0 } },
+});
+const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { text: written("Hi"), grid: { tier: "written", value: true } } })];
 /** Every component the page tests open. */
-const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip];
-const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls];
+const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline];
+const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls];
 
 async function show(componentId: string, search = "") {
   window.history.replaceState(null, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
@@ -139,7 +153,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   it("reopens the rows, props and filter panel the reader left open on Back from Composition, and keeps rows opened later through an empty list", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Used in and prop values" }));
-    fireEvent.click(screen.getByRole("button", { name: /^size, set on/ }));
+    fireEvent.click(screen.getByRole("button", { name: "size" }));
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
     fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
     await screen.findByTestId("canvas-stub");
@@ -148,7 +162,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
       window.history.back();
     }));
     const expanded = (name: string | RegExp) => screen.getByRole("button", { name }).getAttribute("aria-expanded");
-    expect([expanded("Used in and prop values"), expanded(/^size, set on/), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
+    expect([expanded("Used in and prop values"), expanded("size"), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));
     const search = screen.getByRole("textbox", { name: "Search files and props" });
     fireEvent.change(search, { target: { value: "zzz" } });
@@ -173,6 +187,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(document.body).toHaveTextContent("4 of 7 uses");
     expect(screen.getByRole("button", { name: "Remove the filter size = large" })).toBeInTheDocument();
     expect(fileButtons()).toEqual(["Uses in src/checkout/Pay.tsx", "Uses in src/settings/Panel.tsx"]);
+  });
+
+  it("reads a Not set filter's pill as prop = Not set, like any other", async () => {
+    await show(button.id, "?sel=size~unset~");
+    expect(screen.getByRole("button", { name: "Remove the filter size = Not set" }).parentElement).toHaveTextContent(/^size= Not set$/);
   });
 
   it("writes a search to the URL and narrows the files", async () => {
@@ -261,6 +280,15 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect([narrowed, expanded("src/checkout/Pay.tsx"), expanded("src/settings/Panel.tsx")]).toEqual(["true", "true", "false"]);
   });
 
+  it.each<[string, Component, string[]]>([
+    ["gives each folder heading of a grouped list its uses under Uses", card, ["Uses: 13", "Uses: 13"]],
+    ["gives a flat list's heading no count", button, []],
+  ])("%s", async (_title, shown, counts) => {
+    await show(shown.id);
+    const rows = [...document.querySelectorAll('th[scope="rowgroup"]')].map(th => th.closest("tr") as HTMLElement);
+    expect([rows.length > 0, rows.some(row => /uses? in/.test(row.textContent ?? "")), rows.flatMap(row => within(row).queryAllByRole("cell").map(cell => cell.textContent))]).toEqual([true, false, counts]);
+  });
+
   it("lists where it's used with each folder's calls", async () => {
     await show(button.id);
     expect(screen.getByRole("heading", { name: "Used in" })).toBeInTheDocument();
@@ -323,43 +351,77 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     const folder = screen.getByRole("button", { name: "Folder home, 1 use" });
     folder.focus();
     fireEvent.click(folder);
-    expect(document.activeElement).toBe(screen.getByText(/^The only use is in/));
+    expect(document.activeElement).toBe(screen.getByText(/^All in/));
   });
 
   it("filters by two values of one prop, matching either", async () => {
     await show(button.id);
-    fireEvent.click(screen.getByRole("button", { name: /^size, set on 6 of 7 uses/ }));
+    fireEvent.click(screen.getByRole("button", { name: "size" }));
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
     fireEvent.click(screen.getByRole("button", { name: "size small, 2 uses" }));
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
   });
 
-  it("lists styling, events and attributes in their own sections", async () => {
+  it("lists styling, events and attributes in their own sections, where only styling opens to its values, with no count of uses", async () => {
     await show(button.id);
-    for (const [section, name] of [["Styling", "className"], ["Events", "onClick"], ["Attributes", "data-testid"]] as const) {
-      fireEvent.click(screen.getByRole("button", { name: section }));
-      expect(screen.getByRole("button", { name: new RegExp(`^${name},`) })).toBeInTheDocument();
-    }
+    for (const section of ["Styling", "Events", "Attributes"]) fireEvent.click(screen.getByRole("button", { name: section }));
+    const rows = (section: string) => within(screen.getByRole("region", { name: section })).getAllByRole("listitem").map(li => [li.textContent, li.querySelector("button")?.getAttribute("aria-expanded") ?? "flat"]);
+    expect([rows("Styling"), rows("Events"), rows("Attributes")]).toEqual([[["className", "false"]], [["onClick", "flat"]], [["data-testid", "flat"]]]);
   });
 
-  it("moves a prop no call in view sets to Not set", async () => {
+  it("puts each group after Prop values at the same level, its heading naming it without a count", async () => {
+    await show(tagline.id);
+    const column = within(screen.getByRole("complementary", { name: /prop values$/ }));
+    const headings = column.getAllByRole("heading", { level: 3 }).map(h => h.textContent);
+    const inPropValues = within(column.getByRole("region", { name: "Prop values" })).getAllByRole("heading").map(h => h.textContent);
+    expect([headings.slice(headings.indexOf("Prop values")), inPropValues]).toEqual([["Prop values", "Possibly unused props", "Unused props", "Attributes"], ["Prop values"]]);
+  });
+
+  it("keeps a prop no use in view sets under Prop values", async () => {
     await show(button.id, "?area=src%2Fhome");
-    fireEvent.click(screen.getByRole("button", { name: /^Not set/ }));
-    expect(screen.getByRole("button", { name: /^size/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "size" })).toBeInTheDocument();
+  });
+
+  it("lists an unused prop, and a possibly unused one with no Unknown uses, as a name with nothing to open or pick", async () => {
+    await show(tagline.id);
+    fireEvent.click(screen.getByRole("button", { name: /^Unused props/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Possibly unused props/ }));
+    expect([screen.getByRole("button", { name: "text" }), screen.getByText("size").closest("button"), screen.getByText("align").closest("button")]).toEqual([expect.anything(), null, null]);
+  });
+
+  it("lists a name a component with declared props doesn't declare under Attributes", async () => {
+    await show(tagline.id);
+    fireEvent.click(screen.getByRole("button", { name: "Attributes" }));
+    expect(within(screen.getByRole("region", { name: "Attributes" })).getByText("grid")).toBeInTheDocument();
+  });
+
+  it("opens a link to a possibly unused prop's Unknown uses on its name in Possibly unused props, which opens to nothing", async () => {
+    await show(field.id, "?sel=tone~unseen~");
+    const group = screen.getByRole("button", { name: /^Possibly unused props/ }).getAttribute("aria-expanded");
+    const name = screen.getByRole("button", { name: "tone Unknown, 1 use" });
+    expect([group, name.getAttribute("aria-pressed"), name.textContent, screen.queryByRole("button", { name: "tone Not set, 2 uses" }), fileButtons()]).toEqual(["true", "true", "tone", null, ["Uses in src/forms/Wrapped.tsx"]]);
+  });
+
+  it("opens an old not set link on the default's row, which unpicks with one press", async () => {
+    await show(field.id, "?sel=label~unset~");
+    const row = () => screen.getByRole("button", { name: "label Name (default), 1 use" });
+    expect([row().getAttribute("aria-pressed"), screen.getByRole("button", { name: "Remove the filter label = Name (default)" })]).toEqual(["true", expect.anything()]);
+    fireEvent.click(row());
+    expect([query().get("sel"), row().getAttribute("aria-pressed")]).toEqual([null, "false"]);
   });
 
   it("keeps a prop the link filtered open after its last value is unpicked", async () => {
     await show(button.id, "?sel=size~value~large");
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
-    expect([query().get("sel"), screen.getByRole("button", { name: /^size, set on/ }).getAttribute("aria-expanded")]).toEqual([null, "true"]);
+    expect([query().get("sel"), screen.getByRole("button", { name: "size" }).getAttribute("aria-expanded")]).toEqual([null, "true"]);
   });
 
-  it("opens Not set on a filtered prop that moves there when its last value is unpicked, and focuses its line", async () => {
+  it("focuses a filtered prop's line when its last value is unpicked and leaves no row", async () => {
     await show(button.id, "?area=src%2Fhome&sel=size~value~large");
     const pressed = screen.getByRole("button", { name: "size large, 0 uses" });
     pressed.focus();
     fireEvent.click(pressed);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "size, set on 0 of 1 use" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "size" }));
   });
 
   it("focuses the search on /", async () => {

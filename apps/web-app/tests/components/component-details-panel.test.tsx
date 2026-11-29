@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
-import { deriveGovernanceTracking, type ComponentRow, type DigestScan, type GovernanceRecord } from "@scoutui/web-shared";
+import { deriveGovernanceTracking, type ComponentRow, type DeclaredVerdictLists, type DigestScan, type GovernanceRecord } from "@scoutui/web-shared";
 import { component, packageExport } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { ComponentDetailsPanel } from "@/components/repos/component-details-panel";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
@@ -26,6 +26,10 @@ function panel(over: Partial<ComponentProps<typeof ComponentDetailsPanel>> = {},
 /** `n` declared prop names, `prop01` on, in name order. */
 const names = (n: number) => Array.from({ length: n }, (_, i) => `prop${String(i + 1).padStart(2, "0")}`);
 const counts = (occurrenceCount: number) => ({ occurrenceCount, fileCount: 1 });
+/** Verdict lists naming `unused` and `possibly` props, with what can make a prop possibly unused (`why`). */
+const verdicts = (unused: string[], possibly: string[] = [], why: Partial<DeclaredVerdictLists["why"]> = {}): DeclaredVerdictLists => ({
+  unused, possiblyUnused: possibly, why: { unseenUses: 0, packageComponentId: null, unreadDefaults: false, ...why },
+});
 
 const used = (packageName: string, exportName: string, occurrenceCount: number) =>
   component(packageExport(packageName, exportName), { stats: { occurrenceCount, fileCount: 1 }, usage: "direct" });
@@ -46,6 +50,14 @@ const tracking = deriveGovernanceTracking(
 );
 const entry = (recordId: string) => tracking.find((e) => e.recordIds.includes(recordId)) ?? null;
 const paragraph = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+/** Tab as a browser does: the key goes to the focused element, then, unless a handler takes it, focus moves to the next element in tab order. */
+function tab() {
+  const from = document.activeElement ?? document.body;
+  if (!fireEvent.keyDown(from, { key: "Tab" })) return;
+  const order = [...document.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.closest("[hidden], [inert]"));
+  const next = order.find((el) => from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  act(() => next?.focus());
+}
 /** The story's chart draws no line, only one dot at its end on the chart's frame, with `day` under it. */
 function expectOneDotAtTheEnd(name: string, day: string) {
   const chart = screen.getByRole("img");
@@ -94,26 +106,27 @@ describe("ComponentDetailsPanel", () => {
       expect(screen.getByRole("link", { name: "@example/web" })).toHaveAttribute("href", "/repos/r1/components/c1?area=@example/web");
       expect(screen.queryByRole("link", { name: "@example/lab" })).toBeNull();
     }],
-    ["a component with twelve unused props, four named and a button for the rest", {}, { props: { kept: true, uses: 40, top: [variant], declared: { unused: names(12), possiblyUnused: [] } } }, () => {
-      const section = screen.getByRole("region", { name: "Unused props · 12" });
+    ["a component with twelve unused props, four named and a button for the rest", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts(names(12)) } }, () => {
+      const section = screen.getByRole("region", { name: "Unused props" });
       expect(within(section).getAllByRole("listitem").map(li => li.textContent)).toEqual(["prop01", "prop02", "prop03", "prop04", "Show 8 more"]);
       expect(within(section).queryByRole("link")).toBeNull();
       expect(screen.queryByRole("region", { name: /^Possibly unused props/ })).toBeNull();
       expect(screen.getByRole("heading", { name: "Top props" })).toBeInTheDocument();
     }],
-    ["a component with five unused props, all named rather than hide one", {}, { props: { kept: true, uses: 40, top: [], declared: { unused: names(5), possiblyUnused: [] } } }, () => {
-      expect(within(screen.getByRole("region", { name: "Unused props · 5" })).getAllByRole("listitem")).toHaveLength(5);
+    ["a component with five unused props, all named rather than hide one", {}, { props: { kept: true, uses: 40, top: [], declared: verdicts(names(5)) } }, () => {
+      expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem")).toHaveLength(5);
       expect(screen.queryByRole("heading", { name: "Top props" })).toBeNull();
     }],
-    ["a component with unused and possibly unused props, in a section each", {}, { props: { kept: true, uses: 40, top: [variant], declared: { unused: ["iconOnly", "loading"], possiblyUnused: ["label", "width", "tone"] } } }, () => {
-      expect(within(screen.getByRole("region", { name: "Unused props · 2" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["iconOnly", "loading"]);
-      expect(within(screen.getByRole("region", { name: "Possibly unused props · 3" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["label", "width", "tone"]);
+    ["a component with unused and possibly unused props, in a section each, their names plain rather than chips", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts(["iconOnly", "loading"], ["label", "width", "tone"]) } }, () => {
+      expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["iconOnly", "loading"]);
+      expect(screen.getByRole("region", { name: "Unused props" }).querySelector(".border")).toBeNull();
+      expect(within(screen.getByRole("region", { name: "Possibly unused props" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["label", "width", "tone"]);
     }],
-    ["a component with only possibly unused props, without an empty Unused props section", {}, { props: { kept: true, uses: 40, top: [], declared: { unused: [], possiblyUnused: ["label"] } } }, () => {
-      expect(screen.getByRole("region", { name: "Possibly unused props · 1" })).toBeInTheDocument();
+    ["a component with only possibly unused props, without an empty Unused props section", {}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"]) } }, () => {
+      expect(screen.getByRole("region", { name: "Possibly unused props" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: /^Unused props/ })).toBeNull();
     }],
-    ["a component whose declared props are all passed or defaulted", {}, { props: { kept: true, uses: 40, top: [variant], declared: { unused: [], possiblyUnused: [] } } }, () => {
+    ["a component whose declared props are all passed or defaulted", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts([]) } }, () => {
       expect(screen.queryByRole("heading", { name: /unused props/i })).toBeNull();
     }],
     ["an older scan, whose prop values aren't kept, with a note in place of the props", {}, { props: { kept: false } }, () => {
@@ -149,17 +162,17 @@ describe("ComponentDetailsPanel", () => {
   });
 
   it("shows a verdict list's hidden props on request, and hides them again", () => {
-    panel({}, { props: { kept: true, uses: 40, top: [], declared: { unused: names(12), possiblyUnused: [] } } });
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts(names(12)) } });
     const more = screen.getByRole("button", { name: "Show 8 more" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
-    expect(within(screen.getByRole("region", { name: "Unused props · 12" })).getAllByRole("listitem").map(li => li.textContent)).toEqual([...names(12), "Show fewer"]);
+    expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem").map(li => li.textContent)).toEqual([...names(12), "Show fewer"]);
     fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(within(screen.getByRole("region", { name: "Unused props · 12" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem")).toHaveLength(5);
   });
 
   it("closes a verdict list's hidden props when the panel moves to another component", () => {
-    const declared = { unused: names(12), possiblyUnused: [] };
+    const declared = verdicts(names(12));
     const { rerender } = panel({}, { props: { kept: true, uses: 40, top: [], declared } });
     fireEvent.click(screen.getByRole("button", { name: "Show 8 more" }));
     rerender(
@@ -175,25 +188,76 @@ describe("ComponentDetailsPanel", () => {
   it("lists each Top prop as its name and its values, with no bar or uses count", () => {
     panel({}, { props: { kept: true, uses: 40, top: [variant], declared: null } });
     const section = screen.getByRole("region", { name: "Top props" });
-    expect(within(section).getAllByRole("listitem").map(li => li.textContent)).toEqual(["variantprimary20{…}10"]);
+    expect(within(section).getAllByRole("listitem").map(li => li.textContent)).toEqual(["variantprimary20Expression10"]);
     expect(section.querySelector("[aria-hidden]")).toBeNull();
     expect(within(section).queryByText("uses")).toBeNull();
   });
 
-  it("marks a default as the default and doesn't link it, since usage doesn't list the uses that leave the prop out yet", () => {
-    const size = { name: "size", set: 12, values: [{ kind: "value" as const, label: "md", count: 28, isDefault: true as const }, { kind: "value" as const, label: "sm", count: 7 }] };
+  it("marks a default (default) and links it to its row in usage", () => {
+    const size = { name: "size", set: 12, values: [{ kind: "default" as const, label: "md", count: 28, literal: true as const }, { kind: "value" as const, label: "sm", count: 7 }] };
     const icon = { name: "icon", set: 2, values: [{ kind: "default" as const, label: "defaultIcon", count: 6 }] };
     panel({}, { props: { kept: true, uses: 40, top: [size, icon], declared: null } });
-    expect(screen.getByLabelText("size md, the default, 28 uses").tagName).toBe("SPAN");
-    expect(screen.getByLabelText("icon defaultIcon, the default, 6 uses")).toHaveTextContent("{defaultIcon}default6");
-    expect(screen.getByRole("link", { name: "size sm, 7 uses" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=size~value~sm");
+    const links = within(screen.getByRole("region", { name: "Top props" })).getAllByRole("link");
+    expect(links.map(link => [link.textContent, link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([
+      ["md(default)28", "md (default), 28 uses, size", "/repos/r1/components/c1?sel=size~default~"],
+      ["sm7", "sm, 7 uses, size", "/repos/r1/components/c1?sel=size~value~sm"],
+      ["{defaultIcon}(default)6", "defaultIcon (default), 6 uses, icon", "/repos/r1/components/c1?sel=icon~default~"],
+    ]);
   });
 
-  it("links each prop value to usage filtered to it, reads {…} as an expression, and leaves the prop name plain", () => {
+  it("names an unlinked value by what it shows, with no label on the chip", () => {
+    panel({ linked: false }, { props: { kept: true, uses: 40, top: [variant], declared: null } });
+    const chips = within(screen.getByRole("region", { name: "Top props" })).getAllByText((_, el) => el?.tagName === "SPAN" && el.className.includes("rounded-md"));
+    expect(chips.map(chip => [chip.textContent, chip.getAttribute("aria-label")])).toEqual([["primary20 uses", null], ["Expression10 uses", null]]);
+  });
+
+  it.each<[string, Partial<DeclaredVerdictLists["why"]>, string | null]>([
+    ["to its Unknown uses when the component has uses Scout can't fully see", { unseenUses: 3 }, "/repos/r1/components/c1?sel=label~unseen~"],
+    ["to nothing when Scout sees every use in full", { packageComponentId: "pkg" }, null],
+  ])("links a possibly unused prop %s, and leaves an unused one plain", (_title, why, href) => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts(["tone"], ["label"], why) } });
+    expect([screen.queryByRole("link", { name: /^label/ })?.getAttribute("href") ?? null, screen.queryByRole("link", { name: /^tone/ })]).toEqual([href, null]);
+  });
+
+  it.each<[string, Partial<DeclaredVerdictLists["why"]>, string[]]>([
+    ["uses Scout can't fully see", { unseenUses: 3 }, ["3 uses spread props or come through a call or wrapper that can add props."]],
+    ["a package component whose uses might set them", { packageComponentId: "pkg" }, ["Uses of @example/ui's Button might set them."]],
+    ["defaults Scout couldn't read", { unreadDefaults: true }, ["Scout couldn't read their defaults."]],
+    ["every reason that applies", { unseenUses: 1, unreadDefaults: true }, ["1 use spreads props or comes through a call or wrapper that can add props.", "Scout couldn't read their defaults."]],
+  ])("says why props might be unused: %s", (_title, why, lines) => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], why) } });
+    fireEvent.click(screen.getByRole("button", { name: "Why these props might be unused" }));
+    expect([...(document.querySelector('[data-slot="popover-content"]')?.querySelectorAll("p") ?? [])].map(p => p.textContent)).toEqual(lines);
+  });
+
+  it("links the package component from the note on why props might be unused", () => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { packageComponentId: "pkg" }) } });
+    fireEvent.click(screen.getByRole("button", { name: "Why these props might be unused" }));
+    expect(screen.getByRole("link", { name: "@example/ui's Button" })).toHaveAttribute("href", "/repos/r1/components/pkg");
+  });
+
+  it("reaches the package component's link in the note with Tab, before the links after the note's button, and Escape closes the note back onto its button", async () => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { packageComponentId: "pkg", unseenUses: 2 }) } });
+    const info = screen.getByRole("button", { name: "Why these props might be unused" });
+    for (let i = 0; i < 40 && document.activeElement !== info; i++) tab();
+    expect(document.activeElement).toBe(info);
+    const link = await screen.findByRole("link", { name: "@example/ui's Button" });
+    tab();
+    expect(document.activeElement).toBe(link);
+    fireEvent.keyDown(link, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("link", { name: "@example/ui's Button" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(info));
+  });
+
+  it("shows a linked possibly unused prop as its name alone, naming the link by its Unknown uses", () => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { unseenUses: 3 }) } });
+    expect(screen.getByRole("link", { name: "label Unknown, 3 uses" }).textContent).toBe("label");
+  });
+
+  it("links each prop value to usage filtered to it, Expression included, and leaves the prop name plain", () => {
     panel({}, { props: { kept: true, uses: 40, top: [variant], declared: null } });
-    expect(screen.getByRole("link", { name: "variant primary, 20 uses" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~value~primary");
-    expect(screen.getByRole("link", { name: "variant expression, 10 uses" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~dynamic~");
-    expect(screen.getByText("{…}")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "primary, 20 uses, variant" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~value~primary");
+    expect(screen.getByRole("link", { name: "Expression, 10 uses, variant" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~dynamic~");
     expect(screen.queryByRole("link", { name: "variant" })).toBeNull();
   });
 

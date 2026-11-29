@@ -1,20 +1,25 @@
 import { isKind } from "@scoutui/scan-format";
 import type { ComponentDetail, ComponentDetailHead, DeclaredMeta, OccurrencePropChip, OccurrenceRow, PropUsage } from "./dto.js";
 import { propGroup, type PropGroup } from "./prop-group.js";
+import { unseenBy } from "./use-visibility.js";
 
 /** Which part of the Usage tab's column a prop is listed in. */
 export type UsageGroup = PropGroup;
-export type UsagePickKind = "value" | "dynamic" | "unset";
-/** One picked value of one prop: a written value (`label` is it), `{…}` or not set (`label` is ""). */
-export type UsagePick = { prop: string; kind: UsagePickKind; label: string };
+/** A kind of value row: a written value, Expression, the prop's default, Unknown or Not set. */
+export type UsagePickKind = "value" | "dynamic" | "default" | "unseen" | "unset";
+/**
+ * One picked value of one prop: a written value (`label` is it), the prop's default (`label` is the literal, with
+ * `literal`, or the variable it names) or another row (`label` is "").
+ */
+export type UsagePick = { prop: string; kind: UsagePickKind; label: string; literal?: true };
 export type UsageSortKey = "uses" | "file" | `prop:${string}`;
 export type UsageSort = { key: UsageSortKey; dir: "asc" | "desc" };
 export const DEFAULT_USAGE_SORT: UsageSort = { key: "uses", dir: "desc" };
 export type UsageFilters = { find: string; area: string | null; picks: readonly UsagePick[]; sort: UsageSort };
 export type UsageInput = Pick<ComponentDetail, "occurrences" | "props" | "events" | "hasDeclaredApi">;
-export type UsagePropInfo = { name: string; group: UsageGroup; status: PropUsage["status"]; declared: DeclaredMeta | null };
+export type UsagePropInfo = { name: string; group: UsageGroup; status: PropUsage["status"]; declared: DeclaredMeta | null; verdict?: PropUsage["verdict"] };
 
-/** The value a call gives a name it sets: a written value, or `{…}` for a variable, an expression or a bound listener. */
+/** The value a call gives a name it sets: a written value, or `dynamic` for a variable, an expression or a bound listener. */
 type SetValue = { readonly kind: "value" | "dynamic"; readonly label: string };
 
 /** One call with what the filters read from it. */
@@ -28,6 +33,8 @@ type IndexedCall = {
   readonly values: ReadonlyMap<string, SetValue>;
   /** The call's props as its call line shows them. */
   readonly chips: UsageCallChip[];
+  /** Scout can't fully see the call (`unseenBy`), so a prop it leaves out counts as Unknown. */
+  readonly unseen: boolean;
 };
 
 /** Built once per component. Fields after `rows` are the implementation's own. */
@@ -43,8 +50,11 @@ export type UsageIndex = {
   readonly calls: readonly IndexedCall[];
   /** Each prop that can be a value column, most set first, with its cell in every file of the component. */
   readonly columns: ReadonlyMap<string, readonly UsageCell[]>;
+  /** Each prop with a known default, and that default. */
+  readonly defaults: ReadonlyMap<string, KnownDefault>;
 };
-export type UsageValue = { kind: UsagePickKind; label: string; count: number; picked: boolean };
+/** One of a prop's value rows. A default row's `label` is as a pick's; `literal` marks a literal default. */
+export type UsageValue = { kind: UsagePickKind; label: string; count: number; picked: boolean; literal?: true };
 export type UsagePropRow = UsagePropInfo & { set: number; of: number; picked: boolean; values: UsageValue[] };
 export type UsageArea = { key: string; label: string; count: number; picked: boolean };
 export type UsageOwner = { componentId: string; displayName: string };
@@ -65,19 +75,26 @@ export type UsageCallLine = {
   via: string | null;
   /** The stored rows at this place: 2 for a site two components render. */
   rows: number;
-  /** The first stored row's value under each value column, null where it doesn't set the prop; none on a file's only line. */
-  cells: Record<string, UsageLineCell | null>;
+  /** The first stored row's value under each value column; none on a file's only line. */
+  cells: Record<string, UsageLineCell>;
 };
-/** A call's value as written: `large`, `""`, `{tone}` for a variable, `{…}` for an expression. `picked` when the filters pick it. */
-export type UsageLineCell = { text: string; expression: boolean; picked: boolean };
-/** One of a file's values for a prop. `picked` when the filters pick it. */
-export type UsageCellValue = { text: string; count: number; hint: "Empty string" | "Expression" | null; picked: boolean };
 /**
- * A file's values for one value column, most used first. `more` is the "+N" beside the top value: the other values,
- * plus 1 when some of the file's calls leave the prop unset and the file has more than one call. `unset` counts the
- * calls without the prop.
+ * A call's value as written: `large`, `""`, `{tone}` for a variable, `{…}` for an expression. Where the call leaves the
+ * prop out, `text` is null and `left` is the row it counts on: `div (default)`, `Unknown` or `Not set`. `picked` when
+ * the filters pick it.
  */
-export type UsageCell = { values: UsageCellValue[]; more: number; unset: number };
+export type UsageLineCell = { text: string; expression: boolean; picked: boolean } | { text: null; left: string; picked: boolean };
+/**
+ * One of a file's rows for a prop, as the column counts it. `text` is what the cell shows: the value, `{…}` for
+ * Expression, the default's value, `Unknown`, or `–` for Not set. `label` is what its title and screen readers say:
+ * the value, `Expression`, `div (default)`, `Unknown` or `Not set`. `picked` when the filters pick it.
+ */
+export type UsageCellValue = { kind: UsagePickKind; text: string; label: string; count: number; picked: boolean };
+/**
+ * A file's rows for one value column: the values, Expression and the default most used first, then Unknown, then Not
+ * set. `more` is the "+N" beside the first: the other rows.
+ */
+export type UsageCell = { values: UsageCellValue[]; more: number };
 export type UsageFile = {
   path: string;
   base: string;
@@ -87,7 +104,7 @@ export type UsageFile = {
   /** The owners every call line has, when they all have the same ones; null otherwise or when they have none. */
   owners: UsageOwner[] | null;
   cells: Record<string, UsageCell>;
-  /** The most used value of each line prop, as JSX on one line: `size="large" isFullWidth`. A prop whose most used value is `{…}` is left off. */
+  /** The most used value of each line prop, as JSX on one line: `size="large" isFullWidth`. A prop whose most used value is an expression is left off. */
   jsx: string;
 };
 /**
@@ -133,7 +150,6 @@ const GENERIC = /^(index|page|layout|route|styles?|types?|constants|utils|helper
 
 const REPO_ROOT = "(repo root)";
 const DYNAMIC: SetValue = { kind: "dynamic", label: "" };
-const UNSET = { kind: "unset", label: "" } as const;
 
 const isSpread = (name: string) => name.startsWith("...");
 
@@ -151,7 +167,7 @@ function propRows(input: UsageInput): UsagePropInfo[] {
   const events = new Set(input.events.map((e) => e.name));
   const sum = (counts: readonly { count: number }[]) => counts.reduce((n, c) => n + c.count, 0);
   const set = new Map(input.props.map((p) => [p.name, sum(p.written) + sum(p.references) + p.dynamicCount]));
-  const rows: UsagePropInfo[] = input.props.map((p) => ({ name: p.name, group: groupOf(p.name, p.status, events, input.hasDeclaredApi), status: p.status, declared: p.declared }));
+  const rows: UsagePropInfo[] = input.props.map((p) => ({ name: p.name, group: groupOf(p.name, p.status, events, input.hasDeclaredApi), status: p.status, declared: p.declared, ...(p.verdict ? { verdict: p.verdict } : {}) }));
   for (const { name, boundCount } of input.events) {
     if (set.has(name)) continue;
     set.set(name, boundCount);
@@ -162,29 +178,55 @@ function propRows(input: UsageInput): UsagePropInfo[] {
 }
 
 /**
- * One of a prop's most used values across the scan: a written value, `{…}` for its variables and expressions, or a
- * non-literal default (`default`, labelled with the variable it names, or "" for another expression). `isDefault`
- * marks the written value that is the prop's literal default.
+ * One of a prop's most used values across the scan: a written value, Expression for its variables and expressions, or
+ * its default (`default`), which counts the fully seen uses that leave the prop out and, for a literal default, the uses
+ * that write it. A default is labelled as a pick is.
  */
-export type TopPropValue = { kind: "value" | "dynamic" | "default"; label: string; count: number; isDefault?: true };
+export type TopPropValue = { kind: "value" | "dynamic" | "default"; label: string; count: number; literal?: true };
 export type TopProp = { name: string; set: number; values: TopPropValue[] };
 
 const TOP = 3;
 const KIND_ORDER: Record<TopPropValue["kind"], number> = { value: 0, default: 1, dynamic: 2 };
 
+/** A prop's default when the scan read one: a literal's text, or the variable a non-literal default names ("" for another expression). */
+type KnownDefault = { literal: string } | { ref: string };
+
+/** The default a use that leaves the prop out gets; null when the prop declares none or the scan didn't read it. */
+function knownDefault(declared: DeclaredMeta | null | undefined): KnownDefault | null {
+  if (declared?.hasDefault !== true) return null;
+  return declared.default !== null ? { literal: declared.default } : { ref: declared.defaultRef ?? "" };
+}
+
+/** A known default as a pick of its row. */
+function defaultPick(prop: string, known: KnownDefault): UsagePick {
+  return "literal" in known ? { prop, kind: "default", label: known.literal, literal: true } : { prop, kind: "default", label: known.ref };
+}
+
+/** A written value that reads the same as the prop's literal default: it counts on the default's row. */
+const isLiteralDefault = (label: string, known: KnownDefault | null | undefined) => known != null && "literal" in known && known.literal === label;
+
+/** Takes a literal default's written count out of `written`, and returns it; 0 for any other default. */
+function takeLiteral(written: Map<string, number>, known: KnownDefault | null): number {
+  if (!known || !("literal" in known)) return 0;
+  const n = written.get(known.literal) ?? 0;
+  written.delete(known.literal);
+  return n;
+}
+
 /**
- * A prop's values by uses: written values that read the same counted as one, then `{…}`. Uses that leave out a prop
- * with a known default get it: they count on a literal default's written value, or on a value of their own for a
- * non-literal default. On a tie a written value comes first, then a default, then `{…}`.
+ * A prop's values by uses: written values that read the same counted as one, its default and Expression. On a tie a
+ * written value comes first, then the default, then Expression.
  */
 function topValues(p: PropUsage): TopPropValue[] {
   const written = new Map<string, number>();
   for (const w of p.written) written.set(w.value, (written.get(w.value) ?? 0) + w.count);
-  const literalDefault = p.declared?.default ?? null;
-  const left = p.defaultCount ?? 0;
-  if (literalDefault !== null && left > 0) written.set(literalDefault, (written.get(literalDefault) ?? 0) + left);
-  const values: TopPropValue[] = [...written].map(([label, count]) => ({ kind: "value", label, count, ...(label === literalDefault ? { isDefault: true as const } : {}) }));
-  if (literalDefault === null && p.declared?.hasDefault && left > 0) values.push({ kind: "default", label: p.declared.defaultRef ?? "", count: left });
+  const known = knownDefault(p.declared);
+  const defaults = (p.defaultCount ?? 0) + takeLiteral(written, known);
+  const values: TopPropValue[] = [...written].map(([label, count]) => ({ kind: "value", label, count }));
+  if (known && defaults > 0) {
+    const { label, literal } = defaultPick(p.name, known);
+    values.push({ kind: "default", label, count: defaults, ...(literal ? { literal } : {}) });
+  }
   const dynamic = p.references.reduce((n, r) => n + r.count, 0) + p.dynamicCount;
   if (dynamic > 0) values.push({ kind: "dynamic", label: "", count: dynamic });
   return values.sort((a, b) => b.count - a.count || KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.label.localeCompare(b.label)).slice(0, TOP);
@@ -206,24 +248,34 @@ export function topProps(input: Pick<UsageInput, "props" | "events" | "hasDeclar
   return { top };
 }
 
-/** How a top value reads: a non-literal default as `{defaultIcon}`, or `{…}` for another expression; others as `valueLabel`. */
-export function topValueLabel(value: Pick<TopPropValue, "kind" | "label">): string {
-  const { kind, label } = value;
-  if (kind === "default") return label ? `{${label}}` : "{…}";
-  return valueLabel({ kind, label });
-}
-
-/** The declared props no use passes, by verdict and name. */
-export type DeclaredVerdictLists = { unused: string[]; possiblyUnused: string[] };
+/**
+ * The declared props no use passes, by verdict and name, and what can make a prop possibly unused on this component:
+ * how many uses Scout can't fully see, the package component whose uses might set the props, and whether Scout couldn't
+ * read a possibly unused prop's default.
+ */
+export type DeclaredVerdictLists = {
+  unused: string[];
+  possiblyUnused: string[];
+  why: { unseenUses: number; packageComponentId: string | null; unreadDefaults: boolean };
+};
 
 /**
  * The declared props no use passes, by verdict, each list by name. Null for a component without declared props or
  * without uses, and for a head projected before verdicts existed: none of them has verdict counts.
  */
-export function declaredVerdicts(head: Pick<ComponentDetailHead, "props" | "hasDeclaredApi" | "summary">): DeclaredVerdictLists | null {
+export function declaredVerdicts(head: Pick<ComponentDetailHead, "props" | "hasDeclaredApi" | "summary" | "packageComponentId">): DeclaredVerdictLists | null {
   if (!head.hasDeclaredApi || head.summary.apiUsage.unusedCount === undefined) return null;
-  const named = (verdict: PropUsage["verdict"]) => head.props.filter((p) => p.verdict === verdict).map((p) => p.name).sort((a, b) => a.localeCompare(b));
-  return { unused: named("unused"), possiblyUnused: named("possibly-unused") };
+  const named = (verdict: PropUsage["verdict"]) => head.props.filter((p) => p.verdict === verdict).sort((a, b) => a.name.localeCompare(b.name));
+  const possibly = named("possibly-unused");
+  return {
+    unused: named("unused").map((p) => p.name),
+    possiblyUnused: possibly.map((p) => p.name),
+    why: {
+      unseenUses: head.summary.footprint.unseenCount ?? 0,
+      packageComponentId: head.packageComponentId ?? null,
+      unreadDefaults: possibly.some((p) => p.declared?.hasDefault == null),
+    },
+  };
 }
 
 /** The leading directories every path shares. */
@@ -268,15 +320,29 @@ export function callJsx(chip: OccurrencePropChip): string {
   return chip.kind === "literal" && chip.value === "false" ? `${chip.name}={false}` : jsxText(chip);
 }
 
-/** How a value reads: `large`, quoted when empty or holding a space (`""`, `"me-2 ms-2"`), `{…}`, `not set`. */
-export function valueLabel(value: Pick<UsageValue, "kind" | "label">): string {
-  if (value.kind === "value") return value.label === "" || /\s/.test(value.label) ? `"${value.label}"` : value.label;
-  return value.kind === "dynamic" ? "{…}" : "not set";
+const quoted = (label: string) => (label === "" || /\s/.test(label) ? `"${label}"` : label);
+
+/**
+ * How a value reads: `large`, quoted when empty or holding a space (`""`, `"me-2 ms-2"`), `Expression`, a default as its
+ * literal (`md`) or the variable it names (`{defaultIcon}`, or `Expression`), `Unknown`, `Not set`. A default's
+ * `(default)` is added where it shows.
+ */
+export function valueLabel(value: Pick<UsagePick, "kind" | "label" | "literal">): string {
+  const { kind, label } = value;
+  if (kind === "value") return quoted(label);
+  if (kind === "default") return value.literal ? quoted(label) : label ? `{${label}}` : "Expression";
+  if (kind === "unseen") return "Unknown";
+  return kind === "unset" ? "Not set" : "Expression";
 }
 
-/** How a value is read aloud: as `valueLabel`, with `{…}` read as `expression`. */
-export function valueSpeech(value: Pick<UsageValue, "kind" | "label">): string {
-  return value.kind === "dynamic" ? "expression" : valueLabel(value);
+/** The value reads as a word, not as code: Expression, Unknown, Not set, or a default that's an expression. */
+export function isWordValue(value: Pick<UsagePick, "kind" | "label" | "literal">): boolean {
+  return value.kind === "dynamic" || value.kind === "unseen" || value.kind === "unset" || (value.kind === "default" && !value.literal && !value.label);
+}
+
+/** How a value is read aloud: as `valueLabel`, with a non-literal default read as the variable it names. */
+export function valueSpeech(value: Pick<UsagePick, "kind" | "label" | "literal">): string {
+  return value.kind === "default" && !value.literal && value.label ? value.label : valueLabel(value);
 }
 
 /** The path, each prop as JSX, with its quotes dropped and as a call line shows it, and the name the file renders it as. */
@@ -298,8 +364,11 @@ function setValues(row: OccurrenceRow): Map<string, SetValue> {
   return values;
 }
 
-/** What tells values apart: a written value by its text, `{…}` and not set by kind. */
+/** What tells values apart: a written value by its text, any other row by kind. */
 const valueKey = (value: Pick<UsageValue, "kind" | "label">) => (value.kind === "value" ? `value:${value.label}` : value.kind);
+
+/** The key of the row a value a call sets counts on: the default's row for a literal default, else its own. */
+const setKey = (value: SetValue, known: KnownDefault | undefined) => (value.kind === "value" && isLiteralDefault(value.label, known) ? "default" : valueKey(value));
 
 type PicksByProp = ReadonlyMap<string, ReadonlyMap<string, UsagePick>>;
 
@@ -331,24 +400,37 @@ function filesOf(calls: readonly IndexedCall[]): Map<string, IndexedCall[]> {
   return byPath;
 }
 
-/** A file's values for one prop, most used first, ties in location order. `picked` holds the prop's picked values. */
-function cellOf(calls: readonly IndexedCall[], prop: string, picked?: ReadonlyMap<string, UsagePick>): UsageCell {
-  const byText = new Map<string, UsageCellValue>();
-  let unset = 0;
-  for (const c of calls) {
-    const value = c.values.get(prop);
-    if (!value) {
-      unset++;
-      continue;
-    }
-    const text = valueLabel(value);
-    const found = byText.get(text);
-    if (found) found.count++;
-    else byText.set(text, { text, count: 1, hint: value.kind === "dynamic" ? "Expression" : value.label === "" ? "Empty string" : null, picked: picked?.has(valueKey(value)) ?? false });
+/** How a call's row for `prop` shows in a cell and reads, from its `rowKey`. */
+function cellText(c: IndexedCall, prop: string, key: string, known: KnownDefault | undefined): Pick<UsageCellValue, "kind" | "text" | "label"> {
+  if (key === "unseen") return { kind: "unseen", text: "Unknown", label: "Unknown" };
+  if (key === "unset") return { kind: "unset", text: "–", label: "Not set" };
+  if (key === "default" && known) {
+    const text = "literal" in known ? quoted(known.literal) : known.ref ? `{${known.ref}}` : "{…}";
+    return { kind: "default", text, label: `${valueLabel(defaultPick(prop, known))} (default)` };
   }
-  const values = [...byText.values()].sort((a, b) => b.count - a.count);
-  const more = values.length ? values.length - 1 + (unset > 0 && calls.length > 1 ? 1 : 0) : 0;
-  return { values, more, unset };
+  const value = c.values.get(prop) ?? DYNAMIC;
+  if (value.kind === "dynamic") return { kind: "dynamic", text: "{…}", label: "Expression" };
+  const text = valueLabel(value);
+  return { kind: "value", text, label: value.label === "" ? `${text} (Empty string)` : text };
+}
+
+/** Unknown, then Not set, after every other row in a cell. */
+const CELL_LAST: Partial<Record<UsagePickKind, number>> = { unseen: 1, unset: 2 };
+
+/**
+ * A file's rows for one prop, keyed as the column's rows: the values, Expression and the default most used first, ties
+ * in location order, then Unknown and Not set. `picked` holds the prop's picked values, and `known` is its default.
+ */
+function cellOf(calls: readonly IndexedCall[], prop: string, picked?: ReadonlyMap<string, UsagePick>, known?: KnownDefault): UsageCell {
+  const byKey = new Map<string, UsageCellValue>();
+  for (const c of calls) {
+    const key = rowKey(c, prop, known);
+    const found = byKey.get(key);
+    if (found) found.count++;
+    else byKey.set(key, { ...cellText(c, prop, key, known), count: 1, picked: picked?.has(key) ?? false });
+  }
+  const values = [...byKey.values()].sort((a, b) => (CELL_LAST[a.kind] ?? 0) - (CELL_LAST[b.kind] ?? 0) || b.count - a.count);
+  return { values, more: Math.max(0, values.length - 1) };
 }
 
 /**
@@ -390,6 +472,18 @@ function callChips(row: OccurrenceRow, rankOf: (name: string) => ChipRank): Usag
   return row.props.map((chip) => ({ ...chip, quiet: rankOf(chip.name).quiet })).sort((a, b) => rankOf(a.name).rank - rankOf(b.name).rank);
 }
 
+/**
+ * The key of the row a call counts on for `prop`: its value's when it sets the prop, or the default's for a literal
+ * default it writes; otherwise Unknown when Scout can't fully see the call, else the prop's default when it has a known
+ * one, else Not set.
+ */
+function rowKey(c: IndexedCall, prop: string, known: KnownDefault | undefined): string {
+  const value = c.values.get(prop);
+  if (value) return setKey(value, known);
+  if (c.unseen) return "unseen";
+  return known ? "default" : "unset";
+}
+
 export function usageIndex(input: UsageInput): UsageIndex {
   const prefix = sharedDirs(input.occurrences.map((o) => o.filePath));
   const packages = new Set(input.occurrences.map((o) => o.usedIn));
@@ -397,8 +491,19 @@ export function usageIndex(input: UsageInput): UsageIndex {
   const rows = propRows(input);
   const few = input.occurrences.length <= FEW;
   const rankOf = chipRanks(rows);
-  const calls = input.occurrences.map((row) => ({ row, hay: haystack(row), area: byPackage ? (row.usedIn as string) : areaOf(row.filePath, prefix), values: setValues(row), chips: callChips(row, rankOf) }));
+  const calls = input.occurrences.map((row) => ({
+    row,
+    hay: haystack(row),
+    area: byPackage ? (row.usedIn as string) : areaOf(row.filePath, prefix),
+    values: setValues(row),
+    chips: callChips(row, rankOf),
+    unseen: unseenBy({ propNames: row.props.map((chip) => chip.name), credit: row.credit, trace: row.trace }) !== null,
+  }));
   const files = [...filesOf(calls).values()];
+  const defaults = new Map(rows.flatMap((r): [string, KnownDefault][] => {
+    const known = knownDefault(r.declared);
+    return known ? [[r.name, known]] : [];
+  }));
   return {
     total: input.occurrences.length,
     few,
@@ -407,27 +512,29 @@ export function usageIndex(input: UsageInput): UsageIndex {
     prefix: byPackage ? "" : prefix.join("/"),
     rows,
     calls,
-    columns: new Map(columnProps(rows, calls, few).map((prop) => [prop, files.map((list) => cellOf(list, prop))])),
+    columns: new Map(columnProps(rows, calls, few).map((prop) => [prop, files.map((list) => cellOf(list, prop, undefined, defaults.get(prop)))])),
+    defaults,
   };
 }
 
 /**
- * A value column's width: its header with the sort glyph, or its widest cell, with any "+N", that leads with a common
- * value, whichever is wider, plus the cell padding, up to VALUE_COL_MAX. `chPx` is the width of one character.
+ * A value column's width: its header with the sort glyph, or its widest cell, with any "+N", that leads with text
+ * common among all the uses, whichever is wider, plus the cell padding, up to VALUE_COL_MAX. `chPx` is the width of one
+ * character.
  */
 function columnWidth(prop: string, cells: readonly UsageCell[], chPx: number): number {
   const uses = new Map<string, number>();
-  let set = 0;
+  let all = 0;
   for (const { values } of cells) {
     for (const v of values) {
       uses.set(v.text, (uses.get(v.text) ?? 0) + v.count);
-      set += v.count;
+      all += v.count;
     }
   }
   let widest = prop.length * chPx + 16;
   for (const { values, more } of cells) {
     const head = values[0];
-    if (!head || (uses.get(head.text) ?? 0) < set * VALUE_COMMON) continue;
+    if (!head || (uses.get(head.text) ?? 0) < all * VALUE_COMMON) continue;
     widest = Math.max(widest, head.text.length * chPx + (more ? 6 + (String(more).length + 1) * chPx : 0));
   }
   return Math.min(VALUE_COL_MAX, Math.ceil(widest + 24));
@@ -478,19 +585,20 @@ function writtenText(chip: OccurrencePropChip): string {
   return chip.kind === "reference" ? `{${chip.ref}}` : "{…}";
 }
 
-/** A call's value under one value column, from the prop's first chip; null where the call doesn't set the prop. */
-function lineCell({ chips, values }: IndexedCall, prop: string, picked: ReadonlyMap<string, UsagePick> | undefined): UsageLineCell | null {
-  const chip = chips.find((c) => c.name === prop);
-  const value = values.get(prop);
-  if (!chip || !value) return null;
-  return { text: writtenText(chip), expression: chip.kind === "dynamic", picked: picked?.has(valueKey(value)) ?? false };
+/** A call's value under one value column, from the prop's first chip; where the call doesn't set the prop, the row it counts on. */
+function lineCell(c: IndexedCall, prop: string, picked: ReadonlyMap<string, UsagePick> | undefined, known: KnownDefault | undefined): UsageLineCell {
+  const chip = c.chips.find((chip) => chip.name === prop);
+  const key = rowKey(c, prop, known);
+  const isPicked = picked?.has(key) ?? false;
+  if (!chip) return { text: null, left: cellText(c, prop, key, known).label, picked: isPicked };
+  return { text: writtenText(chip), expression: chip.kind === "dynamic", picked: isPicked };
 }
 
 /**
  * A file's calls as call lines: the rows at one line and column merged, in location order. Lines get cells only in a
  * file with more than one line.
  */
-function callLines(calls: readonly IndexedCall[], columns: readonly string[], picks: PicksByProp): UsageCallLine[] {
+function callLines(calls: readonly IndexedCall[], columns: readonly string[], picks: PicksByProp, defaults: ReadonlyMap<string, KnownDefault>): UsageCallLine[] {
   const lines = new Map<string, { line: UsageCallLine; first: IndexedCall }>();
   for (const c of calls) {
     const { row, chips } = c;
@@ -507,7 +615,7 @@ function callLines(calls: readonly IndexedCall[], columns: readonly string[], pi
   }
   const merged = [...lines.values()];
   if (merged.length > 1) {
-    for (const { line, first } of merged) line.cells = Object.fromEntries(columns.map((prop) => [prop, lineCell(first, prop, picks.get(prop))]));
+    for (const { line, first } of merged) line.cells = Object.fromEntries(columns.map((prop) => [prop, lineCell(first, prop, picks.get(prop), defaults.get(prop))]));
   }
   return merged.map(({ line }) => line);
 }
@@ -542,9 +650,9 @@ function leadDepths(paths: readonly string[]): Map<string, number> {
   return depths;
 }
 
-/** A prop's value as the JSX line shows it: `size="large"`, `isFullWidth`, `disabled={false}`; null for `{…}`. */
+/** A prop's value as the JSX line shows it: `size="large"`, `isFullWidth`, `disabled={false}`; null for any row but a written value. */
 function jsxPart(prop: string, value: UsageCellValue | undefined): string | null {
-  if (!value || value.hint === "Expression") return null;
+  if (value?.kind !== "value") return null;
   if (value.text === "true") return prop;
   if (value.text === "false") return `${prop}={false}`;
   return `${prop}=${value.text.startsWith('"') ? value.text : `"${value.text}"`}`;
@@ -558,9 +666,9 @@ function sharedOwners(lines: readonly UsageCallLine[]): UsageOwner[] | null {
   return lines.every((l) => l.owners.length === ids.size && l.owners.every((o) => ids.has(o.componentId))) ? owners : null;
 }
 
-function fileOf(path: string, calls: readonly IndexedCall[], depth: number, columns: readonly string[], lineProps: readonly string[], picks: PicksByProp): UsageFile {
+function fileOf(path: string, calls: readonly IndexedCall[], depth: number, columns: readonly string[], lineProps: readonly string[], picks: PicksByProp, defaults: ReadonlyMap<string, KnownDefault>): UsageFile {
   const { base, dirs } = splitPath(path);
-  const lines = callLines(calls, columns, picks);
+  const lines = callLines(calls, columns, picks, defaults);
   return {
     path,
     base,
@@ -568,7 +676,7 @@ function fileOf(path: string, calls: readonly IndexedCall[], depth: number, colu
     calls: calls.length,
     lines,
     owners: sharedOwners(lines),
-    cells: Object.fromEntries(columns.map((prop) => [prop, cellOf(calls, prop, picks.get(prop))])),
+    cells: Object.fromEntries(columns.map((prop) => [prop, cellOf(calls, prop, picks.get(prop), defaults.get(prop))])),
     jsx: lineProps
       .flatMap((prop) => jsxPart(prop, cellOf(calls, prop).values[0]) ?? [])
       .join(" "),
@@ -577,19 +685,25 @@ function fileOf(path: string, calls: readonly IndexedCall[], depth: number, colu
 
 /**
  * Files by calls, highest first, then path; under any other sort, reordered from there by a stable sort: calls lowest
- * first, the name as shown, or a value column's top value, with files that don't set it last in both directions.
+ * first, the name as shown, or the text of a value column's first row, a default's by its value. Files whose first row
+ * is Unknown, then Not set, then files without the column, come last in both directions.
  */
 function sortFiles(files: readonly UsageFile[], sort: UsageSort): UsageFile[] {
   const sorted = [...files].sort((a, b) => b.calls - a.calls || a.path.localeCompare(b.path));
   const sign = sort.dir === "asc" ? 1 : -1;
   if (sort.key === "uses") return sort.dir === "desc" ? sorted : sorted.sort((a, b) => (a.calls - b.calls) * sign);
   const prop = sort.key.startsWith("prop:") ? sort.key.slice(5) : null;
-  const text = (f: UsageFile) => (prop === null ? `${f.lead}${f.base}`.toLowerCase() : (f.cells[prop]?.values[0]?.text ?? null));
+  /** The text a file sorts by, or its place after the files with text. */
+  const keyOf = (f: UsageFile): string | number => {
+    if (prop === null) return `${f.lead}${f.base}`.toLowerCase();
+    const head = f.cells[prop]?.values[0];
+    return head ? (CELL_LAST[head.kind] ?? head.text) : 3;
+  };
   return sorted.sort((a, b) => {
-    const x = text(a);
-    const y = text(b);
-    if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
-    return x.localeCompare(y) * sign;
+    const x = keyOf(a);
+    const y = keyOf(b);
+    if (typeof x === "string" && typeof y === "string") return x.localeCompare(y) * sign;
+    return (typeof x === "string" ? 0 : x) - (typeof y === "string" ? 0 : y);
   });
 }
 
@@ -626,30 +740,37 @@ function sectionsOf(files: readonly UsageFile[], folderOf: ReadonlyMap<string, s
     .sort((a, b) => b.calls - a.calls || a.label.localeCompare(b.label));
 }
 
-/** One prop's counts over its list: the shown calls, plus `extra` calls that fail only this prop's filter. */
-type Tally = { extra: number; set: number; dynamic: number; written: Map<string, number> };
+/**
+ * One prop's counts over its list: the shown calls, plus `extra` calls that fail only this prop's filter. `unseen`
+ * counts the extra calls Scout can't fully see, and `setUnseen` the list's calls Scout can't fully see that set the prop.
+ */
+type Tally = { extra: number; set: number; dynamic: number; written: Map<string, number>; unseen: number; setUnseen: number };
 
-function count(tally: Tally, value: SetValue | undefined): void {
+function count(tally: Tally, c: IndexedCall, value: SetValue | undefined): void {
   if (!value) return;
   tally.set++;
+  if (c.unseen) tally.setUnseen++;
   if (value.kind === "dynamic") tally.dynamic++;
   else tally.written.set(value.label, (tally.written.get(value.label) ?? 0) + 1);
 }
 
 /**
- * A prop's values over its list: written values by count, then `{…}`, then each picked value its list leaves at 0, then
- * not set.
+ * A prop's values over its list: its written values and its default by count, a written value first on a tie, then
+ * Expression, Unknown and Not set. A picked value its list leaves at 0 stays, in its place. Of the calls that leave the
+ * prop out, `unseen` are ones Scout can't fully see, which count as Unknown, and `seen` the others, which count on the
+ * known default, or else as Not set. A literal default also counts the calls that write it.
  */
-function valuesOf(tally: Tally, unset: number, picks: ReadonlyMap<string, UsagePick>): UsageValue[] {
-  const value = (kind: UsagePickKind, label: string, n: number): UsageValue => ({ kind, label, count: n, picked: picks.has(valueKey({ kind, label })) });
-  const values = [...tally.written]
-    .map(([label, n]) => value("value", label, n))
-    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
-  if (tally.dynamic > 0) values.push(value("dynamic", "", tally.dynamic));
-  for (const [key, p] of picks) {
-    if (p.kind !== "unset" && !values.some((v) => valueKey(v) === key)) values.push(value(p.kind, p.kind === "value" ? p.label : "", 0));
-  }
-  if (unset > 0 || picks.has(valueKey(UNSET))) values.push(value("unset", "", unset));
+function valuesOf(tally: Tally, seen: number, unseen: number, known: KnownDefault | undefined, picks: ReadonlyMap<string, UsagePick>, prop: string): UsageValue[] {
+  const value = ({ kind, label, literal }: Pick<UsagePick, "kind" | "label" | "literal">, n: number): UsageValue => ({ kind, label, ...(literal ? { literal } : {}), count: n, picked: picks.has(valueKey({ kind, label })) });
+  const written = new Map(tally.written);
+  const defaults = known ? seen + takeLiteral(written, known) : 0;
+  for (const p of picks.values()) if (p.kind === "value" && !written.has(p.label) && !isLiteralDefault(p.label, known)) written.set(p.label, 0);
+  const values = [...written].map(([label, n]) => value({ kind: "value", label }, n));
+  if (known && (defaults > 0 || picks.has("default"))) values.push(value(defaultPick(prop, known), defaults));
+  values.sort((a, b) => b.count - a.count || Number(a.kind === "default") - Number(b.kind === "default") || a.label.localeCompare(b.label));
+  if (tally.dynamic > 0 || picks.has("dynamic")) values.push(value({ kind: "dynamic", label: "" }, tally.dynamic));
+  if (unseen > 0 || picks.has("unseen")) values.push(value({ kind: "unseen", label: "" }, unseen));
+  if (!known && (seen > 0 || picks.has("unset"))) values.push(value({ kind: "unset", label: "" }, seen));
   return values;
 }
 
@@ -663,19 +784,20 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
   const needle = filters.find.trim().toLowerCase();
   const area = filters.area || null;
   const picks = picksByProp(filters.picks);
-  const entries = index.rows.map((info): { info: UsagePropInfo; tally: Tally } => ({ info, tally: { extra: 0, set: 0, dynamic: 0, written: new Map() } }));
+  const entries = index.rows.map((info): { info: UsagePropInfo; tally: Tally } => ({ info, tally: { extra: 0, set: 0, dynamic: 0, written: new Map(), unseen: 0, setUnseen: 0 } }));
   const tallies = new Map(entries.map((e) => [e.info.name, e.tally]));
   const areaCounts = new Map<string, number>();
   const inView: IndexedCall[] = [];
   const folderOf = new Map<string, string>();
   let shown = 0;
+  let shownUnseen = 0;
 
   for (const c of index.calls) {
     if (needle && !c.hay.includes(needle)) continue;
     let failed: string | null = null;
     let failures = 0;
     for (const [prop, byKey] of picks) {
-      if (byKey.has(valueKey(c.values.get(prop) ?? UNSET))) continue;
+      if (byKey.has(rowKey(c, prop, index.defaults.get(prop)))) continue;
       failed = prop;
       failures++;
       if (failures > 1) break;
@@ -686,17 +808,19 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
       areaCounts.set(c.area, (areaCounts.get(c.area) ?? 0) + 1);
       if (!inArea) continue;
       shown++;
+      if (c.unseen) shownUnseen++;
       inView.push(c);
       folderOf.set(c.row.filePath, c.area);
       for (const [name, value] of c.values) {
         const tally = tallies.get(name);
-        if (tally) count(tally, value);
+        if (tally) count(tally, c, value);
       }
     } else if (inArea) {
       const tally = tallies.get(failed);
       if (tally) {
         tally.extra++;
-        count(tally, c.values.get(failed));
+        if (c.unseen) tally.unseen++;
+        count(tally, c, c.values.get(failed));
       }
     }
   }
@@ -705,7 +829,8 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
     .map(({ info, tally }): UsagePropRow => {
       const of = shown + tally.extra;
       const own = picks.get(info.name) ?? new Map<string, UsagePick>();
-      return { ...info, set: tally.set, of, picked: own.size > 0, values: valuesOf(tally, of - tally.set, own) };
+      const unseen = shownUnseen + tally.unseen - tally.setUnseen;
+      return { ...info, set: tally.set, of, picked: own.size > 0, values: valuesOf(tally, of - tally.set - unseen, unseen, index.defaults.get(info.name), own, info.name) };
     })
     .sort((a, b) => b.set - a.set || a.name.localeCompare(b.name));
   const areas = [...areaCounts]
@@ -717,7 +842,7 @@ export function usageView(index: UsageIndex, filters: UsageFilters, columns: rea
   const stale = filters.sort.key.startsWith("prop:") && !columns.includes(filters.sort.key.slice(5));
   const sort = stale ? DEFAULT_USAGE_SORT : filters.sort;
   const depths = leadDepths([...byPath.keys()]);
-  const files = sortFiles([...byPath].map(([path, calls]) => fileOf(path, calls, depths.get(path) ?? 0, columns, lineProps, picks)), sort);
+  const files = sortFiles([...byPath].map(([path, calls]) => fileOf(path, calls, depths.get(path) ?? 0, columns, lineProps, picks, index.defaults)), sort);
   const grouped = !index.few && !area && new Set(folderOf.values()).size > 1 && files.length > GROUP_PAST && sort.key === "uses";
 
   return {
@@ -748,41 +873,56 @@ export type UsagePropSections = {
   findable: boolean;
   /** Find a prop holds more than spaces. */
   finding: boolean;
-  /** Under Prop values: each filtered prop, and each prop set on at least one of the calls it counts. */
+  /** Under Prop values: each prop that isn't possibly unused or unused, and each filtered unused prop. */
   listed: UsagePropRow[];
-  /** Under Not set: each prop set on none of the calls it counts, unless it's filtered. */
-  unset: UsagePropRow[];
+  /** Under Possibly unused props: each declared prop whose verdict is possibly unused. */
+  possiblyUnused: UsagePropRow[];
+  /** Under Unused props: each declared prop whose verdict is unused, unless it's filtered. */
+  unused: UsagePropRow[];
   /**
-   * Styling, Events and Attributes, each with its props whether set or not; while no call is in view, only its
-   * filtered props. One with no props is left out.
+   * Styling, Events and Attributes, each with its props whether set or not. One with no props is left out.
    */
   groups: { group: (typeof SECTIONS)[number]; props: UsagePropRow[] }[];
 };
 
 /**
- * The column's props whose name holds `find`, ignoring case.
- * While no call is in view, Not set is empty and each section keeps only its filtered props.
+ * The column's props whose name holds `find`, ignoring case, by verdict and group.
+ * While no call is in view, only filtered props are listed, and Unused props is empty.
  */
 export function propSections(view: UsageView, find: string): UsagePropSections {
   const needle = find.trim().toLowerCase();
-  const rows = needle ? view.props.filter((r) => r.name.toLowerCase().includes(needle)) : view.props;
-  const props = rows.filter((r) => r.group === "prop");
   const none = view.shown === 0;
+  const rows = view.props.filter((r) => (!needle || r.name.toLowerCase().includes(needle)) && (r.picked || !none));
+  const props = rows.filter((r) => r.group === "prop");
   return {
     findable: view.props.length > FIND_PAST,
     finding: Boolean(needle),
-    listed: props.filter((r) => r.set > 0 || r.picked),
-    unset: none ? [] : props.filter((r) => r.set === 0 && !r.picked),
-    groups: SECTIONS.map((group) => ({ group, props: rows.filter((r) => r.group === group && (r.picked || !none)) })).filter((s) => s.props.length > 0),
+    listed: props.filter((r) => r.verdict !== "possibly-unused" && (r.verdict !== "unused" || r.picked)),
+    possiblyUnused: props.filter((r) => r.verdict === "possibly-unused"),
+    unused: props.filter((r) => r.verdict === "unused" && !r.picked),
+    groups: SECTIONS.map((group) => ({ group, props: rows.filter((r) => r.group === group) })).filter((s) => s.props.length > 0),
   };
 }
 
-/** What the column says in place of the package or folder rows while every call it counts is in one that isn't filtered. */
-export function oneFolderText(view: UsageView): { lead: string; label: string } | null {
+/** The package or folder the column names, as `All in …`, in place of its rows while every call it counts is in that one and it isn't filtered. */
+export function oneFolder(view: UsageView): string | null {
   const only = view.areas.length === 1 ? view.areas[0] : undefined;
-  if (!only || only.picked) return null;
-  const lead = only.count === 1 ? "The only use is in" : only.count === 2 ? "Both uses are in" : `All ${only.count.toLocaleString()} uses are in`;
-  return { lead, label: only.label };
+  return only && !only.picked ? only.label : null;
+}
+
+/**
+ * The picks as the Usage tab applies them: on a prop with a known default, Not set, the default and, for a literal
+ * default, the value it reads as all pick the default's row, which takes the default as its label. Each value once.
+ */
+export function resolvePicks(index: UsageIndex, picks: readonly UsagePick[]): UsagePick[] {
+  const out: UsagePick[] = [];
+  for (const p of picks) {
+    const known = index.defaults.get(p.prop);
+    const toDefault = p.kind === "unset" || p.kind === "default" || (p.kind === "value" && isLiteralDefault(p.label, known));
+    const pick = known && toDefault ? defaultPick(p.prop, known) : p;
+    if (!out.some((q) => q.prop === pick.prop && valueKey(q) === valueKey(pick))) out.push(pick);
+  }
+  return out;
 }
 
 /** The picks with `pick` removed when it's picked, otherwise added after the others. */
@@ -799,12 +939,10 @@ function orList(items: readonly string[]): string {
 
 /**
  * The active filters in words: `size = large or small; folder src/a; search “x”`, naming a package as
- * `package @example/web` when `byPackage`. `say` reads each value.
+ * `package @example/web` when `byPackage`. `say` reads each value, and a default reads with `(default)`.
  */
 export function filterText(picks: readonly UsagePick[], area: string | null, find: string, say: (value: UsagePick) => string = valueLabel, byPackage = false): string {
-  const parts = pickGroups(picks).map(({ prop, picks: values }) =>
-    values.length === 1 && values[0]?.kind === "unset" ? `${prop} not set` : `${prop} = ${orList(values.map(say))}`,
-  );
+  const parts = pickGroups(picks).map(({ prop, picks: values }) => `${prop} = ${orList(values.map((v) => `${say(v)}${v.kind === "default" ? " (default)" : ""}`))}`);
   if (area) parts.push(`${byPackage ? "package" : "folder"} ${areaName(area)}`);
   const needle = find.trim().toLowerCase();
   if (needle) parts.push(`search “${needle}”`);
@@ -843,14 +981,16 @@ export function usageDue(deprecated: boolean, status: ComponentDetail["migration
 }
 
 /**
- * The toolbar's count: the uses, as `n of N uses` under filters, and in the long form the files they're in. With
- * `due`, the short form reads `N to migrate` or `n of N to migrate` and the long form `… uses still to migrate`, or
- * the same with `to remove`.
+ * The toolbar's count. Without filters it's the files. Under filters it's `n of N uses`, then in the long form the
+ * files they're in. With `due`, the short form reads `N to migrate` or `n of N to migrate` and the long form
+ * `… uses still to migrate` then the files, or the same with `to remove`.
  */
 export function countText(view: UsageView, due: UsageDue | null): { short: string; long: string } {
+  const files = plural(view.files, "file");
+  if (!view.filtered && !due) return { short: files, long: files };
   const calls = view.filtered ? `${view.shown.toLocaleString()} of ${plural(view.total, "use")}` : plural(view.total, "use");
   const short = due ? `${view.filtered ? `${view.shown.toLocaleString()} of ${view.total.toLocaleString()}` : view.total.toLocaleString()} ${due}` : calls;
-  return { short, long: `${calls}${due ? ` still ${due}` : ""} · ${plural(view.files, "file")}` };
+  return { short, long: `${calls}${due ? ` still ${due}` : ""} · ${files}` };
 }
 
 /** The heading over the packages or the folders the calls are in. */
@@ -858,10 +998,9 @@ export function whereHeading(due: UsageDue | null): string {
   return due ? "Still used in" : "Used in";
 }
 
-/** A file's value cell as its title reads: each value with its hint and calls, one a line, then the calls without the prop. */
+/** A file's value cell as its title reads: each row's label and uses, one a line. */
 export function cellTitle(cell: UsageCell): string {
-  const values = cell.values.map((v) => `${v.text}${v.hint ? ` (${v.hint})` : ""}: ${plural(v.count, "use")}`);
-  return [...values, ...(cell.unset > 0 ? [`Not set: ${plural(cell.unset, "use")}`] : [])].join("\n");
+  return cell.values.map((v) => `${v.label}: ${plural(v.count, "use")}`).join("\n");
 }
 
 /** What the file list says when the search or the filters leave no calls in view; null while some are. */

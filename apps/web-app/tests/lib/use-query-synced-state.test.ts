@@ -85,6 +85,8 @@ describe("usage URL", () => {
     ["tone~dynamic~", [{ prop: "tone", kind: "dynamic", label: "" }]],
     ["gap~value~1%2C2", [{ prop: "gap", kind: "value", label: "1,2" }]],
     ["a~value~x,a~value~x", [{ prop: "a", kind: "value", label: "x" }]],
+    ["size~default~md", [{ prop: "size", kind: "default", label: "" }]],
+    ["size~unseen~", [{ prop: "size", kind: "unseen", label: "" }]],
     ["nonsense", []],
   ])("reads sel %s", (raw, picks) => {
     expect(parseSel(raw)).toEqual(picks);
@@ -93,6 +95,10 @@ describe("usage URL", () => {
   it("writes picks back to what it reads", () => {
     const picks = [{ prop: "gap", kind: "value" as const, label: "1,2 %" }, { prop: "size", kind: "unset" as const, label: "" }];
     expect(parseSel(serializeSel(picks))).toEqual(picks);
+  });
+
+  it("writes a default's pick without the default", () => {
+    expect(serializeSel([{ prop: "size", kind: "default", label: "md", literal: true }])).toBe("size~default~");
   });
 
   it.each([

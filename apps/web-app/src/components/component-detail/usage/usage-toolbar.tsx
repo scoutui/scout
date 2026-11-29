@@ -1,7 +1,7 @@
 "use client";
 import { AlertTriangle, Check, CircleX, Copy, ListFilter, Search, X } from "lucide-react";
 import { type ReactNode, type RefObject, useState, useSyncExternalStore } from "react";
-import { countText, filterText, pickGroups, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
+import { countText, filterText, isWordValue, pickGroups, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -151,8 +151,8 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
 }
 
 /**
- * The calls in view, and from sm the files they're in, with the warning glyph at every width while `due`. A screen
- * reader hears the long form as it changes.
+ * The count's short form below sm and its long form from sm, with the warning glyph at every width while `due`. A
+ * screen reader hears the long form as it changes.
  */
 function CountText({ view, due }: { view: UsageView; due: UsageDue | null }) {
   const { short, long } = countText(view, due);
@@ -241,30 +241,23 @@ export function FilterPills({
   const area = view.areas.find((a) => a.picked);
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 sm:px-4">
-      {groups.map((group, i) => {
-        const onlyUnset = group.picks.length === 1 && group.picks[0]?.kind === "unset";
-        return (
-          <Pill
-            key={group.prop}
-            label={`Remove the filter ${filterText(group.picks, null, "", valueSpeech)}`}
-            title={group.picks.length > 1 ? filterText(group.picks, null, "") : undefined}
-            onRemove={() => {
-              onRemoving(i);
-              onRemoveProp(group.prop);
-            }}
-          >
-            <span className="truncate font-mono">{group.prop}</span>
-            {onlyUnset ? (
-              <span className="text-muted-foreground">not set</span>
-            ) : (
-              <span className="truncate font-medium">
-                <span className="font-mono">= </span>
-                <PickedValues picks={group.picks} />
-              </span>
-            )}
-          </Pill>
-        );
-      })}
+      {groups.map((group, i) => (
+        <Pill
+          key={group.prop}
+          label={`Remove the filter ${filterText(group.picks, null, "", valueSpeech)}`}
+          title={group.picks.length > 1 ? filterText(group.picks, null, "") : undefined}
+          onRemove={() => {
+            onRemoving(i);
+            onRemoveProp(group.prop);
+          }}
+        >
+          <span className="truncate font-mono">{group.prop}</span>
+          <span className="truncate font-medium">
+            <span className="font-mono">= </span>
+            <PickedValues picks={group.picks} />
+          </span>
+        </Pill>
+      ))}
       {area ? (
         <Pill
           label={`Remove the filter ${view.byPackage ? "package" : "folder"} ${area.label}`}
@@ -284,12 +277,13 @@ export function FilterPills({
   );
 }
 
-/** A prop's picked values as its pill shows them: `ghost or outline`, with `not set` in words. */
+/** A prop's picked values as its pill shows them: `ghost or outline`, with Expression, Unknown and Not set in words and a default marked `(default)`. */
 function PickedValues({ picks }: { picks: readonly UsagePick[] }) {
   return picks.map((pick, i) => (
     <span key={`${pick.kind}:${pick.label}`}>
       {i > 0 ? <span className="font-sans font-normal text-muted-foreground">{i === picks.length - 1 ? " or " : ", "}</span> : null}
-      {pick.kind === "unset" ? <span className="font-sans font-normal text-muted-foreground">not set</span> : <span className="font-mono">{valueLabel(pick)}</span>}
+      {isWordValue(pick) ? <span className="font-sans font-normal text-muted-foreground">{valueLabel(pick)}</span> : <span className="font-mono">{valueLabel(pick)}</span>}
+      {pick.kind === "default" ? <span className="font-sans font-normal text-muted-foreground"> (default)</span> : null}
     </span>
   ));
 }

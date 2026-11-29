@@ -1,13 +1,14 @@
 "use client";
-import { Fragment, useState } from "react";
+import { Fragment, type ReactNode, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, Code, X } from "lucide-react";
-import type { ComponentRow, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
-import { friendlyKind, plural, topValueLabel, valueSpeech } from "@scoutui/web-shared/client";
+import type { ComponentRow, DeclaredVerdictLists, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
+import { friendlyKind, isWordValue, plural, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { MigrationLine } from "@/components/governance/migration-line";
+import { InfoNote } from "@/components/info-note";
 import { Track } from "@/components/component-detail/usage/usage-column";
 import { PackageName } from "@/components/package-name";
 import { ComponentStory } from "@/components/repos/component-story";
@@ -39,6 +40,7 @@ const TOP = 3;
 const UNUSED_SHOWN = 4;
 /** A prop value or a declared prop's name: the one chip shape the panel uses. */
 const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md border bg-secondary px-1.5 font-mono text-xs";
+const CHIP_LINK = "hover:border-muted-foreground/70";
 const LINK = "rounded-sm underline decoration-border underline-offset-3 hover:decoration-current";
 const ROW = "grid grid-cols-[minmax(0,1fr)_6rem_3.5rem] items-center gap-x-2.5 gap-y-1.5 text-sm";
 /** A Top props row: the name, with its values on the line below. */
@@ -225,22 +227,26 @@ function SlashSegments({ text }: { text: string }) {
   ));
 }
 
-function ListHead({ id, title, more, uses = true }: { id: string; title: string; more?: string | undefined; uses?: boolean }) {
+function ListHead({ id, title, more, uses = true, info }: { id: string; title: string; more?: string | undefined; uses?: boolean; info?: ReactNode }) {
   return (
     <div className="mb-2 flex items-baseline justify-between gap-2 text-label text-muted-foreground">
-      <h3 id={id}>
-        {title}
-        {more ? <span className="font-normal"> · {more}</span> : null}
-      </h3>
+      <span className="flex items-center gap-1.5">
+        <h3 id={id}>
+          {title}
+          {more ? <span className="font-normal"> · {more}</span> : null}
+        </h3>
+        {info}
+      </span>
       {uses ? <span aria-hidden>uses</span> : null}
     </div>
   );
 }
 
 /**
- * The three most set props with their most used values, each value but a default linking to usage filtered to it, then
- * the declared props no use passes, by verdict. While they load, the last ones shown, faded and unlinked, or with none,
- * a skeleton once the read is slow, its space held until then.
+ * The three most set props with their most used values, each linking to usage filtered to it, then the declared props no
+ * use passes, by verdict, each possibly unused one linking to its Unknown uses in usage when the component has some.
+ * While they load, the last ones shown, faded, their chips unlinked, or with none, a skeleton once the read is slow, its
+ * space held until then.
  */
 function TopProps({ repoId, row, linked, facts }: { repoId: string; row: ComponentRow; linked: boolean; facts: PanelFactsState }) {
   if (facts.state === "error") return <p className="text-xs text-muted-foreground">Couldn't load some details.</p>;
@@ -288,7 +294,7 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
                       key={`${v.kind}:${v.label}`}
                       prop={p}
                       value={v}
-                      href={linked && v.kind !== "default" && !v.isDefault ? componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: p.name, kind: v.kind, label: v.label }])]]) : null}
+                      href={linked ? componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: p.name, kind: v.kind, label: v.label }])]]) : null}
                     />
                   ))}
                 </span>
@@ -298,24 +304,82 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
         </section>
       ) : null}
       <VerdictList key={`unused:${row.componentId}`} id="details-unused" title="Unused props" names={unused} />
-      <VerdictList key={`possibly-unused:${row.componentId}`} id="details-possibly-unused" title="Possibly unused props" names={possiblyUnused} />
+      <VerdictList
+        key={`possibly-unused:${row.componentId}`}
+        id="details-possibly-unused"
+        title="Possibly unused props"
+        names={possiblyUnused}
+        info={props.declared ? <WhyPossiblyUnused repoId={repoId} row={row} why={props.declared.why} /> : null}
+        unknown={
+          props.declared && props.declared.why.unseenUses > 0
+            ? { uses: props.declared.why.unseenUses, hrefOf: linked ? (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: "unseen", label: "" }])]]) : null }
+            : undefined
+        }
+      />
     </>
   );
 }
 
-/** The declared props with one verdict, by name: the first few, then a button that shows the rest. Nothing when it has none. */
-function VerdictList({ id, title, names }: { id: string; title: string; names: string[] }) {
+/**
+ * Why props on this component might be unused, a sentence for each reason that applies: uses Scout can't fully see, a
+ * package component whose uses might set them, defaults Scout couldn't read.
+ */
+function WhyPossiblyUnused({ repoId, row, why }: { repoId: string; row: ComponentRow; why: DeclaredVerdictLists["why"] }) {
+  const { unseenUses, packageComponentId, unreadDefaults } = why;
+  return (
+    <InfoNote label="Why these props might be unused" interactive={packageComponentId !== null}>
+      {unseenUses > 0 ? <p>{plural(unseenUses, "use")} {unseenUses === 1 ? "spreads props or comes" : "spread props or come"} through a call or wrapper that can add props.</p> : null}
+      {packageComponentId !== null ? (
+        <p>
+          Uses of{" "}
+          <Link href={componentHref(repoId, packageComponentId)} className={cn(LINK, "font-mono")}>
+            {row.packageName ? `${row.packageName}'s ${row.displayName}` : row.displayName}
+          </Link>{" "}
+          might set them.
+        </p>
+      ) : null}
+      {unreadDefaults ? <p>Scout couldn't read their defaults.</p> : null}
+    </InfoNote>
+  );
+}
+
+/**
+ * The declared props with one verdict, by name: the first few, then a button that shows the rest. With `unknown`, each
+ * name is a chip that links to its Unknown uses, `uses` of them, unless `hrefOf` is null; without, a dimmed name.
+ * Nothing when it has none.
+ */
+function VerdictList({
+  id,
+  title,
+  names,
+  info,
+  unknown,
+}: {
+  id: string;
+  title: string;
+  names: string[];
+  info?: ReactNode;
+  unknown?: { uses: number; hrefOf: ((name: string) => string) | null } | undefined;
+}) {
   const [open, setOpen] = useState(false);
   if (names.length === 0) return null;
   const capped = names.length > UNUSED_SHOWN + 1;
   const shown = capped && !open ? names.slice(0, UNUSED_SHOWN) : names;
   return (
     <section aria-labelledby={id}>
-      <ListHead id={id} title={title} more={names.length.toLocaleString()} uses={false} />
-      <ul className="flex flex-wrap gap-1.5">
+      <ListHead id={id} title={title} uses={false} info={info} />
+      <ul className={cn("flex flex-wrap", unknown ? "gap-1.5" : "gap-x-3 gap-y-1.5")}>
         {shown.map((name) => (
           <li key={name} className="min-w-0 max-w-full">
-            <span className={CHIP} title={name}><span className="truncate">{name}</span></span>
+            {unknown?.hrefOf ? (
+              <Link href={unknown.hrefOf(name)} aria-label={`${name} Unknown, ${plural(unknown.uses, "use")}`} title={`Opens usage filtered to ${name} Unknown`} className={cn(CHIP, CHIP_LINK)}>
+                <span className="truncate">{name}</span>
+              </Link>
+            ) : unknown ? (
+              <span className={CHIP}><span className="truncate">{name}</span></span>
+            ) : (
+              <span className="flex min-h-6 items-center font-mono text-xs text-muted-foreground"><span className="truncate">{name}</span></span>
+            )}
           </li>
         ))}
         {capped ? (
@@ -330,30 +394,29 @@ function VerdictList({ id, title, names }: { id: string; title: string; names: s
   );
 }
 
-/** How a top value is read aloud: a non-literal default by the variable it names, `expression` for `{…}`. */
-function topValueSpeech(value: TopPropValue): string {
-  if (value.kind === "default") return value.label || "expression";
-  return valueSpeech({ kind: value.kind, label: value.label });
-}
-
-/** One of a prop's values with its uses: `{…}` muted for variables and expressions, and a default, named or literal, marked "default". */
+/**
+ * One of a prop's values with its uses: Expression muted for variables and expressions, and the default marked
+ * `(default)`. A link's name starts with what it shows.
+ */
 function ValueChip({ prop, value, href }: { prop: TopProp; value: TopPropValue; href: string | null }) {
-  const isDefault = value.kind === "default" || value.isDefault === true;
-  const speech = topValueSpeech(value);
-  const label = `${prop.name} ${speech}${isDefault ? ", the default" : ""}, ${plural(value.count, "use")}`;
+  const mark = value.kind === "default" ? " (default)" : "";
+  const speech = valueSpeech(value);
   const body = (
     <>
-      <span className={cn("min-w-0 truncate", value.kind === "dynamic" && "italic text-muted-foreground")}>{topValueLabel(value)}</span>
-      {isDefault ? <span className="ms-1 shrink-0 font-sans text-muted-foreground">default</span> : null}
+      <span className={cn("min-w-0 truncate", isWordValue(value) && "font-sans text-muted-foreground")}>{valueLabel(value)}</span>
+      {mark ? <span className="ms-1 shrink-0 font-sans text-muted-foreground">(default)</span> : null}
       <span className="ms-1 shrink-0 tabular-nums text-muted-foreground">{value.count.toLocaleString()}</span>
     </>
   );
   return href ? (
-    <Link href={href} aria-label={label} title={`Opens usage filtered to ${prop.name} ${speech}`} className={cn(CHIP, "hover:border-muted-foreground/70")}>
+    <Link href={href} aria-label={`${speech}${mark}, ${plural(value.count, "use")}, ${prop.name}`} title={`Opens usage filtered to ${prop.name} ${speech}${mark}`} className={cn(CHIP, CHIP_LINK)}>
       {body}
     </Link>
   ) : (
-    <span aria-label={label} title={topValueLabel(value)} className={CHIP}>{body}</span>
+    <span className={CHIP}>
+      {body}
+      <span className="sr-only"> {value.count === 1 ? "use" : "uses"}</span>
+    </span>
   );
 }
 
