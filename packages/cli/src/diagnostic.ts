@@ -101,6 +101,16 @@ export type Diagnostic =
       filePath: string;
       templateUrl: string;
     }
+  // Scan-level: package components whose TypeScript declarations weren't
+  // read, because `typescript` isn't installed, isn't a version Scout reads
+  // them with, or failed on them.
+  | {
+      code: "typings-not-read";
+      severity: "warning";
+      filePath: string;
+      componentCount: number;
+      detail: string;
+    }
   // Scan-level: a declared package with `package-not-installed` occurrences.
   | {
       code: "dependency-not-installed";
@@ -142,6 +152,8 @@ function diagnosticKey(d: Diagnostic): string {
       return `${d.code}::${d.filePath}`;
     case "angular-template-missing":
       return `${d.code}::${d.filePath}::${d.templateUrl}`;
+    case "typings-not-read":
+      return `${d.code}::${d.detail}`;
     default:
       return engineDiagnosticKey(d);
   }

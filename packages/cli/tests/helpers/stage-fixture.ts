@@ -96,17 +96,18 @@ export async function stageFixture(name: string): Promise<string> {
 }
 
 /**
- * Stages `test/fixtures/<name>`, scans it with the built CLI's `--dry-run` from `cwd` (relative to the staged repo), and
- * removes the stage. Returns the artefact, its raw JSON and everything the CLI printed.
+ * Stages `test/fixtures/<name>`, scans it with the built CLI's `--dry-run` from `cwd` (relative to the staged repo), with
+ * `env` in place of this process's environment when given, and removes the stage. Returns the artefact, its raw JSON
+ * and everything the CLI printed.
  */
 export async function scanFixture(
   name: string,
-  { args = [], cwd = "." }: { args?: string[]; cwd?: string } = {},
+  { args = [], cwd = ".", env }: { args?: string[]; cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ): Promise<{ artifact: ScanArtifact<Diagnostic>; raw: string; log: string }> {
   const stage = await stageFixture(name);
   try {
     const from = join(stage, cwd);
-    const { stdout, stderr } = await exec(process.execPath, [cli, "scan", "--dry-run", ...args], { cwd: from });
+    const { stdout, stderr } = await exec(process.execPath, [cli, "scan", "--dry-run", ...args], { cwd: from, ...(env !== undefined ? { env } : {}) });
     // A dry run writes scout-scan.json next to the config it read.
     const at = args.indexOf("--config");
     const config = resolve(from, at === -1 ? "scout.config.json" : (args[at + 1] ?? ""));

@@ -24,7 +24,7 @@ import { packagesNotInstalled } from "./not-installed.js";
 import { withDeclaredPropNames } from "./declared-prop-names.js";
 import { firstUseFiles, type PackageVersionReader, withInstalledVersions } from "../scan/stamp-version.js";
 import { type PackageApiReader, withPackageApis } from "../scan/package-api.js";
-import type { PackageTypesReader } from "../scan/package-typings.js";
+import { type PackageTypesReader, withPackageTypes } from "../scan/package-typings.js";
 
 export type EmitInput = {
   meta: StampedMeta;
@@ -87,7 +87,10 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
       ...(ownerComponentId !== undefined ? { ownerComponentId } : {}),
     };
   });
-  const rows = await withPackageApis(seeded, firstUseFiles(seeded, written), input.readPackageApi, input.readPackageTypes);
+  const fromFiles = firstUseFiles(seeded, written);
+  const withApis = await withPackageApis(seeded, fromFiles, input.readPackageApi);
+  const typed = input.readPackageTypes === undefined ? { rows: withApis, diagnostics: [] } : await withPackageTypes(withApis, fromFiles, input.readPackageTypes);
+  const rows = typed.rows;
   const occurrences = withDeclaredPropNames(written, rows);
 
   const resolved = resolvedOccurrences(occurrences);
@@ -122,7 +125,7 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
     },
     components,
     occurrences,
-    diagnostics: [...input.diagnostics, ...notInstalled],
+    diagnostics: [...input.diagnostics, ...typed.diagnostics, ...notInstalled],
   };
 }
 

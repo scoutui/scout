@@ -27,6 +27,8 @@ export function formatWarning(d: Warning): string {
       return d.detail;
     case "angular-compiler-unsupported":
       return d.detail;
+    case "typings-not-read":
+      return d.detail;
     case "angular-template-missing":
       return `${d.filePath}: couldn't read its template at ${d.templateUrl}, so that component's template wasn't counted.`;
     case "dependency-not-installed":

@@ -932,7 +932,7 @@ export async function scanRepository(input: {
   });
 
   if (!quiet) {
-    for (const d of artifact.diagnostics) if (d.code === "dependency-not-installed") log.warn(formatWarning(d));
+    for (const d of artifact.diagnostics) if (d.code === "dependency-not-installed" || d.code === "typings-not-read") log.warn(formatWarning(d));
   }
 
   const validation = validateArtifact(artifact);
