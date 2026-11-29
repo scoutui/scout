@@ -245,8 +245,8 @@ function ListHead({ id, title, more, uses = true, info }: { id: string; title: s
 /**
  * The three most set props with their most used values, each linking to usage filtered to it, then the declared props no
  * use passes, by verdict, each possibly unused one linking to its Unknown uses in usage when the component has some.
- * While they load, the last ones shown, faded and unlinked, or with none, a skeleton once the read is slow, its space
- * held until then.
+ * While they load, the last ones shown, faded, their chips unlinked, or with none, a skeleton once the read is slow, its
+ * space held until then.
  */
 function TopProps({ repoId, row, linked, facts }: { repoId: string; row: ComponentRow; linked: boolean; facts: PanelFactsState }) {
   if (facts.state === "error") return <p className="text-xs text-muted-foreground">Couldn't load some details.</p>;
@@ -311,8 +311,8 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
         names={possiblyUnused}
         info={props.declared ? <WhyPossiblyUnused repoId={repoId} row={row} why={props.declared.why} /> : null}
         unknown={
-          linked && props.declared && props.declared.why.unseenUses > 0
-            ? { uses: props.declared.why.unseenUses, hrefOf: (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: "unseen", label: "" }])]]) }
+          props.declared && props.declared.why.unseenUses > 0
+            ? { uses: props.declared.why.unseenUses, hrefOf: linked ? (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: "unseen", label: "" }])]]) : null }
             : undefined
         }
       />
@@ -345,7 +345,8 @@ function WhyPossiblyUnused({ repoId, row, why }: { repoId: string; row: Componen
 
 /**
  * The declared props with one verdict, by name: the first few, then a button that shows the rest. With `unknown`, each
- * name links to its Unknown uses, `uses` of them, and reads `Unknown` after it, muted. Nothing when it has none.
+ * name is a chip that links to its Unknown uses, `uses` of them, unless `hrefOf` is null; without, a dimmed name.
+ * Nothing when it has none.
  */
 function VerdictList({
   id,
@@ -358,7 +359,7 @@ function VerdictList({
   title: string;
   names: string[];
   info?: ReactNode;
-  unknown?: { uses: number; hrefOf: (name: string) => string } | undefined;
+  unknown?: { uses: number; hrefOf: ((name: string) => string) | null } | undefined;
 }) {
   const [open, setOpen] = useState(false);
   if (names.length === 0) return null;
@@ -366,17 +367,18 @@ function VerdictList({
   const shown = capped && !open ? names.slice(0, UNUSED_SHOWN) : names;
   return (
     <section aria-labelledby={id}>
-      <ListHead id={id} title={title} more={names.length.toLocaleString()} uses={false} info={info} />
-      <ul className="flex flex-wrap gap-1.5">
+      <ListHead id={id} title={title} uses={false} info={info} />
+      <ul className={cn("flex flex-wrap", unknown ? "gap-1.5" : "gap-x-3 gap-y-1.5")}>
         {shown.map((name) => (
           <li key={name} className="min-w-0 max-w-full">
-            {unknown ? (
+            {unknown?.hrefOf ? (
               <Link href={unknown.hrefOf(name)} aria-label={`${name} Unknown, ${plural(unknown.uses, "use")}`} title={`Opens usage filtered to ${name} Unknown`} className={cn(CHIP, CHIP_LINK)}>
                 <span className="truncate">{name}</span>
-                <span className="ms-1 shrink-0 font-sans text-muted-foreground">Unknown</span>
               </Link>
-            ) : (
+            ) : unknown ? (
               <span className={CHIP}><span className="truncate">{name}</span></span>
+            ) : (
+              <span className="flex min-h-6 items-center font-mono text-xs text-muted-foreground"><span className="truncate">{name}</span></span>
             )}
           </li>
         ))}

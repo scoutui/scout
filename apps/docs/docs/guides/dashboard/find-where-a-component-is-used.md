@@ -64,13 +64,13 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, type part of a name into **Find a prop** to narrow the list.
 
-Five more groups sit below the list. Press a group's heading to open it. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
+Up to five more groups sit below **Prop values**. Press a group's heading to open it. Only **Styling**'s names open, and only **Possibly unused props** names can be pressed. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
 
-- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses has no filter icon and can't be pressed.
-- **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a name, with no values to open.
+- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses is dimmed and can't be pressed.
+- **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a dimmed name, with no values to open.
 - **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them.
-- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`, each with its number of uses.
-- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`, each with its number of uses. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too.
+- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`.
+- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too.
 
 ### Search and remove filters
 

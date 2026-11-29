@@ -27,6 +27,8 @@ type Declared = NonNullable<UsagePropRow["declared"]>;
 const SECTION_LABEL: Record<Section, string> = { styling: "Styling", event: "Events", attribute: "Attributes" };
 /** The key of Possibly unused props, which a prop picked under it holds open. */
 const POSSIBLY_UNUSED = "possibly-unused";
+/** A name's brightness: bright when uses pass it, dimmed when none does. */
+type NameTone = "bright" | "dim";
 
 /** A folder or package row: label, bar, count and filter cue. */
 const ROW_GRID = "grid-cols-[minmax(0,1fr)_3.5rem_2.5rem_0.75rem]";
@@ -40,14 +42,12 @@ const ROW =
   "group/row focus-inset grid w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-[calc(0.375rem-1px)] py-[calc(0.25rem-1px)] text-left text-xs transition-[background-color,border-color] duration-150 ease-out hover:bg-muted active:bg-accent motion-reduce:transition-none";
 /** A prop line: chevron and name. */
 const PROP_ROW = "grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs";
-/** A prop line with the uses that set it: chevron, name, count and an end column that lines up with the values' filter cue. */
-const COUNTED = "grid-cols-[0.875rem_minmax(0,1fr)_2.5rem_0.75rem]";
 const PROP_ROW_BUTTON =
   "focus-inset cursor-pointer transition-colors duration-150 ease-out hover:bg-muted active:bg-accent motion-reduce:transition-none";
-/** A section heading: the chevron in a prop line's chevron column, then the heading as a label. */
+/** A group's heading: the chevron in a prop line's chevron column, then the heading as a label. */
 const SECTION_ROW = "text-label focus-inset grid min-h-6 w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:text-foreground";
 const CHEVRON = "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none";
-/** One level of nesting: a chevron and the space after it, so a level starts where its parent's name does. */
+/** A chevron and the space after it, so a row without one starts where a prop line's name does. */
 const NEST = "ps-[1.375rem]";
 /** Keeps a focused field or prop line clear of the pinned top nav when focus scrolls it into view. */
 const BELOW_PIN = { scrollMarginTop: "calc(var(--pin-top, 3.5rem) + 0.5rem)" };
@@ -145,7 +145,7 @@ export function UsageColumn({
             </section>
           ) : null}
           {view.props.length > 0 ? (
-            <div className="space-y-5 @min-[43.5rem]:col-start-2">
+            <div className="space-y-1 @min-[43.5rem]:col-start-2">
               <PropValues view={view} onPick={onPick} />
             </div>
           ) : null}
@@ -173,7 +173,7 @@ export function Track({ share, dim = false }: { share: number; dim?: boolean }) 
 
 /**
  * A row that filters the uses: a folder or package row with the bar of its `share`, a value row without one, or a
- * possibly unused prop's name, which shows no `count`.
+ * possibly unused prop's name, which shows no `count`. Its filter cue shows on hover and focus, and × while it's pressed.
  */
 function FilterRow({
   filterKey,
@@ -182,7 +182,6 @@ function FilterRow({
   share,
   selected,
   dim = false,
-  cueAtRest = false,
   ariaLabel,
   title,
   onClick,
@@ -193,7 +192,6 @@ function FilterRow({
   share?: number | undefined;
   selected: boolean;
   dim?: boolean;
-  cueAtRest?: boolean;
   ariaLabel: string;
   title?: string | undefined;
   onClick: () => void;
@@ -213,15 +211,15 @@ function FilterRow({
       <span className="min-w-0 truncate [&>*]:align-top">{label}</span>
       {share === undefined ? null : <Track share={share} dim={dim} />}
       {count === undefined ? null : <span className="text-right tabular-nums">{count.toLocaleString()}</span>}
-      <FilterCue selected={selected} atRest={cueAtRest} />
+      <FilterCue selected={selected} />
     </button>
   );
 }
 
-function FilterCue({ selected, atRest }: { selected: boolean; atRest: boolean }) {
+function FilterCue({ selected }: { selected: boolean }) {
   return (
     <span aria-hidden className="grid justify-items-end text-muted-foreground">
-      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : atRest ? SWAP_ON : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
+      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
         <ListFilter className="size-3" />
       </span>
       <span className={cn(SWAP, selected ? SWAP_ON : SWAP_OFF)}>
@@ -265,8 +263,8 @@ function FolderRows({ view, onArea }: { view: UsageView; onArea: (area: string |
 }
 
 /**
- * Which props, sections, Possibly unused props and Unused props are open. Each starts closed, or open while it or one
- * of its props is filtered, until it's opened or closed by hand or `keepOpen` holds it open.
+ * Which props and groups are open. Each starts closed, or open while it or one of its props is filtered, until it's
+ * opened or closed by hand or `keepOpen` holds it open.
  */
 function useColumnOpen() {
   const [props, setProps] = useKept<ReadonlyMap<string, boolean>>("props", new Map());
@@ -285,7 +283,7 @@ function useColumnOpen() {
       if (key === POSSIBLY_UNUSED) setHeld(null);
       setSections((prev) => new Map(prev).set(key, !open));
     },
-    /** Holds a prop open, and the section or Possibly unused props it's in, whether or not it stays filtered. */
+    /** Holds a prop open, and the group it's in, whether or not it stays filtered. */
     keepOpen: (row: UsagePropRow) => {
       setProps((prev) => new Map(prev).set(row.name, true));
       setHeld(row.name);
@@ -305,13 +303,15 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
     column.keepOpen(row);
     onPick(row.name, value);
   };
-  const renderProp = (row: UsagePropRow, count = false) => (
-    <PropLine key={row.name} row={row} count={count} open={column.propOpen(row)} onToggle={() => column.toggleProp(row)} onPick={(value) => pick(row, value)} />
+  const renderProp = (row: UsagePropRow) => (
+    <PropLine key={row.name} row={row} open={column.propOpen(row)} onToggle={() => column.toggleProp(row)} onPick={(value) => pick(row, value)} />
   );
-  const subgroups = [
+  const renderName = (tone: NameTone) => (row: UsagePropRow) => <NameOnly key={row.name} name={row.name} tone={tone} />;
+  const groups = [
     { key: POSSIBLY_UNUSED, label: "Possibly unused props", rows: sections.possiblyUnused, render: (row: UsagePropRow) => <PossiblyUnused key={row.name} row={row} onPick={(value) => pick(row, value)} /> },
-    { key: "unused", label: "Unused props", rows: sections.unused, render: (row: UsagePropRow) => <NameOnly key={row.name} name={row.name} /> },
-  ];
+    { key: "unused", label: "Unused props", rows: sections.unused, render: renderName("dim") },
+    ...sections.groups.map(({ group, props }) => ({ key: group, label: SECTION_LABEL[group], rows: props, render: group === "styling" ? renderProp : renderName("bright") })),
+  ].filter((g) => g.rows.length > 0);
 
   return (
     <>
@@ -337,53 +337,30 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
             </div>
           ) : null}
         </div>
-        <ul className="space-y-px">
+        <ul className="space-y-px pb-2">
           {sections.finding && nothing ? <li className="px-1.5 py-1 text-xs text-muted-foreground">No props match.</li> : null}
-          {sections.listed.map((row) => renderProp(row))}
+          {sections.listed.map(renderProp)}
         </ul>
-        {subgroups.map(({ key, label, rows, render }) =>
-          rows.length > 0 ? (
-            <div key={key} className="mt-1">
-              <button
-                type="button"
-                onClick={() => column.toggleSection(key, rows)}
-                aria-expanded={shown(key, rows)}
-                aria-controls={`usage-${key}-props`}
-                className={cn(PROP_ROW, PROP_ROW_BUTTON, "text-muted-foreground hover:text-foreground")}
-              >
-                <ChevronRight aria-hidden className={cn(CHEVRON, shown(key, rows) && "rotate-90")} />
-                <span>
-                  {label} <span aria-hidden>·</span> <span className="tabular-nums">{rows.length.toLocaleString()}</span>
-                </span>
-              </button>
-              {shown(key, rows) ? (
-                <ul id={`usage-${key}-props`} className={cn("space-y-px", NEST)}>
-                  {rows.map(render)}
-                </ul>
-              ) : null}
-            </div>
-          ) : null,
-        )}
       </section>
-      {sections.groups.length > 0 ? (
+      {groups.length > 0 ? (
         <div className="space-y-1">
-          {sections.groups.map(({ group, props }) => (
-            <section key={group} aria-labelledby={`usage-group-${group}`}>
-              <h3 id={`usage-group-${group}`}>
+          {groups.map(({ key, label, rows, render }) => (
+            <section key={key} aria-labelledby={`usage-group-${key}`}>
+              <h3 id={`usage-group-${key}`}>
                 <button
                   type="button"
-                  onClick={() => column.toggleSection(group, props)}
-                  aria-expanded={shown(group, props)}
-                  aria-controls={`usage-group-${group}-props`}
+                  onClick={() => column.toggleSection(key, rows)}
+                  aria-expanded={shown(key, rows)}
+                  aria-controls={`usage-group-${key}-props`}
                   className={cn(SECTION_ROW, PROP_ROW_BUTTON)}
                 >
-                  <ChevronRight aria-hidden className={cn(CHEVRON, shown(group, props) && "rotate-90")} />
-                  {SECTION_LABEL[group]}
+                  <ChevronRight aria-hidden className={cn(CHEVRON, shown(key, rows) && "rotate-90")} />
+                  {label}
                 </button>
               </h3>
-              {shown(group, props) ? (
-                <ul id={`usage-group-${group}-props`} className="space-y-px pb-2">
-                  {props.map((row) => (group === "styling" ? renderProp(row, true) : <FlatRow key={row.name} row={row} />))}
+              {shown(key, rows) ? (
+                <ul id={`usage-group-${key}-props`} className="space-y-px pb-2">
+                  {rows.map(render)}
                 </ul>
               ) : null}
             </section>
@@ -416,20 +393,13 @@ export function declaredFacts(declared: Declared): ReactElement[] {
 }
 
 
-/** A prop that opens to its value rows, with the uses that set it when `count`. */
-function PropLine({ row, count, open, onToggle, onPick }: { row: UsagePropRow; count: boolean; open: boolean; onToggle: () => void; onPick: (value: UsageValue) => void }) {
-  const label = `${row.name}${count ? `, ${plural(row.set, "use")}` : ""}${row.picked ? ", filtered" : ""}`;
+/** A prop that opens to its value rows. */
+function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: boolean; onToggle: () => void; onPick: (value: UsageValue) => void }) {
   return (
     <li>
-      <button type="button" data-filter={propFilterKey(row.name)} aria-expanded={open} aria-label={label} onClick={onToggle} className={cn(PROP_ROW, count && COUNTED, PROP_ROW_BUTTON)} style={BELOW_PIN}>
+      <button type="button" data-filter={propFilterKey(row.name)} aria-expanded={open} aria-label={`${row.name}${row.picked ? ", filtered" : ""}`} onClick={onToggle} className={cn(PROP_ROW, PROP_ROW_BUTTON)} style={BELOW_PIN}>
         <ChevronRight aria-hidden className={cn(CHEVRON, "text-muted-foreground", open && "rotate-90")} />
         <PropName name={row.name} muted={false} />
-        {count ? (
-          <>
-            <span className="text-right tabular-nums text-muted-foreground">{row.set.toLocaleString()}</span>
-            <span aria-hidden />
-          </>
-        ) : null}
       </button>
       {open ? (
         <ul className={cn("space-y-px pb-1.5", NEST)}>
@@ -452,31 +422,16 @@ function PropLine({ row, count, open, onToggle, onPick }: { row: UsagePropRow; c
   );
 }
 
-/** An event or an attribute: its name and the uses that set it, with nothing to open. */
-function FlatRow({ row }: { row: UsagePropRow }) {
-  return (
-    <li className={cn(PROP_ROW, COUNTED)}>
-      <span aria-hidden />
-      <PropName name={row.name} muted={false} />
-      <span className="text-right tabular-nums text-muted-foreground">
-        {row.set.toLocaleString()}
-        <span className="sr-only"> {row.set === 1 ? "use" : "uses"}</span>
-      </span>
-    </li>
-  );
-}
-
-/** A possibly unused prop: a row that picks its Unknown uses, its filter cue showing at rest, when it has some; else its name alone. */
+/** A possibly unused prop: a row that picks its Unknown uses when it has some; else its name alone. */
 function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: UsageValue) => void }) {
   const unseen = row.values.find((v) => v.kind === "unseen");
-  if (!unseen) return <NameOnly name={row.name} />;
+  if (!unseen) return <NameOnly name={row.name} tone="dim" />;
   return (
-    <li>
+    <li className={NEST}>
       <FilterRow
         filterKey={valueFilterKey({ prop: row.name, kind: unseen.kind, label: unseen.label })}
         label={<PropName name={row.name} muted={false} />}
         selected={unseen.picked}
-        cueAtRest
         ariaLabel={`${row.name} ${valueSpeech(unseen)}, ${plural(unseen.count, "use")}`}
         onClick={() => onPick(unseen)}
       />
@@ -484,11 +439,15 @@ function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: Us
   );
 }
 
-/** A prop with nothing to open or pick: an unused prop, or a possibly unused one with no Unknown uses. */
-function NameOnly({ name }: { name: string }) {
+/**
+ * A prop with nothing to open or pick: bright for an event or an attribute, which uses pass; dimmed for an unused prop
+ * or a possibly unused one with no Unknown uses, which none does.
+ */
+function NameOnly({ name, tone }: { name: string; tone: NameTone }) {
   return (
-    <li className="flex px-1.5 py-1 text-xs">
-      <PropName name={name} muted />
+    <li className={PROP_ROW}>
+      <span aria-hidden />
+      <PropName name={name} muted={tone === "dim"} />
     </li>
   );
 }

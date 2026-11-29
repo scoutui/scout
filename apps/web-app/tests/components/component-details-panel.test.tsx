@@ -107,22 +107,23 @@ describe("ComponentDetailsPanel", () => {
       expect(screen.queryByRole("link", { name: "@example/lab" })).toBeNull();
     }],
     ["a component with twelve unused props, four named and a button for the rest", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts(names(12)) } }, () => {
-      const section = screen.getByRole("region", { name: "Unused props · 12" });
+      const section = screen.getByRole("region", { name: "Unused props" });
       expect(within(section).getAllByRole("listitem").map(li => li.textContent)).toEqual(["prop01", "prop02", "prop03", "prop04", "Show 8 more"]);
       expect(within(section).queryByRole("link")).toBeNull();
       expect(screen.queryByRole("region", { name: /^Possibly unused props/ })).toBeNull();
       expect(screen.getByRole("heading", { name: "Top props" })).toBeInTheDocument();
     }],
     ["a component with five unused props, all named rather than hide one", {}, { props: { kept: true, uses: 40, top: [], declared: verdicts(names(5)) } }, () => {
-      expect(within(screen.getByRole("region", { name: "Unused props · 5" })).getAllByRole("listitem")).toHaveLength(5);
+      expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem")).toHaveLength(5);
       expect(screen.queryByRole("heading", { name: "Top props" })).toBeNull();
     }],
-    ["a component with unused and possibly unused props, in a section each", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts(["iconOnly", "loading"], ["label", "width", "tone"]) } }, () => {
-      expect(within(screen.getByRole("region", { name: "Unused props · 2" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["iconOnly", "loading"]);
-      expect(within(screen.getByRole("region", { name: "Possibly unused props · 3" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["label", "width", "tone"]);
+    ["a component with unused and possibly unused props, in a section each, their names plain rather than chips", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts(["iconOnly", "loading"], ["label", "width", "tone"]) } }, () => {
+      expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["iconOnly", "loading"]);
+      expect(screen.getByRole("region", { name: "Unused props" }).querySelector(".border")).toBeNull();
+      expect(within(screen.getByRole("region", { name: "Possibly unused props" })).getAllByRole("listitem").map(li => li.textContent)).toEqual(["label", "width", "tone"]);
     }],
     ["a component with only possibly unused props, without an empty Unused props section", {}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"]) } }, () => {
-      expect(screen.getByRole("region", { name: "Possibly unused props · 1" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Possibly unused props" })).toBeInTheDocument();
       expect(screen.queryByRole("region", { name: /^Unused props/ })).toBeNull();
     }],
     ["a component whose declared props are all passed or defaulted", {}, { props: { kept: true, uses: 40, top: [variant], declared: verdicts([]) } }, () => {
@@ -165,9 +166,9 @@ describe("ComponentDetailsPanel", () => {
     const more = screen.getByRole("button", { name: "Show 8 more" });
     expect(more).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(more);
-    expect(within(screen.getByRole("region", { name: "Unused props · 12" })).getAllByRole("listitem").map(li => li.textContent)).toEqual([...names(12), "Show fewer"]);
+    expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem").map(li => li.textContent)).toEqual([...names(12), "Show fewer"]);
     fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
-    expect(within(screen.getByRole("region", { name: "Unused props · 12" })).getAllByRole("listitem")).toHaveLength(5);
+    expect(within(screen.getByRole("region", { name: "Unused props" })).getAllByRole("listitem")).toHaveLength(5);
   });
 
   it("closes a verdict list's hidden props when the panel moves to another component", () => {
@@ -248,9 +249,9 @@ describe("ComponentDetailsPanel", () => {
     await waitFor(() => expect(document.activeElement).toBe(info));
   });
 
-  it("reads Unknown after a linked possibly unused prop, and names the link by its Unknown uses", () => {
+  it("shows a linked possibly unused prop as its name alone, naming the link by its Unknown uses", () => {
     panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { unseenUses: 3 }) } });
-    expect(screen.getByRole("link", { name: "label Unknown, 3 uses" })).toHaveTextContent("labelUnknown");
+    expect(screen.getByRole("link", { name: "label Unknown, 3 uses" }).textContent).toBe("label");
   });
 
   it("links each prop value to usage filtered to it, Expression included, and leaves the prop name plain", () => {
