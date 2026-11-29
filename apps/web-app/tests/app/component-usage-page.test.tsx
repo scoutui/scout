@@ -189,6 +189,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(fileButtons()).toEqual(["Uses in src/checkout/Pay.tsx", "Uses in src/settings/Panel.tsx"]);
   });
 
+  it("reads a Not set filter's pill as prop = Not set, like any other", async () => {
+    await show(button.id, "?sel=size~unset~");
+    expect(screen.getByRole("button", { name: "Remove the filter size = Not set" }).parentElement).toHaveTextContent(/^size= Not set$/);
+  });
+
   it("writes a search to the URL and narrows the files", async () => {
     await show(button.id);
     fireEvent.change(screen.getByRole("textbox", { name: "Search files and props" }), { target: { value: "config" } });

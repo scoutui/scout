@@ -182,6 +182,7 @@ function FilterRow({
   share,
   selected,
   dim = false,
+  cueAtRest = false,
   ariaLabel,
   title,
   onClick,
@@ -192,6 +193,7 @@ function FilterRow({
   share?: number | undefined;
   selected: boolean;
   dim?: boolean;
+  cueAtRest?: boolean;
   ariaLabel: string;
   title?: string | undefined;
   onClick: () => void;
@@ -211,15 +213,15 @@ function FilterRow({
       <span className="min-w-0 truncate [&>*]:align-top">{label}</span>
       {share === undefined ? null : <Track share={share} dim={dim} />}
       {count === undefined ? null : <span className="text-right tabular-nums">{count.toLocaleString()}</span>}
-      <FilterCue selected={selected} />
+      <FilterCue selected={selected} atRest={cueAtRest} />
     </button>
   );
 }
 
-function FilterCue({ selected }: { selected: boolean }) {
+function FilterCue({ selected, atRest }: { selected: boolean; atRest: boolean }) {
   return (
     <span aria-hidden className="grid justify-items-end text-muted-foreground">
-      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
+      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : atRest ? SWAP_ON : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
         <ListFilter className="size-3" />
       </span>
       <span className={cn(SWAP, selected ? SWAP_ON : SWAP_OFF)}>
@@ -464,7 +466,7 @@ function FlatRow({ row }: { row: UsagePropRow }) {
   );
 }
 
-/** A possibly unused prop: a row that picks its Unknown uses when it has some, else its name alone. */
+/** A possibly unused prop: a row that picks its Unknown uses, its filter cue showing at rest, when it has some; else its name alone. */
 function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: UsageValue) => void }) {
   const unseen = row.values.find((v) => v.kind === "unseen");
   if (!unseen) return <NameOnly name={row.name} />;
@@ -474,6 +476,7 @@ function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: Us
         filterKey={valueFilterKey({ prop: row.name, kind: unseen.kind, label: unseen.label })}
         label={<PropName name={row.name} muted={false} />}
         selected={unseen.picked}
+        cueAtRest
         ariaLabel={`${row.name} ${valueSpeech(unseen)}, ${plural(unseen.count, "use")}`}
         onClick={() => onPick(unseen)}
       />

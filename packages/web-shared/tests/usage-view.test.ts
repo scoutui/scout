@@ -505,6 +505,15 @@ describe("usageView sort and grouping", () => {
     expect(files(viewWith(input(calls), { sort }, columns))).toEqual(order);
   });
 
+  const byAs = [call("src/Span.tsx", 1, [lit("as", "span")]), call("src/Left.tsx", 1), spreads("src/Spread.tsx", 1), call("src/Block.tsx", 1, [lit("as", "block")])];
+  it.each<[string, UsageInput, UsageFilters["sort"]["dir"], string[]]>([
+    ["a default by its value, A to Z", input(byAs, [withLiteral("as", "div")]), "asc", ["Block.tsx", "Left.tsx", "Span.tsx", "Spread.tsx"]],
+    ["a default by its value, Z to A, with Unknown still last", input(byAs, [withLiteral("as", "div")]), "desc", ["Span.tsx", "Left.tsx", "Block.tsx", "Spread.tsx"]],
+    ["Unknown before Not set, Z to A", input(byAs), "desc", ["Span.tsx", "Block.tsx", "Spread.tsx", "Left.tsx"]],
+  ])("sorts a value column's files: %s", (_title, given, dir, order) => {
+    expect(files(viewWith(given, { sort: { key: "prop:as", dir } }, ["as"]))).toEqual(order);
+  });
+
   it.each<[string, UsageFilters["sort"], UsageSortKey, UsageFilters["sort"]]>([
     ["flips the sorted column", { key: "file", dir: "asc" }, "file", { key: "file", dir: "desc" }],
     ["starts uses highest first", { key: "file", dir: "asc" }, "uses", { key: "uses", dir: "desc" }],
@@ -572,6 +581,11 @@ describe("value columns", () => {
     expect(columnsFor(input(given), picks, room)).toEqual(shown);
   });
 
+  it.each<[number, string[]]>([[100, []], [200, ["as"]]])("widens a column to the default's value its files show: at %ipx, %j", (room, shown) => {
+    const calls = Array.from({ length: 6 }, (_, i) => call(`src/F${i}.tsx`, 1, i < 2 ? [lit("as", "x")] : []));
+    expect(columnsFor(input(calls, [withLiteral("as", "a-very-long-default")]), [], room)).toEqual(shown);
+  });
+
   it("gives no column to a name a component with complete declared props doesn't declare", () => {
     const calls = Array.from({ length: 6 }, (_, i) => call(`src/F${i}.tsx`, 1, [lit("size", "large"), lit("gap-3", "true")]));
     expect(columnsFor(input(calls, [prop("size", { status: "used" }), prop("gap-3", { status: "undeclared" })]))).toEqual(["size"]);
@@ -580,18 +594,33 @@ describe("value columns", () => {
   it("a file's cell lists its values most used first, with the rest as +N", () => {
     const v = viewWith(input([call("src/A.tsx", 1, [lit("size", "small")]), call("src/A.tsx", 2, [lit("size", "large")]), call("src/A.tsx", 3, [lit("size", "large")]), call("src/A.tsx", 4)]), {}, ["size"]);
     const cell = v.sections[0]?.files[0]?.cells.size;
-    expect([cell?.values.map(x => [x.text, x.count]), cell?.more, cell?.unset]).toEqual([[["large", 2], ["small", 1]], 2, 1]);
+    expect([cell?.values.map(x => [x.text, x.count]), cell?.more]).toEqual([[["large", 2], ["small", 1], ["–", 1]], 2]);
   });
 
-  it("a file's cell marks an empty string and an expression, with a variable read as an expression", () => {
+  it("a file's cell reads an empty string and an expression by name, with a variable read as an expression", () => {
     const v = viewWith(input([call("src/A.tsx", 1, [lit("label", "")]), call("src/A.tsx", 2, [ref("label", "t")]), call("src/A.tsx", 3, [dyn("label")]), call("src/A.tsx", 4, [lit("label", "Pay")])]), {}, ["label"]);
-    expect(v.sections[0]?.files[0]?.cells.label?.values.map(x => [x.text, x.count, x.hint])).toEqual([["{…}", 2, "Expression"], ['""', 1, "Empty string"], ["Pay", 1, null]]);
+    expect(v.sections[0]?.files[0]?.cells.label?.values.map(x => [x.text, x.count, x.label])).toEqual([["{…}", 2, "Expression"], ['""', 1, '"" (Empty string)'], ["Pay", 1, "Pay"]]);
   });
 
-  it("a file's cell is titled with each value and its calls, then the calls that don't set it", () => {
+  it.each<[string, UsageInput, unknown]>([
+    [
+      "on the default's row, with a written default, then Unknown",
+      input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), call("src/A.tsx", 3), spreads("src/A.tsx", 4), call("src/A.tsx", 5, [lit("as", "div")])], [withLiteral("as", "div")]),
+      [["default", "div", "div (default)", 3], ["value", "span", "span", 1], ["unseen", "Unknown", "Unknown", 1]],
+    ],
+    [
+      "on Unknown, then Not set, after the values whatever their uses",
+      input([call("src/A.tsx", 1, [lit("as", "a")]), call("src/A.tsx", 2), call("src/A.tsx", 3), spreads("src/A.tsx", 4)]),
+      [["value", "a", "a", 1], ["unseen", "Unknown", "Unknown", 1], ["unset", "–", "Not set", 2]],
+    ],
+  ])("a file's cell counts the uses that leave the prop out as the column does: %s", (_title, given, rows) => {
+    expect(viewWith(given, {}, ["as"]).sections[0]?.files[0]?.cells.as?.values.map(x => [x.kind, x.text, x.label, x.count])).toEqual(rows);
+  });
+
+  it("a file's cell is titled with each row's label and its uses", () => {
     const v = viewWith(input([call("src/A.tsx", 1, [lit("label", "Pay")]), call("src/A.tsx", 2, [lit("label", "Pay")]), call("src/A.tsx", 3, [lit("label", "")]), call("src/A.tsx", 4, [dyn("label")]), call("src/A.tsx", 5)]), {}, ["label"]);
     const cell = v.sections[0]?.files[0]?.cells.label;
-    expect(cell && cellTitle(cell)).toBe('Pay: 2 uses\n"" (Empty string): 1 use\n{…} (Expression): 1 use\nNot set: 1 use');
+    expect(cell && cellTitle(cell)).toBe('Pay: 2 uses\n"" (Empty string): 1 use\nExpression: 1 use\nNot set: 1 use');
   });
 
   it.each<[string, UsagePick[], boolean[]]>([
@@ -618,15 +647,20 @@ describe("value columns", () => {
   });
 
   const written = [call("src/A.tsx", 1, [lit("size", "large")]), call("src/A.tsx", 2, [ref("size", "tone")]), call("src/A.tsx", 3, [dyn("size")]), call("src/A.tsx", 4, [lit("size", "")]), call("src/A.tsx", 5)];
-  it("a call line's cell shows its value as written, an expression marked, and nothing where the call doesn't set it", () => {
+  it("a call line's cell shows its value as written, an expression marked, and no text where the call doesn't set it", () => {
     const v = viewWith(input(written), {}, ["size"]);
     expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.size)).toEqual([
       { text: "large", expression: false, picked: false },
       { text: "{tone}", expression: false, picked: false },
       { text: "{…}", expression: true, picked: false },
       { text: '""', expression: false, picked: false },
-      null,
+      { text: null, left: "Not set", picked: false },
     ]);
+  });
+
+  it("a call line's cell names the row a call that leaves the prop out counts on", () => {
+    const v = viewWith(input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), spreads("src/A.tsx", 3)], [withLiteral("as", "div")]), {}, ["as"]);
+    expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.as && "left" in l.cells.as ? l.cells.as.left : null)).toEqual([null, "div (default)", "Unknown"]);
   });
 
   it("a one-line file's call line has no cells, with two rows at that one place", () => {
@@ -636,7 +670,7 @@ describe("value columns", () => {
 
   it("a call line's cell marks a variable a {…} filter picks", () => {
     const v = viewWith(input(written), { picks: [pick("size", "dynamic"), pick("size", "unset")] }, ["size"]);
-    expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.size?.picked ?? null)).toEqual([true, true, null]);
+    expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.size?.picked ?? null)).toEqual([true, true, true]);
   });
 });
 
@@ -644,7 +678,7 @@ describe("copy list", () => {
   it("lists each call site's line once, headed by the component, the counts and the filters", () => {
     const v = viewWith(input([call("src/Pay.tsx", 6, [], owned("form")), call("src/Pay.tsx", 6, [], owned("dialog")), call("src/Pay.tsx", 9)]), { picks: [pick("size", "unset")] });
     expect(copyListText({ sections: v.sections, displayName: "Button", repoId: "shop", deprecated: false, migrationStatus: { status: "active" }, byPackage: false, folderKey: null, filters: filterText([pick("size", "unset")], null, ""), href: "https://scout.test/x", urlFor: (path, line) => `https://git.test/${path}#L${line}` }))
-      .toBe("Button in shop: 3 uses in 1 file\nFilters: size not set\n\n- src/Pay.tsx:6, 9 https://git.test/src/Pay.tsx#L6\n\nView in Scout: https://scout.test/x");
+      .toBe("Button in shop: 3 uses in 1 file\nFilters: size = Not set\n\n- src/Pay.tsx:6, 9 https://git.test/src/Pay.tsx#L6\n\nView in Scout: https://scout.test/x");
   });
 
   const name = (i: number) => `F${String(i).padStart(2, "0")}.tsx`;

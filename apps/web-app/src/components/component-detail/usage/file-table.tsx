@@ -2,7 +2,7 @@
 import { ArrowUpRight, ChevronRight, ChevronsUpDown } from "lucide-react";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { OccurrencePropChip } from "@scoutui/web-shared";
-import { callJsx, cellTitle, plural, type UsageCallLine, type UsageCell, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
+import { callJsx, cellTitle, plural, type UsageCallLine, type UsageCell, type UsageCellValue, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
 import { ariaSort, SortButton } from "@/components/ui/sortable";
 import { TableHead } from "@/components/ui/table";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
@@ -309,17 +309,18 @@ function shortJsx(chip: OccurrencePropChip): string {
 }
 
 /**
- * A file's most used value of a prop, with "+N" for its other values and calls without it, each in the title; a dash
- * when no call sets it. The top value is set heavier when the filters pick it.
+ * A file's first row for a prop, as the column counts it, with "+N" for its other rows, each in the title: a value, the
+ * default's value muted, `{…}` for Expression, Unknown, or a dash for Not set. The first row is set heavier when the
+ * filters pick it.
  */
 function ValueCell({ prop, cell }: { prop: string; cell: UsageCell | undefined }) {
   const head = cell?.values[0];
-  if (!cell || !head) return <NotSet prop={prop} className="leading-6" />;
+  if (!cell || !head) return null;
   const title = cellTitle(cell);
   return (
     <span className="flex min-w-0 items-baseline gap-1.5 text-xs leading-6" title={title}>
       <span className="sr-only">{prop}: </span>
-      <span className={cn("min-w-0 truncate font-mono", head.hint === "Expression" ? "text-muted-foreground" : "text-foreground", head.picked && "font-medium")}>{head.text}</span>
+      <CellText value={head} />
       {cell.more ? (
         <span className="shrink-0 tabular-nums text-muted-foreground">
           <span className="sr-only">{title.replaceAll("\n", ", ")}</span>
@@ -330,26 +331,55 @@ function ValueCell({ prop, cell }: { prop: string; cell: UsageCell | undefined }
   );
 }
 
-/** A faint dash for a prop that isn't set, read as "{prop}: not set". */
-function NotSet({ prop, className }: { prop: string; className: string }) {
+/** A cell row's text, read as its label where the two differ. */
+function CellText({ value }: { value: UsageCellValue }) {
+  if (value.kind === "unset") return <Dash label={value.label} />;
+  const text = value.text === value.label ? value.text : (
+    <>
+      <span aria-hidden>{value.text}</span>
+      <span className="sr-only">{value.label}</span>
+    </>
+  );
+  return <span className={cn("min-w-0 truncate", value.kind !== "unseen" && "font-mono", value.kind === "value" ? "text-foreground" : "text-muted-foreground", value.picked && "font-medium")}>{text}</span>;
+}
+
+/** A faint dash, read as `label`. */
+function Dash({ label }: { label: string }) {
   return (
-    <span className={cn("block text-xs text-faint", className)}>
-      <span className="sr-only">{prop}: not set</span>
+    <span className="text-faint">
+      <span className="sr-only">{label}</span>
       <span aria-hidden>–</span>
     </span>
   );
 }
 
-/** A call's value under a value column, as written, set heavier when the filters pick it; a dash when the call doesn't set it. */
-function CallValue({ prop, cell }: { prop: string; cell: UsageLineCell | null }) {
-  if (!cell) return <NotSet prop={prop} className="py-0.5 leading-5" />;
+/**
+ * A call's value under a value column, as written, set heavier when the filters pick it; a dash, read as the row the
+ * call counts on, when the call doesn't set it.
+ */
+function CallValue({ prop, cell }: { prop: string; cell: UsageLineCell }) {
+  if (cell.text === null) {
+    return (
+      <span className="block py-0.5 text-xs leading-5">
+        <span className="sr-only">{prop}: </span>
+        <Dash label={cell.left} />
+      </span>
+    );
+  }
   return (
     <span
       title={cell.expression ? "Expression" : cell.text}
       className={cn("block truncate py-0.5 font-mono text-xs leading-5", cell.expression ? "text-muted-foreground" : "text-foreground", cell.picked && "font-medium")}
     >
       <span className="sr-only">{prop}: </span>
-      {cell.text}
+      {cell.expression ? (
+        <>
+          <span aria-hidden>{cell.text}</span>
+          <span className="sr-only">Expression</span>
+        </>
+      ) : (
+        cell.text
+      )}
     </span>
   );
 }

@@ -310,7 +310,11 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
         title="Possibly unused props"
         names={possiblyUnused}
         info={props.declared ? <WhyPossiblyUnused repoId={repoId} row={row} why={props.declared.why} /> : null}
-        hrefOf={linked && (props.declared?.why.unseenUses ?? 0) > 0 ? (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: "unseen", label: "" }])]]) : undefined}
+        unknown={
+          linked && props.declared && props.declared.why.unseenUses > 0
+            ? { uses: props.declared.why.unseenUses, hrefOf: (name) => componentHref(repoId, row.componentId, [["sel", serializeSel([{ prop: name, kind: "unseen", label: "" }])]]) }
+            : undefined
+        }
       />
     </>
   );
@@ -340,10 +344,22 @@ function WhyPossiblyUnused({ repoId, row, why }: { repoId: string; row: Componen
 }
 
 /**
- * The declared props with one verdict, by name: the first few, then a button that shows the rest, each linking to
- * `hrefOf` when given. Nothing when it has none.
+ * The declared props with one verdict, by name: the first few, then a button that shows the rest. With `unknown`, each
+ * name links to its Unknown uses, `uses` of them, and reads `Unknown` after it, muted. Nothing when it has none.
  */
-function VerdictList({ id, title, names, info, hrefOf }: { id: string; title: string; names: string[]; info?: ReactNode; hrefOf?: ((name: string) => string) | undefined }) {
+function VerdictList({
+  id,
+  title,
+  names,
+  info,
+  unknown,
+}: {
+  id: string;
+  title: string;
+  names: string[];
+  info?: ReactNode;
+  unknown?: { uses: number; hrefOf: (name: string) => string } | undefined;
+}) {
   const [open, setOpen] = useState(false);
   if (names.length === 0) return null;
   const capped = names.length > UNUSED_SHOWN + 1;
@@ -354,8 +370,11 @@ function VerdictList({ id, title, names, info, hrefOf }: { id: string; title: st
       <ul className="flex flex-wrap gap-1.5">
         {shown.map((name) => (
           <li key={name} className="min-w-0 max-w-full">
-            {hrefOf ? (
-              <Link href={hrefOf(name)} className={cn(CHIP, CHIP_LINK)}><span className="truncate">{name}</span></Link>
+            {unknown ? (
+              <Link href={unknown.hrefOf(name)} aria-label={`${name} Unknown, ${plural(unknown.uses, "use")}`} title={`Opens usage filtered to ${name} Unknown`} className={cn(CHIP, CHIP_LINK)}>
+                <span className="truncate">{name}</span>
+                <span className="ms-1 shrink-0 font-sans text-muted-foreground">Unknown</span>
+              </Link>
             ) : (
               <span className={CHIP}><span className="truncate">{name}</span></span>
             )}

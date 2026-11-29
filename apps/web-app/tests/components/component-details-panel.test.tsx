@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { deriveGovernanceTracking, type ComponentRow, type DeclaredVerdictLists, type DigestScan, type GovernanceRecord } from "@scoutui/web-shared";
 import { component, packageExport } from "../../../../packages/web-shared/tests/helpers/builders.ts";
@@ -50,6 +50,14 @@ const tracking = deriveGovernanceTracking(
 );
 const entry = (recordId: string) => tracking.find((e) => e.recordIds.includes(recordId)) ?? null;
 const paragraph = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+/** Tab as a browser does: the key goes to the focused element, then, unless a handler takes it, focus moves to the next element in tab order. */
+function tab() {
+  const from = document.activeElement ?? document.body;
+  if (!fireEvent.keyDown(from, { key: "Tab" })) return;
+  const order = [...document.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), [tabindex]")].filter((el) => el.tabIndex >= 0 && !el.closest("[hidden], [inert]"));
+  const next = order.find((el) => from.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING);
+  act(() => next?.focus());
+}
 /** The story's chart draws no line, only one dot at its end on the chart's frame, with `day` under it. */
 function expectOneDotAtTheEnd(name: string, day: string) {
   const chart = screen.getByRole("img");
@@ -207,7 +215,7 @@ describe("ComponentDetailsPanel", () => {
     ["to nothing when Scout sees every use in full", { packageComponentId: "pkg" }, null],
   ])("links a possibly unused prop %s, and leaves an unused one plain", (_title, why, href) => {
     panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts(["tone"], ["label"], why) } });
-    expect([screen.queryByRole("link", { name: "label" })?.getAttribute("href") ?? null, screen.queryByRole("link", { name: "tone" })]).toEqual([href, null]);
+    expect([screen.queryByRole("link", { name: /^label/ })?.getAttribute("href") ?? null, screen.queryByRole("link", { name: /^tone/ })]).toEqual([href, null]);
   });
 
   it.each<[string, Partial<DeclaredVerdictLists["why"]>, string[]]>([
@@ -225,6 +233,24 @@ describe("ComponentDetailsPanel", () => {
     panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { packageComponentId: "pkg" }) } });
     fireEvent.click(screen.getByRole("button", { name: "Why these props might be unused" }));
     expect(screen.getByRole("link", { name: "@example/ui's Button" })).toHaveAttribute("href", "/repos/r1/components/pkg");
+  });
+
+  it("reaches the package component's link in the note with Tab, before the links after the note's button, and Escape closes the note back onto its button", async () => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { packageComponentId: "pkg", unseenUses: 2 }) } });
+    const info = screen.getByRole("button", { name: "Why these props might be unused" });
+    for (let i = 0; i < 40 && document.activeElement !== info; i++) tab();
+    expect(document.activeElement).toBe(info);
+    const link = await screen.findByRole("link", { name: "@example/ui's Button" });
+    tab();
+    expect(document.activeElement).toBe(link);
+    fireEvent.keyDown(link, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("link", { name: "@example/ui's Button" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(info));
+  });
+
+  it("reads Unknown after a linked possibly unused prop, and names the link by its Unknown uses", () => {
+    panel({}, { props: { kept: true, uses: 40, top: [], declared: verdicts([], ["label"], { unseenUses: 3 }) } });
+    expect(screen.getByRole("link", { name: "label Unknown, 3 uses" })).toHaveTextContent("labelUnknown");
   });
 
   it("links each prop value to usage filtered to it, Expression included, and leaves the prop name plain", () => {

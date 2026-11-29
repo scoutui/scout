@@ -66,7 +66,7 @@ Press a value to keep only its uses, and press it again to remove the filter. Pi
 
 Five more groups sit below the list. Press a group's heading to open it. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
 
-- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses can't be pressed.
+- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses has no filter icon and can't be pressed.
 - **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a name, with no values to open.
 - **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them.
 - **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`, each with its number of uses.
@@ -76,7 +76,7 @@ Five more groups sit below the list. Press a group's heading to open it. The fir
 
 Type into **Search files and props** to keep the uses whose file path or props hold the text, such as `checkout/` or `size=large`. A component with only a few uses has no search box.
 
-Each filter shows as a pill above the list, such as `variant = secondary`. Press a pill's × to remove it, or **Clear filters** to remove them all and keep the search.
+Each filter shows as a pill above the list, such as `variant = secondary` or `size = Not set`. Press a pill's × to remove it, or **Clear filters** to remove them all and keep the search.
 
 ### Read the file list
 
@@ -90,7 +90,9 @@ Press a file's row to open it. It lists one line per use, in line order, with th
 
 Select a line number such as `:42` to open that line in the repo's git host, at the commit that was scanned. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
 
-A count such as `+2` beside a prop's value means the file's uses set other values too. Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order.
+When the list has room, it adds a column for up to three of the props the uses set most. A file's cell shows the row its uses count on: a written value such as `primary`, the default's value dimmed (`md`), `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. On a file's lines, a dash marks any use that leaves the prop out.
+
+Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order. A prop's column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order.
 
 ### Copy the list
 

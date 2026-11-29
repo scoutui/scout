@@ -241,30 +241,23 @@ export function FilterPills({
   const area = view.areas.find((a) => a.picked);
   return (
     <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 sm:px-4">
-      {groups.map((group, i) => {
-        const onlyUnset = group.picks.length === 1 && group.picks[0]?.kind === "unset";
-        return (
-          <Pill
-            key={group.prop}
-            label={`Remove the filter ${filterText(group.picks, null, "", valueSpeech)}`}
-            title={group.picks.length > 1 ? filterText(group.picks, null, "") : undefined}
-            onRemove={() => {
-              onRemoving(i);
-              onRemoveProp(group.prop);
-            }}
-          >
-            <span className="truncate font-mono">{group.prop}</span>
-            {onlyUnset ? (
-              <span className="text-muted-foreground">not set</span>
-            ) : (
-              <span className="truncate font-medium">
-                <span className="font-mono">= </span>
-                <PickedValues picks={group.picks} />
-              </span>
-            )}
-          </Pill>
-        );
-      })}
+      {groups.map((group, i) => (
+        <Pill
+          key={group.prop}
+          label={`Remove the filter ${filterText(group.picks, null, "", valueSpeech)}`}
+          title={group.picks.length > 1 ? filterText(group.picks, null, "") : undefined}
+          onRemove={() => {
+            onRemoving(i);
+            onRemoveProp(group.prop);
+          }}
+        >
+          <span className="truncate font-mono">{group.prop}</span>
+          <span className="truncate font-medium">
+            <span className="font-mono">= </span>
+            <PickedValues picks={group.picks} />
+          </span>
+        </Pill>
+      ))}
       {area ? (
         <Pill
           label={`Remove the filter ${view.byPackage ? "package" : "folder"} ${area.label}`}
