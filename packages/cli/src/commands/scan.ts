@@ -922,7 +922,7 @@ export async function scanRepository(input: {
     // Scan-file paths are outputRoot-relative, so versions are read from
     // outputRoot, not cfg.configDir.
     readVersion: installedVersionReader(outputRoot),
-    readPackageApi: packageApiReader({ cemIndex, root: outputRoot }),
+    readPackageApi: packageApiReader({ cemIndex, root: outputRoot, reactMajor: (fromFile) => installedVersionReader(outputRoot)("react", fromFile).then(majorVersion) }),
     ...(scope.packages.length > 1
       ? { usedIn: (filePath: string) => findPackageOrRoot(workspaceGraph, resolve(outputRoot, filePath))?.name }
       : {}),

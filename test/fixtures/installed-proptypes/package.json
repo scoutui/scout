@@ -1,0 +1,9 @@
+{
+  "name": "installed-proptypes",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@example/proptypes-ui": "2.1.0"
+  }
+}

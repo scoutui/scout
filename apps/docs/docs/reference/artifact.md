@@ -190,12 +190,13 @@ For every prop, the counts in `values` plus `dynamic`, `other` and `omitted` add
 
 The props a component declares. Absent when the props can't be read.
 
-For a component defined in the repo, they're read from its own code: a destructured first parameter in React (`function ProductCard({ title, size = "md" })`) and its `propTypes` and `defaultProps` (`ProductCard.propTypes = {…}` at module level, or `static propTypes = {…}` in a class), `defineProps` and `defineModel()` in Vue, and inputs in Angular. `defineModel()` declares `modelValue`, and `defineModel("open")` declares `open`.
+For a component defined in the repo, they're read from its own code: a destructured first parameter in React (`function ProductCard({ title, size = "md" })`) and its `propTypes` and `defaultProps` (`ProductCard.propTypes = {…}` at module level, or `static propTypes = {…}` in a class), `defineProps` and `defineModel()` in Vue, and inputs in Angular. `defineModel()` declares `modelValue`, and `defineModel("open")` declares `open`. A React component with `propTypes` whose parameter isn't destructured is read from the first `const {…} = props` in its body instead. That includes a `props` built from the parameter first, as in `const props = useThemeProps({ props: inProps })`, where only the names its `propTypes` list count. `propTypes` behind a production check, as in `process.env.NODE_ENV !== "production" ? {…} : {}`, are read from the branch that runs outside production.
 
-For a component from an installed package, they're read from a [Custom Elements Manifest](/docs/reference/glossary#custom-elements-manifest):
+For a component from an installed package, they're read from a [Custom Elements Manifest](/docs/reference/glossary#custom-elements-manifest), or from a React component's `propTypes`:
 
 - **A tag** attributed to a package gets the props that package's manifest declares for its element, read from the same install as the tag's `version`. Any other tag gets none.
 - **A React or Vue component** exported from a package gets the props of the element it wraps, when its export is a call whose first argument names the tag: an object with a `tagName`, as in `createComponent({ tagName: "acme-button", … })`, or the tag name itself. The props come from its own package's manifest when that declares the tag, else from the one installed package whose manifest does. For a React component, each key of the call's `events` object, such as `onPress`, is a prop too.
+- **A React component** exported from a package, when the export wraps no element, gets the props its `propTypes` declare, read as for a component defined in the repo. The scan follows the package's entry through `export … from`, imports and `export default` to the file that declares the component, in the package's ES module build. A component with no `propTypes`, a CommonJS build, and a class written as a function, as older builds compile classes, give none.
 
 A manifest element's props are:
 
@@ -215,7 +216,7 @@ When the manifest records no default for a prop, it's read from the element's sh
 | --- | --- | --- |
 | `props` | object | Prop name to `{ type, required, default, hasDefault, defaultRef }`, in source order. Each field is present only when the code states it. `type`: Vue only, such as `"number"` or `"String"`. `required`: in React, `false` for a prop with a default in its destructure or `defaultProps`, else `true` for a `propTypes` value ending `.isRequired` and `false` for another `prop-types` validator; in Vue, from `?` in a type or `required:` in a props object; in Angular, `true` for a required input. The other three fields give the prop's default, as the next table shows. |
 | `hasRest` | `boolean` | `true` when the component collects the remaining props (`...rest`), declares an index signature, spreads its whole props object (`{...props}`), or has `propTypes` the scan can't fully read, such as a spread of another component's. For a component from a package, `true` when its element extends a class or mixin the manifest doesn't declare, such as `LitElement` from `lit`, or when a React component's `events` object has a spread or isn't an object literal. |
-| `source` | `string` \| absent | Components from a package only: what the props were read from. `"manifest"` is a Custom Elements Manifest. |
+| `source` | `string` \| absent | Components from a package only: what the props were read from. `"manifest"` is a Custom Elements Manifest, and `"propTypes"` is a React component's `propTypes` in the package's JavaScript. |
 
 | Default | Fields | Example |
 | --- | --- | --- |

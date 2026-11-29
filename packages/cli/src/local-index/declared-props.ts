@@ -9,6 +9,7 @@ import type {
   ArrowFunctionExpression,
   CallExpression,
   Class,
+  ConditionalExpression,
 } from "@oxc-project/types";
 import type { DeclaredProp, DeclaredPropApi } from "@scoutui/scan-format";
 import { memberPath } from "@scoutui/parser-react";
@@ -185,19 +186,26 @@ type StaticValue = ObjectExpression | null;
  * React module, keyed by its local symbol. An anonymous default export is
  * keyed `"default"`. Exported or not, whatever its name or body.
  *
- * Read from a function's destructured first parameter, and from the
+ * Read from a function's destructured first parameter (for a component with
+ * `propTypes`, else the destructure in its body that `bodyPattern` finds), and from the
  * component's `propTypes` and `defaultProps`: a `static` field of a class,
  * or a module-level `X.propTypes = …` (the last assignment wins, as when the
- * module runs). Each holds an object literal, a module-level `const` bound
- * to one, or a one-argument call around one (`forbidExtraProps({…})`).
- * `mergeDeclared` combines them. `reactMajor` decides whether a function
- * component's `defaultProps` applies: React 19 ignores it.
+ * module runs), including one a production check leaves out of production
+ * builds (`process.env.NODE_ENV !== "production" ? X.propTypes = {…} : void 0`).
+ * Each holds an object literal, a module-level `const` bound to one, a
+ * one-argument call around one (`forbidExtraProps({…})`), or the branch of a
+ * production check that runs outside production. `mergeDeclared` combines
+ * them. `reactMajor` decides whether a function component's `defaultProps`
+ * applies: React 19 ignores it. With `onlyWithPropTypes`, a component without
+ * `propTypes` is left out.
  */
 export function extractReactDeclaredProps(
   program: Program,
   options: {
     /** React's installed major version for this module, or `null` when unknown. */
     reactMajor?: number | null;
+    /** Leave out a component that sets no `propTypes`. */
+    onlyWithPropTypes?: boolean;
   } = {},
 ): Map<string, DeclaredPropApi> {
   const reactMajor = options.reactMajor ?? null;
@@ -214,7 +222,8 @@ export function extractReactDeclaredProps(
       continue;
     }
     if (stmt.type === "ExpressionStatement") {
-      const assignment = staticPropsAssignment(stmt.expression);
+      const expression = unwrap(stmt.expression);
+      const assignment = staticPropsAssignment((expression.type === "ConditionalExpression" ? developmentBranch(expression) : undefined) ?? expression);
       if (assignment) assignments.push(assignment);
       continue;
     }
@@ -257,8 +266,9 @@ export function extractReactDeclaredProps(
       if (a.member === "propTypes") propTypes = readStatic(a.value);
       else defaultProps = readStatic(a.value);
     }
+    if (options.onlyWithPropTypes && propTypes === undefined) continue;
     const declared = mergeDeclared({
-      pattern: "fn" in component ? destructuredParam(component.fn) : undefined,
+      pattern: "fn" in component ? (destructuredParam(component.fn) ?? (propTypes !== undefined ? bodyPattern(component.fn, propTypes) : undefined)) : undefined,
       forwardsAll: forwardsAllProps(component),
       propTypes,
       defaultProps,
@@ -271,7 +281,8 @@ export function extractReactDeclaredProps(
 }
 
 /** `X.propTypes = v` or `X.defaultProps = v`, with `X` an identifier. */
-function staticPropsAssignment(expr: Expression): { symbol: string; member: "propTypes" | "defaultProps"; value: Node } | undefined {
+function staticPropsAssignment(node: Node): { symbol: string; member: "propTypes" | "defaultProps"; value: Node } | undefined {
+  const expr = unwrap(node);
   if (expr.type !== "AssignmentExpression" || expr.operator !== "=") return undefined;
   const left = expr.left;
   if (left.type !== "MemberExpression" || left.computed || left.property.type !== "Identifier" || left.object.type !== "Identifier") return undefined;
@@ -295,13 +306,34 @@ function unwrap(node: Node): Node {
   return current;
 }
 
+/**
+ * The branch of `test ? a : b` that runs outside production, when `test`
+ * compares `process.env.NODE_ENV` with `"production"`; undefined for any
+ * other test.
+ */
+function developmentBranch(node: ConditionalExpression): Node | undefined {
+  const test = unwrap(node.test);
+  if (test.type !== "BinaryExpression") return undefined;
+  const sides = [test.left, test.right] as Expression[];
+  const comparesNodeEnv = sides.some((side) => memberPath(side) === "process.env.NODE_ENV") && sides.some((side) => readLiteralValue(side) === "production");
+  if (!comparesNodeEnv) return undefined;
+  if (test.operator === "!==" || test.operator === "!=") return node.consequent;
+  if (test.operator === "===" || test.operator === "==") return node.alternate;
+  return undefined;
+}
+
 /** The object literal a `propTypes` or `defaultProps` value holds: itself, a
- *  module-level `const` bound to one, or the one argument of a call around
- *  one; `null` for anything else. */
+ *  module-level `const` bound to one, the one argument of a call around one,
+ *  or the branch of a production check that runs outside production; `null`
+ *  for anything else. */
 function staticObject(value: Node, constObjects: ReadonlyMap<string, Node>, depth = 0): StaticValue {
   const node = unwrap(value);
   if (node.type === "ObjectExpression") return node;
   if (depth > 3) return null;
+  if (node.type === "ConditionalExpression") {
+    const branch = developmentBranch(node);
+    return branch === undefined ? null : staticObject(branch, constObjects, depth + 1);
+  }
   if (node.type === "Identifier") {
     const bound = constObjects.get(node.name);
     return bound ? staticObject(bound, constObjects, depth + 1) : null;
@@ -318,6 +350,48 @@ function destructuredParam(fn: OxcFunction | ArrowFunctionExpression): ObjectPat
   if (!first) return undefined;
   const pat = first.type === "AssignmentPattern" ? first.left : first;
   return pat.type === "ObjectPattern" ? (pat as ObjectPattern) : undefined;
+}
+
+/**
+ * The object pattern a function component whose first parameter is a name
+ * destructures its props with in its body: the first top-level
+ * `const {…} = name`; or the first `const {…} = alias`, where an alias is a
+ * `const` whose initialiser uses the name or another alias
+ * (`const props = useDefaultProps({ props: inProps })`), keeping its rest
+ * element and only the names `propTypes` lists, when any are left. With
+ * `propTypes` it can't read, only a destructure of the name itself counts.
+ */
+function bodyPattern(fn: OxcFunction | ArrowFunctionExpression, propTypes: StaticValue): ObjectPattern | undefined {
+  const first = fn.params[0];
+  if (first?.type !== "Identifier" || fn.body?.type !== "BlockStatement") return undefined;
+  const listed = new Set((propTypes?.properties ?? []).map(propertyName).filter((name) => name !== undefined));
+  const aliases = new Set<string>();
+  for (const stmt of fn.body.body) {
+    if (stmt.type !== "VariableDeclaration") continue;
+    for (const d of stmt.declarations) {
+      if (!d.init) continue;
+      const init = unwrap(d.init);
+      if (d.id.type === "ObjectPattern" && init.type === "Identifier") {
+        const pattern = d.id as ObjectPattern;
+        if (init.name === first.name) return pattern;
+        if (propTypes === null || !aliases.has(init.name)) continue;
+        const kept = pattern.properties.filter((p) => p.type === "RestElement" || (p.key.type === "Identifier" && listed.has(p.key.name)));
+        if (kept.some((p) => p.type !== "RestElement")) return { ...pattern, properties: kept };
+      }
+      if (d.id.type === "Identifier" && usesName(init, new Set([first.name, ...aliases]))) aliases.add(d.id.name);
+    }
+  }
+  return undefined;
+}
+
+/** Whether `node` refers to any of `names`, outside nested functions. */
+function usesName(node: unknown, names: ReadonlySet<string>): boolean {
+  if (node === null || typeof node !== "object") return false;
+  if (Array.isArray(node)) return node.some((n) => usesName(n, names));
+  const n = node as { type?: unknown; name?: unknown };
+  if (n.type === "Identifier") return typeof n.name === "string" && names.has(n.name);
+  if (n.type === "ArrowFunctionExpression" || n.type === "FunctionExpression") return false;
+  return Object.entries(node).some(([key, v]) => key !== "key" && typeof v === "object" && v !== null && usesName(v, names));
 }
 
 /** Whether a component spreads its whole props object somewhere in its body:
