@@ -136,9 +136,9 @@ export const TARGETS: Target[] = [
     ],
   },
   {
-    // A Vite admin app on antd and Radix (the `radix-ui` package), with shadcn
-    // components of its own: TypeScript-first libraries whose components get
-    // their declared props from the packages' typings.
+    // A Vite admin app on antd, with shadcn components of its own over the
+    // `radix-ui` package. antd's components get their declared props from its
+    // typings.
     name: "slash-admin",
     repo: "dingyi214/slash-admin",
     // `--ignore-scripts` skips the `preinstall` lefthook setup; the scan needs no codegen.
