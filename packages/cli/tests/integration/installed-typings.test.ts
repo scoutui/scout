@@ -75,6 +75,12 @@ describe("integration: installed-typings fixture", () => {
       { props: { tone: { required: false, default: "neutral" }, size: { required: false }, label: { required: true, hasDefault: false } }, hasRest: false, source: "types" },
     ],
     [
+      "Portal: only `children`, declared in its own package",
+      "@example/typings-ui",
+      "Portal",
+      { props: { children: { required: false, hasDefault: false } }, hasRest: false, source: "types" },
+    ],
+    [
       "QrCode: a module the typings declare by name, with a CommonJS build that gives no defaults",
       "@example/typings-legacy",
       "default",
@@ -98,7 +104,7 @@ describe("integration: installed-typings fixture", () => {
     expect([component !== undefined, component?.declared]).toEqual([true, undefined]);
   });
 
-  const notRead = (why: string, count = 8) => [
+  const notRead = (why: string, count = 9) => [
     { code: "typings-not-read", severity: "warning", filePath: "package.json", componentCount: count, detail: `The TypeScript declarations of ${count} package component${count === 1 ? "" : "s"} weren't read: ${why}` },
   ];
   const supported = "Scout reads them with TypeScript 5.0 to 6.x.";

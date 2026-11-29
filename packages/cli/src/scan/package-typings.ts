@@ -119,10 +119,11 @@ const isSupported = (ts: TypeScript): boolean => typeof ts.createProgram === "fu
  *   `bodyDestructure`), followed as for `propTypes`. A prop it doesn't name
  *   has its default unread.
  *
- * A component with no declared prop but `children` gets none. When some typings can't be
- * read, because `typescript` isn't installed, its version isn't supported or
- * it fails on them, those components get none and the read reports a
- * `typings-not-read` diagnostic.
+ * A component with no prop declared in its own package or scope gets none,
+ * whatever its `children`. When some typings can't be read, because
+ * `typescript` isn't installed, its version isn't supported or it fails on
+ * them, those components get none and the read reports a `typings-not-read`
+ * diagnostic.
  */
 export function packageTypesReader(input: { configDir: string; root: string; reactMajor: (fromFile: string | undefined) => Promise<number | null> }): PackageTypesReader {
   return async (requests) => {
@@ -268,6 +269,7 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
     };
     const props = new Map<string, { required: boolean; count: number }>();
     let hasRest = false;
+    let hasOwn = false;
     for (const member of members) {
       const apparent = checker.getApparentType(member);
       if (checker.getIndexInfosOfType(apparent).length > 0) hasRest = true;
@@ -275,17 +277,18 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
       for (const prop of checker.getPropertiesOfType(apparent)) {
         if (RESERVED.has(prop.name)) continue;
         const files = (prop.declarations ?? []).map(fileOf);
-        const declared = prop.name === "children" || (files.length > 0 ? files : typeFilesOf(parts, prop.name)).some(isOwn);
-        if (!declared) {
+        const own = (files.length > 0 ? files : typeFilesOf(parts, prop.name)).some(isOwn);
+        if (!own && prop.name !== "children") {
           hasRest = true;
           continue;
         }
+        hasOwn ||= own;
         const required = (prop.flags & ts.SymbolFlags.Optional) === 0;
         const seen = props.get(prop.name);
         props.set(prop.name, { required: (seen?.required ?? true) && required, count: (seen?.count ?? 0) + 1 });
       }
     }
-    if (![...props.keys()].some((name) => name !== "children")) return null;
+    if (!hasOwn) return null;
     return { props: new Map([...props].map(([name, { required, count }]) => [name, { required: required && count === members.length }])), hasRest };
   };
 
