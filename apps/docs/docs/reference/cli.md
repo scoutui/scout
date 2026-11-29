@@ -230,4 +230,4 @@ Rarely needed:
 | `FORCE_COLOR` | Any non-empty value other than `0` turns on colour, even when the output isn't a terminal or `CI` is set. |
 | `NO_UPDATE_NOTIFIER` | When set, even empty, turns off the [check for a newer version](#new-versions). |
 | `XDG_CONFIG_HOME` | Folder that holds `scoutui/hosts.json`. Default: `~/.config`. |
-| `XDG_CACHE_HOME` | Folder where the [check for a newer version](#new-versions) keeps `scoutui/update-check.json`, and `scan` keeps `scoutui/typings.json`, the props it read from installed packages' TypeScript declarations, so later scans don't read them again. Default: `~/.cache`. |
+| `XDG_CACHE_HOME` | Folder where the [check for a newer version](#new-versions) keeps `scoutui/update-check.json`. Default: `~/.cache`. |

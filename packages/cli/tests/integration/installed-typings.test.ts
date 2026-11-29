@@ -1,8 +1,6 @@
-import { appendFile, rm } from "node:fs/promises";
-import { join } from "node:path";
 import { describe, it, expect, beforeAll } from "vitest";
 import type { ScanArtifact } from "@scoutui/scan-format";
-import { scanFixture, scanStaged, stageFixture } from "../helpers/stage-fixture.js";
+import { scanFixture } from "../helpers/stage-fixture.js";
 
 // installed-typings renders components from `@example/typings-ui`, whose
 // typings extend `@types/react`'s attributes and `@example/typings-primitive`'s
@@ -81,22 +79,4 @@ describe("integration: installed-typings fixture", () => {
     const component = declaredOf("@example/typings-ui", exportName);
     expect([component !== undefined, component?.declared]).toEqual([true, undefined]);
   });
-
-  it("keeps what the typings give between scans, without loading typescript, until the declaration file changes", async () => {
-    const stage = await stageFixture("installed-typings");
-    try {
-      const declaredByName = (artifact: ScanArtifact) =>
-        Object.fromEntries(artifact.components.flatMap((c) => (c.identity.kind === "package-export" ? [[`${c.identity.packageName}:${c.identity.exportName}`, c.declared]] : [])));
-      const first = declaredByName((await scanStaged(stage, { args: ["--quiet"] })).artifact);
-      const { SCOUT_TEST_TYPESCRIPT: _, ...withoutTypeScript } = process.env;
-      const kept = declaredByName((await scanStaged(stage, { args: ["--quiet"], env: withoutTypeScript })).artifact);
-      await appendFile(join(stage, "node_modules/@example/typings-ui/dist/index.d.ts"), "export declare const Extra: React.ForwardRefExoticComponent<{ tone?: string }>;\n");
-      const changed = declaredByName((await scanStaged(stage, { args: ["--quiet"], env: withoutTypeScript })).artifact);
-      expect(first["@example/typings-ui:Button"]).toBeDefined();
-      expect(kept).toEqual(first);
-      expect([changed["@example/typings-ui:Button"], changed["@example/typings-legacy:default"]]).toEqual([undefined, first["@example/typings-legacy:default"]]);
-    } finally {
-      await rm(stage, { recursive: true, force: true });
-    }
-  }, 30_000);
 });

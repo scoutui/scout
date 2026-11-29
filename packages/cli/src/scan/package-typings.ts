@@ -3,17 +3,14 @@
  * TypeScript declarations each package ships, with the `typescript` the
  * scanned repo installs.
  */
-import { mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import type * as TS from "typescript";
 import { parseCompoundExport, type DeclaredProp, type DeclaredPropApi } from "@scoutui/scan-format";
 import type { ComponentRow } from "../rollup.js";
 import { findPackageRoot } from "../barrels/lazy-resolver.js";
 import { extractReactDeclaredProps } from "../local-index/declared-props.js";
-import { scoutCacheDir } from "../util/cache-dir.js";
-import { readCliPackage } from "./meta.js";
 import { installedPackageDir, resolvePackageCode, resolvePackageEntry } from "./package-types.js";
 import { shippedModules } from "./shipped-module.js";
 
@@ -25,24 +22,11 @@ export type PackageTypesRequest = { row: ComponentRow; fromFile: string | undefi
 /** Reads the declared API of each component in `requests` from its package's typings, all at once; keyed by row id. */
 export type PackageTypesReader = (requests: readonly PackageTypesRequest[]) => Promise<ReadonlyMap<string, DeclaredPropApi>>;
 
-/** A component whose package ships typings: where they are, what to look up in them, and the key its typed props are kept under. */
-type Target = {
-  row: ComponentRow;
-  packageName: string;
-  publicEntry: string;
-  exportName: string;
-  specifier: string;
-  pkgDir: string;
-  typesEntry: string;
-  fromFile: string | undefined;
-  key: string;
-};
+/** A component whose package ships typings: where they are, and what to look up in them. */
+type Target = { row: ComponentRow; packageName: string; publicEntry: string; exportName: string; specifier: string; typesEntry: string; fromDir: string; fromFile: string | undefined };
 
-/** The props a component's typings declare in its own package, in order, each with `required` from `?`, and whether it takes others. */
-type TypedProps = { props: [name: string, required: boolean][]; hasRest: boolean };
-
-/** Typed props by `Target` key, null for typings that give a component none. */
-type KeptTypings = Record<string, TypedProps | null>;
+/** The props a component's typings declare in its own package, with `required` from `?`, and whether it takes others. */
+type TypedProps = { props: Map<string, { required: boolean }>; hasRest: boolean };
 
 const DECLARATION_FILE = /\.d\.[cm]?ts$/;
 
@@ -65,12 +49,6 @@ export function loadTypeScript(configDir: string): TypeScript | null {
  * the `typescript` installed from `configDir`; with none installed, or when
  * TypeScript fails, nothing is read.
  *
- * What the typings give each component is kept between scans in
- * `typings.json` in Scout's cache folder, for this build of Scout, under the
- * package's name and version, the component's entry and export, and the
- * declaration file's path, size and modification time. When every component
- * is kept there, `typescript` isn't loaded.
- *
  * - **Names and `required`** come from the type of the export's first
  *   parameter (a function or its call signatures, else a class's constructor),
  *   through every member of a union. A prop declared in the component's own
@@ -91,30 +69,21 @@ export function packageTypesReader(input: { configDir: string; root: string; rea
     const found = new Map<string, DeclaredPropApi>();
     const targets = requests.flatMap(({ row, fromFile }) => targetOf(row, fromFile, input.root) ?? []);
     if (targets.length === 0) return found;
-    const cachePath = join(scoutCacheDir(), "typings.json");
-    const stamp = buildStamp();
-    const kept = readKeptTypings(cachePath, stamp);
-    const typed = new Map<string, TypedProps | null>();
-    for (const target of targets) {
-      if (Object.hasOwn(kept, target.key)) typed.set(target.key, kept[target.key] ?? null);
-    }
-    const missing = targets.filter((target) => !typed.has(target.key));
-    const ts = missing.length === 0 ? null : loadTypeScript(input.configDir);
-    if (ts !== null) {
-      try {
-        const read = readTypedProps(ts, missing, input.root);
-        for (const [key, props] of read) typed.set(key, props);
-        writeKeptTypings(cachePath, stamp, { ...kept, ...Object.fromEntries(read) });
-      } catch {
-        // TypeScript failed on these typings: their components get no declared props.
-      }
+    const ts = loadTypeScript(input.configDir);
+    if (ts === null) return found;
+    let typed: Map<string, TypedProps>;
+    try {
+      typed = readTypedProps(ts, targets, input.root);
+    } catch {
+      return found;
     }
     const modules = shippedModules();
     const declaredByFile = new Map<string, Map<string, DeclaredPropApi>>();
     for (const target of targets) {
-      const props = typed.get(target.key);
-      if (props === undefined || props === null) continue;
-      const code = resolvePackageCode(target.pkgDir, target.publicEntry);
+      const props = typed.get(target.row.id);
+      if (props === undefined) continue;
+      const pkgDir = installedPackageDir(target.fromDir, target.packageName);
+      const code = pkgDir === null ? null : resolvePackageCode(pkgDir, target.publicEntry);
       const binding = code === null ? null : modules.exportedBinding(code, target.exportName);
       let shipped: DeclaredPropApi | undefined;
       if (binding !== null) {
@@ -129,7 +98,7 @@ export function packageTypesReader(input: { configDir: string; root: string; rea
         shipped = declared.get(binding.local);
       }
       const declaredProps: Record<string, DeclaredProp> = {};
-      for (const [name, required] of props.props) {
+      for (const [name, { required }] of props.props) {
         const prop = shipped !== undefined && Object.hasOwn(shipped.props, name) ? shipped.props[name] : undefined;
         declaredProps[name] = { required, ...defaultOf(prop) };
       }
@@ -145,54 +114,16 @@ function targetOf(row: ComponentRow, fromFile: string | undefined, root: string)
   const { packageName, publicEntry, exportName } = row.identity;
   if (parseCompoundExport(exportName).isCompound) return null;
   const fromDir = fromFile !== undefined ? dirname(resolve(root, fromFile)) : root;
-  const pkgDir = installedPackageDir(fromDir, packageName);
   const specifier = publicEntry === "" ? packageName : `${packageName}/${publicEntry}`;
   const entry = resolvePackageEntry(fromDir, specifier);
-  if (pkgDir === null || entry.kind !== "found" || !DECLARATION_FILE.test(entry.entryPath)) return null;
+  if (entry.kind !== "found" || !DECLARATION_FILE.test(entry.entryPath)) return null;
+  let typesEntry: string;
   try {
-    const typesEntry = realpathSync(entry.entryPath);
-    const { size, mtimeMs } = statSync(typesEntry);
-    const { version } = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8")) as { version?: unknown };
-    const key = JSON.stringify([packageName, version, publicEntry, exportName, typesEntry, size, mtimeMs]);
-    return { row, packageName, publicEntry, exportName, specifier, pkgDir, typesEntry, fromFile, key };
+    typesEntry = realpathSync(entry.entryPath);
   } catch {
     return null;
   }
-}
-
-/** This build of Scout: its version, and the size and modification time of the file this code runs from. */
-function buildStamp(): string {
-  const { size, mtimeMs } = statSync(fileURLToPath(import.meta.url));
-  return JSON.stringify([readCliPackage().version, size, mtimeMs]);
-}
-
-/** The typed props kept at `path` by the build `stamp` names; none when another build kept them, or they can't be read. */
-function readKeptTypings(path: string, stamp: string): KeptTypings {
-  try {
-    const kept = JSON.parse(readFileSync(path, "utf8")) as { stamp?: unknown; typings?: unknown };
-    if (kept.stamp !== stamp || kept.typings === null || typeof kept.typings !== "object") return {};
-    return Object.fromEntries(Object.entries(kept.typings as Record<string, unknown>).filter(([, value]) => value === null || isTypedProps(value))) as KeptTypings;
-  } catch {
-    return {};
-  }
-}
-
-/** Whether `value` has the shape of `TypedProps`. */
-function isTypedProps(value: unknown): value is TypedProps {
-  const { props, hasRest } = (value ?? {}) as { props?: unknown; hasRest?: unknown };
-  return typeof hasRest === "boolean" && Array.isArray(props) && props.every((p) => Array.isArray(p) && typeof p[0] === "string" && typeof p[1] === "boolean");
-}
-
-/** Keeps `typings` at `path` for the build `stamp` names, replacing what's there. */
-function writeKeptTypings(path: string, stamp: string, typings: KeptTypings): void {
-  try {
-    mkdirSync(dirname(path), { recursive: true });
-    const temp = `${path}.${process.pid}`;
-    writeFileSync(temp, JSON.stringify({ stamp, typings }));
-    renameSync(temp, path);
-  } catch {
-    // Without a cache folder, nothing is kept and the next scan reads the typings again.
-  }
+  return { row, packageName, publicEntry, exportName, specifier, typesEntry, fromDir, fromFile };
 }
 
 /** The default fields of `prop`, or none when it's absent. */
@@ -202,8 +133,8 @@ function defaultOf(prop: DeclaredProp | undefined): Pick<DeclaredProp, "default"
   return { ...(value !== undefined ? { default: value } : {}), ...(hasDefault !== undefined ? { hasDefault } : {}), ...(defaultRef !== undefined ? { defaultRef } : {}) };
 }
 
-/** Each target's typed props, by key, from one program over every target's typings; null when they give it none. */
-function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string): Map<string, TypedProps | null> {
+/** Each target's typed props, by row id, from one program over every target's typings. A target whose props can't be read is left out. */
+function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string): Map<string, TypedProps> {
   const options: TS.CompilerOptions = {
     noEmit: true,
     skipLibCheck: true,
@@ -229,9 +160,8 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
     return name;
   };
 
-  const typed = new Map<string, TypedProps | null>();
+  const typed = new Map<string, TypedProps>();
   for (const target of targets) {
-    typed.set(target.key, null);
     const sourceFile = program.getSourceFile(target.typesEntry);
     if (sourceFile === undefined) continue;
     const moduleSymbol = checker.getSymbolAtLocation(sourceFile) ?? checker.getAmbientModules().find((m) => m.name === JSON.stringify(target.specifier));
@@ -268,7 +198,10 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
       }
     }
     if (props.size === 0) continue;
-    typed.set(target.key, { props: [...props].map(([name, { required, count }]) => [name, required && count === members.length]), hasRest });
+    typed.set(target.row.id, {
+      props: new Map([...props].map(([name, { required, count }]) => [name, { required: required && count === members.length }])),
+      hasRest,
+    });
   }
   return typed;
 }
