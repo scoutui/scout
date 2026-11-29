@@ -15,6 +15,7 @@ import { extractReactDeclaredProps, staticKeyName } from "../local-index/declare
 import { readInstalledCem, type CemIndex, type CemIndexEntry, type CemJson } from "./cem-index.js";
 import { findCustomElement, manifestApi, modulePathOf, type ManifestApi, type ManifestElement } from "./manifest-props.js";
 import { installedPackageDir, resolvePackageCode } from "./package-types.js";
+import type { PackageTypesReader } from "./package-typings.js";
 import { readShippedClass, type ShippedClass } from "./shipped-defaults.js";
 import { isClassNode, shippedModules, wrapperTag, type ShippedModules, type ShippedValue } from "./shipped-module.js";
 import { packageOf } from "./stamp-version.js";
@@ -28,14 +29,17 @@ export type PackageApiReader = (row: ComponentRow, fromFile: string | undefined)
 /**
  * The rows, with the declared API of each package component that has none
  * yet (`read`), read from the install found from its package's first use
- * (`fromFiles`, as `firstUseFiles` gives them).
+ * (`fromFiles`, as `firstUseFiles` gives them). The package components still
+ * without one are then read together from their packages' typings
+ * (`readTypes`), when given.
  */
 export async function withPackageApis(
   rows: readonly ComponentRow[],
   fromFiles: ReadonlyMap<string, string>,
   read: PackageApiReader,
+  readTypes?: PackageTypesReader,
 ): Promise<ComponentRow[]> {
-  return Promise.all(
+  const withApis = await Promise.all(
     rows.map(async (row) => {
       const pkg = packageOf(row);
       if (pkg === undefined || row.declared !== undefined) return row;
@@ -44,6 +48,17 @@ export async function withPackageApis(
       return { ...row, declared: api.declared, ...(api.attributeOf !== undefined ? { attributeOf: api.attributeOf } : {}) };
     }),
   );
+  if (readTypes === undefined) return withApis;
+  const typed = await readTypes(
+    withApis.flatMap((row) => {
+      const pkg = packageOf(row);
+      return pkg === undefined || row.declared !== undefined ? [] : [{ row, fromFile: fromFiles.get(pkg) }];
+    }),
+  );
+  return withApis.map((row) => {
+    const declared = typed.get(row.id);
+    return declared === undefined ? row : { ...row, declared };
+  });
 }
 
 /**

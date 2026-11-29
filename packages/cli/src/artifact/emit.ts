@@ -24,6 +24,7 @@ import { packagesNotInstalled } from "./not-installed.js";
 import { withDeclaredPropNames } from "./declared-prop-names.js";
 import { firstUseFiles, type PackageVersionReader, withInstalledVersions } from "../scan/stamp-version.js";
 import { type PackageApiReader, withPackageApis } from "../scan/package-api.js";
+import type { PackageTypesReader } from "../scan/package-typings.js";
 
 export type EmitInput = {
   meta: StampedMeta;
@@ -41,6 +42,8 @@ export type EmitInput = {
   readVersion: PackageVersionReader;
   /** Reads a package component's declared API from the same install (`packageApiReader`). */
   readPackageApi: PackageApiReader;
+  /** Reads the package components `readPackageApi` gives none from their packages' typings (`packageTypesReader`). */
+  readPackageTypes?: PackageTypesReader;
   /** The package each occurrence's file belongs to, by output-space path; given only when the scope has more than one package. */
   usedIn?: (filePath: string) => string | undefined;
 };
@@ -84,7 +87,7 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
       ...(ownerComponentId !== undefined ? { ownerComponentId } : {}),
     };
   });
-  const rows = await withPackageApis(seeded, firstUseFiles(seeded, written), input.readPackageApi);
+  const rows = await withPackageApis(seeded, firstUseFiles(seeded, written), input.readPackageApi, input.readPackageTypes);
   const occurrences = withDeclaredPropNames(written, rows);
 
   const resolved = resolvedOccurrences(occurrences);

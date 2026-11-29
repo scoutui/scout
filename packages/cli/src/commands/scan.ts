@@ -40,6 +40,7 @@ import { checkGitState, uncommittedRefusal, type TrackedBranch } from "../upload
 import { installedVersionReader } from "../scan/stamp-version.js";
 import { buildCemIndex } from "../scan/cem-index.js";
 import { packageApiReader } from "../scan/package-api.js";
+import { packageTypesReader } from "../scan/package-typings.js";
 import { buildTagMapIndex } from "../scan/tag-map.js";
 import { buildScanScope } from "../scan/scope.js";
 import { isPnpProject } from "../util/pnp-check.js";
@@ -904,6 +905,7 @@ export async function scanRepository(input: {
   );
 
   const scope = buildScanScope({ cfg, outputRoot, workspaceGraph, files });
+  const packageReactMajor = (fromFile: string | undefined) => installedVersionReader(outputRoot)("react", fromFile).then(majorVersion);
   const artifact = await emitArtifact({
     meta: { ...meta, scope },
     repoId: meta.repo.id,
@@ -922,7 +924,8 @@ export async function scanRepository(input: {
     // Scan-file paths are outputRoot-relative, so versions are read from
     // outputRoot, not cfg.configDir.
     readVersion: installedVersionReader(outputRoot),
-    readPackageApi: packageApiReader({ cemIndex, root: outputRoot, reactMajor: (fromFile) => installedVersionReader(outputRoot)("react", fromFile).then(majorVersion) }),
+    readPackageApi: packageApiReader({ cemIndex, root: outputRoot, reactMajor: packageReactMajor }),
+    readPackageTypes: packageTypesReader({ configDir: cfg.configDir, root: outputRoot, reactMajor: packageReactMajor }),
     ...(scope.packages.length > 1
       ? { usedIn: (filePath: string) => findPackageOrRoot(workspaceGraph, resolve(outputRoot, filePath))?.name }
       : {}),
