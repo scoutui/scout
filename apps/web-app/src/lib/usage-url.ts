@@ -12,7 +12,7 @@ import {
 import { hrefWithQuery } from "@/lib/query-string";
 import { useQuerySyncedState } from "@/lib/use-query-synced-state";
 
-/** The kinds a `sel` pick can name, and the kind each reads as: a variable (`ref`) reads as `{…}`. */
+/** The kinds a `sel` pick can name, and the kind each reads as: a variable (`ref`) reads as Expression. */
 const PICK_KINDS = new Map<string, UsagePickKind>([
   ["value", "value"],
   ["ref", "dynamic"],

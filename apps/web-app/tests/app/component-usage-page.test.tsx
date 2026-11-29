@@ -153,7 +153,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   it("reopens the rows, props and filter panel the reader left open on Back from Composition, and keeps rows opened later through an empty list", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Used in and prop values" }));
-    fireEvent.click(screen.getByRole("button", { name: /^size, set on/ }));
+    fireEvent.click(screen.getByRole("button", { name: "size" }));
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
     fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
     await screen.findByTestId("canvas-stub");
@@ -162,7 +162,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
       window.history.back();
     }));
     const expanded = (name: string | RegExp) => screen.getByRole("button", { name }).getAttribute("aria-expanded");
-    expect([expanded("Used in and prop values"), expanded(/^size, set on/), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
+    expect([expanded("Used in and prop values"), expanded("size"), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));
     const search = screen.getByRole("textbox", { name: "Search files and props" });
     fireEvent.change(search, { target: { value: "zzz" } });
@@ -342,67 +342,54 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
 
   it("filters by two values of one prop, matching either", async () => {
     await show(button.id);
-    fireEvent.click(screen.getByRole("button", { name: /^size, set on 6 of 7 uses/ }));
+    fireEvent.click(screen.getByRole("button", { name: "size" }));
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
     fireEvent.click(screen.getByRole("button", { name: "size small, 2 uses" }));
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
   });
 
-  it("lists styling, events and attributes in their own sections", async () => {
+  it("lists styling, events and attributes in their own sections, where only styling opens to its values", async () => {
     await show(button.id);
-    for (const [section, name] of [["Styling", "className"], ["Events", "onClick"], ["Attributes", "data-testid"]] as const) {
-      fireEvent.click(screen.getByRole("button", { name: section }));
-      expect(screen.getByRole("button", { name: new RegExp(`^${name},`) })).toBeInTheDocument();
-    }
+    for (const section of ["Styling", "Events", "Attributes"]) fireEvent.click(screen.getByRole("button", { name: section }));
+    const line = (section: string, name: string) => within(screen.getByRole("region", { name: section })).getByText(name).closest("button")?.getAttribute("aria-expanded") ?? "flat";
+    expect([line("Styling", "className"), line("Events", "onClick"), line("Attributes", "data-testid")]).toEqual(["false", "flat", "flat"]);
   });
 
-  it("keeps a prop no use in view sets under Prop values, at 0", async () => {
+  it("keeps a prop no use in view sets under Prop values", async () => {
     await show(button.id, "?area=src%2Fhome");
-    expect(screen.getByRole("button", { name: "size, set on 0 of 1 use" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "size" })).toBeInTheDocument();
   });
 
-  it("lists a prop no use passes under Unused props when Scout sees every use in full", async () => {
+  it("lists a prop no use passes under Unused props, as a name with nothing to open", async () => {
     await show(tagline.id);
-    fireEvent.click(screen.getByRole("button", { name: "Unused props" }));
-    expect([screen.getByRole("button", { name: /^text, set on/ }), screen.getByText("size")]).toEqual([expect.anything(), expect.anything()]);
+    fireEvent.click(screen.getByRole("button", { name: /^Unused props/ }));
+    expect([screen.getByRole("button", { name: "text" }), screen.getByText("size").closest("button")]).toEqual([expect.anything(), null]);
   });
 
-  it("lists a name a component with complete declared props doesn't declare under Undeclared", async () => {
+  it("lists a name a component with declared props doesn't declare under Attributes", async () => {
     await show(tagline.id);
-    const listed = () => within(screen.getByRole("region", { name: "Prop values" })).queryAllByRole("button").map(b => b.getAttribute("aria-label"));
-    expect(listed()).not.toContain("grid, set on 1 of 1 use");
-    fireEvent.click(screen.getByRole("button", { name: "Undeclared" }));
-    expect(screen.getByRole("button", { name: "grid, set on 1 of 1 use" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Attributes" }));
+    expect(within(screen.getByRole("region", { name: "Attributes" })).getByText("grid")).toBeInTheDocument();
   });
 
-  it("lists a possibly unused prop under Prop values, opening to its can't tell row", async () => {
-    await show(field.id);
-    fireEvent.click(screen.getByRole("button", { name: "tone, set on 0 of 3 uses" }));
-    expect([screen.getByRole("button", { name: "tone can't tell, 1 use" }), screen.getByRole("button", { name: "tone not set, 2 uses" })]).toEqual([expect.anything(), expect.anything()]);
-  });
-
-  it("opens a link to the uses Scout can't fully see on that row, with the default's row apart from the written value", async () => {
-    await show(field.id, "?sel=label~unseen~");
+  it("opens a link to a possibly unused prop's Unknown row in Possibly unused props, beside its Not set row", async () => {
+    await show(field.id, "?sel=tone~unseen~");
     const row = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
-    expect([row("label can't tell, 1 use"), row("label Email, 1 use"), row("label Name (default), 1 use"), fileButtons()]).toEqual(["true", "false", "false", ["Uses in src/forms/Wrapped.tsx"]]);
+    expect([screen.getByRole("button", { name: /^Possibly unused props/ }).getAttribute("aria-expanded"), row("tone Unknown, 1 use"), row("tone Not set, 2 uses"), fileButtons()]).toEqual(["true", "true", "false", ["Uses in src/forms/Wrapped.tsx"]]);
   });
 
-  it("opens an old not set link on the default's row", async () => {
+  it("opens an old not set link on the default's row, which unpicks with one press", async () => {
     await show(field.id, "?sel=label~unset~");
-    expect([screen.getByRole("button", { name: "label Name (default), 1 use" }).getAttribute("aria-pressed"), screen.getByRole("button", { name: "Remove the filter label = Name (default)" })]).toEqual(["true", expect.anything()]);
-  });
-
-  it("explains each shorthand in Prop values from its info button", async () => {
-    await show(field.id);
-    fireEvent.click(screen.getByRole("button", { name: "What the values mean" }));
-    const key = [...document.querySelectorAll('[data-slot="popover-content"] dt')].map(dt => dt.textContent);
-    expect(key).toEqual(["{…}", "(default)", "Can't tell", "Not set"]);
+    const row = () => screen.getByRole("button", { name: "label Name (default), 1 use" });
+    expect([row().getAttribute("aria-pressed"), screen.getByRole("button", { name: "Remove the filter label = Name (default)" })]).toEqual(["true", expect.anything()]);
+    fireEvent.click(row());
+    expect([query().get("sel"), row().getAttribute("aria-pressed")]).toEqual([null, "false"]);
   });
 
   it("keeps a prop the link filtered open after its last value is unpicked", async () => {
     await show(button.id, "?sel=size~value~large");
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
-    expect([query().get("sel"), screen.getByRole("button", { name: /^size, set on/ }).getAttribute("aria-expanded")]).toEqual([null, "true"]);
+    expect([query().get("sel"), screen.getByRole("button", { name: "size" }).getAttribute("aria-expanded")]).toEqual([null, "true"]);
   });
 
   it("focuses a filtered prop's line when its last value is unpicked and leaves no row", async () => {
@@ -410,7 +397,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     const pressed = screen.getByRole("button", { name: "size large, 0 uses" });
     pressed.focus();
     fireEvent.click(pressed);
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "size, set on 0 of 1 use" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "size" }));
   });
 
   it("focuses the search on /", async () => {

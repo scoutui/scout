@@ -54,28 +54,23 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 ### Filter by prop value
 
-**Prop values** lists each prop, most set first, with how many uses set it. Press a prop to open its values, each with its number of uses:
+**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its values, each with its number of uses:
 
 - `primary`: a value written in the code, as in `variant="primary"`.
-- `{…}`: a variable or an expression, as in `variant={tone}` or `label={t("save")}`.
-- `md (default)`: uses Scout sees in full that leave the prop out and get its default. A default that's a variable shows its name, as in `{defaultIcon} (default)`.
-- **Can't tell**: uses that leave the prop out but might set it another way. They spread props (`{...rest}`), pass the component to a function (`useModal(Modal)`), or come through a wrapper that can add props (`withTheme(Card)`).
+- `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout sees in full that leave the prop out. A default that's a variable shows its name, as in `{defaultIcon} (default)`.
+- **Expression**: a variable or an expression, as in `variant={tone}` or `label={t("save")}`.
+- **Unknown**: uses that leave the prop out but might set it another way. They spread props (`{...rest}`), pass the component to a function (`useModal(Modal)`), or come through a wrapper that can add props (`withTheme(Card)`).
 - **Not set**: uses Scout sees in full that leave out a prop with no known default.
 
-Press **ⓘ** beside **Prop values** for a key to these.
+Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, type part of a name into **Find a prop** to narrow the list.
 
-**Unused props**, below the list, holds the same props as **Unused props** in a [component's details](/docs/guides/dashboard/repos#see-a-components-details): declared props with no default that no use sets, where Scout sees every use in full. [Possibly unused props](/docs/guides/dashboard/repos#see-a-components-details) stay in the list. When one has a **Can't tell** row, it shows the uses that might set it.
+Five more groups sit below the list. Press a group's heading to open it. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
 
-Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both.
-
-When the component has many props, type part of a name into **Find a prop** to narrow the list.
-
-Four more groups below **Prop values** filter the same way. Press a group's heading to open it:
-
-- **Styling**: `className`, `class`, `style`, `sx` and `css`.
-- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`.
-- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`.
-- **Undeclared**: any other name the uses set that the component doesn't declare, when its [declared props](/docs/reference/artifact#declared) are complete. They can't be its props. When the declared props aren't complete, such as for a component that collects `...rest` or reads `$attrs` in Vue, the component might use any name, so those names stay under **Prop values**.
+- **Possibly unused props**: props that something Scout can't read might set or give a default. Each opens to **Unknown**, **Not set**, or both.
+- **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a name, with no values to open.
+- **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them.
+- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`, each with its number of uses.
+- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`, each with its number of uses. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too.
 
 ### Search and remove filters
 
@@ -121,7 +116,7 @@ The selection is kept in the page's link, so a copied link opens with the same r
 
 ## Good to know
 
-- **`{…}` is not missing data.** It's a variable or an expression, whose value is worked out when the app runs, so the scan can't know it. Event handlers such as `onClick={save}` always read `{…}` under **Events**. On a file's lines, a variable keeps its name, as in `variant={tone}`, and a spread such as `{...props}` reads `{...rest}`.
+- **Expression is not missing data.** It's a variable or an expression, whose value is worked out when the app runs, so the scan can't know it. The file list shows an expression as code, `{…}`, as in `label={…}`. On a file's lines, a variable keeps its name, as in `variant={tone}`, and a spread such as `{...props}` reads `{...rest}`.
 - **One tag can count as more than one use.** A tag inside a helper function, such as a `renderRow()` that returns JSX, counts once for every component that calls the helper. It shows as one line, with each of those components after **Rendered by**.
 - **The import path is part of the component.** `Button` from `@acme/ui` and `Button` from `@acme/ui/button` are two components, each with its own page. A [lifecycle record](/docs/reference/glossary#lifecycle-record) on `Button` covers both.
 

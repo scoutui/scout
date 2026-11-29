@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, Code, X } from "lucide-react";
 import type { ComponentRow, DeclaredVerdictLists, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
-import { friendlyKind, plural, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
+import { friendlyKind, isWordValue, plural, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
@@ -373,15 +373,15 @@ function VerdictList({ id, title, names, info, hrefOf }: { id: string; title: st
 }
 
 /**
- * One of a prop's values with its uses: `{…}` muted for variables and expressions, and the default marked `(default)`. A
- * link's name starts with what it shows.
+ * One of a prop's values with its uses: Expression muted for variables and expressions, and the default marked
+ * `(default)`. A link's name starts with what it shows.
  */
 function ValueChip({ prop, value, href }: { prop: TopProp; value: TopPropValue; href: string | null }) {
   const mark = value.kind === "default" ? " (default)" : "";
   const speech = valueSpeech(value);
   const body = (
     <>
-      <span className={cn("min-w-0 truncate", value.kind === "dynamic" && "italic text-muted-foreground")}>{valueLabel(value)}</span>
+      <span className={cn("min-w-0 truncate", isWordValue(value) && "font-sans text-muted-foreground")}>{valueLabel(value)}</span>
       {mark ? <span className="ms-1 shrink-0 font-sans text-muted-foreground">(default)</span> : null}
       <span className="ms-1 shrink-0 tabular-nums text-muted-foreground">{value.count.toLocaleString()}</span>
     </>

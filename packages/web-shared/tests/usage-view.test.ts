@@ -32,7 +32,7 @@ const wrapped = (filePath: string, line: number, callee: string, passesThrough =
 /** A component's input: its props are every name its calls set, unless given. It has declared props when a prop has a status. */
 function input(occurrences: OccurrenceRow[], props?: PropUsage[], events: string[] = []): UsageInput {
   const names = props ?? [...new Set(occurrences.flatMap(o => o.props.map(chip => chip.name)))].map(name => prop(name));
-  return { occurrences, props: names, events: events.map(name => ({ name, boundCount: 1 })), hasDeclaredApi: names.some(p => p.status !== null), hasRest: false };
+  return { occurrences, props: names, events: events.map(name => ({ name, boundCount: 1 })), hasDeclaredApi: names.some(p => p.status !== null) };
 }
 function view(given: UsageInput, filters: Partial<UsageFilters> = {}): UsageView {
   return usageView(usageIndex(given), { find: "", area: null, picks: [], sort: DEFAULT_USAGE_SORT, ...filters });
@@ -43,21 +43,22 @@ const valuesOf = (v: UsageView, name: string) => v.props.find(row => row.name ==
 describe("usageView values", () => {
   it.each<[string, UsageInput, Partial<UsageFilters>, string, unknown]>([
     ["a written value is its own value", input([call("a.tsx", 1, [lit("size", "large")]), call("a.tsx", 2, [lit("size", "large")]), call("a.tsx", 3, [lit("size", "small")])]), {}, "size", [["value", "large", 2], ["value", "small", 1]]],
-    ["a variable counts as {…}", input([call("a.tsx", 1, [ref("tone", "tone")]), call("a.tsx", 2, [lit("tone", "red")])]), {}, "tone", [["value", "red", 1], ["dynamic", "", 1]]],
-    ["an expression counts as {…}", input([call("a.tsx", 1, [dyn("label")])]), {}, "label", [["dynamic", "", 1]]],
+    ["a variable counts as Expression", input([call("a.tsx", 1, [ref("tone", "tone")]), call("a.tsx", 2, [lit("tone", "red")])]), {}, "tone", [["value", "red", 1], ["dynamic", "", 1]]],
+    ["an expression counts as Expression", input([call("a.tsx", 1, [dyn("label")])]), {}, "label", [["dynamic", "", 1]]],
     ["a call without the prop counts as not set", input([call("a.tsx", 1, [lit("size", "large")]), call("a.tsx", 2)]), {}, "size", [["value", "large", 1], ["unset", "", 1]]],
-    ["a bound Vue listener sets its event as {…}", input([call("a.vue", 1, [], { events: ["close"] }), call("a.vue", 2)], [], ["close"]), {}, "close", [["dynamic", "", 1], ["unset", "", 1]]],
+    ["a bound Vue listener sets its event as Expression", input([call("a.vue", 1, [], { events: ["close"] }), call("a.vue", 2)], [], ["close"]), {}, "close", [["dynamic", "", 1], ["unset", "", 1]]],
     ["a written false is the value false", input([call("a.tsx", 1, [lit("disabled", "false")])]), {}, "disabled", [["value", "false", 1]]],
     ["an empty string is its own value", input([call("a.tsx", 1, [lit("alt", "")])]), {}, "alt", [["value", "", 1]]],
     ["a picked value the other filters leave at 0 stays, at 0", input([call("a.tsx", 1, [lit("size", "large"), lit("tone", "red")]), call("a.tsx", 2, [lit("size", "small"), lit("tone", "blue")])]), { picks: [pick("tone", "value", "red"), pick("size", "value", "small")] }, "size", [["value", "large", 1], ["value", "small", 0]]],
     ["not set stays last, after a picked value left at 0", input([call("a.tsx", 1, [lit("size", "large"), lit("tone", "red")]), call("a.tsx", 2, [lit("size", "small"), lit("tone", "blue")]), call("a.tsx", 3, [lit("tone", "red")])]), { picks: [pick("tone", "value", "red"), pick("size", "value", "small")] }, "size", [["value", "large", 1], ["value", "small", 0], ["unset", "", 1]]],
     ["a prop's own picks don't narrow its own list", input([call("a.tsx", 1, [lit("size", "large")]), call("a.tsx", 2, [lit("size", "small")])]), { picks: [pick("size", "value", "large")] }, "size", [["value", "large", 1], ["value", "small", 1]]],
     ["search narrows every list", input([call("a/One.tsx", 1, [lit("size", "large")]), call("b/Two.tsx", 1, [lit("size", "small")])]), { find: "a/" }, "size", [["value", "large", 1]]],
-    ["a literal default's row counts the fully seen uses that leave the prop out, apart from the uses that write it", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2, [lit("size", "sm")]), call("a.tsx", 3), call("a.tsx", 4)], [withLiteral("size")]), {}, "size", [["value", "md", 1], ["value", "sm", 1], ["default", "md", 2]]],
-    ["a non-literal default's row counts the fully seen uses that leave the prop out", input([call("a.tsx", 1, [ref("icon", "star")]), call("a.tsx", 2)], [withRef("icon", "defaultIcon")]), {}, "icon", [["dynamic", "", 1], ["default", "defaultIcon", 1]]],
-    ["a use Scout can't fully see that leaves the prop out counts as can't tell: a spread, a call it's passed to, or a wrapper that can add props", input([call("a.tsx", 1, [lit("size", "md")]), spreads("a.tsx", 2), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4, [], { credit: { kind: "argument", callee: "useModal", index: 0 } }), call("a.tsx", 5)], [withLiteral("size")]), {}, "size", [["value", "md", 1], ["default", "md", 1], ["unseen", "", 3]]],
+    ["a literal default's row counts the uses that write it and the fully seen uses that leave the prop out", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2, [lit("size", "sm")]), call("a.tsx", 3), call("a.tsx", 4)], [withLiteral("size")]), {}, "size", [["default", "md", 3], ["value", "sm", 1]]],
+    ["a written value comes before the default on a tie", input([call("a.tsx", 1, [lit("expanded", "true")]), call("a.tsx", 2, [lit("expanded", "true")]), call("a.tsx", 3), call("a.tsx", 4)], [withLiteral("expanded", "false")]), {}, "expanded", [["value", "true", 2], ["default", "false", 2]]],
+    ["a non-literal default's row counts the fully seen uses that leave the prop out, and sorts with the values before Expression", input([call("a.tsx", 1, [ref("icon", "star")]), call("a.tsx", 2), call("a.tsx", 3)], [withRef("icon", "defaultIcon")]), {}, "icon", [["default", "defaultIcon", 2], ["dynamic", "", 1]]],
+    ["a use Scout can't fully see that leaves the prop out counts as Unknown: a spread, a call it's passed to, or a wrapper that can add props", input([call("a.tsx", 1, [lit("size", "md")]), spreads("a.tsx", 2), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4, [], { credit: { kind: "argument", callee: "useModal", index: 0 } }), call("a.tsx", 5)], [withLiteral("size")]), {}, "size", [["default", "md", 2], ["unseen", "", 3]]],
     ["a use through a wrapper that passes props through counts as fully seen", input([call("a.tsx", 1, [lit("size", "sm")]), wrapped("a.tsx", 2, "memo", true)], [withLiteral("size")]), {}, "size", [["value", "sm", 1], ["default", "md", 1]]],
-    ["styling, events and attributes get can't tell too", input([call("a.tsx", 1, [lit("className", "x")]), spreads("a.tsx", 2)], [prop("className")]), {}, "className", [["value", "x", 1], ["unseen", "", 1]]],
+    ["styling, events and attributes get Unknown too", input([call("a.tsx", 1, [lit("className", "x")]), spreads("a.tsx", 2)], [prop("className")]), {}, "className", [["value", "x", 1], ["unseen", "", 1]]],
     ["not set counts only fully seen uses that leave out a prop with no known default", input([call("a.tsx", 1, [lit("size", "sm")]), call("a.tsx", 2), spreads("a.tsx", 3)], [prop("size", { status: "used", declared: declared({ hasDefault: false }) })]), {}, "size", [["value", "sm", 1], ["unseen", "", 1], ["unset", "", 1]]],
     ["a prop from a head projected before defaults were read has no default row", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2)], [prop("size", { status: "used", declared: { type: null, required: null, default: "md" } })]), {}, "size", [["value", "md", 1], ["unset", "", 1]]],
   ])("%s", (_title, given, filters, name, expected) => {
@@ -85,18 +86,16 @@ describe("usageView groups", () => {
     expect(view(input([call("a.tsx", 1, [lit(name, "x")])])).props.find(row => row.name === name)?.group).toBe(group);
   });
 
-  it.each<[string, string, string, PropUsage["status"], boolean]>([
-    ["title", "without declared props", "prop", null, false],
-    ["id", "without declared props", "attribute", null, false],
-    ["title", "whose declared props have a rest and don't name it", "attribute", "undeclared", true],
-    ["title", "whose declared props are complete and don't name it", "undeclared", "undeclared", false],
-    ["gap-3", "whose declared props are complete and don't name it", "undeclared", "undeclared", false],
-    ["gap-3", "whose declared props have a rest and don't name it", "prop", "undeclared", true],
-    ["id", "whose declared props are complete and don't name it", "attribute", "undeclared", false],
-    ["title", "that declares it", "prop", "used", false],
-    ["id", "that declares it", "prop", "used", false],
-  ])("%s on a component %s is listed under %s", (name, _component, group, status, hasRest) => {
-    expect(view({ ...input([call("a.tsx", 1, [lit(name, "x")])], [prop(name, { status })]), hasRest }).props.find(row => row.name === name)?.group).toBe(group);
+  it.each<[string, string, string, PropUsage["status"]]>([
+    ["title", "without declared props", "prop", null],
+    ["id", "without declared props", "attribute", null],
+    ["title", "that doesn't declare it", "attribute", "undeclared"],
+    ["gap-3", "that doesn't declare it", "attribute", "undeclared"],
+    ["class", "that doesn't declare it", "styling", "undeclared"],
+    ["title", "that declares it", "prop", "used"],
+    ["id", "that declares it", "prop", "used"],
+  ])("%s on a component %s is listed under %s", (name, _component, group, status) => {
+    expect(view(input([call("a.tsx", 1, [lit(name, "x")])], [prop(name, { status })])).props.find(row => row.name === name)?.group).toBe(group);
   });
 
   it("lists a prop the scan counts among the component's events under events", () => {
@@ -114,7 +113,7 @@ describe("topProps", () => {
       prop("variant", { omittedCount: 2 }), prop("size", { omittedCount: 5 }), prop("tone", { omittedCount: 5 }), prop("label", { omittedCount: 8 }),
       prop("className"), prop("onClick"), prop("data-state"), prop("...rest"), prop("hidden", { status: "unused" }),
     ];
-    const { top } = topProps({ props, events: [{ name: "onClick", boundCount: 10 }], hasDeclaredApi: false, hasRest: false }, 10);
+    const { top } = topProps({ props, events: [{ name: "onClick", boundCount: 10 }], hasDeclaredApi: false }, 10);
     expect(top.map(p => [p.name, p.set])).toEqual([["variant", 8], ["size", 5], ["tone", 5]]);
   });
 
@@ -124,41 +123,37 @@ describe("topProps", () => {
       references: [{ ref: "tone", count: 2 }],
       dynamicCount: 3,
     });
-    expect(topProps({ props: [tone], events: [], hasDeclaredApi: false, hasRest: false }, 15).top[0]?.values).toEqual([
+    expect(topProps({ props: [tone], events: [], hasDeclaredApi: false }, 15).top[0]?.values).toEqual([
       { kind: "value", label: "true", count: 5 },
       { kind: "dynamic", label: "", count: 5 },
       { kind: "value", label: "red", count: 4 },
     ]);
   });
 
-  it("gives a literal default its own value, counting the uses that leave the prop out apart from the uses that write it", () => {
+  it("counts the uses that write a literal default and the uses that leave the prop out on the default's value", () => {
     const size = prop("size", { status: "used", written: [{ value: "sm", count: 7 }, { value: "md", count: 5 }], omittedCount: 23, defaultCount: 23, declared: declared({ default: "md", hasDefault: true }) });
-    expect(topProps({ props: [size], events: [], hasDeclaredApi: true, hasRest: false }, 35).top[0]?.values).toEqual([
-      { kind: "default", label: "md", count: 23, literal: true },
+    expect(topProps({ props: [size], events: [], hasDeclaredApi: true }, 35).top[0]?.values).toEqual([
+      { kind: "default", label: "md", count: 28, literal: true },
       { kind: "value", label: "sm", count: 7 },
-      { kind: "value", label: "md", count: 5 },
     ]);
   });
 
   it("gives a non-literal default its own value, counting only the uses that leave the prop out", () => {
     const icon = prop("icon", { status: "used", references: [{ ref: "defaultIcon", count: 2 }], omittedCount: 6, defaultCount: 6, declared: declared({ hasDefault: true, defaultRef: "defaultIcon" }) });
-    expect(topProps({ props: [icon], events: [], hasDeclaredApi: true, hasRest: false }, 8).top[0]?.values).toEqual([
+    expect(topProps({ props: [icon], events: [], hasDeclaredApi: true }, 8).top[0]?.values).toEqual([
       { kind: "default", label: "defaultIcon", count: 6 },
       { kind: "dynamic", label: "", count: 2 },
     ]);
   });
 
-  it.each<[string, boolean, string[]]>([
-    ["leaves out a name a component with complete declared props doesn't declare", false, ["size"]],
-    ["keeps it when the declared props have a rest", true, ["gap-3", "size"]],
-  ])("%s", (_title, hasRest, names) => {
+  it("leaves out a name a component with declared props doesn't declare", () => {
     const props = [prop("size", { status: "used", omittedCount: 4 }), prop("gap-3", { status: "undeclared", omittedCount: 1 })];
-    expect(topProps({ props, events: [], hasDeclaredApi: true, hasRest }, 5).top.map(p => p.name)).toEqual(names);
+    expect(topProps({ props, events: [], hasDeclaredApi: true }, 5).top.map(p => p.name)).toEqual(["size"]);
   });
 
   it("adds no default value for a prop without a known default", () => {
     const tone = prop("tone", { status: "used", written: [{ value: "red", count: 2 }], omittedCount: 3, declared: declared({ hasDefault: false }) });
-    expect(topProps({ props: [tone], events: [], hasDeclaredApi: true, hasRest: false }, 5).top[0]?.values).toEqual([{ kind: "value", label: "red", count: 2 }]);
+    expect(topProps({ props: [tone], events: [], hasDeclaredApi: true }, 5).top[0]?.values).toEqual([{ kind: "value", label: "red", count: 2 }]);
   });
 });
 
@@ -205,15 +200,14 @@ describe("usageView filters", () => {
     ["a value set picked as the totals list it matches a call that wrote it in another order, and no other set", input([scanned(1, "size", { tier: "written", valueSet: ["small", "medium"] }), scanned(2, "size", { tier: "written", valueSet: ["large", "medium"] })]), { picks: [pick("size", "value", "medium | small")] }, 1],
     ["a value set picked doesn't match a written string that lists its values in another order", input([scanned(1, "size", { tier: "written", valueSet: ["small", "medium"] }), scanned(2, "size", { tier: "written", value: "small | medium" })]), { picks: [pick("size", "value", "medium | small")] }, 1],
     ["a not-set pick matches calls without the prop", input([call("a.tsx", 1, [lit("size", "large")]), call("a.tsx", 2)]), { picks: [pick("size", "unset")] }, 1],
-    ["a {…} pick matches variables and expressions", input([call("a.tsx", 1, [ref("tone", "t")]), call("a.tsx", 2, [dyn("tone")]), call("a.tsx", 3, [lit("tone", "red")])]), { picks: [pick("tone", "dynamic")] }, 2],
+    ["an Expression pick matches variables and expressions", input([call("a.tsx", 1, [ref("tone", "t")]), call("a.tsx", 2, [dyn("tone")]), call("a.tsx", 3, [lit("tone", "red")])]), { picks: [pick("tone", "dynamic")] }, 2],
     ["search matches the path", both, { find: "A.TSX" }, 3],
     ["search matches a prop as written", sizes, { find: 'size="large"' }, 1],
     ["search matches a prop without quotes", sizes, { find: "size=large" }, 1],
     ["search matches a written false as a call line shows it", input([call("a.tsx", 1, [lit("disabled", "false")]), call("a.tsx", 2)]), { find: "disabled={false}" }, 1],
     ["search and a filter apply together", both, { find: "tone=red", picks: [pick("size", "value", "small")] }, 1],
-    ["a written value's pick matches only the uses that write it, not the ones that get it by default", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2)], [withLiteral("size")]), { picks: [pick("size", "value", "md")] }, 1],
-    ["a default's pick matches the fully seen uses that leave the prop out", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2), spreads("a.tsx", 3), call("a.tsx", 4)], [withLiteral("size")]), { picks: [pick("size", "default")] }, 2],
-    ["a can't tell pick matches the uses Scout can't fully see that leave the prop out", input([spreads("a.tsx", 1), spreads("a.tsx", 2, [lit("size", "sm")]), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4)]), { picks: [pick("size", "unseen")] }, 2],
+    ["a default's pick matches the uses that write a literal default and the fully seen uses that leave the prop out", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2), spreads("a.tsx", 3), call("a.tsx", 4)], [withLiteral("size")]), { picks: [pick("size", "default")] }, 3],
+    ["an Unknown pick matches the uses Scout can't fully see that leave the prop out", input([spreads("a.tsx", 1), spreads("a.tsx", 2, [lit("size", "sm")]), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4)]), { picks: [pick("size", "unseen")] }, 2],
   ])("%s", (_title, given, filters, shown) => {
     expect(view(given, filters).shown).toBe(shown);
   });
@@ -334,12 +328,13 @@ describe("the filter column", () => {
     prop("size", { status: "used" }), prop("tone", { status: "unused", verdict: "unused" }), prop("variant", { status: "unused", verdict: "possibly-unused" }), withLiteral("price", "0", { status: "unused" }),
   ]);
 
-  it.each<[string, Partial<UsageFilters>, string[], string[]]>([
-    ["lists every prop under Prop values, possibly unused and defaulted ones too, but the unused ones under Unused props", {}, ["size", "price", "variant"], ["tone"]],
-    ["keeps a filtered unused prop under Prop values", { picks: [pick("tone", "unset")] }, ["size", "price", "tone", "variant"], []],
-  ])("%s", (_title, filters, listed, unused) => {
+  it.each<[string, Partial<UsageFilters>, string[][]]>([
+    ["lists props by verdict: defaulted ones under Prop values, then Possibly unused props, then Unused props", {}, [["size", "price"], ["variant"], ["tone"]]],
+    ["keeps a filtered possibly unused prop under Possibly unused props", { picks: [pick("variant", "unset")] }, [["size", "price"], ["variant"], ["tone"]]],
+    ["keeps a filtered unused prop under Prop values", { picks: [pick("tone", "unset")] }, [["size", "price", "tone"], ["variant"], []]],
+  ])("%s", (_title, filters, lists) => {
     const sections = propSections(view(sized, filters), "");
-    expect([names(sections.listed), names(sections.unused)]).toEqual([listed, unused]);
+    expect([names(sections.listed), names(sections.possiblyUnused), names(sections.unused)]).toEqual(lists);
   });
 
   it("lists styling, events and attributes in that order, each with its props set or not", () => {
@@ -395,7 +390,7 @@ describe("resolvePicks", () => {
     ["not set on a prop with a non-literal default picks the default's row", [pick("icon", "unset")], [pick("icon", "default", "defaultIcon")]],
     ["not set on a prop with no known default stays not set", [pick("label", "unset")], [pick("label", "unset")]],
     ["a default's pick takes the default as its label", [pick("size", "default")], [literal("size", "md")]],
-    ["a written value that matches the default stays a written value", [pick("size", "value", "md")], [pick("size", "value", "md")]],
+    ["a written value that reads as a literal default picks the default's row", [pick("size", "value", "md")], [literal("size", "md")]],
     ["two links to one row pick it once", [pick("size", "unset"), pick("size", "default")], [literal("size", "md")]],
   ])("%s", (_title, picks, resolved) => {
     expect(resolvePicks(index, picks)).toEqual(resolved);
@@ -427,7 +422,7 @@ describe("resolvePicks", () => {
       const picks = resolvePicks(index, [pick(name as string, "default")]);
       return [name, usageView(index, { find: "", area: null, picks, sort: DEFAULT_USAGE_SORT }).props.find(r => r.name === name)?.values.find(v => v.picked)?.count];
     });
-    expect({ chips, rows }).toEqual({ chips: [["size", 2], ["icon", 3]], rows: [["size", 2], ["icon", 3]] });
+    expect({ chips, rows }).toEqual({ chips: [["size", 3], ["icon", 3]], rows: [["size", 3], ["icon", 3]] });
   });
 });
 
@@ -436,8 +431,9 @@ describe("value and call text", () => {
     [{ kind: "value", label: "large" }, "large"],
     [{ kind: "value", label: "" }, '""'],
     [{ kind: "value", label: "me-2 ms-2" }, '"me-2 ms-2"'],
-    [{ kind: "dynamic", label: "" }, "{…}"],
-    [{ kind: "unset", label: "" }, "not set"],
+    [{ kind: "dynamic", label: "" }, "Expression"],
+    [{ kind: "unseen", label: "" }, "Unknown"],
+    [{ kind: "unset", label: "" }, "Not set"],
   ])("valueLabel(%j) is %s", (value, text) => {
     expect(valueLabel(value)).toBe(text);
   });
@@ -678,18 +674,18 @@ describe("copy list", () => {
 
   it.each<[UsagePick[], string | null, string, string]>([
     [[pick("size", "value", "large"), pick("size", "value", "small")], null, "", "size = large or small"],
-    [[pick("size", "value", "large"), pick("size", "dynamic"), pick("size", "unset")], null, "", "size = large, {…} or not set"],
+    [[pick("size", "value", "large"), pick("size", "dynamic"), pick("size", "unset")], null, "", "size = large, Expression or Not set"],
     [[], "src/a", "", "folder src/a"],
     [[], null, " Pay ", "search “pay”"],
     [[pick("size", "value", "large")], "src/a", "", "size = large; folder src/a"],
-    [[{ ...pick("size", "default", "md"), literal: true }, pick("size", "unseen")], null, "", "size = md (default) or can't tell"],
+    [[{ ...pick("size", "default", "md"), literal: true }, pick("size", "unseen")], null, "", "size = md (default) or Unknown"],
     [[pick("icon", "default", "defaultIcon")], null, "", "icon = {defaultIcon} (default)"],
   ])("filterText(%j, %j, %j) is %s", (picks, area, find, text) => {
     expect(filterText(picks, area, find)).toBe(text);
   });
 
-  it("reads an expression aloud as the word, and a non-literal default as the variable it names", () => {
-    expect(filterText([pick("size", "value", "large"), pick("size", "dynamic"), pick("size", "default", "defaultSize")], null, "", valueSpeech)).toBe("size = large, expression or defaultSize (default)");
+  it("reads a non-literal default aloud as the variable it names", () => {
+    expect(filterText([pick("size", "value", "large"), pick("size", "default", "defaultSize")], null, "", valueSpeech)).toBe("size = large or defaultSize (default)");
   });
 
   it("groups the picks by prop in the order first picked, each value once", () => {

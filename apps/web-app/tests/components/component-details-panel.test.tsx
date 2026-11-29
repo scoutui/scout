@@ -179,19 +179,19 @@ describe("ComponentDetailsPanel", () => {
   it("lists each Top prop as its name and its values, with no bar or uses count", () => {
     panel({}, { props: { kept: true, uses: 40, top: [variant], declared: null } });
     const section = screen.getByRole("region", { name: "Top props" });
-    expect(within(section).getAllByRole("listitem").map(li => li.textContent)).toEqual(["variantprimary20{…}10"]);
+    expect(within(section).getAllByRole("listitem").map(li => li.textContent)).toEqual(["variantprimary20Expression10"]);
     expect(section.querySelector("[aria-hidden]")).toBeNull();
     expect(within(section).queryByText("uses")).toBeNull();
   });
 
-  it("shows a default as its own value, marked (default), apart from the uses that write it, and links it to its row in usage", () => {
-    const size = { name: "size", set: 12, values: [{ kind: "default" as const, label: "md", count: 23, literal: true as const }, { kind: "value" as const, label: "md", count: 5 }] };
+  it("marks a default (default) and links it to its row in usage", () => {
+    const size = { name: "size", set: 12, values: [{ kind: "default" as const, label: "md", count: 28, literal: true as const }, { kind: "value" as const, label: "sm", count: 7 }] };
     const icon = { name: "icon", set: 2, values: [{ kind: "default" as const, label: "defaultIcon", count: 6 }] };
     panel({}, { props: { kept: true, uses: 40, top: [size, icon], declared: null } });
     const links = within(screen.getByRole("region", { name: "Top props" })).getAllByRole("link");
     expect(links.map(link => [link.textContent, link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([
-      ["md(default)23", "md (default), 23 uses, size", "/repos/r1/components/c1?sel=size~default~"],
-      ["md5", "md, 5 uses, size", "/repos/r1/components/c1?sel=size~value~md"],
+      ["md(default)28", "md (default), 28 uses, size", "/repos/r1/components/c1?sel=size~default~"],
+      ["sm7", "sm, 7 uses, size", "/repos/r1/components/c1?sel=size~value~sm"],
       ["{defaultIcon}(default)6", "defaultIcon (default), 6 uses, icon", "/repos/r1/components/c1?sel=icon~default~"],
     ]);
   });
@@ -199,7 +199,7 @@ describe("ComponentDetailsPanel", () => {
   it("names an unlinked value by what it shows, with no label on the chip", () => {
     panel({ linked: false }, { props: { kept: true, uses: 40, top: [variant], declared: null } });
     const chips = within(screen.getByRole("region", { name: "Top props" })).getAllByText((_, el) => el?.tagName === "SPAN" && el.className.includes("rounded-md"));
-    expect(chips.map(chip => [chip.textContent, chip.getAttribute("aria-label")])).toEqual([["primary20 uses", null], ["{…}10 uses", null]]);
+    expect(chips.map(chip => [chip.textContent, chip.getAttribute("aria-label")])).toEqual([["primary20 uses", null], ["Expression10 uses", null]]);
   });
 
   it.each<[string, Partial<DeclaredVerdictLists["why"]>, string]>([
@@ -227,11 +227,10 @@ describe("ComponentDetailsPanel", () => {
     expect(screen.getByRole("link", { name: "@example/ui's Button" })).toHaveAttribute("href", "/repos/r1/components/pkg");
   });
 
-  it("links each prop value to usage filtered to it, reads {…} as an expression, and leaves the prop name plain", () => {
+  it("links each prop value to usage filtered to it, Expression included, and leaves the prop name plain", () => {
     panel({}, { props: { kept: true, uses: 40, top: [variant], declared: null } });
     expect(screen.getByRole("link", { name: "primary, 20 uses, variant" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~value~primary");
-    expect(screen.getByRole("link", { name: "expression, 10 uses, variant" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~dynamic~");
-    expect(screen.getByText("{…}")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Expression, 10 uses, variant" })).toHaveAttribute("href", "/repos/r1/components/c1?sel=variant~dynamic~");
     expect(screen.queryByRole("link", { name: "variant" })).toBeNull();
   });
 
