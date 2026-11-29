@@ -29,7 +29,7 @@ Every code except `dependency-not-installed` also has `filePath`, the file the d
 | `code` | Severity | Reported when |
 | --- | --- | --- |
 | [`dependency-not-installed`](#dependency-not-installed) | `warning` | A package your `package.json` declares isn't installed, and your code uses its components. |
-| [`typings-not-read`](#typings-not-read) | `warning` | Some package components ship TypeScript declarations, but their props weren't read from them. |
+| [`typings-not-read`](#typings-not-read) | `warning` | Some package components ship TypeScript declarations, but the installed `typescript` couldn't read their props. |
 | [`file-not-parsed`](#file-not-parsed) | `warning` | The scan couldn't read or parse a file it matched, so it skipped it. |
 | [`angular-compiler-missing`](#angular-compiler-missing) | `warning` | The repo has Angular components, but `@angular/compiler` isn't installed, so their templates weren't read. |
 | [`angular-compiler-unsupported`](#angular-compiler-unsupported) | `warning` | The installed `@angular/compiler` is older than Scout's template parser supports. |
@@ -78,7 +78,7 @@ A package listed only in `peerDependencies` or `optionalDependencies` doesn't st
 
 **Severity:** `warning`
 
-Some React components from installed packages ship TypeScript declarations, but the scan couldn't read their [declared props](/docs/reference/artifact#declared) from them, so they have none. The scan reads declarations with your repo's own `typescript`, from TypeScript 5.0 to 6.x, or with `@typescript/typescript6` installed beside TypeScript 7. One diagnostic covers every component whose declarations weren't read.
+Some React components from installed packages ship TypeScript declarations, but the scan couldn't read their [declared props](/docs/reference/artifact#declared) from them, so they have none. The scan reads declarations with your repo's own `typescript`, from TypeScript 5.0 to 6.x, or with `@typescript/typescript6` installed beside TypeScript 7. It reports this when the installed `typescript` is another version, or fails on the declarations. Without `typescript` installed, the declarations aren't read and nothing is reported. One diagnostic covers every component whose declarations weren't read.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -87,10 +87,10 @@ Some React components from installed packages ship TypeScript declarations, but 
 | `detail` | string | The message the scan printed. |
 
 ```text
-Warning: The TypeScript declarations of 12 package components weren't read: typescript isn't installed. Scout reads them with TypeScript 5.0 to 6.x.
+Warning: The TypeScript declarations of 12 package components weren't read: typescript 7.0.2 isn't supported. Scout reads them with TypeScript 5.0 to 6.x.
 ```
 
-**What to do:** install `typescript` 5.0 to 6.x as a dev dependency, or on TypeScript 7, `@typescript/typescript6` beside it, then scan again. When the message says TypeScript failed on them, open an issue that names the packages.
+**What to do:** use `typescript` 5.0 to 6.x, or on TypeScript 7, install `@typescript/typescript6` beside it, then scan again. When the message says TypeScript failed on them, open an issue that names the packages.
 
 ## File code
 
