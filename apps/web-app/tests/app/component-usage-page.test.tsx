@@ -363,11 +363,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
   });
 
-  it("lists styling, events and attributes in their own sections, where styling and attributes open to their values, with no count of uses", async () => {
+  it("lists styling, events and attributes in their own sections, each name opening to its values, with no count of uses", async () => {
     await show(button.id);
     for (const section of ["Styling", "Events", "Attributes"]) fireEvent.click(screen.getByRole("button", { name: section }));
     const rows = (section: string) => within(screen.getByRole("region", { name: section })).getAllByRole("listitem").map(li => [li.textContent, li.querySelector("button")?.getAttribute("aria-expanded") ?? "flat"]);
-    expect([rows("Styling"), rows("Events"), rows("Attributes")]).toEqual([[["className", "false"]], [["onClick", "flat"]], [["data-testid", "false"]]]);
+    expect([rows("Styling"), rows("Events"), rows("Attributes")]).toEqual([[["className", "false"]], [["onClick", "false"]], [["data-testid", "false"]]]);
   });
 
   it("puts each group after Prop values at the same level, its heading naming it without a count", async () => {

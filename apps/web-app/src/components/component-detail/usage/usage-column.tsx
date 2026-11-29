@@ -27,8 +27,6 @@ type Declared = NonNullable<UsagePropRow["declared"]>;
 const SECTION_LABEL: Record<Section, string> = { styling: "Styling", event: "Events", attribute: "Attributes" };
 /** The key of Possibly unused props, which a prop picked under it holds open. */
 const POSSIBLY_UNUSED = "possibly-unused";
-/** A name's brightness: bright when uses pass it, dimmed when none does. */
-type NameTone = "bright" | "dim";
 
 /** A folder or package row: label, bar, count and filter cue. */
 const ROW_GRID = "grid-cols-[minmax(0,1fr)_3.5rem_2.5rem_0.75rem]";
@@ -306,11 +304,11 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
   const renderProp = (row: UsagePropRow) => (
     <PropLine key={row.name} row={row} open={column.propOpen(row)} onToggle={() => column.toggleProp(row)} onPick={(value) => pick(row, value)} />
   );
-  const renderName = (tone: NameTone) => (row: UsagePropRow) => <NameOnly key={row.name} name={row.name} tone={tone} />;
+  const renderUnused = (row: UsagePropRow) => <NameOnly key={row.name} name={row.name} />;
   const groups = [
     { key: POSSIBLY_UNUSED, label: "Possibly unused props", rows: sections.possiblyUnused, render: (row: UsagePropRow) => <PossiblyUnused key={row.name} row={row} onPick={(value) => pick(row, value)} /> },
-    { key: "unused", label: "Unused props", rows: sections.unused, render: renderName("dim") },
-    ...sections.groups.map(({ group, props }) => ({ key: group, label: SECTION_LABEL[group], rows: props, render: group === "event" ? renderName("bright") : renderProp })),
+    { key: "unused", label: "Unused props", rows: sections.unused, render: renderUnused },
+    ...sections.groups.map(({ group, props }) => ({ key: group, label: SECTION_LABEL[group], rows: props, render: renderProp })),
   ].filter((g) => g.rows.length > 0);
 
   return (
@@ -425,7 +423,7 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
 /** A possibly unused prop: a row that picks its Unknown uses when it has some; else its name alone. */
 function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: UsageValue) => void }) {
   const unseen = row.values.find((v) => v.kind === "unseen");
-  if (!unseen) return <NameOnly name={row.name} tone="dim" />;
+  if (!unseen) return <NameOnly name={row.name} />;
   return (
     <li className={NEST}>
       <FilterRow
@@ -439,15 +437,12 @@ function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: Us
   );
 }
 
-/**
- * A prop with nothing to open or pick: bright for an event, which uses pass; dimmed for an unused prop
- * or a possibly unused one with no Unknown uses, which none does.
- */
-function NameOnly({ name, tone }: { name: string; tone: NameTone }) {
+/** A dimmed prop with nothing to open or pick: an unused prop, or a possibly unused one with no Unknown uses. */
+function NameOnly({ name }: { name: string }) {
   return (
     <li className={PROP_ROW}>
       <span aria-hidden />
-      <PropName name={name} muted={tone === "dim"} />
+      <PropName name={name} muted />
     </li>
   );
 }
