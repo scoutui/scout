@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { dirname, join, parse, resolve } from "node:path";
 import { compareCliVersions, isSnapshotVersion } from "@scoutui/scan-format";
 import { type AnyLockfile, findAnyLockfile, foldersUp, isYarnClassic, lockfileManager } from "./backfill/install.js";
+import { scoutCacheDir } from "./util/cache-dir.js";
 import { terminalStyle } from "./util/style.js";
 
 const PACKAGE = "@scoutui/cli";
@@ -48,9 +48,7 @@ export function updateCheckWanted(opts: {
 
 /** Where the latest release is kept between runs: `scoutui/update-check.json` in XDG_CACHE_HOME, else in `~/.cache`. */
 export function updateCachePath(env: NodeJS.ProcessEnv = process.env): string {
-  // biome-ignore lint/complexity/useLiteralKeys: env access
-  const xdg = env["XDG_CACHE_HOME"];
-  return join(xdg && xdg.trim() !== "" ? xdg : join(homedir(), ".cache"), "scoutui", "update-check.json");
+  return join(scoutCacheDir(env), "update-check.json");
 }
 
 /** What earlier runs found out: when the registry was last asked, its latest release, and the scan formats the dashboard last said it reads. */

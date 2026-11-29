@@ -101,18 +101,29 @@ export async function stageFixture(name: string): Promise<string> {
  */
 export async function scanFixture(
   name: string,
-  { args = [], cwd = "." }: { args?: string[]; cwd?: string } = {},
+  options: { args?: string[]; cwd?: string } = {},
 ): Promise<{ artifact: ScanArtifact<Diagnostic>; raw: string; log: string }> {
   const stage = await stageFixture(name);
   try {
-    const from = join(stage, cwd);
-    const { stdout, stderr } = await exec(process.execPath, [cli, "scan", "--dry-run", ...args], { cwd: from });
-    // A dry run writes scout-scan.json next to the config it read.
-    const at = args.indexOf("--config");
-    const config = resolve(from, at === -1 ? "scout.config.json" : (args[at + 1] ?? ""));
-    const raw = await readFile(join(dirname(config), "scout-scan.json"), "utf8");
-    return { artifact: assertValidArtifact(JSON.parse(raw)), raw, log: `${stdout}\n${stderr}` };
+    return await scanStaged(stage, options);
   } finally {
     await rm(stage, { recursive: true, force: true });
   }
+}
+
+/**
+ * Scans a repo `stageFixture` staged with the built CLI's `--dry-run` from `cwd` (relative to it), with `env` in
+ * place of this process's environment when given. Returns the artefact, its raw JSON and everything the CLI printed.
+ */
+export async function scanStaged(
+  stage: string,
+  { args = [], cwd = ".", env }: { args?: string[]; cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): Promise<{ artifact: ScanArtifact<Diagnostic>; raw: string; log: string }> {
+  const from = join(stage, cwd);
+  const { stdout, stderr } = await exec(process.execPath, [cli, "scan", "--dry-run", ...args], { cwd: from, ...(env !== undefined ? { env } : {}) });
+  // A dry run writes scout-scan.json next to the config it read.
+  const at = args.indexOf("--config");
+  const config = resolve(from, at === -1 ? "scout.config.json" : (args[at + 1] ?? ""));
+  const raw = await readFile(join(dirname(config), "scout-scan.json"), "utf8");
+  return { artifact: assertValidArtifact(JSON.parse(raw)), raw, log: `${stdout}\n${stderr}` };
 }

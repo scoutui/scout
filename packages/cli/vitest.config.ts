@@ -5,7 +5,7 @@ export default defineConfig({
     include: ["tests/**/*.test.ts"],
     environment: "node",
     globals: false,
-    setupFiles: ["tests/setup/no-keychain.ts"],
+    setupFiles: ["tests/setup/no-keychain.ts", "tests/setup/empty-cache.ts"],
     coverage: {
       provider: "v8",
       reporter: ["cobertura", "json"],
