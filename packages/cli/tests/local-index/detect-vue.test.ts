@@ -126,14 +126,6 @@ defineOptions({
 describe("detect-vue: declared prop API", () => {
   const sfc = (script: string) => `<template><div/></template>\n<script setup lang="ts">\n${script}\n</script>`;
 
-  it.each([
-    ["binds $attrs in its template", `<template><button v-bind="$attrs"/></template>\n<script setup lang="ts">\ndefineProps<{ size: string }>()\n</script>`, true],
-    ["calls useAttrs()", sfc("const attrs = useAttrs()\ndefineProps<{ size: string }>()"), true],
-    ["reads neither", sfc("defineProps<{ size: string }>()"), false],
-  ])("sets hasRest only for a component that reads $attrs: %s", (_case, source, hasRest) => {
-    expect(detectVueComponents(sfcInput(source), "tests/inline/Attrs.vue")[0]?.declared?.hasRest).toBe(hasRest);
-  });
-
   it("reads type-literal defineProps with `?` and reactive-destructure defaults", () => {
     const out = detectVueComponents(
       sfcInput(sfc(`const { variant = 'primary', size } = defineProps<{ variant?: string; size: number }>()`)),

@@ -265,22 +265,9 @@ describe("extractReactDeclaredProps: propTypes and defaultProps", () => {
     ["a function that spreads its props", ["export const F = (props) => <input {...props}/>;", "F.propTypes = { label: PropTypes.string };"]],
     ["a class that spreads this.props", ["export class F extends React.Component { render() { return <input {...this.props}/>; } }", "F.propTypes = { label: PropTypes.string };"]],
     ["a later propTypes it can't read", ["export const F = ({ size }) => <input/>;", "F.propTypes = { label: PropTypes.string };", "F.propTypes = makeShared();"]],
-    ["a function that reads a prop it doesn't declare", ["export const F = (props) => <input value={props.value}/>;", "F.propTypes = { label: PropTypes.string };"]],
-    ["a function that reads a prop by a computed key", ["export const F = (props) => <input value={props[key]}/>;", "F.propTypes = { label: PropTypes.string };"]],
-    ["a function that destructures a prop it doesn't declare in its body", ["export const F = (props) => { const { label, value } = props; return <input/>; };", "F.propTypes = { label: PropTypes.string };"]],
-    ["a function that passes its props on", ["export const F = (props) => <input {...useField(props)}/>;", "F.propTypes = { label: PropTypes.string };"]],
-    ["a class that reads a prop it doesn't declare", ["export class F extends React.Component { render() { return <input value={this.props.value}/>; } }", "F.propTypes = { label: PropTypes.string };"]],
   ])("sets hasRest for %s", (_, lines) => {
     const f = extract("/repo/src/f.jsx", [PT, ...lines]).get("F");
     expect(f?.hasRest).toBe(true);
-  });
-
-  it.each([
-    ["a function that reads only props it declares", ["export const F = (props) => { const { label } = props; return <input title={props.label} aria-label={label}/>; };", "F.propTypes = { label: PropTypes.string };"]],
-    ["a class that reads only props it declares", ["export class F extends React.Component { render() { const { label } = this.props; return <input title={this.props.label} aria-label={label}/>; } }", "F.propTypes = { label: PropTypes.string };"]],
-  ])("leaves hasRest unset for %s", (_, lines) => {
-    const f = extract("/repo/src/f.jsx", [PT, ...lines]).get("F");
-    expect(f?.hasRest).toBe(false);
   });
 
   it("keeps prop names that match Object.prototype members", () => {

@@ -265,9 +265,7 @@ export function extractReactDeclaredProps(
       propTypesNames,
       defaultPropsUse: defaultPropsUse(component, reactMajor),
     });
-    if (!declared) continue;
-    if (!declared.hasRest && readsUndeclaredProps(component, new Set(Object.keys(declared.props)))) declared.hasRest = true;
-    found.set(symbol, declared);
+    if (declared) found.set(symbol, declared);
   }
   return found;
 }
@@ -346,41 +344,6 @@ function forwardsAllProps(component: ComponentDecl): boolean {
     const n = node as { type?: unknown; argument?: Node };
     if ((n.type === "JSXSpreadAttribute" || n.type === "SpreadElement") && n.argument && isWhole(unwrap(n.argument))) return true;
     return Object.values(node).some((v) => typeof v === "object" && v !== null && visit(v));
-  };
-  return visit(body);
-}
-
-/**
- * Whether a component reads its props object other than by a name it declares, so it may read props it doesn't
- * declare: `props.x` or `this.props.x` for an undeclared `x`, `props[key]`, a destructure of it that names an undeclared
- * prop or collects the rest, or the props object passed on whole. A function component whose first parameter is
- * destructured reads only the names it destructures, so only a named first parameter and `this.props` count.
- */
-function readsUndeclaredProps(component: ComponentDecl, names: ReadonlySet<string>): boolean {
-  let isProps: (node: Node) => boolean;
-  let body: Node;
-  if ("fn" in component) {
-    const first = component.fn.params[0];
-    const param = first?.type === "AssignmentPattern" ? first.left : first;
-    if (param?.type !== "Identifier") return false;
-    const name = param.name;
-    isProps = (node) => node.type === "Identifier" && node.name === name;
-    body = component.fn.body as Node;
-  } else {
-    isProps = (node) =>
-      node.type === "MemberExpression" && !node.computed && node.object.type === "ThisExpression" && node.property.type === "Identifier" && node.property.name === "props";
-    body = component.cls.body as unknown as Node;
-  }
-  const declaresOnly = (pattern: ObjectPattern) => pattern.properties.every((p) => p.type === "Property" && !p.computed && names.has(staticKeyName(p) ?? ""));
-  const visit = (node: unknown): boolean => {
-    if (node === null || typeof node !== "object") return false;
-    if (Array.isArray(node)) return node.some(visit);
-    const n = node as Node;
-    if (n.type === "MemberExpression" && isProps(unwrap(n.object))) return n.computed || n.property.type !== "Identifier" || !names.has(n.property.name);
-    if (n.type === "VariableDeclarator" && n.init && n.id.type === "ObjectPattern" && isProps(unwrap(n.init))) return !declaresOnly(n.id);
-    if (isProps(n)) return true;
-    const skipKey = (n.type === "MemberExpression" || n.type === "Property") && !n.computed ? (n.type === "MemberExpression" ? "property" : "key") : null;
-    return Object.entries(n).some(([key, value]) => key !== skipKey && typeof value === "object" && value !== null && visit(value));
   };
   return visit(body);
 }

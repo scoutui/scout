@@ -63,18 +63,9 @@ function detectSfc(wrapper: VueParseWrapper, filePath: string): LocalDefinition 
       defineModelCalls(wrapper.scriptProgram),
       scriptSource,
     );
-    if (declared) def.declared = readsAttrs(wrapper.descriptor) ? { ...declared, hasRest: true } : declared;
+    if (declared) def.declared = declared;
   }
   return def;
-}
-
-/**
- * Whether the component reads the attributes its uses pass that it doesn't declare as props: `$attrs` in its template
- * or script, or a `useAttrs()` call. It may then use any name a use passes.
- */
-function readsAttrs(descriptor: SFCDescriptor): boolean {
-  const script = `${descriptor.script?.content ?? ""}\n${descriptor.scriptSetup?.content ?? ""}`;
-  return /\$attrs\b/.test(descriptor.template?.content ?? "") || /\$attrs\b|\buseAttrs\s*\(/.test(script);
 }
 
 function resolveSfcName(wrapper: VueParseWrapper, filePath: string): string {
