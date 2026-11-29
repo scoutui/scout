@@ -16,6 +16,9 @@ import { shippedModuleResolver } from "./package-types.js";
 /** An expression or declaration a module-level binding holds, and the file it's written in. */
 export type ShippedValue = { file: string; node: Node };
 
+/** A module-level variable, function or class, by its name in the file that declares it. */
+export type ShippedBinding = { file: string; local: string };
+
 /**
  * A module-level binding: a variable, function or class the module declares,
  * with every assignment to it elsewhere in the module for a `let` or `var`;
@@ -36,6 +39,10 @@ export type ShippedModules = {
   bindingValue(file: string, name: string): ShippedValue | null;
   /** Whether `file` declares or imports `name` at module level. */
   isBound(file: string, name: string): boolean;
+  /** The declaration `file` exports as `name`, followed through re-exports, imports and `export default x`; null when another expression gives it or it can't be followed. */
+  exportedBinding(file: string, name: string): ShippedBinding | null;
+  /** `file` parsed, once; null when it can't be read or parsed. */
+  program(file: string): Program | null;
 };
 
 /**
@@ -50,11 +57,21 @@ export type ShippedModules = {
 export function shippedModules(): ShippedModules {
   const resolver = createLazyResolver({ resolveImport: shippedModuleResolver, collector: createDiagnosticCollector() });
   const scopes = new Map<string, ModuleScope | null>();
+  const programs = new Map<string, Program | null>();
+
+  const programOf = (file: string): Program | null => {
+    let program = programs.get(file);
+    if (program === undefined) {
+      program = parseProgram(file);
+      programs.set(file, program);
+    }
+    return program;
+  };
 
   const scopeOf = (file: string): ModuleScope | null => {
     let scope = scopes.get(file);
     if (scope === undefined) {
-      const program = parseProgram(file);
+      const program = programOf(file);
       scope = program === null ? null : moduleScope(program);
       scopes.set(file, scope);
     }
@@ -86,6 +103,26 @@ export function shippedModules(): ShippedModules {
     return heldValue(file, binding.node, seen);
   };
 
+  const exportedBinding = (file: string, name: string, seen: Set<string>): ShippedBinding | null => {
+    const terminal = resolver.terminalOf(file, name);
+    if ("bailed" in terminal) return null;
+    const exported = scopeOf(terminal.filePath)?.exports.get(terminal.exportName);
+    const local = typeof exported === "string" ? exported : exported?.type === "Identifier" ? exported.name : undefined;
+    return local === undefined ? null : declaringBinding(terminal.filePath, local, seen);
+  };
+
+  const declaringBinding = (file: string, name: string, seen: Set<string>): ShippedBinding | null => {
+    const key = `${file}::${name}`;
+    if (seen.has(key)) return null;
+    seen.add(key);
+    const binding = scopeOf(file)?.bindings.get(name);
+    if (binding === undefined) return null;
+    if (binding.kind === "declared") return { file, local: name };
+    if (binding.imported === "*") return null;
+    const target = shippedModuleResolver(file, binding.source);
+    return target === null ? null : exportedBinding(target, binding.imported, seen);
+  };
+
   const heldValue = (file: string, node: Node, seen: Set<string>): ShippedValue | null => {
     const value = unwrapParens(node);
     return value.type === "Identifier" ? bindingValue(file, value.name, seen) : { file, node: value };
@@ -95,6 +132,8 @@ export function shippedModules(): ShippedModules {
     exportedValue: (file, name) => exportedValue(file, name, new Set()),
     bindingValue: (file, name) => bindingValue(file, name, new Set()),
     isBound: (file, name) => scopeOf(file)?.bindings.has(name) ?? false,
+    exportedBinding: (file, name) => exportedBinding(file, name, new Set()),
+    program: programOf,
   };
 }
 

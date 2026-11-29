@@ -11,7 +11,7 @@ import { parseCompoundExport, type DeclaredPropApi } from "@scoutui/scan-format"
 import type { CemModule } from "./cem-index.js";
 import type { ComponentRow } from "../rollup.js";
 import { findPackageRoot } from "../barrels/lazy-resolver.js";
-import { staticKeyName } from "../local-index/declared-props.js";
+import { extractReactDeclaredProps, staticKeyName } from "../local-index/declared-props.js";
 import { readInstalledCem, type CemIndex, type CemIndexEntry, type CemJson } from "./cem-index.js";
 import { findCustomElement, manifestApi, modulePathOf, type ManifestApi, type ManifestElement } from "./manifest-props.js";
 import { installedPackageDir, resolvePackageCode } from "./package-types.js";
@@ -64,10 +64,19 @@ export async function withPackageApis(
  * element's shipped class (`withShippedDefaults`): for a wrapper, the class
  * its `elementClass` names; for a tag, the export of the package's main entry
  * that the manifest names for the element.
+ *
+ * A React package export that wraps no element gets the declaration its
+ * shipped JavaScript gives it, `source: "propTypes"`, when the component sets
+ * `propTypes` (see `extractReactDeclaredProps`). The export is followed from
+ * the package's entry, through ES module re-exports and imports, to the file
+ * that declares it; a CommonJS build isn't followed. `reactMajor`
+ * gives React's installed major version from a scan-file path, which decides
+ * whether a function component's `defaultProps` applies.
  */
-export function packageApiReader(input: { cemIndex: CemIndex; root: string }): PackageApiReader {
+export function packageApiReader(input: { cemIndex: CemIndex; root: string; reactMajor: (fromFile: string | undefined) => Promise<number | null> }): PackageApiReader {
   const { cemIndex, root } = input;
   const modules = shippedModules();
+  const declaredByFile = new Map<string, Map<string, DeclaredPropApi>>();
   const read = new Map<string, Promise<CemJson | null>>();
   const manifestAt = async (dir: string): Promise<CemJson | null> => {
     const real = await realpath(dir).catch(() => null);
@@ -119,6 +128,26 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string }): P
     return { declared: row.framework === "react" ? withEvents(declared, wrapper.options) : declared };
   };
 
+  const propTypesApi = async (row: ComponentRow, fromDir: string, fromFile: string | undefined): Promise<PackageApi | null> => {
+    if (row.identity.kind !== "package-export" || row.framework !== "react") return null;
+    const { packageName, publicEntry, exportName } = row.identity;
+    if (parseCompoundExport(exportName).isCompound) return null;
+    const pkgDir = installedPackageDir(fromDir, packageName);
+    const entry = pkgDir === null ? null : resolvePackageCode(pkgDir, publicEntry);
+    const binding = entry === null ? null : modules.exportedBinding(entry, exportName);
+    if (binding === null) return null;
+    const reactMajor = await input.reactMajor(fromFile);
+    const key = `${binding.file}::${reactMajor}`;
+    let declared = declaredByFile.get(key);
+    if (declared === undefined) {
+      const program = modules.program(binding.file);
+      declared = program === null ? new Map() : extractReactDeclaredProps(program, { reactMajor, onlyWithPropTypes: true });
+      declaredByFile.set(key, declared);
+    }
+    const api = declared.get(binding.local);
+    return api === undefined ? null : { declared: { ...api, source: "propTypes" } };
+  };
+
   return async (row, fromFile) => {
     const fromDir = fromFile !== undefined ? dirname(resolve(root, fromFile)) : root;
     if (row.identity.kind === "tag") {
@@ -126,7 +155,7 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string }): P
       if (attribution?.status !== "resolved" || attribution.target.kind !== "package") return null;
       return tagApi(row.identity.tagName, attribution.target.packageName, fromDir);
     }
-    return wrapperApi(row, fromDir);
+    return (await wrapperApi(row, fromDir)) ?? propTypesApi(row, fromDir, fromFile);
   };
 }
 

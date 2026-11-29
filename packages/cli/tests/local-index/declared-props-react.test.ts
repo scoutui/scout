@@ -260,11 +260,56 @@ describe("extractReactDeclaredProps: propTypes and defaultProps", () => {
   });
 
   it.each([
+    ["on the value", ['X.propTypes = process.env.NODE_ENV !== "production" ? { label: PropTypes.string.isRequired } : {};']],
+    ["on the value, with the branches the other way round", ["X.propTypes = process.env.NODE_ENV === 'production' ? {} : { label: PropTypes.string.isRequired };"]],
+    ["around the assignment", ['process.env.NODE_ENV !== "production" ? X.propTypes = { label: PropTypes.string.isRequired } : void 0;']],
+  ])("reads propTypes behind a production check %s", (_, lines) => {
+    expect(extract("/repo/lib/x.js", [PT, "export const X = (props) => null;", ...lines]).get("X")).toEqual({ props: { label: { required: true, hasDefault: false } }, hasRest: false });
+  });
+
+  it("reads the props a component with propTypes destructures in its body, through a const built from its parameter", () => {
+    const declared = extract("/repo/lib/alert.js", [
+      PT,
+      "export const Alert = React.forwardRef(function Alert(inProps, ref) {",
+      "  const props = useThemeDefaults({ props: inProps, name: 'Alert' });",
+      "  const { message, tone = 'info', ...other } = props;",
+      "  return null;",
+      "});",
+      "Alert.propTypes = { message: PropTypes.node, tone: PropTypes.string, icon: PropTypes.node };",
+    ]);
+    expect(declared.get("Alert")).toEqual({
+      props: { message: { required: false, hasDefault: false }, tone: { required: false, default: "info" }, icon: { required: false, hasDefault: false } },
+      hasRest: true,
+    });
+  });
+
+  it("reads only listed props from a destructure of something else built from the parameter, and keeps looking for the props", () => {
+    const declared = extract("/repo/lib/card.js", [
+      PT,
+      "export function Card(props) {",
+      "  const theme = useThemeFor(props);",
+      "  const { spacing = 8 } = theme;",
+      "  const { tone = 'info' } = props;",
+      "  return null;",
+      "}",
+      "Card.propTypes = { tone: PropTypes.string };",
+    ]);
+    expect(declared.get("Card")).toEqual({ props: { tone: { required: false, default: "info" } }, hasRest: false });
+  });
+
+  it("leaves out a component without propTypes when asked to", () => {
+    const parsed = parseByExt("/repo/lib/x.js", [PT, "export const Plain = ({ size = 'md' }) => null;", "export const Typed = ({ size = 'md' }) => null;", "Typed.propTypes = { size: PropTypes.string };"].join("\n"));
+    if (parsed.kind !== "babel") throw new Error(`expected babel kind, got ${parsed.kind}`);
+    expect([...extractReactDeclaredProps(parsed.ast, { onlyWithPropTypes: true }).keys()]).toEqual(["Typed"]);
+  });
+
+  it.each([
     ["a spread or computed key in propTypes", ["export const F = (props) => <input/>;", "F.propTypes = { ...Input.propTypes, label: PropTypes.string, [key]: PropTypes.any };"]],
     ["a rest-only destructure", ["export const F = ({ ...rest }) => <input {...rest}/>;", "F.propTypes = { label: PropTypes.string };"]],
     ["a function that spreads its props", ["export const F = (props) => <input {...props}/>;", "F.propTypes = { label: PropTypes.string };"]],
     ["a class that spreads this.props", ["export class F extends React.Component { render() { return <input {...this.props}/>; } }", "F.propTypes = { label: PropTypes.string };"]],
     ["a later propTypes it can't read", ["export const F = ({ size }) => <input/>;", "F.propTypes = { label: PropTypes.string };", "F.propTypes = makeShared();"]],
+    ["propTypes behind a check that isn't for production", ["export const F = ({ size }) => <input/>;", "F.propTypes = isDev ? { label: PropTypes.string } : {};"]],
   ])("sets hasRest for %s", (_, lines) => {
     const f = extract("/repo/src/f.jsx", [PT, ...lines]).get("F");
     expect(f?.hasRest).toBe(true);
@@ -287,6 +332,7 @@ describe("extractReactDeclaredProps: propTypes and defaultProps", () => {
     ["defaultProps alone", ["export const Tag = (props) => <b/>;", "Tag.defaultProps = { tone: 'info' };"], "Tag"],
     ["propTypes it can't read and no destructure", ["export const Tag = (props) => <b/>;", "Tag.propTypes = shared;"], "Tag"],
     ["propTypes set inside a function", ["export const Tag = (props) => <b/>;", "function setup() { Tag.propTypes = { a: PropTypes.string }; }"], "Tag"],
+    ["a body destructure without propTypes", ["export function Tag(props) { const { tone = 'info' } = props; return null; }"], "Tag"],
   ])("reads nothing from %s", (_, lines, symbol) => {
     expect(extract("/repo/src/x.jsx", lines).get(symbol)).toBeUndefined();
   });

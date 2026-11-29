@@ -1,0 +1,10 @@
+{
+  "name": "@example/proptypes-ui",
+  "version": "2.1.0",
+  "private": true,
+  "module": "lib/es/index.js",
+  "peerDependencies": {
+    "prop-types": "*",
+    "react": "*"
+  }
+}
