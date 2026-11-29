@@ -58,6 +58,9 @@ describe("usageView values", () => {
     ["a non-literal default's row counts the fully seen uses that leave the prop out, and sorts with the values before Expression", input([call("a.tsx", 1, [ref("icon", "star")]), call("a.tsx", 2), call("a.tsx", 3)], [withRef("icon", "defaultIcon")]), {}, "icon", [["default", "defaultIcon", 2], ["dynamic", "", 1]]],
     ["a use Scout can't fully see that leaves the prop out counts as Unknown: a spread, a call it's passed to, or a wrapper that can add props", input([call("a.tsx", 1, [lit("size", "md")]), spreads("a.tsx", 2), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4, [], { credit: { kind: "argument", callee: "useModal", index: 0 } }), call("a.tsx", 5)], [withLiteral("size")]), {}, "size", [["default", "md", 2], ["unseen", "", 3]]],
     ["a use through a wrapper that passes props through counts as fully seen", input([call("a.tsx", 1, [lit("size", "sm")]), wrapped("a.tsx", 2, "memo", true)], [withLiteral("size")]), {}, "size", [["value", "sm", 1], ["default", "md", 1]]],
+    ["a class list counts each class once per use, and a use without it as not set", input([call("a.tsx", 1, [lit("className", "w-full flex")]), call("a.tsx", 2, [lit("className", "flex flex")]), call("a.tsx", 3, [lit("className", "mt-2 w-fit | w-fit")]), call("a.tsx", 4)]), {}, "className", [["value", "flex", 2], ["value", "mt-2", 1], ["value", "w-fit", 1], ["value", "w-full", 1], ["unset", "", 1]]],
+    ["a Vue class list counts each class", input([call("a.vue", 1, [lit("class", "a b")])]), {}, "class", [["value", "a", 1], ["value", "b", 1]]],
+    ["a style keeps its whole value", input([call("a.tsx", 1, [lit("style", "a b")])]), {}, "style", [["value", "a b", 1]]],
     ["styling, events and attributes get Unknown too", input([call("a.tsx", 1, [lit("className", "x")]), spreads("a.tsx", 2)], [prop("className")]), {}, "className", [["value", "x", 1], ["unseen", "", 1]]],
     ["not set counts only fully seen uses that leave out a prop with no known default", input([call("a.tsx", 1, [lit("size", "sm")]), call("a.tsx", 2), spreads("a.tsx", 3)], [prop("size", { status: "used", declared: declared({ hasDefault: false }) })]), {}, "size", [["value", "sm", 1], ["unseen", "", 1], ["unset", "", 1]]],
     ["a prop from a head projected before defaults were read has no default row", input([call("a.tsx", 1, [lit("size", "md")]), call("a.tsx", 2)], [prop("size", { status: "used", declared: { type: null, required: null, default: "md" } })]), {}, "size", [["value", "md", 1], ["unset", "", 1]]],
@@ -210,6 +213,11 @@ describe("usageView filters", () => {
     ["an Unknown pick matches the uses Scout can't fully see that leave the prop out", input([spreads("a.tsx", 1), spreads("a.tsx", 2, [lit("size", "sm")]), wrapped("a.tsx", 3, "withTheme"), call("a.tsx", 4)]), { picks: [pick("size", "unseen")] }, 2],
   ])("%s", (_title, given, filters, shown) => {
     expect(view(given, filters).shown).toBe(shown);
+  });
+
+  it("keeps the uses whose class list has a picked class, not a longer one, and counts the class on them", () => {
+    const v = view(input([call("a.tsx", 1, [lit("className", "w-full flex")]), call("a.tsx", 2, [lit("className", "flex")]), call("a.tsx", 3, [lit("className", "flex-col")])]), { picks: [pick("className", "value", "flex")] });
+    expect([v.shown, valuesOf(v, "className")?.[0]]).toEqual([2, ["value", "flex", 2]]);
   });
 
   it("counts a call that fails only one prop's filter in that prop's list, and nowhere else", () => {
@@ -579,6 +587,15 @@ describe("value columns", () => {
     expect(columnsFor(input(given), picks, room)).toEqual(shown);
   });
 
+  it.each<[string, OccurrenceRow[], UsagePick[], string[]]>([
+    ["first, ahead of the props set more often", six(), [pick("tone", "default")], ["tone", "size"]],
+    ["at 5 uses or fewer", six().slice(0, 5), [pick("tone", "default")], ["tone"]],
+    ["with no written value", six().map(c => ({ ...c, props: c.props.filter(chip => chip.name !== "tone") })), [pick("tone", "default")], ["tone", "size"]],
+    ["but not with a written value picked too, where it keeps its place", six(), [pick("tone", "default"), pick("tone", "value", "blue")], ["size", "tone"]],
+  ])("a prop filtered to its default keeps a column: %s", (_title, given, picks, shown) => {
+    expect(columnsFor(input(given, [prop("size", { status: "used" }), withLiteral("tone", "red")]), picks)).toEqual(shown);
+  });
+
   it.each<[number, string[]]>([[100, []], [200, ["as"]]])("widens a column to the default's value its files show: at %ipx, %j", (room, shown) => {
     const calls = Array.from({ length: 6 }, (_, i) => call(`src/F${i}.tsx`, 1, i < 2 ? [lit("as", "x")] : []));
     expect(columnsFor(input(calls, [withLiteral("as", "a-very-long-default")]), [], room)).toEqual(shown);
@@ -602,9 +619,9 @@ describe("value columns", () => {
 
   it.each<[string, UsageInput, unknown]>([
     [
-      "on the default's row, with a written default, then Unknown",
+      "on the default's row, apart from a written default, then Unknown",
       input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), call("src/A.tsx", 3), spreads("src/A.tsx", 4), call("src/A.tsx", 5, [lit("as", "div")])], [withLiteral("as", "div")]),
-      [["default", "div", "div (default)", 3], ["value", "span", "span", 1], ["unseen", "Unknown", "Unknown", 1]],
+      [["default", "div", "div (default)", 2], ["value", "span", "span", 1], ["value", "div", "div", 1], ["unseen", "Unknown", "Unknown", 1]],
     ],
     [
       "on Unknown, then Not set, after the values whatever their uses",
@@ -656,9 +673,9 @@ describe("value columns", () => {
     ]);
   });
 
-  it("a call line's cell names the row a call that leaves the prop out counts on", () => {
-    const v = viewWith(input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), spreads("src/A.tsx", 3)], [withLiteral("as", "div")]), {}, ["as"]);
-    expect(v.sections[0]?.files[0]?.lines.map(l => l.cells.as && "left" in l.cells.as ? l.cells.as.left : null)).toEqual([null, "div (default)", "Unknown"]);
+  it("a call line's cell names the row a call that leaves the prop out counts on, with the default's value", () => {
+    const v = viewWith(input([call("src/A.tsx", 1, [lit("as", "span")]), call("src/A.tsx", 2), spreads("src/A.tsx", 3), call("src/A.tsx", 4, [lit("as", "div")])], [withLiteral("as", "div")]), {}, ["as"]);
+    expect(v.sections[0]?.files[0]?.lines.map(l => (l.cells.as?.text === null ? [l.cells.as.left, l.cells.as.value ?? null] : l.cells.as?.text))).toEqual(["span", ["div (default)", "div"], ["Unknown", null], "div"]);
   });
 
   it("a one-line file's call line has no cells, with two rows at that one place", () => {
@@ -712,6 +729,8 @@ describe("copy list", () => {
     [[pick("size", "value", "large")], "src/a", "", "size = large; folder src/a"],
     [[{ ...pick("size", "default", "md"), literal: true }, pick("size", "unseen")], null, "", "size = md (default) or Unknown"],
     [[pick("icon", "default", "defaultIcon")], null, "", "icon = {defaultIcon} (default)"],
+    [[pick("className", "value", "w-full"), pick("className", "value", "flex")], null, "", "className has w-full or flex"],
+    [[pick("className", "value", "w-full"), pick("className", "unset")], null, "", "className = w-full or Not set"],
   ])("filterText(%j, %j, %j) is %s", (picks, area, find, text) => {
     expect(filterText(picks, area, find)).toBe(text);
   });

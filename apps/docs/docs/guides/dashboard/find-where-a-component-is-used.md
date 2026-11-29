@@ -64,13 +64,13 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, type part of a name into **Find a prop** to narrow the list.
 
-Up to five more groups sit below **Prop values**. Press a group's heading to open it. Only **Styling**'s names open, and only **Possibly unused props** names can be pressed. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
+Up to five more groups sit below **Prop values**. Press a group's heading to open it. Names under **Styling**, **Events** and **Attributes** open to their values, and only **Possibly unused props** names can be pressed. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
 
 - **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses is dimmed and can't be pressed.
 - **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a dimmed name, with no values to open.
-- **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them.
-- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`.
-- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too.
+- **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them. `className` and `class` list each class on its own, such as `w-full`, with the number of uses that include it, and the filter's pill reads `className has w-full`.
+- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`. Press a name to open its values and filter by them.
+- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too. Press a name to open its values and filter by them.
 
 ### Search and remove filters
 
@@ -90,7 +90,7 @@ Press a file's row to open it. It lists one line per use, in line order, with th
 
 Select a line number such as `:42` to open that line in the repo's git host, at the commit that was scanned. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
 
-When the list has room, it adds a column for up to three of the props the uses set most. A file's cell shows the row its uses count on: a written value such as `primary`, the default's value dimmed (`md`), `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. On a file's lines, a dash marks any use that leaves the prop out.
+When the list has room, it adds a column for up to three of the props the uses set most. While a prop's default is the only value picked for it, that prop keeps a column too, first, even when the component has only a few uses. A file's cell shows what its uses give the prop: a written value such as `primary`, or `md` where the code writes the default, `md (default)` dimmed for uses Scout sees in full that leave the prop out, `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. A file's lines show the written value or `md (default)`, and a dash for any other use that leaves the prop out.
 
 Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order. A prop's column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order.
 

@@ -67,12 +67,13 @@ const chipCalls = [
 ];
 const field = component(repoDeclaration("shop", "src/Field.tsx", "Field"), {
   declared: { props: { label: { default: "Name" }, tone: { hasDefault: false } }, hasRest: false },
-  props: { label: { values: [{ provenance: "written", value: "Email", count: 1 }], dynamic: 0, omitted: 2 }, "...rest": { values: [], dynamic: 1, omitted: 2 } },
+  props: { label: { values: [{ provenance: "written", value: "Email", count: 1 }, { provenance: "written", value: "Name", count: 1 }], dynamic: 0, omitted: 2 }, "...rest": { values: [], dynamic: 1, omitted: 2 } },
 });
 const fieldCalls = [
   resolvedAt(field, "src/forms/Signup.tsx", 4, { props: { label: written("Email") } }),
   resolvedAt(field, "src/forms/Signup.tsx", 8),
   resolvedAt(field, "src/forms/Wrapped.tsx", 3, { props: { "...rest": { tier: "dynamic" } } }),
+  resolvedAt(field, "src/forms/Signup.tsx", 12, { props: { label: written("Name") } }),
 ];
 const tagline = component(repoDeclaration("shop", "src/Tagline.tsx", "Tagline"), {
   declared: { props: { text: { hasDefault: false }, size: { hasDefault: false }, align: {} }, hasRest: false },
@@ -189,9 +190,12 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(fileButtons()).toEqual(["Uses in src/checkout/Pay.tsx", "Uses in src/settings/Panel.tsx"]);
   });
 
-  it("reads a Not set filter's pill as prop = Not set, like any other", async () => {
-    await show(button.id, "?sel=size~unset~");
-    expect(screen.getByRole("button", { name: "Remove the filter size = Not set" }).parentElement).toHaveTextContent(/^size= Not set$/);
+  it.each([
+    ["a Not set filter's pill as prop = Not set, like any other", "?sel=size~unset~", "size = Not set", /^size= Not set$/],
+    ["a class filter's pill as className has the class", "?sel=className~value~wide", "className has wide", /^classNamehas wide$/],
+  ])("reads %s", async (_title, search, label, text) => {
+    await show(button.id, search);
+    expect(screen.getByRole("button", { name: `Remove the filter ${label}` }).parentElement).toHaveTextContent(text);
   });
 
   it("writes a search to the URL and narrows the files", async () => {
@@ -362,11 +366,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
   });
 
-  it("lists styling, events and attributes in their own sections, where only styling opens to its values, with no count of uses", async () => {
+  it("lists styling, events and attributes in their own sections, each name opening to its values, with no count of uses", async () => {
     await show(button.id);
     for (const section of ["Styling", "Events", "Attributes"]) fireEvent.click(screen.getByRole("button", { name: section }));
     const rows = (section: string) => within(screen.getByRole("region", { name: section })).getAllByRole("listitem").map(li => [li.textContent, li.querySelector("button")?.getAttribute("aria-expanded") ?? "flat"]);
-    expect([rows("Styling"), rows("Events"), rows("Attributes")]).toEqual([[["className", "false"]], [["onClick", "flat"]], [["data-testid", "flat"]]]);
+    expect([rows("Styling"), rows("Events"), rows("Attributes")]).toEqual([[["className", "false"]], [["onClick", "false"]], [["data-testid", "false"]]]);
   });
 
   it("puts each group after Prop values at the same level, its heading naming it without a count", async () => {
@@ -399,15 +403,34 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     await show(field.id, "?sel=tone~unseen~");
     const group = screen.getByRole("button", { name: /^Possibly unused props/ }).getAttribute("aria-expanded");
     const name = screen.getByRole("button", { name: "tone Unknown, 1 use" });
-    expect([group, name.getAttribute("aria-pressed"), name.textContent, screen.queryByRole("button", { name: "tone Not set, 2 uses" }), fileButtons()]).toEqual(["true", "true", "tone", null, ["Uses in src/forms/Wrapped.tsx"]]);
+    expect([group, name.getAttribute("aria-pressed"), name.textContent, screen.queryByRole("button", { name: "tone Not set, 3 uses" }), fileButtons()]).toEqual(["true", "true", "tone", null, ["Uses in src/forms/Wrapped.tsx"]]);
   });
 
   it("opens an old not set link on the default's row, which unpicks with one press", async () => {
     await show(field.id, "?sel=label~unset~");
-    const row = () => screen.getByRole("button", { name: "label Name (default), 1 use" });
+    const row = () => screen.getByRole("button", { name: "label Name (default), 2 uses" });
     expect([row().getAttribute("aria-pressed"), screen.getByRole("button", { name: "Remove the filter label = Name (default)" })]).toEqual(["true", expect.anything()]);
     fireEvent.click(row());
     expect([query().get("sel"), row().getAttribute("aria-pressed")]).toEqual([null, "false"]);
+  });
+
+  it("keeps a column for a prop filtered to its default, showing a written default as a value and a use that leaves the prop out as the default", async () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({ matches: query.includes("min-width"), media: query, onchange: null, addListener: () => {}, removeListener: () => {}, addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => false }) as unknown as MediaQueryList);
+    const width = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000);
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ x: 0, y: 0, top: 0, left: 0, right: 70, bottom: 16, width: 70, height: 16, toJSON: () => ({}) });
+    try {
+      await show(field.id, "?sel=label~default~");
+      const header = within(document.querySelector("thead") as HTMLElement).getByRole("button", { name: "label" });
+      const file = within(screen.getByRole("button", { name: "Uses in src/forms/Signup.tsx" }).closest("tr") as HTMLElement).getByTitle(/^Name/);
+      const line = (n: number) => screen.getByRole("link", { name: `Open src/forms/Signup.tsx at line ${n}` }).closest("tr")?.querySelectorAll("td")[2]?.textContent;
+      expect([file.getAttribute("title"), file.textContent, line(8), line(12)]).toEqual(["Name (default): 1 use\nName: 1 use", "label: Name(default)Name (default)Name (default): 1 use, Name: 1 use+1", "label: Name(default)Name (default)", "label: Name"]);
+      fireEvent.click(header);
+      expect([query().get("sort"), header.closest("th")?.getAttribute("aria-sort")]).toEqual(["prop:label~asc", "ascending"]);
+    } finally {
+      media.mockRestore();
+      width.mockRestore();
+      box.mockRestore();
+    }
   });
 
   it("keeps a prop the link filtered open after its last value is unpicked", async () => {
