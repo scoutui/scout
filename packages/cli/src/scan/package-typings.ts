@@ -108,9 +108,8 @@ const isSupported = (ts: TypeScript): boolean => typeof ts.createProgram === "fu
  *   through every member of a union. A default export written `export =` is
  *   the value it names. A prop is declared when it's declared in the
  *   component's own package or in a package of the same npm scope, or for a
- *   prop a mapped type gives, when that type is; `children` is declared
- *   wherever it's declared. `required` unless it's optional, or missing, in
- *   some member.
+ *   prop a mapped type gives, when that type is. `required` unless it's
+ *   optional, or missing, in some member.
  * - **`hasRest`** is set by a prop declared anywhere else, such as
  *   `@types/react` or TypeScript's DOM library, and by an index signature.
  *   `key` and `ref` are neither listed nor set it.
@@ -119,11 +118,10 @@ const isSupported = (ts: TypeScript): boolean => typeof ts.createProgram === "fu
  *   `bodyDestructure`), followed as for `propTypes`. A prop it doesn't name
  *   has its default unread.
  *
- * A component with no prop declared in its own package or scope gets none,
- * whatever its `children`. When some typings can't be read, because
- * `typescript` isn't installed, its version isn't supported or it fails on
- * them, those components get none and the read reports a `typings-not-read`
- * diagnostic.
+ * A component with no declared prop gets none. Without `typescript`
+ * installed, no component gets any. When its version isn't supported, or it
+ * fails on some typings, those components get none and the read reports a
+ * `typings-not-read` diagnostic.
  */
 export function packageTypesReader(input: { configDir: string; root: string; reactMajor: (fromFile: string | undefined) => Promise<number | null> }): PackageTypesReader {
   return async (requests) => {
@@ -131,9 +129,9 @@ export function packageTypesReader(input: { configDir: string; root: string; rea
     const targets = requests.flatMap(({ row, fromFile }) => targetOf(row, fromFile, input.root) ?? []);
     if (targets.length === 0) return { declared, diagnostics: [] };
     const loaded = loadTypeScript(input.configDir);
-    if (!("ts" in loaded)) {
-      const why = "missing" in loaded ? "typescript isn't installed" : `typescript ${loaded.unsupported} isn't supported`;
-      return { declared, diagnostics: [typingsNotRead(targets.length, `${why}. Scout reads them with ${SUPPORTED}.`)] };
+    if ("missing" in loaded) return { declared, diagnostics: [] };
+    if ("unsupported" in loaded) {
+      return { declared, diagnostics: [typingsNotRead(targets.length, `typescript ${loaded.unsupported} isn't supported. Scout reads them with ${SUPPORTED}.`)] };
     }
     let typed: Map<string, TypedProps>;
     let failed: number;
@@ -269,7 +267,6 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
     };
     const props = new Map<string, { required: boolean; count: number }>();
     let hasRest = false;
-    let hasOwn = false;
     for (const member of members) {
       const apparent = checker.getApparentType(member);
       if (checker.getIndexInfosOfType(apparent).length > 0) hasRest = true;
@@ -278,17 +275,16 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
         if (RESERVED.has(prop.name)) continue;
         const files = (prop.declarations ?? []).map(fileOf);
         const own = (files.length > 0 ? files : typeFilesOf(parts, prop.name)).some(isOwn);
-        if (!own && prop.name !== "children") {
+        if (!own) {
           hasRest = true;
           continue;
         }
-        hasOwn ||= own;
         const required = (prop.flags & ts.SymbolFlags.Optional) === 0;
         const seen = props.get(prop.name);
         props.set(prop.name, { required: (seen?.required ?? true) && required, count: (seen?.count ?? 0) + 1 });
       }
     }
-    if (!hasOwn) return null;
+    if (props.size === 0) return null;
     return { props: new Map([...props].map(([name, { required, count }]) => [name, { required: required && count === members.length }])), hasRest };
   };
 

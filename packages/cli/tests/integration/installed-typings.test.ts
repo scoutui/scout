@@ -26,7 +26,7 @@ describe("integration: installed-typings fixture", () => {
 
   it.each([
     [
-      "Button: its own props, a same-scope package's and `children`, with defaults from its destructured parameter",
+      "Button: its own props and a same-scope package's, with defaults from its destructured parameter, and none from `@types/react`",
       "@example/typings-ui",
       "Button",
       {
@@ -34,7 +34,6 @@ describe("integration: installed-typings fixture", () => {
           label: { required: true },
           variant: { required: false, default: "solid" },
           size: { required: false, hasDefault: false },
-          children: { required: false },
           asChild: { required: false, default: false },
         },
         hasRest: true,
@@ -84,7 +83,7 @@ describe("integration: installed-typings fixture", () => {
       "QrCode: a module the typings declare by name, with a CommonJS build that gives no defaults",
       "@example/typings-legacy",
       "default",
-      { props: { value: { required: true }, size: { required: false }, children: { required: false } }, hasRest: true, source: "types" },
+      { props: { value: { required: true }, size: { required: false } }, hasRest: true, source: "types" },
     ],
     [
       "Rating: a default import of typings written `export =`",
@@ -97,7 +96,7 @@ describe("integration: installed-typings fixture", () => {
   });
 
   it.each([
-    ["whose props all come from another package, but for `children`", "Box"],
+    ["whose props all come from another package", "Box"],
     ["whose typings are TypeScript source, not a declaration file", "Chip"],
   ])("reads nothing for a component %s", (_title, exportName) => {
     const component = componentOf(scan, "@example/typings-ui", exportName);
@@ -111,7 +110,7 @@ describe("integration: installed-typings fixture", () => {
 
   it.each([
     ["TypeScript 5", { SCOUT_TEST_TYPESCRIPT: realTypeScript }, [], ["Button", "Toggle"]],
-    ["no typescript", {}, notRead(`typescript isn't installed. ${supported}`), []],
+    ["no typescript", {}, [], []],
     ["TypeScript 4.9", { SCOUT_TEST_TYPESCRIPT: standIn("4.9.5.cjs") }, notRead(`typescript 4.9.5 isn't supported. ${supported}`), []],
     ["TypeScript 7", { SCOUT_TEST_TYPESCRIPT: standIn("7.0.2.cjs") }, notRead(`typescript 7.0.2 isn't supported. ${supported}`), []],
     ["TypeScript 7 and @typescript/typescript6", { SCOUT_TEST_TYPESCRIPT: standIn("7.0.2.cjs"), SCOUT_TEST_TYPESCRIPT6: realTypeScript }, [], ["Button", "Toggle"]],

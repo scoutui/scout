@@ -102,8 +102,8 @@ export type Diagnostic =
       templateUrl: string;
     }
   // Scan-level: package components whose TypeScript declarations weren't
-  // read, because `typescript` isn't installed, isn't a version Scout reads
-  // them with, or failed on them.
+  // read, because the installed `typescript` isn't a version Scout reads them
+  // with, or failed on them.
   | {
       code: "typings-not-read";
       severity: "warning";

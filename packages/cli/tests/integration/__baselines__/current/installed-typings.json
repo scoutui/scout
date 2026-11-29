@@ -183,9 +183,6 @@
             "required": false,
             "hasDefault": false
           },
-          "children": {
-            "required": false
-          },
           "asChild": {
             "required": false,
             "default": false
@@ -551,9 +548,6 @@
             "required": true
           },
           "size": {
-            "required": false
-          },
-          "children": {
             "required": false
           }
         },
