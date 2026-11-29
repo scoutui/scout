@@ -310,7 +310,7 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
   const groups = [
     { key: POSSIBLY_UNUSED, label: "Possibly unused props", rows: sections.possiblyUnused, render: (row: UsagePropRow) => <PossiblyUnused key={row.name} row={row} onPick={(value) => pick(row, value)} /> },
     { key: "unused", label: "Unused props", rows: sections.unused, render: renderName("dim") },
-    ...sections.groups.map(({ group, props }) => ({ key: group, label: SECTION_LABEL[group], rows: props, render: group === "styling" ? renderProp : renderName("bright") })),
+    ...sections.groups.map(({ group, props }) => ({ key: group, label: SECTION_LABEL[group], rows: props, render: group === "event" ? renderName("bright") : renderProp })),
   ].filter((g) => g.rows.length > 0);
 
   return (
@@ -440,7 +440,7 @@ function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: Us
 }
 
 /**
- * A prop with nothing to open or pick: bright for an event or an attribute, which uses pass; dimmed for an unused prop
+ * A prop with nothing to open or pick: bright for an event, which uses pass; dimmed for an unused prop
  * or a possibly unused one with no Unknown uses, which none does.
  */
 function NameOnly({ name, tone }: { name: string; tone: NameTone }) {
