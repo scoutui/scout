@@ -60,6 +60,7 @@ describe("integration: installed-vue-props fixture", () => {
           disabled: { type: "Boolean" },
           loading: { type: "Boolean", required: true },
           nativeType: { type: "String", default: "button" },
+          "onUpdate:modelValue": {},
         },
         hasRest: false,
         source: "propsOption",
@@ -84,10 +85,10 @@ describe("integration: installed-vue-props fixture", () => {
     expect(componentOf(exportName)?.declared).toEqual(declared);
   });
 
-  it("records a template's kebab-case attribute under the prop it sets on a React row read from a props option", () => {
+  it("records a template's kebab-case attribute and listener under the props they set on a React row read from a props option", () => {
     const button = componentOf("Button");
     const use = scan.occurrences.find((o) => o.resolution.status === "resolved" && o.resolution.componentId === button?.id && o.filePath === "src/page.vue");
-    expect([button?.framework, Object.keys(use?.props ?? {}).sort()]).toEqual(["react", ["loading", "nativeType"]]);
+    expect([button?.framework, Object.keys(use?.props ?? {}).sort()]).toEqual(["react", ["loading", "nativeType", "onUpdate:modelValue"]]);
   });
 
   it("reads nothing for a component without a `props` option, or whose props a helper builds from more than one argument", () => {

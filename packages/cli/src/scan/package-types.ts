@@ -111,6 +111,13 @@ export const shippedModuleResolver: ResolveImport = (from, spec) => {
   }
 };
 
+/** The JavaScript file the bare `specifier` (`@scope/pkg/sub`) resolves to from `fromDir`, as `resolvePackageCode` finds it; null when the package isn't installed or has no such file. */
+export function resolveSpecifierCode(fromDir: string, specifier: string): string | null {
+  const { packageName, subpath } = parseSpecifier(specifier);
+  const pkgDir = installedPackageDir(fromDir, packageName);
+  return pkgDir === null ? null : resolvePackageCode(pkgDir, subpath);
+}
+
 /** A bare import specifier split into its package name (handling a `@scope/name` prefix) and subpath (`""` for the package root). */
 function parseSpecifier(specifier: string): { packageName: string; subpath: string } {
   const segments = specifier.split("/");

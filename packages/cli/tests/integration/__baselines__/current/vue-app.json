@@ -346,6 +346,85 @@
       }
     },
     {
+      "id": "eecac5760998aafc",
+      "identity": {
+        "kind": "repository-declaration",
+        "repoId": "vue-app",
+        "filePath": "src/prop-names/components/Dialog.vue",
+        "exportName": "Dialog"
+      },
+      "framework": "vue",
+      "stats": {
+        "occurrenceCount": 3,
+        "fileCount": 1
+      },
+      "usage": "direct",
+      "props": {
+        "onClose": {
+          "values": [],
+          "dynamic": 2,
+          "omitted": 1
+        },
+        "onRowClick": {
+          "values": [],
+          "dynamic": 1,
+          "omitted": 2
+        },
+        "onConfirm": {
+          "values": [],
+          "dynamic": 1,
+          "omitted": 2
+        }
+      },
+      "events": {
+        "open": {
+          "boundCount": 1
+        },
+        "onClose": {
+          "boundCount": 2
+        },
+        "onRowClick": {
+          "boundCount": 1
+        },
+        "close.once": {
+          "boundCount": 1
+        },
+        "onConfirm": {
+          "boundCount": 1
+        }
+      },
+      "declared": {
+        "props": {
+          "onClose": {
+            "required": false,
+            "type": "() => void",
+            "hasDefault": false
+          },
+          "onRowClick": {
+            "required": false,
+            "type": "(row: number) => void",
+            "hasDefault": false
+          },
+          "onConfirm": {
+            "required": false,
+            "type": "() => void",
+            "hasDefault": false
+          }
+        },
+        "hasRest": false
+      },
+      "owningPackage": "vue-app",
+      "version": null,
+      "composition": {
+        "rendersByCount": {},
+        "renderedByCount": {
+          "3894bb5ac33d1c7c": 3
+        },
+        "isRootCount": 0,
+        "isLeafCount": 3
+      }
+    },
+    {
       "id": "6875a13ffe5fda7f",
       "identity": {
         "kind": "repository-declaration",
@@ -429,6 +508,7 @@
         "rendersByCount": {
           "989dc5ce1c16eda4": 1,
           "6875a13ffe5fda7f": 2,
+          "eecac5760998aafc": 3,
           "0877fa88f3ee73d1": 1
         },
         "renderedByCount": {},
@@ -1197,6 +1277,93 @@
         "modelValue": {
           "tier": "reference",
           "ref": "name"
+        }
+      },
+      "ownerComponentId": "3894bb5ac33d1c7c"
+    },
+    {
+      "occurrenceId": "219be686de8f3e25",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "eecac5760998aafc"
+      },
+      "filePath": "src/prop-names/pages/index.vue",
+      "line": 6,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "../components/Dialog.vue",
+          "name": "default"
+        }
+      ],
+      "props": {
+        "onClose": {
+          "tier": "dynamic"
+        },
+        "onRowClick": {
+          "tier": "dynamic"
+        }
+      },
+      "events": [
+        "open"
+      ],
+      "ownerComponentId": "3894bb5ac33d1c7c"
+    },
+    {
+      "occurrenceId": "b85aba73ef3b18e6",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "eecac5760998aafc"
+      },
+      "filePath": "src/prop-names/pages/index.vue",
+      "line": 7,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "../components/Dialog.vue",
+          "name": "default"
+        }
+      ],
+      "props": {
+        "onConfirm": {
+          "tier": "dynamic"
+        }
+      },
+      "events": [
+        "close.once"
+      ],
+      "ownerComponentId": "3894bb5ac33d1c7c"
+    },
+    {
+      "occurrenceId": "1edd6093f3789623",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "eecac5760998aafc"
+      },
+      "filePath": "src/prop-names/pages/index.vue",
+      "line": 8,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "../components/Dialog.vue",
+          "name": "default"
+        }
+      ],
+      "props": {
+        "onClose": {
+          "tier": "dynamic"
         }
       },
       "ownerComponentId": "3894bb5ac33d1c7c"

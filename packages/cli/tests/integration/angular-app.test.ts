@@ -456,7 +456,8 @@ describe.each(VERSIONS)("integration: angular-app fixture (Angular %d)", (ngVers
     });
 
     it("declares a library directive's inputs by the names templates bind, and none for a directive with no inputs", () => {
-      expect(componentOf(exTooltip)?.declared).toEqual({ props: { exTooltip: {}, exTooltipPosition: {} }, hasRest: false, source: "metadata" });
+      // Defaults from the shipped class: `position` is set in the constructor; `message` sits behind a getter and setter, so it's left unread.
+      expect(componentOf(exTooltip)?.declared).toEqual({ props: { exTooltip: {}, exTooltipPosition: { default: "below" } }, hasRest: false, source: "metadata" });
       expect(componentOf(exForm)?.declared).toEqual({ props: {}, hasRest: false, source: "metadata" });
     });
 
@@ -528,12 +529,14 @@ describe.each(VERSIONS)("integration: angular-app fixture (Angular %d)", (ngVers
 
     it("declares the library component's inputs by their template-facing alias, the same as a repo component", () => {
       // Read from the library's typings: `cardTitle` is bound in templates as `title`, and marked required.
-      expect(componentOf(exCard)?.declared).toEqual({ props: { elevation: {}, title: { required: true } }, hasRest: false, source: "metadata" });
+      // Defaults from its shipped class: `elevation = input(1)`, and `cardTitle = input.required()` sets none.
+      expect(componentOf(exCard)?.declared).toEqual({ props: { elevation: { default: 1 }, title: { required: true, hasDefault: false } }, hasRest: false, source: "metadata" });
       expect(componentOf(exCard)?.framework).toBe("angular");
     });
 
     it("declares the inputs a library component inherits from its base class", () => {
-      expect(componentOf(exButton)?.declared).toEqual({ props: { color: {}, disabled: {} }, hasRest: false, source: "metadata" });
+      // Defaults from the base class in its shipped JavaScript: `color` is set in the constructor, `disabled` is a getter and setter.
+      expect(componentOf(exButton)?.declared).toEqual({ props: { color: { default: "primary" }, disabled: {} }, hasRest: false, source: "metadata" });
     });
   });
 

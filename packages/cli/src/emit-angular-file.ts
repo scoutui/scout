@@ -14,7 +14,10 @@ import {
 } from "@scoutui/parser-angular";
 import type { DeclaredPropApi } from "@scoutui/scan-format";
 import type { AngularConstArray, AngularComponentDecl, AngularModuleDecl } from "./local-index/detect-angular.js";
-import type { AngularLibraryIndex } from "./scan/angular-library-index.js";
+import type { AngularLibraryIndex, LibraryComponent } from "./scan/angular-library-index.js";
+import { readShippedClass, shippedDefaultOf, type ShippedClass } from "./scan/shipped-defaults.js";
+import { shippedModules } from "./scan/shipped-module.js";
+import { resolveSpecifierCode } from "./scan/package-types.js";
 import type { LocalDefinition } from "./local-index/types.js";
 import { errorMessage } from "./util/errors.js";
 
@@ -100,19 +103,48 @@ export const libraryEntryKey = (specifier: string, exportName: string): string =
  * the typings don't fully list (`inputsComplete`): no declared API rather than a partial one.
  * `source: "metadata"`: read from the compiled metadata (`ɵɵComponentDeclaration`,
  * `ɵɵDirectiveDeclaration`) in the library's typings.
+ *
+ * With `shippedClassOf`, each input also gets the default its shipped class sets for the property
+ * behind it (`shippedDefaultOf`), when that class can be read: a literal, `hasDefault: true` for
+ * another value, `hasDefault: false` when nothing in a fully read class chain sets it, and nothing
+ * for an input behind a getter and setter or assigned anywhere else.
  */
-export function libraryDeclaredApis(library: AngularLibraryIndex | undefined): Map<string, DeclaredPropApi> {
+export function libraryDeclaredApis(library: AngularLibraryIndex | undefined, shippedClassOf?: (entry: LibraryComponent) => ShippedClass | null): Map<string, DeclaredPropApi> {
   const out = new Map<string, DeclaredPropApi>();
   for (const entry of [...(library?.components ?? []), ...(library?.directives ?? [])]) {
     if (entry.exportName.startsWith("ɵ") || !entry.inputsComplete) continue;
     const key = libraryEntryKey(entry.specifier, entry.exportName);
     if (out.has(key)) continue;
     const required = new Set(entry.requiredInputs);
+    const shipped = shippedClassOf?.(entry) ?? null;
     const props: DeclaredPropApi["props"] = {};
-    for (const name of entry.inputs) props[name] = required.has(name) ? { required: true } : {};
+    for (const name of entry.inputs) {
+      const property = entry.inputProperties[name] ?? name;
+      const state = shipped === null ? undefined : shippedDefaultOf(shipped, property);
+      props[name] = { ...(required.has(name) ? { required: true } : {}), ...state };
+    }
     out.set(key, { props, hasRest: false, source: "metadata" });
   }
   return out;
+}
+
+/**
+ * Reads the class an installed library entry exports from its shipped JavaScript (its FESM
+ * build, found from `configDir` the way a bundler resolves the entry's specifier), with Angular
+ * signal inputs read (`readShippedClass`). Null when the entry's code or class can't be found.
+ */
+export function libraryShippedClassReader(configDir: string): (entry: LibraryComponent) => ShippedClass | null {
+  const modules = shippedModules();
+  const byEntry = new Map<string, ShippedClass | null>();
+  return (entry) => {
+    const key = libraryEntryKey(entry.specifier, entry.exportName);
+    if (byEntry.has(key)) return byEntry.get(key) ?? null;
+    const code = resolveSpecifierCode(configDir, entry.specifier);
+    const value = code === null ? null : modules.exportedValue(code, entry.exportName);
+    const shipped = value === null ? null : readShippedClass(modules, value, { signalInputs: true });
+    byEntry.set(key, shipped);
+    return shipped;
+  };
 }
 
 /** A bootstrap call: the class it starts the app with, and the file making the call. */

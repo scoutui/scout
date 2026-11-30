@@ -110,6 +110,16 @@
           ],
           "dynamic": 0,
           "omitted": 1
+        },
+        "onUpdate:modelValue": {
+          "values": [],
+          "dynamic": 1,
+          "omitted": 1
+        }
+      },
+      "events": {
+        "onUpdate:modelValue": {
+          "boundCount": 1
         }
       },
       "declared": {
@@ -128,7 +138,8 @@
           "nativeType": {
             "type": "String",
             "default": "button"
-          }
+          },
+          "onUpdate:modelValue": {}
         },
         "hasRest": false,
         "source": "propsOption"
@@ -179,10 +190,15 @@
           ],
           "dynamic": 0,
           "omitted": 0
+        },
+        "onClose": {
+          "values": [],
+          "dynamic": 1,
+          "omitted": 0
         }
       },
       "events": {
-        "close": {
+        "onClose": {
           "boundCount": 1
         }
       },
@@ -571,11 +587,11 @@
         "iconPosition": {
           "tier": "written",
           "value": "end"
+        },
+        "onClose": {
+          "tier": "dynamic"
         }
       },
-      "events": [
-        "close"
-      ],
       "ownerComponentId": "2ed50260b9191f15"
     },
     {
@@ -766,6 +782,9 @@
         "loading": {
           "tier": "written",
           "value": false
+        },
+        "onUpdate:modelValue": {
+          "tier": "dynamic"
         }
       },
       "ownerComponentId": "2ed50260b9191f15"

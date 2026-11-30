@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { createRequire } from "node:module";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseSync } from "oxc-parser";
 import type { AngularCompiler, ElementMatch } from "@scoutui/parser-angular";
-import { type AngularImport, type AngularRefResolver, type AngularScripts, buildAngularSelectorIndex, buildModuleScopes, chooseLibraryEntry, importedModulesOf, importsOf, libraryDeclaredApis, libraryEntryKey, type PendingAngularFile } from "../../src/emit-angular-file.js";
+import { type AngularImport, type AngularRefResolver, type AngularScripts, buildAngularSelectorIndex, buildModuleScopes, chooseLibraryEntry, importedModulesOf, importsOf, libraryDeclaredApis, libraryEntryKey, libraryShippedClassReader, type PendingAngularFile } from "../../src/emit-angular-file.js";
 import { detectAngularComponents, detectAngularModules, readConstArrays, readTopLevelNames } from "../../src/local-index/detect-angular.js";
 
 /** A `PendingAngularFile` built from real detector output, same shape scan.ts assembles. */
@@ -303,13 +306,14 @@ describe("chooseLibraryEntry: one library class exported under two names", () =>
 });
 
 describe("libraryDeclaredApis", () => {
-  const entry = (specifier: string, exportName: string, inputs: string[], requiredInputs: string[] = [], inputsComplete = true) => ({
+  const entry = (specifier: string, exportName: string, inputs: string[], requiredInputs: string[] = [], inputsComplete = true, inputProperties: Record<string, string> = {}) => ({
     specifier,
     exportName,
     selector: "x",
     declaredAs: { file: "/x.d.ts", className: exportName },
     inputs,
     requiredInputs,
+    inputProperties: { ...Object.fromEntries(inputs.map((name) => [name, name])), ...inputProperties },
     inputsComplete,
     outputs: [],
   });
@@ -351,5 +355,117 @@ describe("libraryDeclaredApis", () => {
 
   it("is empty without a library index (no compiler installed)", () => {
     expect(libraryDeclaredApis(undefined).size).toBe(0);
+  });
+  describe("with input defaults read from the library's shipped JavaScript", () => {
+    /** An installed `@example/fesm` whose `./button` entry is `code`, an FESM build. */
+    const install = (code: Record<string, string>): string => {
+      const root = mkdtempSync(join(tmpdir(), "scout-ng-defaults-"));
+      const pkg = join(root, "node_modules", "@example", "fesm");
+      mkdirSync(join(pkg, "fesm2022"), { recursive: true });
+      writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "@example/fesm", type: "module", exports: { "./button": { default: "./fesm2022/button.mjs" } } }));
+      for (const [file, text] of Object.entries(code)) writeFileSync(join(pkg, "fesm2022", file), text);
+      return root;
+    };
+    const apisFor = (root: string, entries: ReturnType<typeof entry>[]) =>
+      libraryDeclaredApis({ components: entries, directives: [], modules: [], classes: [], unreadable: [] }, libraryShippedClassReader(root));
+
+    it("reads signal inputs' first argument, and no default for input() or input.required()", () => {
+      const root = install({
+        "button.mjs": [
+          "import * as i0 from '@angular/core';",
+          "import { input, model, booleanAttribute } from '@angular/core';",
+          "class ExButton {",
+          "  showProgress = input(false, { transform: booleanAttribute });",
+          "  size = input('medium');",
+          "  label = input();",
+          "  icon = input.required();",
+          "  checked = model(true);",
+          "  tone = i0.input('neutral');",
+          "  variant = i0.input.required();",
+          "  static ɵcmp = i0.ɵɵngDeclareComponent({ type: ExButton });",
+          "}",
+          "export { ExButton };",
+        ].join("\n"),
+      });
+      const names = ["showProgress", "size", "label", "icon", "checked", "tone", "variant"];
+      const api = apisFor(root, [entry("@example/fesm/button", "ExButton", names, ["icon", "variant"])]).get(libraryEntryKey("@example/fesm/button", "ExButton"));
+      expect(api).toEqual({
+        props: {
+          showProgress: { default: false },
+          size: { default: "medium" },
+          label: { hasDefault: false },
+          icon: { required: true, hasDefault: false },
+          checked: { default: true },
+          tone: { default: "neutral" },
+          variant: { required: true, hasDefault: false },
+        },
+        hasRest: false,
+        source: "metadata",
+      });
+    });
+
+    it("reads a decorator input's field or constructor default, keyed by the property behind an aliased input", () => {
+      const root = install({
+        "button.mjs": [
+          "import * as i0 from '@angular/core';",
+          "class ExButton {",
+          "  constructor() { this.position = 'below'; this.color = inject(DEFAULTS).color; }",
+          "  elevation = 2;",
+          "  static ɵcmp = i0.ɵɵngDeclareComponent({ type: ExButton });",
+          "}",
+          "export { ExButton };",
+        ].join("\n"),
+      });
+      const api = apisFor(root, [entry("@example/fesm/button", "ExButton", ["exPosition", "color", "elevation", "disabled"], [], true, { exPosition: "position" })]);
+      expect(api.get(libraryEntryKey("@example/fesm/button", "ExButton"))?.props).toEqual({
+        exPosition: { default: "below" },
+        color: { hasDefault: true },
+        elevation: { default: 2 },
+        disabled: { hasDefault: false },
+      });
+    });
+
+    it("leaves a getter and setter input unread, even with a private field behind it", () => {
+      const root = install({
+        "button.mjs": [
+          "class ExButton {",
+          "  _disabled = false;",
+          "  get disabled() { return this._disabled; }",
+          "  set disabled(value) { this._disabled = value; }",
+          "}",
+          "export { ExButton };",
+        ].join("\n"),
+      });
+      expect(apisFor(root, [entry("@example/fesm/button", "ExButton", ["disabled"])]).get(libraryEntryKey("@example/fesm/button", "ExButton"))?.props).toEqual({ disabled: {} });
+    });
+
+    it("follows a base class in another chunk, and says nothing is set only when the whole chain was read", () => {
+      const root = install({
+        "_base-chunk.mjs": ["class ExButtonBase {", "  color = 'primary';", "}", "export { ExButtonBase as E };"].join("\n"),
+        "button.mjs": [
+          "import { E as ExButtonBase } from './_base-chunk.mjs';",
+          "import { CdkThing } from '@example/cdk';",
+          "class ExButton extends ExButtonBase {}",
+          "class ExLink extends CdkThing { href = '#'; }",
+          "export { ExButton, ExLink };",
+        ].join("\n"),
+      });
+      const apis = apisFor(root, [entry("@example/fesm/button", "ExButton", ["color", "disabled"]), entry("@example/fesm/button", "ExLink", ["href", "disabled"])]);
+      expect(apis.get(libraryEntryKey("@example/fesm/button", "ExButton"))?.props).toEqual({ color: { default: "primary" }, disabled: { hasDefault: false } });
+      expect(apis.get(libraryEntryKey("@example/fesm/button", "ExLink"))?.props).toEqual({ href: { default: "#" }, disabled: {} });
+    });
+
+    it("treats input() from anywhere but @angular/core as any other call", () => {
+      const root = install({
+        "button.mjs": ["import { input } from './signals.mjs';", "class ExButton { size = input('medium'); }", "export { ExButton };"].join("\n"),
+        "signals.mjs": "export const input = (v) => v;",
+      });
+      expect(apisFor(root, [entry("@example/fesm/button", "ExButton", ["size"])]).get(libraryEntryKey("@example/fesm/button", "ExButton"))?.props).toEqual({ size: { hasDefault: true } });
+    });
+
+    it("leaves every input as the typings give it when the entry's code can't be found", () => {
+      const root = install({});
+      expect(apisFor(root, [entry("@example/fesm/button", "ExButton", ["size"], ["size"])]).get(libraryEntryKey("@example/fesm/button", "ExButton"))?.props).toEqual({ size: { required: true } });
+    });
   });
 });
