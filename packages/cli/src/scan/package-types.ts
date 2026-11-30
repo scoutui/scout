@@ -53,7 +53,7 @@ export function resolvePackageCode(pkgDir: string, subpath: string): string | nu
   const spellings = ["", ...CODE_EXTENSIONS].map((ext) => (subpath === "" ? "" : `${subpath}${ext}`));
   if (pkg.exports !== undefined && pkg.exports !== null) {
     for (const spelling of spellings) {
-      const code = codeFromTarget(exportsTarget(pkg.exports, spelling === "" ? "." : `./${spelling}`));
+      const code = codeFromTarget(pkgDir, exportsTarget(pkg.exports, spelling === "" ? "." : `./${spelling}`));
       if (code !== undefined) return existingFile(resolve(pkgDir, code));
     }
     return null;
@@ -150,9 +150,8 @@ function resolveEntryTypesPath(pkgDir: string, subpath: string): EntryResolution
   const key = subpath === "" ? "." : `./${subpath}`;
   let typesRel: string | undefined;
   if (pkg.exports !== undefined && pkg.exports !== null && typeof pkg.exports === "object" && !Array.isArray(pkg.exports)) {
-    const exportsMap = pkg.exports as Record<string, unknown>;
-    const target = exportsMap[key] ?? matchExportPattern(exportsMap, key);
-    typesRel = typesFromTarget(target) ?? siblingTypesOf(pkgDir, codeFromTarget(target));
+    const target = exportsTarget(pkg.exports, key);
+    typesRel = typesFromTarget(pkgDir, target) ?? siblingTypesOf(pkgDir, codeFromTarget(pkgDir, target));
   } else if (subpath === "") {
     typesRel =
       typeof pkg.types === "string" ? pkg.types
@@ -187,6 +186,7 @@ function matchExportPattern(exportsMap: Record<string, unknown>, key: string): u
 
 function substituteWildcard(value: unknown, wildcard: string): unknown {
   if (typeof value === "string") return value.replaceAll("*", wildcard);
+  if (Array.isArray(value)) return value.map((v) => substituteWildcard(v, wildcard));
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) out[k] = substituteWildcard(v, wildcard);
@@ -198,29 +198,42 @@ function substituteWildcard(value: unknown, wildcard: string): unknown {
 /** An `exports` subpath target's condition object, as far as `typesFromTarget` reads it. */
 type ExportConditions = { types?: unknown; import?: unknown; module?: unknown; require?: unknown; default?: unknown; node?: unknown };
 
-/** The `types` condition's value out of an `exports` subpath target: a string target itself (no explicit `types` condition, so none), or an object's `types`, else the first of `import`/`module`/`require`/`default`/`node` that has one. */
-function typesFromTarget(target: unknown): string | undefined {
-  if (typeof target === "string") return undefined;
-  if (target === null || typeof target !== "object" || Array.isArray(target)) return undefined;
+/**
+ * The `types` condition's value out of an `exports` subpath target: a string
+ * target itself (no explicit `types` condition, so none), or an object's
+ * `types`, else the first of `import`/`module`/`require`/`default`/`node`
+ * that has one. Of a fallback array, as a target or as a `types` value, it's
+ * the first whose file exists in the package at `pkgDir`.
+ */
+function typesFromTarget(pkgDir: string, target: unknown): string | undefined {
+  if (Array.isArray(target)) return firstExisting(pkgDir, target.map((t) => typesFromTarget(pkgDir, t)));
+  if (target === null || typeof target !== "object") return undefined;
   const obj = target as ExportConditions;
-  if (typeof obj.types === "string") return obj.types;
+  const types = Array.isArray(obj.types) ? firstExisting(pkgDir, obj.types) : obj.types;
+  if (typeof types === "string") return types;
   for (const condition of ["import", "module", "require", "default", "node"] as const) {
-    const nested = typesFromTarget(obj[condition]);
+    const nested = typesFromTarget(pkgDir, obj[condition]);
     if (nested !== undefined) return nested;
   }
   return undefined;
 }
 
-/** The JavaScript file an `exports` subpath target points at: a string target itself, or the first of `import`/`module`/`require`/`default`/`node` that has one. */
-function codeFromTarget(target: unknown): string | undefined {
+/** The JavaScript file an `exports` subpath target points at: a string target itself, or the first of `import`/`module`/`require`/`default`/`node` that has one. Of a fallback array, it's the first whose file exists in the package at `pkgDir`. */
+function codeFromTarget(pkgDir: string, target: unknown): string | undefined {
   if (typeof target === "string") return target;
-  if (target === null || typeof target !== "object" || Array.isArray(target)) return undefined;
+  if (Array.isArray(target)) return firstExisting(pkgDir, target.map((t) => codeFromTarget(pkgDir, t)));
+  if (target === null || typeof target !== "object") return undefined;
   const obj = target as ExportConditions;
   for (const condition of ["import", "module", "require", "default", "node"] as const) {
-    const nested = codeFromTarget(obj[condition]);
+    const nested = codeFromTarget(pkgDir, obj[condition]);
     if (nested !== undefined) return nested;
   }
   return undefined;
+}
+
+/** The first of `paths`, relative to `pkgDir`, whose file exists. */
+function firstExisting(pkgDir: string, paths: readonly unknown[]): string | undefined {
+  return paths.find((path): path is string => typeof path === "string" && existsSync(resolve(pkgDir, path)));
 }
 
 const SIBLING_TYPES_EXTENSIONS: ReadonlyArray<readonly [string, string]> = [
@@ -233,7 +246,8 @@ const SIBLING_TYPES_EXTENSIONS: ReadonlyArray<readonly [string, string]> = [
  * The `.d.ts` file next to `codeRel` (`./dist/index.js` -> `./dist/index.d.ts`)
  * when it exists, as TypeScript finds typings for an `exports` target that
  * has no `types` condition (`@ionic/angular` publishes its typings this way).
- * An extensionless `codeRel` names `<codeRel>.d.ts` or `<codeRel>/index.d.ts`.
+ * Any other `codeRel`, extensionless or with a dot in its name such as
+ * `dist/entry.nostyle`, names `<codeRel>.d.ts` or `<codeRel>/index.d.ts`.
  * Undefined when there's no such file.
  */
 function siblingTypesOf(pkgDir: string, codeRel: string | undefined): string | undefined {
@@ -243,7 +257,6 @@ function siblingTypesOf(pkgDir: string, codeRel: string | undefined): string | u
     const typesRel = codeRel.slice(0, -codeExt.length) + typesExt;
     return existsSync(resolve(pkgDir, typesRel)) ? typesRel : undefined;
   }
-  if (/\.[a-z]+$/i.test(codeRel)) return undefined;
   return [`${codeRel}.d.ts`, `${codeRel}/index.d.ts`].find((typesRel) => existsSync(resolve(pkgDir, typesRel)));
 }
 

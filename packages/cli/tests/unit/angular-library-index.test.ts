@@ -249,6 +249,82 @@ describe("buildAngularLibraryIndex", () => {
     });
   });
 
+  describe("typings found through other `exports` and subpath shapes", () => {
+    const chipTypings = [
+      "import * as i0 from '@angular/core';",
+      "export declare class ExChip {",
+      '    static ɵcmp: i0.ɵɵComponentDeclaration<ExChip, "ex-chip", never, {}, {}, never, never, true, never>;',
+      "}",
+      "",
+    ].join("\n");
+    const exChip = (specifier: string) => ({ specifier, exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] });
+
+    it("reads the `types` of an `exports` condition object that has no `.` key", async () => {
+      const configDir = await freshConfigDir();
+      await installPackage(configDir, "@example/root-conditions", { exports: { import: "./index.mjs", types: "./index.d.ts" } }, { "index.mjs": "export class ExChip {}\n", "index.d.ts": chipTypings });
+
+      const index = await build(configDir, ["@example/root-conditions"]);
+
+      expect(index.components).toEqual([exChip("@example/root-conditions")]);
+      expect(index.unreadable).toEqual([]);
+    });
+
+    it("reads the `.d.ts` beside a subpath with a dot in its name", async () => {
+      const configDir = await freshConfigDir();
+      await installPackage(configDir, "@example/dotted", { main: "./dist/entry.js" }, { "dist/entry.nostyle.js": "export class ExChip {}\n", "dist/entry.nostyle.d.ts": chipTypings });
+
+      const index = await build(configDir, ["@example/dotted/dist/entry.nostyle"]);
+
+      expect(index.components).toEqual([exChip("@example/dotted/dist/entry.nostyle")]);
+      expect(index.unreadable).toEqual([]);
+    });
+
+    it("reads the first existing file of a fallback array in a pattern export's `types`", async () => {
+      const configDir = await freshConfigDir();
+      await installPackage(
+        configDir,
+        "@example/types-fallbacks",
+        { exports: { "./*": { types: ["./types/*.d.ts", "./types/*/index.d.ts"], default: "./fesm/*.mjs" } } },
+        { "types/chip/index.d.ts": chipTypings },
+      );
+
+      const index = await build(configDir, ["@example/types-fallbacks/chip"]);
+
+      expect(index.components).toEqual([exChip("@example/types-fallbacks/chip")]);
+      expect(index.unreadable).toEqual([]);
+    });
+
+    it("reads the `types` of a condition object in a fallback array", async () => {
+      const configDir = await freshConfigDir();
+      await installPackage(
+        configDir,
+        "@example/target-fallbacks",
+        { exports: { ".": [{ types: "./index.d.ts", import: "./index.mjs" }, "./index.cjs"] } },
+        { "index.mjs": "export class ExChip {}\n", "index.cjs": "exports.ExChip = class ExChip {};\n", "index.d.ts": chipTypings },
+      );
+
+      const index = await build(configDir, ["@example/target-fallbacks"]);
+
+      expect(index.components).toEqual([exChip("@example/target-fallbacks")]);
+      expect(index.unreadable).toEqual([]);
+    });
+
+    it("reads the `.d.ts` beside the first existing file of a fallback array in a pattern export's `import`", async () => {
+      const configDir = await freshConfigDir();
+      await installPackage(
+        configDir,
+        "@example/code-fallbacks",
+        { exports: { "./*": { import: ["./dist/*.js", "./dist/*/index.js"] } } },
+        { "dist/chip/index.js": "export class ExChip {}\n", "dist/chip/index.d.ts": chipTypings },
+      );
+
+      const index = await build(configDir, ["@example/code-fallbacks/chip"]);
+
+      expect(index.components).toEqual([exChip("@example/code-fallbacks/chip")]);
+      expect(index.unreadable).toEqual([]);
+    });
+  });
+
   describe("real problems (reported as unreadable, so the caller can warn about them)", () => {
     it("reports a declared but missing types file as unreadable", async () => {
       const configDir = await freshConfigDir();
