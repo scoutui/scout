@@ -1,6 +1,9 @@
 import type { Occurrence } from "@scoutui/scan-format";
-import { camelize } from "@scoutui/parser-vue";
+import { camelize, listenerPropOf } from "@scoutui/parser-vue";
 import type { ComponentRow } from "../rollup.js";
+
+/** The declared name a row's component receives a written prop under, and, for a Vue component, a listener. */
+type DeclaredNames = { prop: (name: string) => string | undefined; listener?: (event: string) => string | undefined };
 
 /**
  * The occurrences with each written prop named as the component receives it.
@@ -12,32 +15,43 @@ import type { ComponentRow } from "../rollup.js";
  * attribute under the
  * declared prop it sets (`attributeOf`), so `full-width` is recorded as
  * `fullWidth`. Either way, a use that also writes the declared name keeps
- * both as written. An attribute the component doesn't declare falls through
+ * both as written. A Vue component also gets a listener as a prop when
+ * it declares the name Vue passes it under (`listenerPropOf`), so `@close` on
+ * a component that declares `onClose` is recorded as an `onClose` prop
+ * rather than a `close` event, once even when the use also writes
+ * `:on-close`. An attribute the component doesn't declare falls through
  * as written, and so does every prop of a component with no declared API or
  * of another framework.
  */
 export function withDeclaredPropNames(occurrences: readonly Occurrence[], rows: readonly ComponentRow[]): Occurrence[] {
-  const declaredNameOf = new Map<string, (name: string) => string | undefined>();
+  const declaredNamesOf = new Map<string, DeclaredNames>();
   for (const row of rows) {
     if (row.declared !== undefined && (row.framework === "vue" || row.declared.source === "propsOption")) {
       const declared = new Set(Object.keys(row.declared.props));
-      declaredNameOf.set(row.id, (name) => {
-        const camel = camelize(name);
-        return declared.has(camel) ? camel : undefined;
-      });
+      const ifDeclared = (name: string) => (declared.has(name) ? name : undefined);
+      declaredNamesOf.set(row.id, { prop: (name) => ifDeclared(camelize(name)), listener: (event) => ifDeclared(listenerPropOf(event)) });
     } else if (row.attributeOf !== undefined && row.attributeOf.size > 0) {
       const { attributeOf } = row;
-      declaredNameOf.set(row.id, (name) => attributeOf.get(name));
+      declaredNamesOf.set(row.id, { prop: (name) => attributeOf.get(name) });
     }
   }
   return occurrences.map((o) => {
-    const declaredName = o.resolution.status === "resolved" ? declaredNameOf.get(o.resolution.componentId) : undefined;
-    if (declaredName === undefined) return o;
+    const names = o.resolution.status === "resolved" ? declaredNamesOf.get(o.resolution.componentId) : undefined;
+    if (names === undefined) return o;
     const renamed = (name: string): string => {
-      const declared = declaredName(name);
+      const declared = names.prop(name);
       return declared !== undefined && declared !== name && !(declared in o.props) ? declared : name;
     };
-    if (!Object.keys(o.props).some((name) => renamed(name) !== name)) return o;
-    return { ...o, props: Object.fromEntries(Object.entries(o.props).map(([name, value]) => [renamed(name), value])) };
+    const props: Occurrence["props"] = Object.fromEntries(Object.entries(o.props).map(([name, value]) => [renamed(name), value]));
+    const events: string[] = [];
+    for (const event of o.events ?? []) {
+      const listener = names.listener?.(event);
+      if (listener === undefined) events.push(event);
+      else props[listener] = { tier: "dynamic" };
+    }
+    if (events.length === (o.events?.length ?? 0) && Object.keys(props).every((name) => name in o.props)) return o;
+    if (events.length > 0) return { ...o, props, events };
+    const { events: _events, ...withoutEvents } = o;
+    return { ...withoutEvents, props };
   });
 }

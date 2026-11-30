@@ -19,6 +19,20 @@ function attrOf(prop: AttributeNode | DirectiveNode): { name: string; value: str
 /** Vue's `camelize`, the name a component receives a hyphenated prop under: `is-preview` → `isPreview`. */
 export const camelize = (name: string): string => name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase());
 
+/** The `v-on` modifiers Vue adds to the name a listener is passed under. */
+const NAMED_MODIFIERS = new Set(["once", "capture", "passive"]);
+
+/**
+ * The prop name Vue passes a component's listener under, from the event as `readAttrs` records it: `close` →
+ * `onClose`, `row-click` → `onRowClick`, `update:value` → `onUpdate:value`. `.once`, `.capture` and `.passive` are
+ * added to the name (`close.once` → `onCloseOnce`), and modifiers such as `.stop` leave it unchanged.
+ */
+export function listenerPropOf(event: string): string {
+  const [name = "", ...modifiers] = event.split(".");
+  const capitalized = [camelize(name), ...modifiers.filter((m) => NAMED_MODIFIERS.has(m))].map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+  return `on${capitalized.join("")}`;
+}
+
 /** `v-model`, `v-model:title` and either with modifiers (`v-model.trim`); a dynamic argument (`v-model:[name]`) doesn't match. */
 const V_MODEL_RE = /^v-model(?::([^.[\]]+))?(?:\..*)?$/;
 

@@ -29,9 +29,9 @@ const MAX_DEPTH = 8;
  *   same way.
  * - **Inherited props:** a component with `mixins` or `extends` gets props the
  *   scan can't list, so it sets `hasRest`.
- * - **Listeners:** a prop named like a listener (`onClose`) receives what a
- *   use writes as `@close`, which the scan records as an event, so its
- *   default fields are left out.
+ * - **Listeners:** a prop named like a listener (`onClose`) can be passed
+ *   through a use's `v-on="…"`, which the scan can't read, so its default
+ *   fields are left out.
  */
 export function readShippedPropsOption(modules: ShippedModules, value: ShippedValue): DeclaredPropApi | null {
   const options = componentOptions(modules, value, 0);

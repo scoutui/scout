@@ -9,7 +9,7 @@
     </Card>
     <Select :options="choices" />
     <Modal :open="isOpen" />
-    <Button native-type="submit" :loading="false">Save</Button>
+    <Button native-type="submit" :loading="false" @update:model-value="dismiss">Save</Button>
   </main>
 </template>
 <script setup lang="ts">

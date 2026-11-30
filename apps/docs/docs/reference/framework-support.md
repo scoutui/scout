@@ -49,7 +49,7 @@ Files with any other extension, such as `.html` or `.svelte`, are skipped even w
 
 **Renders and rendered by:** every tag in a file's template counts for that file's component, however deeply it is nested.
 
-**Declared props:** a component from an installed package gets the props its `props` option declares, read from the package's ES module build, so the dashboard can show which of them no use passes. Props a helper builds from more than one argument aren't read, and neither is a CommonJS build. See [`declared`](/docs/reference/artifact#declared).
+**Declared props:** a component from an installed package gets the props its `props` option declares, read from the package's ES module build, so the dashboard can show which of them no use passes. Props a helper builds from more than one argument aren't read, and neither is a CommonJS build. See [`declared`](/docs/reference/artifact#declared). A use's `@close` passes a declared `onClose`, as Vue compiles it, for a component from a package or from the repo. See [Prop values at one place](/docs/reference/artifact#occurrence-props).
 
 **Known gaps:**
 
