@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/@scoutui/cli/schema/config.schema.json",
+  "repoId": "installed-vue-props",
+  "include": ["src/**/*.{ts,vue}"],
+  "exclude": ["**/node_modules/**"]
+}

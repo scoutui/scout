@@ -13,6 +13,7 @@ import type {
 } from "@oxc-project/types";
 import type { DeclaredProp, DeclaredPropApi } from "@scoutui/scan-format";
 import { memberPath } from "@scoutui/parser-react";
+import { camelize } from "@scoutui/parser-vue";
 
 /** Read a literal expression node into its JS value, or undefined if non-literal.
  *  oxc uses a unified ESTree `Literal` node; the value lives on `.value`. */
@@ -162,16 +163,32 @@ function shorthandToDeclared(value: Expression): DeclaredProp {
 }
 
 /** Vue object-runtime `defineProps({ ... })` → declared API. Reads each key's
- *  descriptor (`{ type, required, default }`) or shorthand constructor. */
-export function objectRuntimeToDeclared(obj: ObjectExpression): DeclaredPropApi {
+ *  descriptor (`{ type, required, default }`) or shorthand constructor.
+ *  With `readSpread`, as for a package's shipped `props` option, a quoted key
+ *  counts too, under the camelCase name Vue gives it (`"icon-size"` →
+ *  `iconSize`), and each spread is read with `readSpread`. A spread it can't
+ *  read (null) or read in full (`hasRest`), or a computed key, sets `hasRest`
+ *  and leaves the props before it with their defaults unread (`afterSpread`). */
+export function objectRuntimeToDeclared(obj: ObjectExpression, readSpread?: (argument: Expression) => DeclaredPropApi | null): DeclaredPropApi {
   const props: Record<string, DeclaredProp> = {};
+  let hasRest = false;
   for (const p of obj.properties) {
+    if (readSpread !== undefined && (p.type === "SpreadElement" || p.computed)) {
+      const spread = p.type === "SpreadElement" ? readSpread(p.argument) : null;
+      if (spread === null || spread.hasRest) {
+        hasRest = true;
+        for (const [name, prop] of Object.entries(props)) props[name] = withDefaultState(prop, afterSpread(prop));
+      }
+      if (spread !== null) Object.assign(props, spread.props);
+      continue;
+    }
     if (p.type !== "Property") continue;
-    if (p.key.type !== "Identifier") continue;
+    const key = readSpread === undefined ? (p.key.type === "Identifier" ? p.key.name : undefined) : staticKeyName(p);
+    if (key === undefined) continue;
     const val = p.value;
-    props[p.key.name] = val.type === "ObjectExpression" ? propOptionsToDeclared(val) : shorthandToDeclared(val);
+    props[readSpread === undefined ? key : camelize(key)] = val.type === "ObjectExpression" ? propOptionsToDeclared(val) : shorthandToDeclared(val);
   }
-  return { props, hasRest: false };
+  return { props, hasRest };
 }
 
 /** A top-level component a module declares: a function, or a class. */

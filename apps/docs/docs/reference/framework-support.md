@@ -49,6 +49,8 @@ Files with any other extension, such as `.html` or `.svelte`, are skipped even w
 
 **Renders and rendered by:** every tag in a file's template counts for that file's component, however deeply it is nested.
 
+**Declared props:** a component from an installed package gets the props its `props` option declares, read from the package's ES module build, so the dashboard can show which of them no use passes. Props a helper builds from more than one argument aren't read, and neither is a CommonJS build. See [`declared`](/docs/reference/artifact#declared).
+
 **Known gaps:**
 
 - Components registered globally and missing from the list of auto-imports, for example with `app.component()`, are not matched to their definition. Written with a capital letter (`<PromoBanner>`), the tag is an [unmatched use](/docs/reference/glossary#unmatched-use). Written with a hyphen (`<promo-banner>`), it is counted as a web component with no package, which the dashboard's **Type** filter shows as **Undefined element**. Import the component in the file's script to have it matched.
