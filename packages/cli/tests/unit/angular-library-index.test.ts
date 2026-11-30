@@ -259,7 +259,7 @@ describe("buildAngularLibraryIndex", () => {
       "}",
       "",
     ].join("\n");
-    const exChip = (specifier: string) => ({ specifier, exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] });
+    const exChip = (specifier: string) => ({ specifier, exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] });
 
     it("reads the `types` of an `exports` condition object that has no `.` key", async () => {
       const configDir = await freshConfigDir();
