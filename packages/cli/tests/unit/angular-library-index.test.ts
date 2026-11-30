@@ -59,6 +59,7 @@ describe("buildAngularLibraryIndex", () => {
           // color/disabled come from ExButtonBase, which ExButton `extends` (see angular-library-index.test.ts's "extends" describe block for dedicated coverage).
           inputs: ["color", "disabled"],
           requiredInputs: [],
+          inputProperties: { color: "color", disabled: "disabled" },
           inputsComplete: true,
           outputs: [],
         },
@@ -81,6 +82,7 @@ describe("buildAngularLibraryIndex", () => {
         declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExCard" },
         inputs: ["elevation", "title"],
         requiredInputs: ["title"],
+        inputProperties: { elevation: "elevation", title: "cardTitle" },
         inputsComplete: true,
         outputs: ["closed"],
       });
@@ -127,7 +129,7 @@ describe("buildAngularLibraryIndex", () => {
 
       const index = await build(configDir, ["@example/patterned/chip"]);
 
-      expect(index.components).toEqual([{ specifier: "@example/patterned/chip", exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] }]);
+      expect(index.components).toEqual([{ specifier: "@example/patterned/chip", exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] }]);
       expect(index.unreadable).toEqual([]);
     });
 
@@ -210,7 +212,7 @@ describe("buildAngularLibraryIndex", () => {
 
       const index = await build(configDir, ["@example/ion-style"]);
 
-      expect(index.components).toEqual([{ specifier: "@example/ion-style", exportName: "IonItem", selector: "ion-item", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "IonItem" }, inputs: ["button"], requiredInputs: [], inputsComplete: true, outputs: [] }]);
+      expect(index.components).toEqual([{ specifier: "@example/ion-style", exportName: "IonItem", selector: "ion-item", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "IonItem" }, inputs: ["button"], requiredInputs: [], inputProperties: { button: "button" }, inputsComplete: true, outputs: [] }]);
       expect(index.unreadable).toEqual([]);
     });
 
@@ -220,7 +222,7 @@ describe("buildAngularLibraryIndex", () => {
 
       const index = await build(configDir, ["@example/ion-style/ion-item"]);
 
-      expect(index.components).toEqual([{ specifier: "@example/ion-style/ion-item", exportName: "IonItem", selector: "ion-item", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "IonItem" }, inputs: ["button"], requiredInputs: [], inputsComplete: true, outputs: [] }]);
+      expect(index.components).toEqual([{ specifier: "@example/ion-style/ion-item", exportName: "IonItem", selector: "ion-item", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "IonItem" }, inputs: ["button"], requiredInputs: [], inputProperties: { button: "button" }, inputsComplete: true, outputs: [] }]);
       expect(index.unreadable).toEqual([]);
     });
 
@@ -244,7 +246,7 @@ describe("buildAngularLibraryIndex", () => {
 
       const index = await build(configDir, ["@example/mjs-style"]);
 
-      expect(index.components).toEqual([{ specifier: "@example/mjs-style", exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.mts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] }]);
+      expect(index.components).toEqual([{ specifier: "@example/mjs-style", exportName: "ExChip", selector: "ex-chip", declaredAs: { file: expect.stringMatching(/\.d\.mts$/), className: "ExChip" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] }]);
       expect(index.unreadable).toEqual([]);
     });
   });
@@ -441,7 +443,7 @@ export { ExLabel, ExTooltip };
 
       const declaredAs = (className: string) => ({ file: expect.stringMatching(/\.d\.ts$/), className });
       expect(index.directives).toEqual([
-        { specifier: "@example/element-directive", exportName: "ExLabel", selector: "ex-label, [exLabel]", declaredAs: declaredAs("ExLabel"), inputs: ["for"], requiredInputs: [], inputsComplete: true, outputs: ["picked"] },
+        { specifier: "@example/element-directive", exportName: "ExLabel", selector: "ex-label, [exLabel]", declaredAs: declaredAs("ExLabel"), inputs: ["for"], requiredInputs: [], inputProperties: { for: "for" }, inputsComplete: true, outputs: ["picked"] },
         {
           specifier: "@example/element-directive",
           exportName: "ExTooltip",
@@ -449,6 +451,7 @@ export { ExLabel, ExTooltip };
           declaredAs: declaredAs("ExTooltip"),
           inputs: ["exTooltipPosition", "exTooltip"],
           requiredInputs: [],
+          inputProperties: { exTooltipPosition: "position", exTooltip: "message" },
           inputsComplete: true,
           outputs: [],
         },
@@ -485,7 +488,7 @@ export { ExInternalToggle };
       const index = await build(configDir, ["@example/import-then-export"]);
 
       expect(index.components).toEqual([
-        { specifier: "@example/import-then-export", exportName: "ExToggle", selector: "ex-toggle", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExInternalToggle" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] },
+        { specifier: "@example/import-then-export", exportName: "ExToggle", selector: "ex-toggle", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExInternalToggle" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] },
       ]);
     });
 
@@ -511,7 +514,7 @@ export { ExWidget };
       const index = await build(configDir, ["@example/star-reexport"]);
 
       expect(index.components).toEqual([
-        { specifier: "@example/star-reexport", exportName: "ExWidget", selector: "ex-widget", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExWidget" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] },
+        { specifier: "@example/star-reexport", exportName: "ExWidget", selector: "ex-widget", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExWidget" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] },
       ]);
     });
 
@@ -537,7 +540,7 @@ export { ExInternalWidget };
       const index = await build(configDir, ["@example/aliased-export"]);
 
       expect(index.components).toEqual([
-        { specifier: "@example/aliased-export", exportName: "ExWidget", selector: "ex-widget", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExInternalWidget" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] },
+        { specifier: "@example/aliased-export", exportName: "ExWidget", selector: "ex-widget", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExInternalWidget" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] },
       ]);
     });
 
@@ -563,8 +566,8 @@ export { ExGlyph, ExGlyph as ExGlyphComponent };
 
       const declaredAs = { file: expect.stringMatching(/\.d\.ts$/), className: "ExGlyph" };
       expect(index.components).toEqual([
-        { specifier: "@example/dual-export", exportName: "ExGlyph", selector: "ex-glyph", declaredAs, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] },
-        { specifier: "@example/dual-export", exportName: "ExGlyphComponent", selector: "ex-glyph", declaredAs, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] },
+        { specifier: "@example/dual-export", exportName: "ExGlyph", selector: "ex-glyph", declaredAs, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] },
+        { specifier: "@example/dual-export", exportName: "ExGlyphComponent", selector: "ex-glyph", declaredAs, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] },
       ]);
     });
 
@@ -608,7 +611,7 @@ export { ExToolbarModule };
         { specifier: "@example/ng-toolbar", exportName: "ExToolbarModule", exports: [{ specifier: "@example/ng-icons", exportName: "ExIcon" }] },
       ]);
       // The referenced package is indexed transitively, so its own component surfaces too.
-      expect(index.components).toContainEqual({ specifier: "@example/ng-icons", exportName: "ExIcon", selector: "ex-icon", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExIcon" }, inputs: [], requiredInputs: [], inputsComplete: true, outputs: [] });
+      expect(index.components).toContainEqual({ specifier: "@example/ng-icons", exportName: "ExIcon", selector: "ex-icon", declaredAs: { file: expect.stringMatching(/\.d\.ts$/), className: "ExIcon" }, inputs: [], requiredInputs: [], inputProperties: {}, inputsComplete: true, outputs: [] });
     });
 
     it("is cycle-safe when two chunk files re-export each other with `export *`", async () => {

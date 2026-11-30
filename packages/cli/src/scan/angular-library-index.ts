@@ -60,6 +60,8 @@ export type LibraryComponent = {
   inputs: string[];
   /** The template-facing names of the inputs its typings mark `required: true`; a subset of `inputs`. */
   requiredInputs: string[];
+  /** Template-facing input name -> the class property behind it, as the typings key it: where its shipped class sets the input's default. */
+  inputProperties: Record<string, string>;
   /**
    * False when `inputs` may be missing some: a base class in its `extends` chain that can't be read (a mixin, a
    * name that doesn't resolve to a class, a cycle or the depth cap), or `hostDirectives` exposing inputs, which a
@@ -207,6 +209,7 @@ function indexSpecifier(ctx: Ctx, specifier: string, fromDir: string): void {
         declaredAs: { file, className: decl.className },
         inputs: Object.values(merged.inputs).map((i) => i.alias),
         requiredInputs: Object.values(merged.inputs).flatMap((i) => (i.required ? [i.alias] : [])),
+        inputProperties: Object.fromEntries(Object.entries(merged.inputs).map(([property, i]) => [i.alias, property])),
         inputsComplete: merged.complete,
         outputs: Object.values(merged.outputs),
       });
@@ -225,6 +228,7 @@ function indexSpecifier(ctx: Ctx, specifier: string, fromDir: string): void {
         declaredAs: { file, className: decl.className },
         inputs: Object.values(merged.inputs).map((i) => i.alias),
         requiredInputs: Object.values(merged.inputs).flatMap((i) => (i.required ? [i.alias] : [])),
+        inputProperties: Object.fromEntries(Object.entries(merged.inputs).map(([property, i]) => [i.alias, property])),
         inputsComplete: merged.complete,
         outputs: Object.values(merged.outputs),
       });

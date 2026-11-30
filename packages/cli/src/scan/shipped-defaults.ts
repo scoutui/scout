@@ -21,6 +21,20 @@ export type ShippedClass = {
   chainRead: boolean;
 };
 
+/** How to read a class: `signalInputs` reads an Angular signal input's field, `x = input(v, …)` or `model(v)`, as setting `v`, and `input()` or `input.required(…)` as setting none. */
+export type ShippedClassOptions = { signalInputs?: boolean };
+
+/**
+ * The default the chain gives field `name`: the one it sets; else, when the
+ * whole chain was read and nothing else assigns the field or defines an
+ * accessor for it, `hasDefault: false`; else undefined, unread.
+ */
+export function shippedDefaultOf(shipped: ShippedClass, name: string): DeclaredDefault | undefined {
+  const set = shipped.defaults.get(name);
+  if (set !== undefined) return set;
+  return shipped.chainRead && !shipped.accessors.has(name) && !shipped.assignedElsewhere.has(name) ? { hasDefault: false } : undefined;
+}
+
 /** One class's part of a `ShippedClass`, and the fields it declares with no value, which undo a default an ancestor set. */
 type ClassRead = Omit<ShippedClass, "chainRead"> & { cleared: Set<string>; read: boolean };
 
@@ -46,8 +60,12 @@ const MAX_CHAIN = 32;
  *   mixin function whose returned class extends its first parameter, or a
  *   built-in element class the module doesn't bind. Outside constructors, a
  *   computed assignment is ignored, and decorators always are.
+ * - **Signal inputs,** with `options.signalInputs`: a value that calls
+ *   `input` or `model` imported from `@angular/core` (or through a namespace
+ *   import of it) sets its first argument, read as above; with no argument,
+ *   or as `input.required(…)`, it sets none.
  */
-export function readShippedClass(modules: ShippedModules, value: ShippedValue): ShippedClass | null {
+export function readShippedClass(modules: ShippedModules, value: ShippedValue, options: ShippedClassOptions = {}): ShippedClass | null {
   if (!isClassNode(value.node)) return null;
   const reads: ClassRead[] = [];
   const seen = new Set<Node>();
@@ -57,7 +75,7 @@ export function readShippedClass(modules: ShippedModules, value: ShippedValue): 
   while (current !== null) {
     const cls = current.node as Class;
     seen.add(cls);
-    reads.push(readClass(modules, current.file, cls));
+    reads.push(readClass(modules, current.file, cls, options));
     if (superClass.expr === null) break;
     const step = superStep(modules, superClass.file, superClass.expr);
     if (step === "built-in") break;
@@ -145,10 +163,10 @@ function mixinClass(node: Node): Class | null {
 }
 
 /** What one class body says about its fields. */
-function readClass(modules: ShippedModules, file: string, cls: Class): ClassRead {
+function readClass(modules: ShippedModules, file: string, cls: Class, options: ShippedClassOptions): ClassRead {
   const read: ClassRead = { defaults: new Map(), assignedElsewhere: new Set(), accessors: new Set(), cleared: new Set(), read: true };
   const setDefault = (name: string, expr: Expression | null): void => {
-    const state = shippedDefault(modules, file, expr);
+    const state = options.signalInputs ? signalInputDefault(modules, file, expr) : shippedDefault(modules, file, expr);
     if (state === undefined) {
       read.defaults.delete(name);
       read.cleared.add(name);
@@ -269,6 +287,39 @@ function shippedDefault(modules: ShippedModules, file: string, expr: Expression 
     }
   }
   return literalDefault(node);
+}
+
+/** The Angular signal-input functions whose first argument is the input's initial value. */
+const SIGNAL_INPUTS = new Set(["input", "model"]);
+
+/** What `expr` sets when it may be an Angular signal input: see `readShippedClass`. Otherwise as `shippedDefault`. */
+function signalInputDefault(modules: ShippedModules, file: string, expr: Expression | null): DeclaredDefault | undefined {
+  const node = expr === null ? null : (unwrapParens(expr) as Expression);
+  if (node?.type !== "CallExpression") return shippedDefault(modules, file, expr);
+  const kind = signalInputCall(modules, file, node.callee);
+  if (kind === null) return shippedDefault(modules, file, expr);
+  if (kind === "required") return undefined;
+  const first = node.arguments[0];
+  if (first === undefined) return undefined;
+  return first.type === "SpreadElement" ? { hasDefault: true } : shippedDefault(modules, file, first);
+}
+
+/** Whether `callee` names Angular's `input` or `model` (`"input"`), or their `.required` (`"required"`); null for anything else. */
+function signalInputCall(modules: ShippedModules, file: string, callee: Node): "input" | "required" | null {
+  const node = unwrapParens(callee as Expression);
+  if (node.type === "Identifier") {
+    const imported = modules.importOf(file, node.name);
+    return imported?.source === "@angular/core" && SIGNAL_INPUTS.has(imported.imported) ? "input" : null;
+  }
+  if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier") return null;
+  const { object, property } = node;
+  if (object.type === "Identifier") {
+    const imported = modules.importOf(file, object.name);
+    if (imported?.source !== "@angular/core") return null;
+    if (imported.imported === "*") return SIGNAL_INPUTS.has(property.name) ? "input" : null;
+    return SIGNAL_INPUTS.has(imported.imported) && property.name === "required" ? "required" : null;
+  }
+  return property.name === "required" && signalInputCall(modules, file, object) === "input" ? "required" : null;
 }
 
 /** `readDefault` without a `defaultRef`; undefined for no default. */
