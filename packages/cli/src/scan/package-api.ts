@@ -15,7 +15,7 @@ import { extractReactDeclaredProps, staticKeyName } from "../local-index/declare
 import { readInstalledCem, type CemIndex, type CemIndexEntry, type CemJson } from "./cem-index.js";
 import { findCustomElement, manifestApi, modulePathOf, type ManifestApi, type ManifestElement } from "./manifest-props.js";
 import { installedPackageDir, resolvePackageCode } from "./package-types.js";
-import { readShippedClass, type ShippedClass } from "./shipped-defaults.js";
+import { readShippedClass, shippedDefaultOf, type ShippedClass } from "./shipped-defaults.js";
 import { isClassNode, shippedModules, wrapperTag, type ShippedModules, type ShippedValue } from "./shipped-module.js";
 import { readShippedPropsOption } from "./shipped-props-option.js";
 import { packageOf } from "./stamp-version.js";
@@ -189,10 +189,7 @@ const statesDefault = (prop: DeclaredPropApi["props"][string]): boolean => prop.
 function withShippedDefaults(declared: DeclaredPropApi, shipped: ShippedClass): DeclaredPropApi {
   const props: DeclaredPropApi["props"] = {};
   for (const [name, prop] of Object.entries(declared.props)) {
-    const state = statesDefault(prop)
-      ? undefined
-      : (shipped.defaults.get(name) ??
-        (shipped.chainRead && !shipped.accessors.has(name) && !shipped.assignedElsewhere.has(name) ? { hasDefault: false } : undefined));
+    const state = statesDefault(prop) ? undefined : shippedDefaultOf(shipped, name);
     props[name] = state === undefined ? prop : { ...prop, ...state };
   }
   return { ...declared, props };

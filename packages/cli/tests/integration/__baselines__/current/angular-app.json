@@ -1912,7 +1912,9 @@
       "declared": {
         "props": {
           "exTooltip": {},
-          "exTooltipPosition": {}
+          "exTooltipPosition": {
+            "default": "below"
+          }
         },
         "hasRest": false,
         "source": "metadata"
@@ -1986,7 +1988,9 @@
       },
       "declared": {
         "props": {
-          "ngModel": {}
+          "ngModel": {
+            "hasDefault": false
+          }
         },
         "hasRest": false,
         "source": "metadata"
@@ -2046,9 +2050,12 @@
       },
       "declared": {
         "props": {
-          "elevation": {},
+          "elevation": {
+            "default": 1
+          },
           "title": {
-            "required": true
+            "required": true,
+            "hasDefault": false
           }
         },
         "hasRest": false,
@@ -2104,7 +2111,9 @@
       },
       "declared": {
         "props": {
-          "color": {},
+          "color": {
+            "default": "primary"
+          },
           "disabled": {}
         },
         "hasRest": false,

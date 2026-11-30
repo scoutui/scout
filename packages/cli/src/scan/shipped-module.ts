@@ -43,6 +43,8 @@ export type ShippedModules = {
   exportedBinding(file: string, name: string): ShippedBinding | null;
   /** `file` parsed, once; null when it can't be read or parsed. */
   program(file: string): Program | null;
+  /** What module-level `name` in `file` imports: the specifier as written and the name it asks for (`"default"`, or `"*"` for a namespace); null when `name` isn't an import. */
+  importOf(file: string, name: string): { source: string; imported: string } | null;
 };
 
 /**
@@ -137,6 +139,10 @@ export function shippedModules(): ShippedModules {
     isBound: (file, name) => scopeOf(file)?.bindings.has(name) ?? false,
     exportedBinding: (file, name) => exportedBinding(file, name, new Set()),
     program: programOf,
+    importOf: (file, name) => {
+      const binding = scopeOf(file)?.bindings.get(name);
+      return binding?.kind === "import" ? { source: binding.source, imported: binding.imported } : null;
+    },
   };
 }
 

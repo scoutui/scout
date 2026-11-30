@@ -23,6 +23,7 @@ import {
   importedModulesOf,
   importsOf,
   libraryDeclaredApis,
+  libraryShippedClassReader,
   libraryEntryKey,
   loadAngularCompiler,
   type PendingAngularFile,
@@ -710,7 +711,7 @@ export async function scanRepository(input: {
       }
     }
     const library = compiler === null ? undefined : buildAngularLibraryIndex({ configDir: cfg.configDir, specifiers: librarySpecifiers });
-    libraryDeclared = libraryDeclaredApis(library);
+    libraryDeclared = libraryDeclaredApis(library, libraryShippedClassReader(cfg.configDir));
     for (const u of library?.unreadable ?? []) scanWarning(`Couldn't read the Angular components ${u.specifier} declares (${u.reason}), so its components aren't counted.`);
     const index =
       compiler === null
