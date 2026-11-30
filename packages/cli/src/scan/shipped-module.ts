@@ -39,7 +39,7 @@ export type ShippedModules = {
   bindingValue(file: string, name: string): ShippedValue | null;
   /** Whether `file` declares or imports `name` at module level. */
   isBound(file: string, name: string): boolean;
-  /** The declaration `file` exports as `name`, followed through re-exports, imports and `export default x`; null when another expression gives it or it can't be followed. */
+  /** The declaration `file` exports as `name`, followed through re-exports, imports, `export default x` and a variable nothing reassigns that's set to another binding's name (`const Root = Dialog`); null when another expression gives it or it can't be followed. */
   exportedBinding(file: string, name: string): ShippedBinding | null;
   /** `file` parsed, once; null when it can't be read or parsed. */
   program(file: string): Program | null;
@@ -117,7 +117,10 @@ export function shippedModules(): ShippedModules {
     seen.add(key);
     const binding = scopeOf(file)?.bindings.get(name);
     if (binding === undefined) return null;
-    if (binding.kind === "declared") return { file, local: name };
+    if (binding.kind === "declared") {
+      const init = binding.node === null ? null : unwrapParens(binding.node);
+      return init?.type === "Identifier" && binding.assignments.length === 0 ? declaringBinding(file, init.name, seen) : { file, local: name };
+    }
     if (binding.imported === "*") return null;
     const target = shippedModuleResolver(file, binding.source);
     return target === null ? null : exportedBinding(target, binding.imported, seen);

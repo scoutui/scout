@@ -262,7 +262,7 @@ export type DeclaredPropApi = {
   props: Record<string, DeclaredProp>;
   /** Component destructures `...rest` / declares an index signature, or its package's declaration inherits props the scan can't list. */
   hasRest: boolean;
-  /** For a package component, what the API was read from: `"manifest"` for the package's Custom Elements Manifest, `"propTypes"` for a React component's `propTypes`, `"metadata"` for an Angular library's compiled metadata in its typings. Open-valued; absent for a local component. */
+  /** For a package component, what the API was read from: `"manifest"` for the package's Custom Elements Manifest, `"propTypes"` for a React component's `propTypes`, `"types"` for a React component's TypeScript declarations, `"metadata"` for an Angular library's compiled metadata in its typings. Open-valued; absent for a local component. */
   source?: string;
 };
 

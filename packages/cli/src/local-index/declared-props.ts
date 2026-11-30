@@ -197,7 +197,9 @@ type StaticValue = ObjectExpression | null;
  * production check that runs outside production. `mergeDeclared` combines
  * them. `reactMajor` decides whether a function component's `defaultProps`
  * applies: React 19 ignores it. With `onlyWithPropTypes`, a component without
- * `propTypes` is left out.
+ * `propTypes` is left out. With `bodyDestructure`, a function component
+ * without `propTypes` whose parameter is a name is read from the first
+ * top-level `const {…} = name` in its body.
  */
 export function extractReactDeclaredProps(
   program: Program,
@@ -206,6 +208,8 @@ export function extractReactDeclaredProps(
     reactMajor?: number | null;
     /** Leave out a component that sets no `propTypes`. */
     onlyWithPropTypes?: boolean;
+    /** Read a component without `propTypes` from a destructure of its parameter in its body. */
+    bodyDestructure?: boolean;
   } = {},
 ): Map<string, DeclaredPropApi> {
   const reactMajor = options.reactMajor ?? null;
@@ -213,6 +217,7 @@ export function extractReactDeclaredProps(
   const constObjects = new Map<string, Node>();
   const assignments: { symbol: string; member: "propTypes" | "defaultProps"; value: Node }[] = [];
   const propTypesNames = new Set<string>();
+  const renamed = renamedReactWrappers(program);
   const addFn = (symbol: string, fn: OxcFunction | ArrowFunctionExpression | null): void => {
     if (fn) components.set(symbol, { fn });
   };
@@ -231,7 +236,7 @@ export function extractReactDeclaredProps(
       const decl = stmt.declaration;
       if (decl.type === "FunctionDeclaration") addFn(decl.id?.name ?? "default", decl);
       else if (decl.type === "ClassDeclaration") components.set(decl.id?.name ?? "default", { cls: decl });
-      else addFn("default", functionFromInit(decl));
+      else addFn("default", functionFromInit(decl, renamed));
       continue;
     }
     const decl = stmt.type === "ExportNamedDeclaration" ? stmt.declaration : stmt;
@@ -243,7 +248,7 @@ export function extractReactDeclaredProps(
       for (const d of decl.declarations) {
         if (d.id.type !== "Identifier" || !d.init) continue;
         if (d.init.type === "ClassExpression") components.set(d.id.name, { cls: d.init });
-        else if (functionFromInit(d.init)) addFn(d.id.name, functionFromInit(d.init));
+        else if (functionFromInit(d.init, renamed)) addFn(d.id.name, functionFromInit(d.init, renamed));
         else if (decl.kind === "const") constObjects.set(d.id.name, d.init);
       }
     }
@@ -268,7 +273,13 @@ export function extractReactDeclaredProps(
     }
     if (options.onlyWithPropTypes && propTypes === undefined) continue;
     const declared = mergeDeclared({
-      pattern: "fn" in component ? (destructuredParam(component.fn) ?? (propTypes !== undefined ? bodyPattern(component.fn, propTypes) : undefined)) : undefined,
+      pattern:
+        "fn" in component
+          ? (destructuredParam(component.fn) ??
+            (propTypes !== undefined ? bodyPattern(component.fn, propTypes)
+            : options.bodyDestructure ? bodyPattern(component.fn, null)
+            : undefined))
+          : undefined,
       forwardsAll: forwardsAllProps(component),
       propTypes,
       defaultProps,
@@ -552,9 +563,24 @@ function requiredFromPropType(value: Node, propTypesNames: ReadonlySet<string>):
   return root.type === "Identifier" && propTypesNames.has(root.name) ? false : undefined;
 }
 
+/** The local names a module gives its imports of React's `memo` and `forwardRef`, such as `$r$forwardRef` in `import { forwardRef as $r$forwardRef } from "react"`. */
+function renamedReactWrappers(program: Program): Set<string> {
+  const names = new Set<string>();
+  for (const stmt of program.body) {
+    if (stmt.type !== "ImportDeclaration" || stmt.source.value !== "react") continue;
+    for (const spec of stmt.specifiers) {
+      if (spec.type === "ImportSpecifier" && spec.imported.type === "Identifier" && (spec.imported.name === "memo" || spec.imported.name === "forwardRef")) {
+        names.add(spec.local.name);
+      }
+    }
+  }
+  return names;
+}
+
 /** The underlying component function for a variable init: an arrow/fn-expr, or
- *  the one inside memo/forwardRef/observer wrappers, however nested. */
-function functionFromInit(init: Node): OxcFunction | ArrowFunctionExpression | null {
+ *  the one inside memo/forwardRef/observer wrappers, however nested, including
+ *  a `memo` or `forwardRef` imported under another name (`renamed`). */
+function functionFromInit(init: Node, renamed: ReadonlySet<string>): OxcFunction | ArrowFunctionExpression | null {
   if (init.type === "ArrowFunctionExpression" || init.type === "FunctionExpression") {
     return init as OxcFunction | ArrowFunctionExpression;
   }
@@ -563,8 +589,9 @@ function functionFromInit(init: Node): OxcFunction | ArrowFunctionExpression | n
     let name: string | undefined;
     if (c.callee.type === "Identifier") name = c.callee.name;
     else if (c.callee.type === "MemberExpression" && c.callee.property.type === "Identifier") name = c.callee.property.name;
-    if ((name === "memo" || name === "forwardRef" || name === "observer") && c.arguments[0]) {
-      return functionFromInit(c.arguments[0]);
+    const isWrapper = name === "memo" || name === "forwardRef" || name === "observer" || (c.callee.type === "Identifier" && renamed.has(c.callee.name));
+    if (isWrapper && c.arguments[0]) {
+      return functionFromInit(c.arguments[0], renamed);
     }
   }
   return null;

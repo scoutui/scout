@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/@scoutui/cli/schema/config.schema.json",
+  "repoId": "installed-typings",
+  "include": ["src/**/*.{ts,tsx}"],
+  "exclude": ["**/node_modules/**"]
+}

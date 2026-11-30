@@ -136,6 +136,25 @@ export const TARGETS: Target[] = [
     ],
   },
   {
+    // A Vite admin app on antd, with shadcn components of its own over the
+    // `radix-ui` package. antd's components get their declared props from its
+    // typings.
+    name: "slash-admin",
+    repo: "dingyi214/slash-admin",
+    // `--ignore-scripts` skips the `preinstall` lefthook setup; the scan needs no codegen.
+    install: "corepack pnpm install --frozen-lockfile --ignore-scripts",
+    scans: [
+      {
+        cwd: ".",
+        repoId: "dingyi214/slash-admin",
+        include: ["src/**/*.{ts,tsx}"],
+        // Resolves the `@/*` paths alias the app imports through.
+        tsconfigPath: "tsconfig.json",
+        tokenSecret: "SCOUTUI_TOKEN_SLASH_ADMIN",
+      },
+    ],
+  },
+  {
     // An Ionic Angular app.
     name: "ionic-conference-app",
     repo: "ionic-team/ionic-conference-app",

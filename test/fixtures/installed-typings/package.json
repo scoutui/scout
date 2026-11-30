@@ -1,0 +1,16 @@
+{
+  "name": "installed-typings",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@example/typings-cjs": "1.0.0",
+    "@example/typings-legacy": "1.0.0",
+    "@example/typings-ui": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "0.0.0-test",
+    "@typescript/typescript6": "0.0.0-test",
+    "typescript": "0.0.0-test"
+  }
+}
