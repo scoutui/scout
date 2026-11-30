@@ -70,7 +70,7 @@ export async function withPackageApis(
  * of a Vue component's `props` option, `source: "propsOption"`, when the
  * value its package's ES module build exports is such a component
  * (`readShippedPropsOption`). The row's framework isn't decisive: a Vue
- * component rendered only from a script file's `h()` calls is a React row.
+ * component the scan first meets in a script file's `h()` call is a React row.
  *
  * A React package export that wraps no element gets the declaration its
  * shipped JavaScript gives it, `source: "propTypes"`, when the component sets

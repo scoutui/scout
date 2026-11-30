@@ -9,11 +9,12 @@
     </Card>
     <Select :options="choices" />
     <Modal :open="isOpen" />
+    <Button native-type="submit" :loading="false">Save</Button>
   </main>
 </template>
 <script setup lang="ts">
 import { ref } from "vue";
-import { Badge, Card, Icon, Modal, Select, Space, Tabs } from "@example/vue-props-ui";
+import { Badge, Button, Card, Icon, Modal, Select, Space, Tabs } from "@example/vue-props-ui";
 
 const choices = [{ label: "One", value: 1 }];
 const isOpen = ref(false);

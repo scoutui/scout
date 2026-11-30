@@ -31,12 +31,12 @@
   },
   "components": [
     {
-      "id": "81ff7ece094f7450",
+      "id": "2ed50260b9191f15",
       "identity": {
         "kind": "repository-declaration",
         "repoId": "installed-vue-props",
-        "filePath": "src/App.vue",
-        "exportName": "App"
+        "filePath": "src/page.vue",
+        "exportName": "Page"
       },
       "framework": "vue",
       "stats": {
@@ -55,11 +55,92 @@
           "9ebc5d36c437be5d": 1,
           "886a5331fe5d5b27": 1,
           "b4562c1d85b09108": 1,
-          "f24450d9861f7f96": 1
+          "f24450d9861f7f96": 1,
+          "e88a080a30921c08": 1
         },
         "renderedByCount": {},
         "isRootCount": 0,
         "isLeafCount": 0
+      }
+    },
+    {
+      "id": "e88a080a30921c08",
+      "identity": {
+        "kind": "package-export",
+        "packageName": "@example/vue-props-ui",
+        "publicEntry": "",
+        "exportName": "Button"
+      },
+      "framework": "react",
+      "stats": {
+        "occurrenceCount": 2,
+        "fileCount": 2
+      },
+      "usage": "direct",
+      "props": {
+        "type": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": "primary",
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 1
+        },
+        "loading": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": false,
+              "count": 2
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 0
+        },
+        "nativeType": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": "submit",
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 1
+        }
+      },
+      "declared": {
+        "props": {
+          "type": {
+            "type": "String",
+            "default": ""
+          },
+          "disabled": {
+            "type": "Boolean"
+          },
+          "loading": {
+            "type": "Boolean",
+            "required": true
+          },
+          "nativeType": {
+            "type": "String",
+            "default": "button"
+          }
+        },
+        "hasRest": false,
+        "source": "propsOption"
+      },
+      "version": "1.4.0",
+      "composition": {
+        "rendersByCount": {},
+        "renderedByCount": {
+          "2ed50260b9191f15": 1
+        },
+        "isRootCount": 1,
+        "isLeafCount": 2
       }
     },
     {
@@ -146,7 +227,7 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -215,7 +296,7 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -266,7 +347,7 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -291,7 +372,7 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -341,7 +422,7 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -388,7 +469,7 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
         "isLeafCount": 1
@@ -425,272 +506,14 @@
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
-          "81ff7ece094f7450": 1
+          "2ed50260b9191f15": 1
         },
         "isRootCount": 0,
-        "isLeafCount": 1
-      }
-    },
-    {
-      "id": "e88a080a30921c08",
-      "identity": {
-        "kind": "package-export",
-        "packageName": "@example/vue-props-ui",
-        "publicEntry": "",
-        "exportName": "Button"
-      },
-      "framework": "react",
-      "stats": {
-        "occurrenceCount": 1,
-        "fileCount": 1
-      },
-      "usage": "direct",
-      "props": {
-        "type": {
-          "values": [
-            {
-              "provenance": "written",
-              "value": "primary",
-              "count": 1
-            }
-          ],
-          "dynamic": 0,
-          "omitted": 0
-        },
-        "loading": {
-          "values": [
-            {
-              "provenance": "written",
-              "value": false,
-              "count": 1
-            }
-          ],
-          "dynamic": 0,
-          "omitted": 0
-        }
-      },
-      "declared": {
-        "props": {
-          "type": {
-            "type": "String",
-            "default": ""
-          },
-          "disabled": {
-            "type": "Boolean"
-          },
-          "loading": {
-            "type": "Boolean",
-            "required": true
-          }
-        },
-        "hasRest": false,
-        "source": "propsOption"
-      },
-      "version": "1.4.0",
-      "composition": {
-        "rendersByCount": {},
-        "renderedByCount": {},
-        "isRootCount": 1,
         "isLeafCount": 1
       }
     }
   ],
   "occurrences": [
-    {
-      "occurrenceId": "640e1fcaec587087",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "df62e23b7263992b"
-      },
-      "filePath": "src/App.vue",
-      "line": 3,
-      "column": 5,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Badge"
-        }
-      ],
-      "props": {
-        "label": {
-          "tier": "written",
-          "value": "New"
-        },
-        "iconPosition": {
-          "tier": "written",
-          "value": "end"
-        }
-      },
-      "events": [
-        "close"
-      ],
-      "ownerComponentId": "81ff7ece094f7450"
-    },
-    {
-      "occurrenceId": "494a264912974a28",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "d3adec8d4b9865b5"
-      },
-      "filePath": "src/App.vue",
-      "line": 4,
-      "column": 5,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Card"
-        }
-      ],
-      "props": {
-        "title": {
-          "tier": "written",
-          "value": "Orders"
-        },
-        "elevated": {
-          "tier": "written",
-          "value": true
-        }
-      },
-      "ownerComponentId": "81ff7ece094f7450"
-    },
-    {
-      "occurrenceId": "ad09d0ba09dd338f",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "9e9b135bb87fac24"
-      },
-      "filePath": "src/App.vue",
-      "line": 5,
-      "column": 7,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Space"
-        }
-      ],
-      "props": {
-        "gap": {
-          "tier": "written",
-          "value": 8
-        }
-      },
-      "ownerComponentId": "81ff7ece094f7450"
-    },
-    {
-      "occurrenceId": "d75a14a07787c505",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "9ebc5d36c437be5d"
-      },
-      "filePath": "src/App.vue",
-      "line": 6,
-      "column": 9,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Icon"
-        }
-      ],
-      "props": {},
-      "ownerComponentId": "81ff7ece094f7450"
-    },
-    {
-      "occurrenceId": "08b713f75c2d3cc8",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "886a5331fe5d5b27"
-      },
-      "filePath": "src/App.vue",
-      "line": 7,
-      "column": 9,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Tabs"
-        }
-      ],
-      "props": {
-        "activeKey": {
-          "tier": "written",
-          "value": "open"
-        }
-      },
-      "ownerComponentId": "81ff7ece094f7450"
-    },
-    {
-      "occurrenceId": "34bbd1c7c7f8b3c5",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "b4562c1d85b09108"
-      },
-      "filePath": "src/App.vue",
-      "line": 10,
-      "column": 5,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Select"
-        }
-      ],
-      "props": {
-        "options": {
-          "tier": "reference",
-          "ref": "choices"
-        }
-      },
-      "ownerComponentId": "81ff7ece094f7450"
-    },
-    {
-      "occurrenceId": "70c1d4218eb9e8f4",
-      "resolution": {
-        "status": "resolved",
-        "componentId": "f24450d9861f7f96"
-      },
-      "filePath": "src/App.vue",
-      "line": 11,
-      "column": 5,
-      "credit": {
-        "kind": "render"
-      },
-      "trace": [
-        {
-          "kind": "import",
-          "specifier": "@example/vue-props-ui",
-          "name": "Modal"
-        }
-      ],
-      "props": {
-        "open": {
-          "tier": "reference",
-          "ref": "isOpen"
-        }
-      },
-      "ownerComponentId": "81ff7ece094f7450"
-    },
     {
       "occurrenceId": "287792c309b7c845",
       "resolution": {
@@ -720,6 +543,232 @@
           "value": false
         }
       }
+    },
+    {
+      "occurrenceId": "3c18482c37abce62",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "df62e23b7263992b"
+      },
+      "filePath": "src/page.vue",
+      "line": 3,
+      "column": 5,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Badge"
+        }
+      ],
+      "props": {
+        "label": {
+          "tier": "written",
+          "value": "New"
+        },
+        "iconPosition": {
+          "tier": "written",
+          "value": "end"
+        }
+      },
+      "events": [
+        "close"
+      ],
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "9ad8e4b243dd88b8",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "d3adec8d4b9865b5"
+      },
+      "filePath": "src/page.vue",
+      "line": 4,
+      "column": 5,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Card"
+        }
+      ],
+      "props": {
+        "title": {
+          "tier": "written",
+          "value": "Orders"
+        },
+        "elevated": {
+          "tier": "written",
+          "value": true
+        }
+      },
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "a5985443993f4353",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "9e9b135bb87fac24"
+      },
+      "filePath": "src/page.vue",
+      "line": 5,
+      "column": 7,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Space"
+        }
+      ],
+      "props": {
+        "gap": {
+          "tier": "written",
+          "value": 8
+        }
+      },
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "57d92efdc71530de",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "9ebc5d36c437be5d"
+      },
+      "filePath": "src/page.vue",
+      "line": 6,
+      "column": 9,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Icon"
+        }
+      ],
+      "props": {},
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "8ee411950c9e8289",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "886a5331fe5d5b27"
+      },
+      "filePath": "src/page.vue",
+      "line": 7,
+      "column": 9,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Tabs"
+        }
+      ],
+      "props": {
+        "activeKey": {
+          "tier": "written",
+          "value": "open"
+        }
+      },
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "5eaec6673f7dec45",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "b4562c1d85b09108"
+      },
+      "filePath": "src/page.vue",
+      "line": 10,
+      "column": 5,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Select"
+        }
+      ],
+      "props": {
+        "options": {
+          "tier": "reference",
+          "ref": "choices"
+        }
+      },
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "b3451cc7fd097291",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "f24450d9861f7f96"
+      },
+      "filePath": "src/page.vue",
+      "line": 11,
+      "column": 5,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Modal"
+        }
+      ],
+      "props": {
+        "open": {
+          "tier": "reference",
+          "ref": "isOpen"
+        }
+      },
+      "ownerComponentId": "2ed50260b9191f15"
+    },
+    {
+      "occurrenceId": "5b8a37005c3d25b7",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "e88a080a30921c08"
+      },
+      "filePath": "src/page.vue",
+      "line": 12,
+      "column": 5,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-props-ui",
+          "name": "Button"
+        }
+      ],
+      "props": {
+        "nativeType": {
+          "tier": "written",
+          "value": "submit"
+        },
+        "loading": {
+          "tier": "written",
+          "value": false
+        }
+      },
+      "ownerComponentId": "2ed50260b9191f15"
     }
   ],
   "diagnostics": []

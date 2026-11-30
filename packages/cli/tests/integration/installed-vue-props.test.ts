@@ -4,9 +4,10 @@ import { scanFixture } from "../helpers/stage-fixture.js";
 
 // installed-vue-props renders each component of `@example/vue-props-ui`, a
 // Vue package whose ES module build declares its components' `props` option
-// in the shapes published builds write it. `Button` is rendered only through
-// `h()` in a script file. `Icon` comes from a factory and declares no props,
-// and `Modal`'s props come from a helper given two arguments.
+// in the shapes published builds write it. `Button` is rendered through `h()`
+// in a script file before the page's template uses it, so its row is React's.
+// `Icon` comes from a factory and declares no props, and `Modal`'s props come
+// from a helper given two arguments.
 
 describe("integration: installed-vue-props fixture", () => {
   let scan: ScanArtifact;
@@ -51,13 +52,14 @@ describe("integration: installed-vue-props fixture", () => {
       },
     ],
     [
-      "Button: props built by a call around the object, on a component rendered only through `h()`",
+      "Button: props built by a call around the object, on a React row",
       "Button",
       {
         props: {
           type: { type: "String", default: "" },
           disabled: { type: "Boolean" },
           loading: { type: "Boolean", required: true },
+          nativeType: { type: "String", default: "button" },
         },
         hasRest: false,
         source: "propsOption",
@@ -80,6 +82,12 @@ describe("integration: installed-vue-props fixture", () => {
     ],
   ])("reads %s", (_title, exportName, declared) => {
     expect(componentOf(exportName)?.declared).toEqual(declared);
+  });
+
+  it("records a template's kebab-case attribute under the prop it sets on a React row read from a props option", () => {
+    const button = componentOf("Button");
+    const use = scan.occurrences.find((o) => o.resolution.status === "resolved" && o.resolution.componentId === button?.id && o.filePath === "src/page.vue");
+    expect([button?.framework, Object.keys(use?.props ?? {}).sort()]).toEqual(["react", ["loading", "nativeType"]]);
   });
 
   it("reads nothing for a component without a `props` option, or whose props a helper builds from more than one argument", () => {
