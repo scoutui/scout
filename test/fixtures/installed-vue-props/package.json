@@ -1,0 +1,9 @@
+{
+  "name": "installed-vue-props",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@example/vue-props-ui": "1.4.0"
+  }
+}

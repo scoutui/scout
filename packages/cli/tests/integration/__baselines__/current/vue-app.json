@@ -842,6 +842,16 @@
           "omitted": 0
         }
       },
+      "declared": {
+        "props": {
+          "variant": {
+            "type": "String",
+            "hasDefault": false
+          }
+        },
+        "hasRest": false,
+        "source": "propsOption"
+      },
       "version": "0.0.0",
       "composition": {
         "rendersByCount": {},

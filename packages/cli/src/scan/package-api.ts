@@ -17,6 +17,7 @@ import { findCustomElement, manifestApi, modulePathOf, type ManifestApi, type Ma
 import { installedPackageDir, resolvePackageCode } from "./package-types.js";
 import { readShippedClass, type ShippedClass } from "./shipped-defaults.js";
 import { isClassNode, shippedModules, wrapperTag, type ShippedModules, type ShippedValue } from "./shipped-module.js";
+import { readShippedPropsOption } from "./shipped-props-option.js";
 import { packageOf } from "./stamp-version.js";
 
 /** A package component's declared API, and for a tag each attribute whose name differs from the prop it sets, attribute → prop. */
@@ -64,6 +65,12 @@ export async function withPackageApis(
  * element's shipped class (`withShippedDefaults`): for a wrapper, the class
  * its `elementClass` names; for a tag, the export of the package's main entry
  * that the manifest names for the element.
+ *
+ * A React or Vue package export that wraps no element gets the declaration
+ * of a Vue component's `props` option, `source: "propsOption"`, when the
+ * value its package's ES module build exports is such a component
+ * (`readShippedPropsOption`). The row's framework isn't decisive: a Vue
+ * component rendered only from a script file's `h()` calls is a React row.
  *
  * A React package export that wraps no element gets the declaration its
  * shipped JavaScript gives it, `source: "propTypes"`, when the component sets
@@ -128,6 +135,17 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
     return { declared: row.framework === "react" ? withEvents(declared, wrapper.options) : declared };
   };
 
+  const propsOptionApi = (row: ComponentRow, fromDir: string): PackageApi | null => {
+    if (row.identity.kind !== "package-export" || (row.framework !== "react" && row.framework !== "vue")) return null;
+    const { packageName, publicEntry, exportName } = row.identity;
+    if (parseCompoundExport(exportName).isCompound) return null;
+    const pkgDir = installedPackageDir(fromDir, packageName);
+    const entry = pkgDir === null ? null : resolvePackageCode(pkgDir, publicEntry);
+    const value = entry === null ? null : modules.exportedValue(entry, exportName);
+    const declared = value === null ? null : readShippedPropsOption(modules, value);
+    return declared === null ? null : { declared: { ...declared, source: "propsOption" } };
+  };
+
   const propTypesApi = async (row: ComponentRow, fromDir: string, fromFile: string | undefined): Promise<PackageApi | null> => {
     if (row.identity.kind !== "package-export" || row.framework !== "react") return null;
     const { packageName, publicEntry, exportName } = row.identity;
@@ -155,7 +173,7 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
       if (attribution?.status !== "resolved" || attribution.target.kind !== "package") return null;
       return tagApi(row.identity.tagName, attribution.target.packageName, fromDir);
     }
-    return (await wrapperApi(row, fromDir)) ?? propTypesApi(row, fromDir, fromFile);
+    return (await wrapperApi(row, fromDir)) ?? propsOptionApi(row, fromDir) ?? propTypesApi(row, fromDir, fromFile);
   };
 }
 
