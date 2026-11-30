@@ -2,12 +2,14 @@
  * Where an installed package's files live: the `.d.ts` a bare import
  * specifier's entry resolves to, the `.d.ts` a relative import inside a
  * declaration file names, and the JavaScript file a package subpath or an
- * import inside the package's shipped code resolves to.
+ * import inside the package's shipped code resolves to, found with
+ * `oxc-resolver`.
  */
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { ResolveImport } from "@scoutui/reference-graph";
+import { type NapiResolveOptions, ResolverFactory } from "oxc-resolver";
 
 export const isRelativeSpecifier = (specifier: string): boolean => specifier.startsWith(".");
 
@@ -36,50 +38,44 @@ export function resolvePackageEntry(fromDir: string, specifier: string): EntryRe
 
 /**
  * The JavaScript file `subpath` (`""` for the package root) resolves to in the
- * package at `pkgDir`, as a bundler finds it: through `package.json#exports`
- * when present, taking the `import` or `default` condition over `node`;
- * otherwise the root's `module`, else its `main`, else `index.js`, and a
- * deeper subpath's own file. A subpath written without its extension, as a
- * component's `publicEntry` is, also matches with `.js`, `.mjs` or `.cjs`.
- * Null when there's no such file.
+ * package at `pkgDir`, as a bundler finds it, by the package's own name
+ * through `package.json#exports` when present, else relative to `pkgDir`
+ * (the root's `module`, else its `main`, else `index`; a deeper subpath's own
+ * file; a folder's `index`, each with `.js`, `.mjs` or `.cjs`). In `exports`,
+ * it takes the first of the `import`, `module` and `default` conditions the
+ * package lists that leads to a file, else `require` or `node`, and of a
+ * fallback array, its first entry, as Node does. A subpath written without
+ * its extension, as a component's `publicEntry` is, also matches an
+ * `exports` key with `.js`, `.mjs` or `.cjs`. Null when there's no such file.
  */
 export function resolvePackageCode(pkgDir: string, subpath: string): string | null {
-  let pkg: { exports?: unknown; module?: unknown; main?: unknown };
+  let pkg: { name?: unknown; exports?: unknown };
   try {
     pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
   } catch {
     return null;
   }
-  const spellings = ["", ...CODE_EXTENSIONS].map((ext) => (subpath === "" ? "" : `${subpath}${ext}`));
-  if (pkg.exports !== undefined && pkg.exports !== null) {
+  const base = pkg.exports === undefined || pkg.exports === null ? "." : typeof pkg.name === "string" ? pkg.name : null;
+  if (base === null) return null;
+  const spellings = subpath === "" ? [base] : ["", ...CODE_EXTENSIONS].map((ext) => `${base}/${subpath}${ext}`);
+  for (const resolver of [codeResolver, lastResortCodeResolver]) {
     for (const spelling of spellings) {
-      const code = codeFromTarget(pkgDir, exportsTarget(pkg.exports, spelling === "" ? "." : `./${spelling}`));
-      if (code !== undefined) return existingFile(resolve(pkgDir, code));
+      const { path } = resolver.sync(pkgDir, spelling);
+      if (path !== undefined) return path;
     }
-    return null;
-  }
-  if (subpath === "") {
-    const entry = typeof pkg.module === "string" ? pkg.module : typeof pkg.main === "string" ? pkg.main : "index.js";
-    return codeFileAt(resolve(pkgDir, entry));
-  }
-  return codeFileAt(resolve(pkgDir, subpath));
-}
-
-const CODE_EXTENSIONS = [".js", ".mjs", ".cjs"] as const;
-
-/** `path` when it's a file, else null. */
-function existingFile(path: string): string | null {
-  return statSync(path, { throwIfNoEntry: false })?.isFile() === true ? path : null;
-}
-
-/** The file `path` names, as Node finds a relative import: the file itself, with a JavaScript extension added, or a directory's `index.js`. */
-function codeFileAt(path: string): string | null {
-  for (const candidate of [path, ...CODE_EXTENSIONS.map((ext) => `${path}${ext}`), join(path, "index.js")]) {
-    const file = existingFile(candidate);
-    if (file !== null) return file;
   }
   return null;
 }
+
+const CODE_EXTENSIONS = [".js", ".mjs", ".cjs"];
+
+const CODE_RESOLVER_OPTIONS = { mainFields: ["module", "main"], extensions: CODE_EXTENSIONS, symlinks: false, nodePath: false } satisfies NapiResolveOptions;
+
+/** Finds a package's ES module build, and a relative import's file. */
+const codeResolver = new ResolverFactory({ ...CODE_RESOLVER_OPTIONS, conditionNames: ["import", "module", "default"] });
+
+/** Finds the `require` or `node` build of a package whose `exports` lead to no ES module build. */
+const lastResortCodeResolver = codeResolver.cloneWithOptions({ ...CODE_RESOLVER_OPTIONS, conditionNames: ["require", "node"] });
 
 /** The target `package.json#exports` gives subpath `key` (`"."` or `"./…"`): a string or condition object for the package root only, else the key's entry or a matching `*` pattern. */
 function exportsTarget(exports: unknown, key: string): unknown {
@@ -92,15 +88,16 @@ function exportsTarget(exports: unknown, key: string): unknown {
 
 /**
  * The resolver for reading a package's shipped JavaScript: a relative or
- * absolute specifier names a file beside `from` (`codeFileAt`), and a bare
- * specifier names the package installed on `from`'s lookup path
- * (`installedPackageDir`), then a file in it (`resolvePackageCode`). Returns
- * the file's realpath, as Node runs it, or null.
+ * absolute specifier names a file beside `from` (the file itself, with `.js`,
+ * `.mjs` or `.cjs` added, or a folder's entry), and a bare specifier names
+ * the package installed on `from`'s lookup path (`installedPackageDir`), then
+ * a file in it (`resolvePackageCode`). Returns the file's realpath, as Node
+ * runs it, or null.
  */
 export const shippedModuleResolver: ResolveImport = (from, spec) => {
   let file: string | null;
   if (isRelativeSpecifier(spec) || isAbsolute(spec)) {
-    file = codeFileAt(resolve(dirname(from), spec));
+    file = codeResolver.sync(dirname(from), spec).path ?? null;
   } else {
     const { packageName, subpath } = parseSpecifier(spec);
     const pkgDir = installedPackageDir(dirname(from), packageName);
