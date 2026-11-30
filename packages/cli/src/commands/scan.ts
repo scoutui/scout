@@ -932,6 +932,7 @@ export async function scanRepository(input: {
     declaredIn: declaringManifest,
     // Scan-file paths are outputRoot-relative, so versions are read from
     // outputRoot, not cfg.configDir.
+    root: outputRoot,
     readVersion: installedVersionReader(outputRoot),
     readPackageApi: packageApiReader({ cemIndex, root: outputRoot, reactMajor: packageReactMajor }),
     readPackageTypes: packageTypesReader({ configDir: cfg.configDir, root: outputRoot, reactMajor: packageReactMajor }),
