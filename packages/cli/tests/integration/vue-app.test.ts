@@ -191,13 +191,16 @@ describe("integration: vue-app fixture", () => {
   // case beside an undeclared attribute; `<Field>` declares its props with
   // `defineModel()` and is bound with `v-model`, `v-model:open` and a
   // modifier; `<x-toggle>` is a custom element bound with `v-model`.
+  // `<Dialog>` declares listener props, `onClose` also as an emit, and `open`
+  // only as an emit; its last use writes `onClose` both ways.
   describe("prop-names", () => {
     const S = "prop-names";
     const page = local(S, "pages/index.vue", "Index");
     const card = local(S, "components/Card.vue", "Card");
     const field = local(S, "components/Field.vue", "Field");
+    const dialog = local(S, "components/Dialog.vue", "Dialog");
 
-    it("records a kebab-case attribute under the declared prop it sets, and `v-model` under the prop it binds", () => {
+    it("records a kebab-case attribute under the declared prop it sets, a listener under the declared prop Vue passes it as, and `v-model` under the prop it binds", () => {
       expect(rendersIn(S)).toEqual([
         row("pages/index.vue:2:3", card, page, [imported("../components/Card.vue", "default")], {
           isPreview: { tier: "written", value: true },
@@ -212,8 +215,28 @@ describe("integration: vue-app fixture", () => {
           modelValue: { tier: "reference", ref: "name" },
         }),
         row("pages/index.vue:5:3", tag("x-toggle"), page, []),
+        row("pages/index.vue:6:3", dialog, page, [imported("../components/Dialog.vue", "default")], {
+          onClose: { tier: "dynamic" },
+          onRowClick: { tier: "dynamic" },
+        }),
+        row("pages/index.vue:7:3", dialog, page, [imported("../components/Dialog.vue", "default")], {
+          onConfirm: { tier: "dynamic" },
+        }),
+        row("pages/index.vue:8:3", dialog, page, [imported("../components/Dialog.vue", "default")], {
+          onClose: { tier: "dynamic" },
+        }),
       ]);
       expect(componentOf(card)?.events).toEqual({ onSelect: { boundCount: 1 } });
+      const dialogId = componentOf(dialog)?.id;
+      const dialogUses = out.occurrences.filter((o) => o.resolution.status === "resolved" && o.resolution.componentId === dialogId);
+      expect(dialogUses.sort((a, b) => a.line - b.line).map((o) => o.events)).toEqual([["open"], ["close.once"], undefined]);
+      expect(componentOf(dialog)?.events).toEqual({
+        onClose: { boundCount: 2 },
+        onRowClick: { boundCount: 1 },
+        open: { boundCount: 1 },
+        onConfirm: { boundCount: 1 },
+        "close.once": { boundCount: 1 },
+      });
     });
 
     it("reads each `defineModel()` as a declared prop", () => {
@@ -243,6 +266,7 @@ describe("integration: vue-app fixture", () => {
         "src/on-props/components/Toggle.vue",
         "src/on-props/pages/index.vue",
         "src/prop-names/components/Card.vue",
+        "src/prop-names/components/Dialog.vue",
         "src/prop-names/components/Field.vue",
         "src/prop-names/pages/index.vue",
         "src/sfc-wraps-tag/components/WebAction.vue",

@@ -69,7 +69,7 @@ Up to five more groups sit below **Prop values**. Press a group's heading to ope
 - **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses is dimmed and can't be pressed.
 - **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a dimmed name, with no values to open.
 - **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them. `className` and `class` list each class on its own, such as `w-full`, with the number of uses that include it, and the filter's pill reads `className has w-full`.
-- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`. Press a name to open its values and filter by them.
+- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`. A Vue listener the component declares as a prop is listed under that prop, such as `onClose` for `@close`. Press a name to open its values and filter by them.
 - **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too. Press a name to open its values and filter by them.
 
 ### Search and remove filters
