@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildComponentSeeds } from "../../src/seeds.js";
+import { buildComponentSeeds, seedFor } from "../../src/seeds.js";
 import { buildLocalIndex } from "../../src/local-index/index.js";
 import { extractReactDeclaredProps } from "../../src/local-index/declared-props.js";
 import { parseByExt } from "../../src/parse-by-ext.js";
@@ -198,5 +198,23 @@ describe("buildComponentSeeds: local React rows come from the registry", () => {
     const seeds = buildComponentSeeds(buildLocalIndex([vueDef]), undefined, undefined, rosterOf(), "", declaredByFile);
     expect(seeds).toHaveLength(1);
     expect(seeds[0]?.declared).toEqual({ props: { tone: {} }, hasRest: false });
+  });
+});
+
+describe("seedFor: declared props", () => {
+  const declared: DeclaredPropApi = { props: { color: {}, title: { required: true } }, hasRest: false };
+
+  it("keeps the declared props a package export's typings give it (an Angular library component)", () => {
+    const seed = seedFor(
+      { kind: "angular-component", export: "MatButton", source: { type: "external", package: "@angular/material", publicEntry: "button" } },
+      { repoId: "r", declared, definition: { line: 1, column: 1 } },
+    );
+    expect(seed.declared).toEqual(declared);
+    expect(seed.definition).toBeUndefined(); // a declaration position is still a repository declaration's alone
+  });
+
+  it("gives a tag no declared props", () => {
+    const seed = seedFor({ kind: "custom-element", tagName: "x-button", source: { type: "external", package: "@example/wc" } }, { repoId: "r", declared });
+    expect(seed.declared).toBeUndefined();
   });
 });

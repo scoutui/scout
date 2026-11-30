@@ -455,6 +455,11 @@ describe.each(VERSIONS)("integration: angular-app fixture (Angular %d)", (ngVers
       ]);
     });
 
+    it("declares a library directive's inputs by the names templates bind, and none for a directive with no inputs", () => {
+      expect(componentOf(exTooltip)?.declared).toEqual({ props: { exTooltip: {}, exTooltipPosition: {} }, hasRest: false, source: "metadata" });
+      expect(componentOf(exForm)?.declared).toEqual({ props: {}, hasRest: false, source: "metadata" });
+    });
+
     it("counts no directive a library exports only under a private ɵ name", () => {
       // `ExTooltipModule` brings `ɵExTooltipPatch` into scope, and its `[exTooltip]` selector matches line 7.
       expect(out.components.filter((c) => (c.identity as { exportName?: string }).exportName?.startsWith("ɵ"))).toEqual([]);
@@ -522,8 +527,13 @@ describe.each(VERSIONS)("integration: angular-app fixture (Angular %d)", (ngVers
     });
 
     it("declares the library component's inputs by their template-facing alias, the same as a repo component", () => {
-      expect(componentOf(exCard)?.declared).toBeUndefined(); // a package component has no repo-declared API; its props come from the library's own typings
+      // Read from the library's typings: `cardTitle` is bound in templates as `title`, and marked required.
+      expect(componentOf(exCard)?.declared).toEqual({ props: { elevation: {}, title: { required: true } }, hasRest: false, source: "metadata" });
       expect(componentOf(exCard)?.framework).toBe("angular");
+    });
+
+    it("declares the inputs a library component inherits from its base class", () => {
+      expect(componentOf(exButton)?.declared).toEqual({ props: { color: {}, disabled: {} }, hasRest: false, source: "metadata" });
     });
   });
 

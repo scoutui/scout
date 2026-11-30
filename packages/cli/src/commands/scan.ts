@@ -22,6 +22,8 @@ import {
   type AngularScripts,
   importedModulesOf,
   importsOf,
+  libraryDeclaredApis,
+  libraryEntryKey,
   loadAngularCompiler,
   type PendingAngularFile,
 } from "../emit-angular-file.js";
@@ -469,6 +471,8 @@ export async function scanRepository(input: {
 
   const localDefs: LocalDefinition[] = [];
   const declaredByFile = new Map<string, Map<string, DeclaredPropApi>>();
+  // An installed Angular library's components and directives, their inputs as declared props, by `libraryEntryKey`.
+  let libraryDeclared = new Map<string, DeclaredPropApi>();
 
   // Filled during Phase 1, so the local index and the graph share one read and
   // parse per file.
@@ -706,6 +710,7 @@ export async function scanRepository(input: {
       }
     }
     const library = compiler === null ? undefined : buildAngularLibraryIndex({ configDir: cfg.configDir, specifiers: librarySpecifiers });
+    libraryDeclared = libraryDeclaredApis(library);
     for (const u of library?.unreadable ?? []) scanWarning(`Couldn't read the Angular components ${u.specifier} declares (${u.reason}), so its components aren't counted.`);
     const index =
       compiler === null
@@ -851,6 +856,10 @@ export async function scanRepository(input: {
         const { filePath } = normalisedComponentId.source;
         declaration = rosterRegistry.declarationOf(filePath, normalisedComponentId.export);
         declared = declaration && declaredByFile.get(filePath)?.get(declaration.symbol);
+      } else if (normalisedComponentId.kind === "angular-component" && normalisedComponentId.source.type === "external") {
+        // The specifier the template's match imported it from, rebuilt from the package and its entry.
+        const { package: pkg, publicEntry } = normalisedComponentId.source;
+        declared = libraryDeclared.get(libraryEntryKey(publicEntry ? `${pkg}/${publicEntry}` : pkg, normalisedComponentId.export));
       }
       const definition = declaration?.loc ?? eo.definition;
       const seed = seedFor(normalisedComponentId, {

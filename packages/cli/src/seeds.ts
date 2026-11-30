@@ -26,6 +26,7 @@ export type SeedContext = {
   /** The root a local `filePath` is relative to; defaults to `workspaceGraph.rootPath`. */
   outputRoot?: string;
   definition?: { line: number; column: number };
+  /** Kept for a repository declaration, and for a package export (an Angular library's inputs, read from its typings). */
   declared?: DeclaredPropApi;
   /** True when the local definition is `export default` (root eligibility). */
   isDefaultExport?: boolean;
@@ -35,8 +36,8 @@ export type SeedContext = {
 
 /**
  * The seed constructor: `componentId`'s scan-file identity (`toIdentity`), keyed by
- * `componentKey`. Only a repository declaration keeps its declared props, its
- * declaration position and the package its file belongs to.
+ * `componentKey`. Only a repository declaration keeps its declaration position
+ * and the package its file belongs to; a tag never keeps declared props.
  */
 export function seedFor(componentId: ComponentId, ctx: SeedContext): ComponentSeed {
   const identity = toIdentity(componentId, ctx.repoId);
@@ -50,7 +51,7 @@ export function seedFor(componentId: ComponentId, ctx: SeedContext): ComponentSe
     id: componentKey(identity),
     identity,
     ...(framework !== undefined ? { framework } : {}),
-    ...(local && ctx.declared !== undefined ? { declared: ctx.declared } : {}),
+    ...(identity.kind !== "tag" && ctx.declared !== undefined ? { declared: ctx.declared } : {}),
     ...(local && ctx.definition !== undefined ? { definition: ctx.definition } : {}),
     ...(owningPackage !== undefined ? { owningPackage } : {}),
     ...(ctx.isDefaultExport !== undefined ? { isDefaultExport: ctx.isDefaultExport } : {}),

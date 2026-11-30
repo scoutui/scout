@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { createRequire } from "node:module";
 import { parseSync } from "oxc-parser";
 import type { AngularCompiler, ElementMatch } from "@scoutui/parser-angular";
-import { type AngularImport, type AngularRefResolver, type AngularScripts, buildAngularSelectorIndex, buildModuleScopes, chooseLibraryEntry, importedModulesOf, importsOf, type PendingAngularFile } from "../../src/emit-angular-file.js";
+import { type AngularImport, type AngularRefResolver, type AngularScripts, buildAngularSelectorIndex, buildModuleScopes, chooseLibraryEntry, importedModulesOf, importsOf, libraryDeclaredApis, libraryEntryKey, type PendingAngularFile } from "../../src/emit-angular-file.js";
 import { detectAngularComponents, detectAngularModules, readConstArrays, readTopLevelNames } from "../../src/local-index/detect-angular.js";
 
 /** A `PendingAngularFile` built from real detector output, same shape scan.ts assembles. */
@@ -299,5 +299,57 @@ describe("chooseLibraryEntry: one library class exported under two names", () =>
 
   it("doesn't depend on the order the entries come in", () => {
     expect(chooseLibraryEntry([...group].reverse(), [imp("provideX")]).entry.exportName).toBe("XButtonComponent");
+  });
+});
+
+describe("libraryDeclaredApis", () => {
+  const entry = (specifier: string, exportName: string, inputs: string[], requiredInputs: string[] = [], inputsComplete = true) => ({
+    specifier,
+    exportName,
+    selector: "x",
+    declaredAs: { file: "/x.d.ts", className: exportName },
+    inputs,
+    requiredInputs,
+    inputsComplete,
+    outputs: [],
+  });
+
+  it("gives each library component and directive its inputs as declared props, required where the typings say so", () => {
+    const apis = libraryDeclaredApis({
+      components: [entry("@example/ui/card", "ExCard", ["elevation", "title"], ["title"])],
+      directives: [entry("@example/ui/tooltip", "ExTooltip", ["exTooltip", "exTooltipPosition"])],
+      modules: [],
+      classes: [],
+      unreadable: [],
+    });
+    expect([...apis.keys()]).toEqual([libraryEntryKey("@example/ui/card", "ExCard"), libraryEntryKey("@example/ui/tooltip", "ExTooltip")]);
+    expect(apis.get(libraryEntryKey("@example/ui/card", "ExCard"))).toEqual({ props: { elevation: {}, title: { required: true } }, hasRest: false, source: "metadata" });
+    expect(apis.get(libraryEntryKey("@example/ui/tooltip", "ExTooltip"))).toEqual({ props: { exTooltip: {}, exTooltipPosition: {} }, hasRest: false, source: "metadata" });
+  });
+
+  it("leaves out a library's private ɵ names, as the counted uses do", () => {
+    const apis = libraryDeclaredApis({
+      components: [],
+      directives: [entry("@example/ui/tooltip", "ɵExTooltipPatch", ["exTooltip"])],
+      modules: [],
+      classes: [],
+      unreadable: [],
+    });
+    expect(apis.size).toBe(0);
+  });
+
+  it("gives no declared props to an entry whose inputs the typings don't fully list", () => {
+    const apis = libraryDeclaredApis({
+      components: [entry("@example/ui/menu", "ExMenuTrigger", ["exMenu"], [], false)],
+      directives: [],
+      modules: [],
+      classes: [],
+      unreadable: [],
+    });
+    expect(apis.size).toBe(0);
+  });
+
+  it("is empty without a library index (no compiler installed)", () => {
+    expect(libraryDeclaredApis(undefined).size).toBe(0);
   });
 });

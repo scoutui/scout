@@ -89,6 +89,32 @@ export function angularDefinitions(
   });
 }
 
+/** Where `libraryDeclaredApis` files a library entry: the specifier the repo imports it from and its export name. */
+export const libraryEntryKey = (specifier: string, exportName: string): string => `${specifier}#${exportName}`;
+
+/**
+ * Each installed library component's and directive's inputs as its declared props, by
+ * `libraryEntryKey`: the same shape `angularDefinitions` gives a repo component, read from the
+ * library's typings. Template-facing names (an input's alias), `required` where the typings mark it.
+ * An entry exported only under a private `ɵ` name gets none, and neither does one whose inputs
+ * the typings don't fully list (`inputsComplete`): no declared API rather than a partial one.
+ * `source: "metadata"`: read from the compiled metadata (`ɵɵComponentDeclaration`,
+ * `ɵɵDirectiveDeclaration`) in the library's typings.
+ */
+export function libraryDeclaredApis(library: AngularLibraryIndex | undefined): Map<string, DeclaredPropApi> {
+  const out = new Map<string, DeclaredPropApi>();
+  for (const entry of [...(library?.components ?? []), ...(library?.directives ?? [])]) {
+    if (entry.exportName.startsWith("ɵ") || !entry.inputsComplete) continue;
+    const key = libraryEntryKey(entry.specifier, entry.exportName);
+    if (out.has(key)) continue;
+    const required = new Set(entry.requiredInputs);
+    const props: DeclaredPropApi["props"] = {};
+    for (const name of entry.inputs) props[name] = required.has(name) ? { required: true } : {};
+    out.set(key, { props, hasRest: false, source: "metadata" });
+  }
+  return out;
+}
+
 /** A bootstrap call: the class it starts the app with, and the file making the call. */
 export type AngularBootstrapCall = { graphKey: string; identifier: string; via: "bootstrapApplication" | "bootstrapModule"; imports: readonly AngularImport[] };
 
