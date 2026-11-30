@@ -48,7 +48,8 @@
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
-    "oxc-parser": "0.130.0"
+    "oxc-parser": "0.130.0",
+    "oxc-resolver": "11.24.2"
   },
   "devDependencies": {
     "@angular/compiler-19": "npm:@angular/compiler@19.2.25",

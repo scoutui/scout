@@ -42,7 +42,7 @@ One entry per [component](/docs/reference/glossary#component). A component appea
 | `usage` | `"direct" \| "root" \| "none"` | Why the component is listed. See [`usage`](#usage). |
 | `props` | object | For each prop name, how often each value was passed. See [Prop value counts](#component-props). |
 | `composition` | object | Which components this one renders and is rendered by. Present on every entry. See [`composition`](#composition). |
-| `version` | `string \| null` | Installed [version](/docs/reference/glossary#version) of the component's package, read from its `package.json` in `node_modules`: the package of a package export, or the package a tag belongs to. `null` for components defined in the repo, for tags with no package, and when no version is found. |
+| `version` | `string \| null` | Installed [version](/docs/reference/glossary#version) of the component's package, read from its `package.json` in `node_modules`: the package of a package export, or the package a tag belongs to. It's the install Node finds from the first file that uses the package and can reach one. `null` for components defined in the repo, for tags with no package, and when no version is found. |
 
 These fields are less often needed:
 
@@ -209,6 +209,8 @@ For a component from an installed package, they're read from a [Custom Elements 
   - Defaults are read from the package's JavaScript, followed as for `propTypes`: a default in the destructure of the component's parameter, or in the first `const {…} = props` in its body when its parameter is a name. A prop that destructure doesn't name keeps its default unread, and so does every prop of a component its ES module build doesn't lead to.
   - A component gets none when none of its props are declared in its own package or scope, when its package's types are TypeScript source rather than a declaration file, or when only a separate `@types` package types it, as `@types/react` does for `react`. A member of an export, such as `Dialog.Popup`, gets none either.
 - **An Angular component or directive** from an installed library, such as Angular Material's `MatButton` or `matTooltip`, gets its inputs, read from the compiled metadata in the library's typings. Each input is listed under the name a template binds, such as `matTooltipPosition` rather than the class field behind it, and is `required` when the typings say so. One whose typings don't list all its inputs, because it's built on a base class the scan can't read or takes more inputs through host directives, gets none rather than a partial list. Each input's default comes from the component's class in the library's shipped JavaScript: a signal input's first argument (`input(false)` gives `false`, and `input()` or `input.required()` give none), or the value a decorator input's field or constructor sets. An input behind a getter and setter is left unread, as is every input whose class extends a base the scan can't read.
+
+A package's files are found as a bundler finds them. Its JavaScript is found through its `exports`, taking the first of the `import`, `module` and `default` conditions the package lists, and `require` or `node` only when none of those leads to a file, else through its `module` or `main` field. A deep import of a folder, such as `naive-ui/es/card`, finds the folder's `index` file. Its TypeScript declarations are found through the `types` condition in its `exports`, or the declaration file next to the JavaScript an entry points to, else through its `types` or `typings` field.
 
 A manifest element's props are:
 

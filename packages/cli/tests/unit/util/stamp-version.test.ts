@@ -57,7 +57,7 @@ describe("withInstalledVersions", () => {
     const component = makeComponent("comp-1", "@scope/button");
     const occurrence = makeOccurrence("comp-1", "src/App.tsx");
 
-    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root));
+    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root), root);
 
     expect(stamped?.version).toBe("2.0.0");
   });
@@ -87,7 +87,7 @@ describe("withInstalledVersions", () => {
     // Occurrence path is relative to root; it points inside the sub-app
     const occurrence = makeOccurrence("comp-1", "nextjs-app-v14/src/App.tsx");
 
-    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root));
+    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root), root);
 
     expect(stamped?.version).toBe("3.5.1");
   });
@@ -99,7 +99,7 @@ describe("withInstalledVersions", () => {
     const component = makeComponent("comp-1", "@scope/button");
     const occurrence = makeOccurrence("comp-1", "nextjs-app-v14/src/App.tsx");
 
-    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root));
+    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root), root);
 
     expect(stamped?.version).toBeNull();
   });
@@ -118,9 +118,26 @@ describe("withInstalledVersions", () => {
 
     const component = makeComponent("comp-1", "@scope/button");
 
-    const [stamped] = await withInstalledVersions([component], [], installedVersionReader(root));
+    const [stamped] = await withInstalledVersions([component], [], installedVersionReader(root), root);
 
     expect(stamped?.version).toBe("1.2.3");
+  });
+
+  it("stamps version from the first use whose folder finds the install, past a first use that gets the package through another workspace package", async () => {
+    const root = mkdtempSync(join(tmpdir(), "cc-sv-later-use-"));
+    dirs.push(root);
+
+    const pkgDir = join(root, "packages", "kit", "node_modules", "@scope", "button");
+    mkdirSync(pkgDir, { recursive: true });
+    writeFileSync(join(pkgDir, "package.json"), JSON.stringify({ name: "@scope/button", version: "5.1.0" }));
+
+    const component = makeComponent("comp-1", "@scope/button");
+    const throughKit = { ...makeOccurrence("comp-1", "packages/popup/src/Modal.vue"), occurrenceId: "occ-popup" };
+    const inKit = { ...makeOccurrence("comp-1", "packages/kit/src/Button.vue"), occurrenceId: "occ-kit" };
+
+    const [stamped] = await withInstalledVersions([component], [throughKit, inKit], installedVersionReader(root), root);
+
+    expect(stamped?.version).toBe("5.1.0");
   });
 
   it("root node_modules wins when per-app has no entry (walks up correctly)", async () => {
@@ -139,7 +156,7 @@ describe("withInstalledVersions", () => {
     const component = makeComponent("comp-1", "@scope/button");
     const occurrence = makeOccurrence("comp-1", "nextjs-app-v14/src/App.tsx");
 
-    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root));
+    const [stamped] = await withInstalledVersions([component], [occurrence], installedVersionReader(root), root);
 
     expect(stamped?.version).toBe("4.0.0");
   });

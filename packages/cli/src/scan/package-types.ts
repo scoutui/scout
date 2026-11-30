@@ -2,12 +2,14 @@
  * Where an installed package's files live: the `.d.ts` a bare import
  * specifier's entry resolves to, the `.d.ts` a relative import inside a
  * declaration file names, and the JavaScript file a package subpath or an
- * import inside the package's shipped code resolves to.
+ * import inside the package's shipped code resolves to, found with
+ * `oxc-resolver`.
  */
 
-import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import type { ResolveImport } from "@scoutui/reference-graph";
+import { type NapiResolveOptions, ResolverFactory } from "oxc-resolver";
 
 export const isRelativeSpecifier = (specifier: string): boolean => specifier.startsWith(".");
 
@@ -36,50 +38,44 @@ export function resolvePackageEntry(fromDir: string, specifier: string): EntryRe
 
 /**
  * The JavaScript file `subpath` (`""` for the package root) resolves to in the
- * package at `pkgDir`, as a bundler finds it: through `package.json#exports`
- * when present, taking the `import` or `default` condition over `node`;
- * otherwise the root's `module`, else its `main`, else `index.js`, and a
- * deeper subpath's own file. A subpath written without its extension, as a
- * component's `publicEntry` is, also matches with `.js`, `.mjs` or `.cjs`.
- * Null when there's no such file.
+ * package at `pkgDir`, as a bundler finds it, by the package's own name
+ * through `package.json#exports` when present, else relative to `pkgDir`
+ * (the root's `module`, else its `main`, else `index`; a deeper subpath's own
+ * file; a folder's `index`, each with `.js`, `.mjs` or `.cjs`). In `exports`,
+ * it takes the first of the `import`, `module` and `default` conditions the
+ * package lists that leads to a file, else `require` or `node`, and of a
+ * fallback array, its first entry, as Node does. A subpath written without
+ * its extension, as a component's `publicEntry` is, also matches an
+ * `exports` key with `.js`, `.mjs` or `.cjs`. Null when there's no such file.
  */
 export function resolvePackageCode(pkgDir: string, subpath: string): string | null {
-  let pkg: { exports?: unknown; module?: unknown; main?: unknown };
+  let pkg: { name?: unknown; exports?: unknown };
   try {
     pkg = JSON.parse(readFileSync(join(pkgDir, "package.json"), "utf8"));
   } catch {
     return null;
   }
-  const spellings = ["", ...CODE_EXTENSIONS].map((ext) => (subpath === "" ? "" : `${subpath}${ext}`));
-  if (pkg.exports !== undefined && pkg.exports !== null) {
+  const base = pkg.exports === undefined || pkg.exports === null ? "." : typeof pkg.name === "string" ? pkg.name : null;
+  if (base === null) return null;
+  const spellings = subpath === "" ? [base] : ["", ...CODE_EXTENSIONS].map((ext) => `${base}/${subpath}${ext}`);
+  for (const resolver of [codeResolver, lastResortCodeResolver]) {
     for (const spelling of spellings) {
-      const code = codeFromTarget(exportsTarget(pkg.exports, spelling === "" ? "." : `./${spelling}`));
-      if (code !== undefined) return existingFile(resolve(pkgDir, code));
+      const { path } = resolver.sync(pkgDir, spelling);
+      if (path !== undefined) return path;
     }
-    return null;
-  }
-  if (subpath === "") {
-    const entry = typeof pkg.module === "string" ? pkg.module : typeof pkg.main === "string" ? pkg.main : "index.js";
-    return codeFileAt(resolve(pkgDir, entry));
-  }
-  return codeFileAt(resolve(pkgDir, subpath));
-}
-
-const CODE_EXTENSIONS = [".js", ".mjs", ".cjs"] as const;
-
-/** `path` when it's a file, else null. */
-function existingFile(path: string): string | null {
-  return statSync(path, { throwIfNoEntry: false })?.isFile() === true ? path : null;
-}
-
-/** The file `path` names, as Node finds a relative import: the file itself, with a JavaScript extension added, or a directory's `index.js`. */
-function codeFileAt(path: string): string | null {
-  for (const candidate of [path, ...CODE_EXTENSIONS.map((ext) => `${path}${ext}`), join(path, "index.js")]) {
-    const file = existingFile(candidate);
-    if (file !== null) return file;
   }
   return null;
 }
+
+const CODE_EXTENSIONS = [".js", ".mjs", ".cjs"];
+
+const CODE_RESOLVER_OPTIONS = { mainFields: ["module", "main"], extensions: CODE_EXTENSIONS, symlinks: false, nodePath: false } satisfies NapiResolveOptions;
+
+/** Finds a package's ES module build, and a relative import's file. */
+const codeResolver = new ResolverFactory({ ...CODE_RESOLVER_OPTIONS, conditionNames: ["import", "module", "default"] });
+
+/** Finds the `require` or `node` build of a package whose `exports` lead to no ES module build. */
+const lastResortCodeResolver = codeResolver.cloneWithOptions({ ...CODE_RESOLVER_OPTIONS, conditionNames: ["require", "node"] });
 
 /** The target `package.json#exports` gives subpath `key` (`"."` or `"./…"`): a string or condition object for the package root only, else the key's entry or a matching `*` pattern. */
 function exportsTarget(exports: unknown, key: string): unknown {
@@ -92,15 +88,16 @@ function exportsTarget(exports: unknown, key: string): unknown {
 
 /**
  * The resolver for reading a package's shipped JavaScript: a relative or
- * absolute specifier names a file beside `from` (`codeFileAt`), and a bare
- * specifier names the package installed on `from`'s lookup path
- * (`installedPackageDir`), then a file in it (`resolvePackageCode`). Returns
- * the file's realpath, as Node runs it, or null.
+ * absolute specifier names a file beside `from` (the file itself, with `.js`,
+ * `.mjs` or `.cjs` added, or a folder's entry), and a bare specifier names
+ * the package installed on `from`'s lookup path (`installedPackageDir`), then
+ * a file in it (`resolvePackageCode`). Returns the file's realpath, as Node
+ * runs it, or null.
  */
 export const shippedModuleResolver: ResolveImport = (from, spec) => {
   let file: string | null;
   if (isRelativeSpecifier(spec) || isAbsolute(spec)) {
-    file = codeFileAt(resolve(dirname(from), spec));
+    file = codeResolver.sync(dirname(from), spec).path ?? null;
   } else {
     const { packageName, subpath } = parseSpecifier(spec);
     const pkgDir = installedPackageDir(dirname(from), packageName);
@@ -157,9 +154,8 @@ function resolveEntryTypesPath(pkgDir: string, subpath: string): EntryResolution
   const key = subpath === "" ? "." : `./${subpath}`;
   let typesRel: string | undefined;
   if (pkg.exports !== undefined && pkg.exports !== null && typeof pkg.exports === "object" && !Array.isArray(pkg.exports)) {
-    const exportsMap = pkg.exports as Record<string, unknown>;
-    const target = exportsMap[key] ?? matchExportPattern(exportsMap, key);
-    typesRel = typesFromTarget(target) ?? siblingTypesOf(pkgDir, codeFromTarget(target));
+    const target = exportsTarget(pkg.exports, key);
+    typesRel = typesFromTarget(pkgDir, target) ?? siblingTypesOf(pkgDir, codeFromTarget(pkgDir, target));
   } else if (subpath === "") {
     typesRel =
       typeof pkg.types === "string" ? pkg.types
@@ -194,6 +190,7 @@ function matchExportPattern(exportsMap: Record<string, unknown>, key: string): u
 
 function substituteWildcard(value: unknown, wildcard: string): unknown {
   if (typeof value === "string") return value.replaceAll("*", wildcard);
+  if (Array.isArray(value)) return value.map((v) => substituteWildcard(v, wildcard));
   if (value !== null && typeof value === "object" && !Array.isArray(value)) {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) out[k] = substituteWildcard(v, wildcard);
@@ -205,29 +202,42 @@ function substituteWildcard(value: unknown, wildcard: string): unknown {
 /** An `exports` subpath target's condition object, as far as `typesFromTarget` reads it. */
 type ExportConditions = { types?: unknown; import?: unknown; module?: unknown; require?: unknown; default?: unknown; node?: unknown };
 
-/** The `types` condition's value out of an `exports` subpath target: a string target itself (no explicit `types` condition, so none), or an object's `types`, else the first of `import`/`module`/`require`/`default`/`node` that has one. */
-function typesFromTarget(target: unknown): string | undefined {
-  if (typeof target === "string") return undefined;
-  if (target === null || typeof target !== "object" || Array.isArray(target)) return undefined;
+/**
+ * The `types` condition's value out of an `exports` subpath target: a string
+ * target itself (no explicit `types` condition, so none), or an object's
+ * `types`, else the first of `import`/`module`/`require`/`default`/`node`
+ * that has one. Of a fallback array, as a target or as a `types` value, it's
+ * the first whose file exists in the package at `pkgDir`.
+ */
+function typesFromTarget(pkgDir: string, target: unknown): string | undefined {
+  if (Array.isArray(target)) return firstExisting(pkgDir, target.map((t) => typesFromTarget(pkgDir, t)));
+  if (target === null || typeof target !== "object") return undefined;
   const obj = target as ExportConditions;
-  if (typeof obj.types === "string") return obj.types;
+  const types = Array.isArray(obj.types) ? firstExisting(pkgDir, obj.types) : obj.types;
+  if (typeof types === "string") return types;
   for (const condition of ["import", "module", "require", "default", "node"] as const) {
-    const nested = typesFromTarget(obj[condition]);
+    const nested = typesFromTarget(pkgDir, obj[condition]);
     if (nested !== undefined) return nested;
   }
   return undefined;
 }
 
-/** The JavaScript file an `exports` subpath target points at: a string target itself, or the first of `import`/`module`/`require`/`default`/`node` that has one. */
-function codeFromTarget(target: unknown): string | undefined {
+/** The JavaScript file an `exports` subpath target points at: a string target itself, or the first of `import`/`module`/`require`/`default`/`node` that has one. Of a fallback array, it's the first whose file exists in the package at `pkgDir`. */
+function codeFromTarget(pkgDir: string, target: unknown): string | undefined {
   if (typeof target === "string") return target;
-  if (target === null || typeof target !== "object" || Array.isArray(target)) return undefined;
+  if (Array.isArray(target)) return firstExisting(pkgDir, target.map((t) => codeFromTarget(pkgDir, t)));
+  if (target === null || typeof target !== "object") return undefined;
   const obj = target as ExportConditions;
   for (const condition of ["import", "module", "require", "default", "node"] as const) {
-    const nested = codeFromTarget(obj[condition]);
+    const nested = codeFromTarget(pkgDir, obj[condition]);
     if (nested !== undefined) return nested;
   }
   return undefined;
+}
+
+/** The first of `paths`, relative to `pkgDir`, whose file exists. */
+function firstExisting(pkgDir: string, paths: readonly unknown[]): string | undefined {
+  return paths.find((path): path is string => typeof path === "string" && existsSync(resolve(pkgDir, path)));
 }
 
 const SIBLING_TYPES_EXTENSIONS: ReadonlyArray<readonly [string, string]> = [
@@ -240,7 +250,8 @@ const SIBLING_TYPES_EXTENSIONS: ReadonlyArray<readonly [string, string]> = [
  * The `.d.ts` file next to `codeRel` (`./dist/index.js` -> `./dist/index.d.ts`)
  * when it exists, as TypeScript finds typings for an `exports` target that
  * has no `types` condition (`@ionic/angular` publishes its typings this way).
- * An extensionless `codeRel` names `<codeRel>.d.ts` or `<codeRel>/index.d.ts`.
+ * Any other `codeRel`, extensionless or with a dot in its name such as
+ * `dist/entry.nostyle`, names `<codeRel>.d.ts` or `<codeRel>/index.d.ts`.
  * Undefined when there's no such file.
  */
 function siblingTypesOf(pkgDir: string, codeRel: string | undefined): string | undefined {
@@ -250,7 +261,6 @@ function siblingTypesOf(pkgDir: string, codeRel: string | undefined): string | u
     const typesRel = codeRel.slice(0, -codeExt.length) + typesExt;
     return existsSync(resolve(pkgDir, typesRel)) ? typesRel : undefined;
   }
-  if (/\.[a-z]+$/i.test(codeRel)) return undefined;
   return [`${codeRel}.d.ts`, `${codeRel}/index.d.ts`].find((typesRel) => existsSync(resolve(pkgDir, typesRel)));
 }
 

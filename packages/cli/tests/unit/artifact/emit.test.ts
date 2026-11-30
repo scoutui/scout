@@ -65,6 +65,7 @@ const emit = (seeds: ComponentSeed[], occurrences: EngineOccurrence[], cem: [str
     diagnostics: [],
     tagEvidence: { registrations: new Map(), cem: new Map(cem), globalDeclarations: new Map(), tagMaps: new Map() },
     declaredIn: new Map(),
+    root: "/nonexistent",
     readVersion: async () => null,
     readPackageApi: async () => null,
   } satisfies EmitInput);
@@ -156,6 +157,7 @@ describe("emitArtifact", () => {
       diagnostics: [cycle],
       tagEvidence: { registrations: new Map(), cem: new Map(), globalDeclarations: new Map(), tagMaps: new Map() },
       declaredIn: new Map([["@example/ui", "apps/web/package.json"]]),
+      root: "/nonexistent",
       readVersion: async () => null,
       readPackageApi: async () => null,
     });

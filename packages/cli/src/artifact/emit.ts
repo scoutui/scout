@@ -38,6 +38,8 @@ export type EmitInput = {
   tagEvidence: TagEvidenceSources;
   /** The repository-relative package.json that declares each package the engine found declared. */
   declaredIn: ReadonlyMap<string, string>;
+  /** The folder the scan file's paths are relative to, where each package's install is looked up from its uses (`firstUseFiles`). */
+  root: string;
   /** Reads a package's installed version (`installedVersionReader`). */
   readVersion: PackageVersionReader;
   /** Reads a package component's declared API from the same install (`packageApiReader`). */
@@ -87,7 +89,7 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
       ...(ownerComponentId !== undefined ? { ownerComponentId } : {}),
     };
   });
-  const fromFiles = firstUseFiles(seeded, written);
+  const fromFiles = firstUseFiles(seeded, written, input.root);
   const withApis = await withPackageApis(seeded, fromFiles, input.readPackageApi);
   const typed = input.readPackageTypes === undefined ? { rows: withApis, diagnostics: [] } : await withPackageTypes(withApis, fromFiles, input.readPackageTypes);
   const rows = typed.rows;
@@ -102,6 +104,7 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
     ),
     occurrences,
     input.readVersion,
+    input.root,
   );
   const notInstalled = [...packagesNotInstalled(occurrences)].map(
     ([packageName, occurrenceCount]): Diagnostic => ({

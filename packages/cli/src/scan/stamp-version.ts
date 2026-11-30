@@ -30,18 +30,19 @@ export function installedVersionReader(root: string): PackageVersionReader {
 /**
  * The components with the installed `version` of the package each comes
  * from (a package export's package, or a tag's attributed package). The
- * version is read from where the package's first occurrence is
- * (`readVersion`), once per package. A tag whose package isn't installed on
- * that file's lookup path takes the version its manifest evidence records.
- * Repository declarations and tags attributed to no package keep
- * `version: null`.
+ * version is read from where the package's first use that finds its install
+ * is (`firstUseFiles`, with file paths relative to `root`), once per package
+ * (`readVersion`). A tag whose package isn't installed on that file's lookup
+ * path takes the version its manifest evidence records. Repository
+ * declarations and tags attributed to no package keep `version: null`.
  */
 export async function withInstalledVersions(
   components: readonly Component[],
   occurrences: readonly Occurrence[],
   readVersion: PackageVersionReader,
+  root: string,
 ): Promise<Component[]> {
-  const fromFileByPackage = firstUseFiles(components, occurrences);
+  const fromFileByPackage = firstUseFiles(components, occurrences, root);
   const packages = new Set(components.flatMap((c) => packageOf(c) ?? []));
 
   const versionByPackage = new Map<string, string | null>();
@@ -58,23 +59,40 @@ export async function withInstalledVersions(
 }
 
 /**
- * Each package's first use: package name → the file of the first resolved
- * occurrence of a component from it (`packageOf`). A package with no
- * occurrence has no entry, and is read from the scan's root.
+ * Each package's first use that finds its install: package name → the file
+ * of the first resolved occurrence of a component from it (`packageOf`)
+ * whose folder, under `root`, has the package on its lookup path
+ * (`installedPackageDir`). When none does, it's the first use's file. A
+ * package with no occurrence has no entry, and is read from the scan's root.
  */
 export function firstUseFiles(
   components: readonly Pick<Component, "id" | "identity" | "attribution">[],
   occurrences: readonly Occurrence[],
+  root: string,
 ): Map<string, string> {
   const pkgByComponentId = new Map<string, string>();
   for (const c of components) {
     const pkg = packageOf(c);
     if (pkg) pkgByComponentId.set(c.id, pkg);
   }
+  const firstFileByPackage = new Map<string, string>();
   const fromFileByPackage = new Map<string, string>();
+  const installedFrom = new Map<string, boolean>();
   for (const o of resolvedOccurrences(occurrences)) {
     const pkg = pkgByComponentId.get(o.resolution.componentId);
-    if (pkg && !fromFileByPackage.has(pkg)) fromFileByPackage.set(pkg, o.filePath);
+    if (!pkg || fromFileByPackage.has(pkg)) continue;
+    if (!firstFileByPackage.has(pkg)) firstFileByPackage.set(pkg, o.filePath);
+    const dir = dirname(resolve(root, o.filePath));
+    const key = `${dir}\0${pkg}`;
+    let found = installedFrom.get(key);
+    if (found === undefined) {
+      found = installedPackageDir(dir, pkg) !== null;
+      installedFrom.set(key, found);
+    }
+    if (found) fromFileByPackage.set(pkg, o.filePath);
+  }
+  for (const [pkg, file] of firstFileByPackage) {
+    if (!fromFileByPackage.has(pkg)) fromFileByPackage.set(pkg, file);
   }
   return fromFileByPackage;
 }
