@@ -15,7 +15,8 @@ import { scanFixture } from "../helpers/stage-fixture.js";
 //      tag and for the `WebButton` wrapper, a call whose options name the
 //      tag. `WebBadge` wraps a tag no manifest declares.
 //   6. Defaults the manifest doesn't record, read from the element's shipped
-//      class: a decorated `let` that extends a mixin of a base class.
+//      class: a decorated `let` that extends a mixin of a base class. Its
+//      Lit query fields aren't props.
 //      `<web-chip>`'s class extends one that can't be resolved.
 
 describe("integration: react-literal-tag fixture", () => {
@@ -118,7 +119,10 @@ describe("integration: react-literal-tag fixture", () => {
     // shipped class's: `!1` and `-1` read from an imported object in the
     // constructor, `!1` set by the base class; none for `count`, which
     // nothing assigns; unread for `pressed`, assigned in a method, and
-    // `value`, a getter in the mixin.
+    // `value`, a getter in the mixin. `control`, and the base class's
+    // `icons`, aren't props: Lit query decorators set them. `count` has
+    // another Lit decorator, over the base class's query, `filter` a `query`
+    // from another module, and `step` a query on another class.
     const manifestProps = {
       variant: { default: "primary" },
       size: { default: "medium" },
@@ -131,6 +135,7 @@ describe("integration: react-literal-tag fixture", () => {
       count: { hasDefault: false },
       pressed: {},
       value: {},
+      filter: { hasDefault: false },
       disabled: { default: false },
     };
 
@@ -139,7 +144,7 @@ describe("integration: react-literal-tag fixture", () => {
     });
 
     it("gives the wrapper the props of the tag it names, plus its events, and gives a wrapper of an undeclared tag none", () => {
-      expect(wrapper("WebButton")?.declared).toEqual({ props: { ...manifestProps, onPress: {} }, hasRest: false, source: "manifest" });
+      expect(wrapper("WebButton")?.declared).toEqual({ props: { ...manifestProps, onPress: { hasDefault: false } }, hasRest: false, source: "manifest" });
       expect(wrapper("WebBadge")).toBeDefined();
       expect(wrapper("WebBadge")?.declared).toBeUndefined();
     });

@@ -1,11 +1,12 @@
 /**
- * Reads the defaults an element's shipped class sets for its fields, and
- * whether its whole class chain could be read, so a prop nothing assigns can
- * be said to have no default.
+ * Reads the defaults an element's shipped class sets for its fields, the
+ * fields Lit's query decorators set, and whether its whole class chain could
+ * be read, so a prop nothing assigns can be said to have no default.
  */
 import type { Class, Expression, Function as OxcFunction, ArrowFunctionExpression, Node } from "@oxc-project/types";
 import { walk } from "oxc-walker";
-import { readDefault, staticKeyName, type DeclaredDefault } from "../local-index/declared-props.js";
+import { packageNameFromSpecifier } from "@scoutui/reference-graph";
+import { readDefault, readLiteralValue, staticKeyName, type DeclaredDefault } from "../local-index/declared-props.js";
 import { isBuiltInElementClass } from "./manifest-props.js";
 import { isClassNode, unwrapParens, type ShippedModules, type ShippedValue } from "./shipped-module.js";
 
@@ -17,6 +18,8 @@ export type ShippedClass = {
   assignedElsewhere: Set<string>;
   /** Fields a class in the chain defines a getter, setter or `accessor` for. */
   accessors: Set<string>;
+  /** Fields a Lit query decorator sets. The class nearest the element that decorates the field wins. */
+  queries: Set<string>;
   /** Whether every class in the chain was read, up to a built-in `HTMLElement` or `HTML…Element`, or a class that extends nothing. */
   chainRead: boolean;
 };
@@ -35,8 +38,8 @@ export function shippedDefaultOf(shipped: ShippedClass, name: string): DeclaredD
   return shipped.chainRead && !shipped.accessors.has(name) && !shipped.assignedElsewhere.has(name) ? { hasDefault: false } : undefined;
 }
 
-/** One class's part of a `ShippedClass`, and the fields it declares with no value, which undo a default an ancestor set. */
-type ClassRead = Omit<ShippedClass, "chainRead"> & { cleared: Set<string>; read: boolean };
+/** One class's part of a `ShippedClass`, the fields it declares with no value, which undo a default an ancestor set, and the fields it decorates (see `decoratedFields`). */
+type ClassRead = Omit<ShippedClass, "chainRead" | "queries"> & { cleared: Set<string>; decorated: Map<string, boolean>; read: boolean };
 
 /** The most classes one chain walks before giving up as unread. */
 const MAX_CHAIN = 32;
@@ -59,7 +62,9 @@ const MAX_CHAIN = 32;
  *   superclass that isn't a class this module binds or imports, a call to a
  *   mixin function whose returned class extends its first parameter, or a
  *   built-in element class the module doesn't bind. Outside constructors, a
- *   computed assignment is ignored, and decorators always are.
+ *   computed assignment is ignored, and so are decorators other than Lit's
+ *   query decorators.
+ * - **Queries:** see `decoratedFields`.
  * - **Signal inputs,** with `options.signalInputs`: a value that calls
  *   `input` or `model` imported from `@angular/core` (or through a namespace
  *   import of it) sets its first argument, read as above; with no argument,
@@ -87,12 +92,16 @@ export function readShippedClass(modules: ShippedModules, value: ShippedValue, o
     superClass = step.next;
   }
 
-  const result: ShippedClass = { defaults: new Map(), assignedElsewhere: new Set(), accessors: new Set(), chainRead };
+  const result: ShippedClass = { defaults: new Map(), assignedElsewhere: new Set(), accessors: new Set(), queries: new Set(), chainRead };
   for (const read of reads.reverse()) {
     for (const name of read.cleared) if (result.defaults.delete(name)) result.assignedElsewhere.add(name);
     for (const [name, state] of read.defaults) result.defaults.set(name, state);
     for (const name of read.assignedElsewhere) result.assignedElsewhere.add(name);
     for (const name of read.accessors) result.accessors.add(name);
+    for (const [name, isQuery] of read.decorated) {
+      if (isQuery) result.queries.add(name);
+      else result.queries.delete(name);
+    }
     if (!read.read) result.chainRead = false;
   }
   return result;
@@ -164,7 +173,7 @@ function mixinClass(node: Node): Class | null {
 
 /** What one class body says about its fields. */
 function readClass(modules: ShippedModules, file: string, cls: Class, options: ShippedClassOptions): ClassRead {
-  const read: ClassRead = { defaults: new Map(), assignedElsewhere: new Set(), accessors: new Set(), cleared: new Set(), read: true };
+  const read: ClassRead = { defaults: new Map(), assignedElsewhere: new Set(), accessors: new Set(), cleared: new Set(), decorated: decoratedFields(modules, file, cls), read: true };
   const setDefault = (name: string, expr: Expression | null): void => {
     const state = options.signalInputs ? signalInputDefault(modules, file, expr) : shippedDefault(modules, file, expr);
     if (state === undefined) {
@@ -234,13 +243,51 @@ function readClass(modules: ShippedModules, file: string, cls: Class, options: S
   return read;
 }
 
+const LIT_PACKAGES = new Set(["lit", "lit-element", "@lit/reactive-element"]);
+
+/** The Lit decorators that set a field to what a query of the element's rendered content finds. */
+const LIT_QUERIES = new Set(["query", "queryAll", "queryAsync", "queryAssignedElements", "queryAssignedNodes"]);
+
+/** The fields of `cls` that a compiled decorator call at module level, `f([d("…")], C.prototype, "field", …)`, decorates, and whether one of its decorators is a Lit query. */
+function decoratedFields(modules: ShippedModules, file: string, cls: Class): Map<string, boolean> {
+  const fields = new Map<string, boolean>();
+  for (const statement of modules.program(file)?.body ?? []) {
+    if (statement.type !== "ExpressionStatement") continue;
+    for (const item of sequenceItems(statement.expression)) {
+      if (item.type !== "CallExpression") continue;
+      const [decorators, target, key] = item.arguments;
+      if (decorators?.type !== "ArrayExpression" || target?.type !== "MemberExpression" || key === undefined) continue;
+      if (target.object.type !== "Identifier" || memberName(target) !== "prototype") continue;
+      const name = readLiteralValue(key);
+      if (typeof name !== "string" || modules.bindingValue(file, target.object.name)?.node !== cls) continue;
+      const isQuery = decorators.elements.some((d) => d?.type === "CallExpression" && isLitQuery(modules, file, d.callee));
+      fields.set(name, isQuery);
+    }
+  }
+  return fields;
+}
+
+function isLitQuery(modules: ShippedModules, file: string, callee: Node): boolean {
+  const imported = calleeImport(modules, file, callee);
+  return imported !== null && LIT_QUERIES.has(imported.imported) && LIT_PACKAGES.has(packageNameFromSpecifier(imported.source) ?? "");
+}
+
+/** What `callee` imports, as `f` or as `ns.f` on a namespace import: the specifier as written and the name it asks for; null for anything else. */
+function calleeImport(modules: ShippedModules, file: string, callee: Node): { source: string; imported: string } | null {
+  const node = unwrapParens(callee);
+  if (node.type === "Identifier") return modules.importOf(file, node.name);
+  if (node.type !== "MemberExpression" || node.computed || node.object.type !== "Identifier" || node.property.type !== "Identifier") return null;
+  const namespace = modules.importOf(file, node.object.name);
+  return namespace?.imported === "*" ? { source: namespace.source, imported: node.property.name } : null;
+}
+
 /** The items of a comma sequence, flattened; the expression itself otherwise. */
 function sequenceItems(expr: Expression): Expression[] {
   const node = unwrapParens(expr) as Expression;
   return node.type === "SequenceExpression" ? node.expressions.flatMap(sequenceItems) : [node];
 }
 
-/** The property a `this.x` or `this["x"]` member names; undefined for a computed or private one. */
+/** The property a member such as `x.y` or `x["y"]` names; undefined for a computed or private one. */
 function memberName(member: { computed: boolean; property: Node }): string | undefined {
   if (!member.computed) return member.property.type === "Identifier" ? member.property.name : undefined;
   const { property } = member;
@@ -306,20 +353,11 @@ function signalInputDefault(modules: ShippedModules, file: string, expr: Express
 
 /** Whether `callee` names Angular's `input` or `model` (`"input"`), or their `.required` (`"required"`); null for anything else. */
 function signalInputCall(modules: ShippedModules, file: string, callee: Node): "input" | "required" | null {
-  const node = unwrapParens(callee as Expression);
-  if (node.type === "Identifier") {
-    const imported = modules.importOf(file, node.name);
-    return imported?.source === "@angular/core" && SIGNAL_INPUTS.has(imported.imported) ? "input" : null;
-  }
-  if (node.type !== "MemberExpression" || node.computed || node.property.type !== "Identifier") return null;
-  const { object, property } = node;
-  if (object.type === "Identifier") {
-    const imported = modules.importOf(file, object.name);
-    if (imported?.source !== "@angular/core") return null;
-    if (imported.imported === "*") return SIGNAL_INPUTS.has(property.name) ? "input" : null;
-    return SIGNAL_INPUTS.has(imported.imported) && property.name === "required" ? "required" : null;
-  }
-  return property.name === "required" && signalInputCall(modules, file, object) === "input" ? "required" : null;
+  const imported = calleeImport(modules, file, callee);
+  if (imported !== null) return imported.source === "@angular/core" && SIGNAL_INPUTS.has(imported.imported) ? "input" : null;
+  const node = unwrapParens(callee);
+  if (node.type !== "MemberExpression" || node.computed || memberName(node) !== "required") return null;
+  return signalInputCall(modules, file, node.object) === "input" ? "required" : null;
 }
 
 /** `readDefault` without a `defaultRef`; undefined for no default. */

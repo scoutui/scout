@@ -875,6 +875,9 @@
           },
           "pressed": {},
           "value": {},
+          "filter": {
+            "hasDefault": false
+          },
           "disabled": {
             "default": false
           }
