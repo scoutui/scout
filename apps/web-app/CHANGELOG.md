@@ -1,5 +1,40 @@
 # @scoutui/web-app
 
+## 0.13.0
+
+### Minor Changes
+
+- [#255](https://github.com/scoutui/scout/pull/255) [`5402b3d`](https://github.com/scoutui/scout/commit/5402b3dca099ee14505c710885715e96da16c48e) Thanks [@siggerzz](https://github.com/siggerzz)! - The details panel's **Unused props** now lists only the declared props that no use sets and that declare no default. A new **Possibly unused props** section lists the ones that something Scout can't read might set or give a default: a use that spreads props, passes the component to a function or comes through a wrapper that can add props, or a default the scan didn't read. A prop with a default that no use sets isn't listed, and a component with no uses shows neither section. Like **Top props**, both leave out styling props such as `className`, test IDs and attributes such as `data-*`, and past five names, **Show N more** shows the rest. **Has unused props** and its count now include only unused props. Its badge reads, for example, `2 unused · 3 possibly unused`. **Top props** counts the uses Scout sees in full that leave a prop out on the prop's default, for example `md (default) 28`, and no longer shows a bar or a count beside each prop. Scans from a CLI that doesn't say whether a prop has a default show those props as possibly unused until the repo upgrades the CLI. The dashboard rebuilds every stored scan's data after the upgrade.
+
+- [#258](https://github.com/scoutui/scout/pull/258) [`9ae28c9`](https://github.com/scoutui/scout/commit/9ae28c9bf4d61ca09d68f0a5add671134af3a7e5) Thanks [@siggerzz](https://github.com/siggerzz)! - On a component with declared props, the names its uses set that it doesn't declare are now listed under **Attributes** on the Usage tab, and left out of **Top props** and the file list's prop columns. For example, a use written `<MainContent grid gap-3>` with UnoCSS attributify classes no longer lists `grid` and `gap-3` as props. The **Undeclared** label beside a prop's name is gone.
+
+- [#260](https://github.com/scoutui/scout/pull/260) [`1c0c59e`](https://github.com/scoutui/scout/commit/1c0c59e6a9413f1f7f8686ede0f791790579bfd2) Thanks [@siggerzz](https://github.com/siggerzz)! - On the Usage tab, **Styling** lists a `className` or `class` one class at a time, such as `w-full 21`, counting every use whose class list includes it, instead of one row per whole string. Picking a class keeps those uses, and its pill reads `className has w-full`. `style`, `sx` and `css` keep their whole values.
+
+- [#258](https://github.com/scoutui/scout/pull/258) [`9ae28c9`](https://github.com/scoutui/scout/commit/9ae28c9bf4d61ca09d68f0a5add671134af3a7e5) Thanks [@siggerzz](https://github.com/siggerzz)! - The Usage tab now says what every use gets for a prop, and groups props as the details panel does. Each prop opens to its values, most used first, then **Expression**, **Unknown** and **Not set**:
+
+  - A value that's also the prop's default reads, for example, `md (default)`. It counts the uses that write `md` and the uses Scout sees in full that leave the prop out. A default that's a variable reads, for example, `{defaultIcon} (default)`.
+  - **Expression**: uses that set the prop to a variable or an expression. It replaces `{…}` in the prop values and the details panel. The file list still shows code, as in `label={…}`.
+  - **Unknown**: uses that leave the prop out but might set it another way, through a spread, a function the component is passed to, or a wrapper that can add props.
+  - **Not set**: uses Scout sees in full that leave out a prop with no known default.
+
+  Props no longer show a count or a bar, values no longer show a bar, and an open prop no longer shows its type, default and whether it's required. Below **Prop values** sit **Possibly unused props** and **Unused props**, which hold the same props as the details panel's lists, then **Styling**, **Events** and **Attributes**. Each group starts closed. Press a possibly unused name to keep its **Unknown** uses. **Unused props** names, and possibly unused names with no **Unknown** uses, are dimmed, and names under **Unused props**, **Events** and **Attributes** have nothing to open. **Styling** still opens to its values, and like events and attributes, its names no longer show a count.
+
+  In the file list, a file's prop cells show the row its uses count on: the default's value dimmed (`md`), **Unknown**, or a dash for **Not set**. Before, a file whose uses left a prop out showed a dash.
+
+  On a file's lines, a dash still marks a use that leaves the prop out. A column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order. A **Not set** filter's pill reads like the others, for example `size = Not set`.
+
+  In the details panel, **Top props** shows a value that's also the default as one value, for example `true (default) 4`, and links it to its row. **Unused props** shows plain names, and neither it nor **Possibly unused props** shows a count in its heading. When the component has uses Scout can't fully see, each possibly unused name is a link that opens its **Unknown** uses on the Usage tab; otherwise the names are plain too. **ⓘ** beside **Possibly unused props** says why props on this component might be unused. Wrappers such as `memo` and `forwardRef`, which pass props through, no longer make a prop possibly unused. On a prop with a known default, a link to its **Not set** row or to the default's value, such as `md`, opens `md (default)`. The dashboard rebuilds every stored scan's data after the upgrade.
+
+### Patch Changes
+
+- [#275](https://github.com/scoutui/scout/pull/275) [`7973f53`](https://github.com/scoutui/scout/commit/7973f53b5f1b7a4a007b63f482f637fbc43f45c1) Thanks [@nhunsaker](https://github.com/nhunsaker)! - **Has unused props** under **Filter** › **Props**, its count and the row's `N unused props` pill now cover components from your repo only. A component from an installed package, such as sonner's `Toaster`, no longer shows up there: your repo can't drop a prop from a component it doesn't own, and a prop it never passes only means it uses the default. That component's unused props stay on its own page and in the details panel.
+
+- [#258](https://github.com/scoutui/scout/pull/258) [`9ae28c9`](https://github.com/scoutui/scout/commit/9ae28c9bf4d61ca09d68f0a5add671134af3a7e5) Thanks [@siggerzz](https://github.com/siggerzz)! - The Usage tab shows each count once. Without filters, the count above the file list reads only the files, such as `36 files`, because the tab's label already counts the uses. Under filters it still reads, for example, `8 of 10 uses · 8 files`. A folder or package heading in a grouped file list shows its uses under **Uses** in place of `32 uses in 23 files`, and the heading over an ungrouped list shows only the folders its files share. When every use is in one folder, **Used in** reads, for example, `All in availability/`.
+
+- [#260](https://github.com/scoutui/scout/pull/260) [`1c0c59e`](https://github.com/scoutui/scout/commit/1c0c59e6a9413f1f7f8686ede0f791790579bfd2) Thanks [@siggerzz](https://github.com/siggerzz)! - The Usage tab's file list tells a use that writes a prop's default from one that leaves the prop out. A value column shows a written default as a value, such as `md`, and a use Scout sees in full that leaves the prop out as `md (default)`, dimmed, on the file and on its lines. Picking only a prop's default, such as `true (default)`, keeps that prop's column, first, even for a component with only a few uses, so each file shows which of its uses write `true` and which get it by default.
+
+  Names under **Events** and **Attributes** open to their values again, as under **Styling**, so you can filter by them, such as `data-testid="pay"`.
+
 ## 0.12.0
 
 ### Minor Changes
