@@ -255,10 +255,15 @@
           },
           "pressed": {},
           "value": {},
+          "filter": {
+            "hasDefault": false
+          },
           "disabled": {
             "default": false
           },
-          "onPress": {}
+          "onPress": {
+            "hasDefault": false
+          }
         },
         "hasRest": false,
         "source": "manifest"
@@ -428,6 +433,9 @@
           },
           "pressed": {},
           "value": {},
+          "filter": {
+            "hasDefault": false
+          },
           "disabled": {
             "default": false
           }

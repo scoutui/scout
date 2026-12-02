@@ -25,6 +25,8 @@
             { "kind": "field", "name": "count", "type": { "text": "number" } },
             { "kind": "field", "name": "pressed", "type": { "text": "boolean" } },
             { "kind": "field", "name": "value", "type": { "text": "string" } },
+            { "kind": "field", "name": "filter", "type": { "text": "string" } },
+            { "kind": "field", "name": "control", "type": { "text": "HTMLElement" }, "privacy": "public" },
             { "kind": "field", "name": "styles", "static": true, "default": "[]" },
             { "kind": "field", "name": "slot", "type": { "text": "string" } },
             { "kind": "method", "name": "focus" }
@@ -68,6 +70,7 @@
           "superclass": { "name": "HTMLElement" },
           "members": [
             { "kind": "field", "name": "disabled", "type": { "text": "boolean" } },
+            { "kind": "field", "name": "icons", "type": { "text": "Array<HTMLElement>" } },
             { "kind": "field", "name": "id", "type": { "text": "string" } }
           ]
         }

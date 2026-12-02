@@ -62,9 +62,10 @@ export async function withPackageApis(
  *   React wrapper's `events` keys are declared props too.
  *
  * A manifest prop whose default is left unread is then read from the
- * element's shipped class (`withShippedDefaults`): for a wrapper, the class
+ * element's shipped class (`withShippedClass`): for a wrapper, the class
  * its `elementClass` names; for a tag, the export of the package's main entry
- * that the manifest names for the element.
+ * that the manifest names for the element. A field that class sets with a Lit
+ * query decorator isn't a prop.
  *
  * A React or Vue package export that wraps no element gets the declaration
  * of a Vue component's `props` option, `source: "propsOption"`, when the
@@ -105,7 +106,7 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
     if (Object.values(api.declared.props).every(statesDefault)) return api;
     const cls = elementClass === undefined ? exportedClass(modules, dir, manifest, element) : elementClass !== null && isClassNode(elementClass.node) ? elementClass : null;
     const shipped = cls === null ? null : readShippedClass(modules, cls);
-    return shipped === null ? api : { ...api, declared: withShippedDefaults(api.declared, shipped) };
+    return shipped === null ? api : { ...api, declared: withShippedClass(api.declared, shipped) };
   };
 
   const tagApi = async (tagName: string, pkg: string, fromDir: string): Promise<PackageApi | null> => {
@@ -181,14 +182,16 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
 const statesDefault = (prop: DeclaredPropApi["props"][string]): boolean => prop.default !== undefined || prop.hasDefault !== undefined;
 
 /**
- * `declared` with each prop whose default is unread filled from its
- * element's shipped class: the default the class sets; else
- * `hasDefault: false` when the whole chain was read, the prop isn't an
- * accessor anywhere in it and nothing assigns it; else still unread.
+ * `declared` without the fields its element's shipped class sets with a Lit
+ * query decorator, and with each prop whose default is unread filled from
+ * that class: the default the class sets; else `hasDefault: false` when the
+ * whole chain was read, the prop isn't an accessor anywhere in it and nothing
+ * assigns it; else still unread.
  */
-function withShippedDefaults(declared: DeclaredPropApi, shipped: ShippedClass): DeclaredPropApi {
+function withShippedClass(declared: DeclaredPropApi, shipped: ShippedClass): DeclaredPropApi {
   const props: DeclaredPropApi["props"] = {};
   for (const [name, prop] of Object.entries(declared.props)) {
+    if (shipped.queries.has(name)) continue;
     const state = statesDefault(prop) ? undefined : shippedDefaultOf(shipped, name);
     props[name] = state === undefined ? prop : { ...prop, ...state };
   }
@@ -234,7 +237,7 @@ function claimFor(claims: readonly CemIndexEntry[], ownPackage: string | undefin
 
 /**
  * `declared` with each key of the wrapper's `events` object added as a prop
- * with no default fields. Events the scan can't list, such as a spread or an
+ * with no default. Events the scan can't list, such as a spread or an
  * `events` that isn't an object literal, set `hasRest`.
  */
 function withEvents(declared: DeclaredPropApi, options: ObjectExpression | null): DeclaredPropApi {
@@ -246,7 +249,7 @@ function withEvents(declared: DeclaredPropApi, options: ObjectExpression | null)
   for (const p of events.value.properties) {
     const name = p.type === "Property" ? staticKeyName(p) : undefined;
     if (name === undefined) hasRest = true;
-    else if (!Object.hasOwn(props, name)) props[name] = {};
+    else if (!Object.hasOwn(props, name)) props[name] = { hasDefault: false };
   }
   return { ...declared, props, hasRest };
 }
