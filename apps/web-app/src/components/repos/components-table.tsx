@@ -126,7 +126,7 @@ export function ComponentsTable({
   search?: string;
   /** The Used in package: a row used in more than one package links to its Usage tab with this package picked. */
   usedIn?: string | null;
-  /** The unused props filter is on: each row says how many of its declared props were never passed (`3 unused props`). */
+  /** The unused props filter is on: each local row says how many of its declared props were never passed (`3 unused props`). */
   showUnusedProps?: boolean;
   selectedId?: string | null | undefined;
   onSelect?: ((componentId: string, how: SelectHow) => void) | undefined;
