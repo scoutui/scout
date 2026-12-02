@@ -165,19 +165,22 @@ describe("ComponentsTable", () => {
   });
 
   describe("unused props pill", () => {
+    // The pill counts props this repo can drop, so it reads on local components only.
+    const local: ComponentRow = { ...row, scope: "local", packageName: null };
+
     it.each<[string, NonNullable<ComponentRow["apiUsage"]>, string | null]>([
       ["unused props only", { declaredCount: 5, neverUsedCount: 4, unusedCount: 2, possiblyUnusedCount: 0 }, "2 unused props"],
       ["unused and possibly unused props", { declaredCount: 9, neverUsedCount: 5, unusedCount: 2, possiblyUnusedCount: 3 }, "2 unused · 3 possibly unused"],
       ["only possibly unused props, which the filter doesn't keep", { declaredCount: 9, neverUsedCount: 3, unusedCount: 0, possiblyUnusedCount: 3 }, null],
     ])("reads a row with %s while the filter is on", (_case, apiUsage, text) => {
-      render(<ComponentsTable repoId="r1" rows={[{ ...row, componentId: "v", displayName: "Field", apiUsage }]} showUnusedProps />);
+      render(<ComponentsTable repoId="r1" rows={[{ ...local, componentId: "v", displayName: "Field", apiUsage }]} showUnusedProps />);
       if (text === null) expect(screen.queryByText(/unused/)).toBeNull();
       else expect(within(trOf("Field")).getByText(text)).toBeInTheDocument();
     });
 
-    const panel: ComponentRow = { ...row, componentId: "p", displayName: "Panel", deprecated: true, apiUsage: { declaredCount: 5, neverUsedCount: 2 } };
-    const allUsed: ComponentRow = { ...row, componentId: "a", displayName: "Card", apiUsage: { declaredCount: 3, neverUsedCount: 0 } };
-    const undeclared: ComponentRow = { ...row, componentId: "u", displayName: "Tag" };
+    const panel: ComponentRow = { ...local, componentId: "p", displayName: "Panel", deprecated: true, apiUsage: { declaredCount: 5, neverUsedCount: 2 } };
+    const allUsed: ComponentRow = { ...local, componentId: "a", displayName: "Card", apiUsage: { declaredCount: 3, neverUsedCount: 0 } };
+    const undeclared: ComponentRow = { ...local, componentId: "u", displayName: "Tag" };
     const trOf = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
 
     it("shows nothing about unused props while the filter is off, and adds no column", () => {
@@ -200,6 +203,13 @@ describe("ComponentsTable", () => {
       render(<ComponentsTable repoId="r1" rows={[allUsed, undeclared]} showUnusedProps />);
       expect(within(trOf("Card")).queryByText(/unused/)).toBeNull();
       expect(within(trOf("Tag")).queryByText(/unused/)).toBeNull();
+    });
+
+    it("gives no pill to an external component, even one with unused props, while the filter is on", () => {
+      const toaster: ComponentRow = { ...row, componentId: "t", displayName: "Toaster", apiUsage: { declaredCount: 12, neverUsedCount: 11, unusedCount: 11, possiblyUnusedCount: 0 } };
+      render(<ComponentsTable repoId="r1" rows={[panel, toaster]} showUnusedProps />);
+      expect(within(trOf("Panel")).getByText("2 unused props")).toBeInTheDocument();
+      expect(within(trOf("Toaster")).queryByText(/unused/)).toBeNull();
     });
   });
 

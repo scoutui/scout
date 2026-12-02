@@ -152,6 +152,29 @@ describe("Has unused props", () => {
     expect(o.hasUnusedPropsCount).toBe(1);
     expect(o.hasUnusedPropsMax).toBe(1);
   });
+
+  // A repo can't drop a prop from a component it doesn't own, so only local components count.
+  const external = { ...declared, componentId: "x", displayName: "Toaster", scope: "external" as const, packageName: "sonner" };
+
+  it("never keeps an external component, even one with unused props", () => {
+    expect(filterRows([declared, external], { ...emptyFacets(), hasUnusedProps: true }).map(r => r.componentId)).toEqual(["d"]);
+  });
+
+  it("counts only local components in the count and the max", () => {
+    const o = facetOptions([declared, external, fullyUsed], null, emptyFacets());
+    expect(o.hasUnusedPropsCount).toBe(1);
+    expect(o.hasUnusedPropsMax).toBe(1);
+  });
+
+  it("has nothing to offer when only external components have unused props", () => {
+    const o = facetOptions([external, fullyUsed], null, emptyFacets());
+    expect(o.hasUnusedPropsCount).toBe(0);
+    expect(o.hasUnusedPropsMax).toBe(0);
+  });
+
+  it("hasUnusedProps:false keeps an external component, the rows true drops", () => {
+    expect(filterRows([declared, external, fullyUsed], { ...emptyFacets(), hasUnusedProps: false }).map(r => r.componentId)).toEqual(["x", "f"]);
+  });
 });
 
 describe("Used in", () => {

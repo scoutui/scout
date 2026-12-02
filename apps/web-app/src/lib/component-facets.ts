@@ -22,7 +22,7 @@ export type FacetState = {
   changed: boolean; // true = only rows that moved since the last scan (needs the diff's marks; applied by the explorer)
   occurrences: { op: OccurrenceOp; value: number } | null;
   usedIn: string | null; // one package; every count becomes that package's
-  hasUnusedProps: boolean | null; // true = only components with a declared prop never passed, null = any (there is no "only without" control; see deprecated)
+  hasUnusedProps: boolean | null; // true = only local components with a declared prop never passed, null = any (there is no "only without" control; see deprecated)
 };
 
 export function emptyFacets(): FacetState {
@@ -94,11 +94,12 @@ export function deprecatedInUse(r: ComponentRow): boolean {
 }
 
 /**
- * A used row with a declared prop whose verdict is unused: what the "has unused props" chip counts and keeps. A row
- * projected before verdicts existed counts its never-passed props instead.
+ * A used local row with a declared prop whose verdict is unused: what the "has unused props" chip counts and keeps. A
+ * row projected before verdicts existed counts its never-passed props instead. An external component never counts:
+ * the repo can't drop a prop from a component it doesn't own, so its unused props stay on its own page.
  */
 export function hasUnusedProps(r: ComponentRow): boolean {
-  return r.occurrenceCount > 0 && unusedCountOf(r.apiUsage) > 0;
+  return r.scope === "local" && r.occurrenceCount > 0 && unusedCountOf(r.apiUsage) > 0;
 }
 
 const unusedCountOf = (apiUsage: ComponentRow["apiUsage"]) => apiUsage?.unusedCount ?? apiUsage?.neverUsedCount ?? 0;
@@ -167,7 +168,7 @@ export type FacetOptions = {
    *  width and a count narrowing from 14 to 7 never slides the controls after it. */
   deprecatedMax: number;
   changedMax: number;
-  /** Rows with a declared prop never passed, under the other filters. */
+  /** Local rows with a declared prop never passed, under the other filters. */
   hasUnusedPropsCount: number;
   /** The most the chip above can read under any filters, ghosts included. */
   hasUnusedPropsMax: number;
