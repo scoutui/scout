@@ -1,0 +1,81 @@
+{
+  "palette": {
+    "name": "A Dictionary of Colour Combinations, No. 54",
+    "colors": [
+      {
+        "name": "Benzol Green",
+        "hex": "#00978d",
+        "cmyk": [
+          100,
+          15,
+          55,
+          0
+        ]
+      },
+      {
+        "name": "Light Glaucous Blue",
+        "hex": "#a5c8d1",
+        "cmyk": [
+          35,
+          10,
+          14,
+          0
+        ]
+      }
+    ]
+  },
+  "ink": "#18191c",
+  "paper": "#f2f3f7",
+  "icon": {
+    "q0": {
+      "part": "Top-left quadrant",
+      "hex": "#00978d",
+      "from": "Benzol Green"
+    },
+    "q1": {
+      "part": "Top-right quadrant",
+      "hex": "#a5c8d1",
+      "from": "Light Glaucous Blue"
+    },
+    "q2": {
+      "part": "Bottom-right quadrant",
+      "hex": "#6e9098",
+      "from": "Derived from Light Glaucous Blue"
+    },
+    "q3": {
+      "part": "Bottom-left quadrant",
+      "hex": "#5cd0c5",
+      "from": "Derived from Benzol Green"
+    },
+    "s0": {
+      "part": "Circle",
+      "hex": "#bee2eb",
+      "from": "Derived from Light Glaucous Blue"
+    },
+    "s1": {
+      "part": "Rounded square",
+      "hex": "#0a7c74",
+      "from": "Derived from Benzol Green"
+    },
+    "s2": {
+      "part": "Pill",
+      "hex": "#78ebdf",
+      "from": "Derived from Benzol Green"
+    },
+    "s3": {
+      "part": "Triangle",
+      "hex": "#577880",
+      "from": "Derived from Light Glaucous Blue"
+    },
+    "disc": {
+      "part": "Centre disc",
+      "hex": "#a5c8d1",
+      "from": "Light Glaucous Blue"
+    },
+    "mark": {
+      "part": "The S",
+      "hex": "#075650",
+      "from": "Derived from Benzol Green"
+    }
+  }
+}

@@ -1,9 +1,8 @@
 <div align="center">
-  <img src="./apps/docs/static/img/favicon.svg" width="96" alt="">
-
-# Scout
-
-**See how your design system is used across every repo.**
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./branding/banner/scout-banner-dark.svg">
+    <img alt="Scout: see how your design system is used across every repo" src="./branding/banner/scout-banner-light.svg" width="640">
+  </picture>
 
 _An open-source dashboard and CLI that track which components your teams use, where, and on which version._
 
