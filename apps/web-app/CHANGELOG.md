@@ -1,5 +1,11 @@
 # @scoutui/web-app
 
+## 0.13.1
+
+### Patch Changes
+
+- [#282](https://github.com/scoutui/scout/pull/282) [`8d5170d`](https://github.com/scoutui/scout/commit/8d5170da13425acfe4e6355e9a058e9ad141a2e1) Thanks [@nhunsaker](https://github.com/nhunsaker)! - The dashboard has Scout's new icon: four quadrants of design-system building blocks, with an S on a disc at the centre, in Benzol Green and Light Glaucous Blue. It shows in the top bar, on the sign-in page and, as the centre disc alone, in the browser tab. The logo files, wordmark and colours are in the repository's `branding/` folder.
+
 ## 0.13.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @scoutui/cli
 
+## 0.7.1
+
+### Patch Changes
+
+- [#280](https://github.com/scoutui/scout/pull/280) [`283b7a2`](https://github.com/scoutui/scout/commit/283b7a2246f063f2f4a2a550762810f299bc792c) Thanks [@siggerzz](https://github.com/siggerzz)! - A field that a package's element sets with one of Lit's query decorators, such as `@query("input")` or `@queryAssignedElements()`, is no longer listed as a declared prop when the package's JavaScript imports the decorator from Lit. When the Custom Elements Manifest didn't mark such a field `private` or `protected`, the dashboard could list it as unused or possibly unused.
+
+- [#280](https://github.com/scoutui/scout/pull/280) [`283b7a2`](https://github.com/scoutui/scout/commit/283b7a2246f063f2f4a2a550762810f299bc792c) Thanks [@siggerzz](https://github.com/siggerzz)! - An event in a React wrapper's `events` object, such as `onPress` in `createComponent({ tagName: "acme-button", events: { onPress: "press" } })`, is now written with `hasDefault: false`. Before, its default was unread, so an event no use binds showed as possibly unused even when Scout sees every use in full. It now shows as unused.
+
 ## 0.7.0
 
 ### Minor Changes
