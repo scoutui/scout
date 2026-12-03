@@ -24,7 +24,7 @@ Use the brand icon by default. The ink and white discs are for places where the 
 
 ## The wordmark
 
-"scout" in lower case, set in [Geologica](https://fonts.google.com/specimen/Geologica) Black and converted to outlines, so it needs no font to render.
+"scout" in lower case, set in [Geologica](https://fonts.google.com/specimen/Geologica) Black with the Sharpness axis (`SHRP`) at 100, and converted to outlines, so it needs no font to render. Sharpness gives the angled cuts on the "u" and "t"; Geologica's default is 0, which gives softer shapes. The S in the icon uses the same settings.
 
 - [`scout-wordmark-light.svg`](svg/scout-wordmark-light.svg): ink, for light backgrounds.
 - [`scout-wordmark-dark.svg`](svg/scout-wordmark-dark.svg): near-white, for dark backgrounds.
@@ -33,7 +33,7 @@ The dashboard and docs site set "Scout" in Geologica SemiBold next to the icon. 
 
 ## README banner
 
-[`scout-banner-light.svg`](banner/scout-banner-light.svg) and [`scout-banner-dark.svg`](banner/scout-banner-dark.svg) are 1280×320. To follow GitHub's theme:
+[`scout-banner-light.svg`](banner/scout-banner-light.svg) and [`scout-banner-dark.svg`](banner/scout-banner-dark.svg) are 1280×320. All their text is outlines: the wordmark, and the tagline and the chart's label in [Mona Sans](https://github.com/github/mona-sans) Medium and Bold, the dashboard's text font. So they look the same everywhere. To follow GitHub's theme:
 
 ```html
 <picture>
@@ -76,11 +76,11 @@ These are brand colours for the logo and for things about Scout. The dashboard's
 | `apps/web-app/src/components/ui/brand-mark.tsx` (top bar, sign-in) | `svg/scout-icon.svg`, inline |
 | `apps/docs/static/img/favicon.svg` | `favicon/scout-favicon.svg` |
 | `apps/docs/static/img/mark.svg` (docs navbar) | `svg/scout-icon.svg` |
-| `apps/docs/social-card/card.html` → `static/img/social-card.png` | `svg/scout-icon.svg`, `svg/scout-wordmark-light.svg` |
+| `apps/docs/social-card/card.html` → `static/img/social-card.png` | `svg/scout-icon.svg` |
 | The repository README | `banner/` |
 
 When you change a file here, update its copies too.
 
 ## Credits
 
-Designed by [@nhunsaker](https://github.com/nhunsaker) in [discussion #265](https://github.com/scoutui/scout/discussions/265). Geologica is by Monokrom and licensed under the [SIL Open Font License](https://openfontlicense.org). The colour data comes from [dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT).
+Designed by [@nhunsaker](https://github.com/nhunsaker) in [discussion #265](https://github.com/scoutui/scout/discussions/265). Geologica is by Monokrom, and Mona Sans by GitHub, both licensed under the [SIL Open Font License](https://openfontlicense.org). The colour data comes from [dictionary-of-colour-combinations](https://github.com/mattdesl/dictionary-of-colour-combinations) (MIT).
