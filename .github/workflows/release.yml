@@ -45,8 +45,10 @@ jobs:
 
       - run: yarn turbo run lint test build
 
-      # The action writes NPM_TOKEN to ~/.npmrc only when it publishes, so the
-      # install, lint, test and build steps above never see it.
+      # npm publishes the CLI with trusted publishing: with no NPM_TOKEN set,
+      # the action leaves ~/.npmrc alone and npm exchanges this job's OIDC
+      # token for a short-lived publish token. The trusted publisher on npm
+      # names this file, so renaming it stops CLI releases.
       # NPM_CONFIG_PROVENANCE makes npm publish the CLI with provenance that
       # names this workflow run.
       - name: Create Release Pull Request or Publish
@@ -59,7 +61,6 @@ jobs:
           commit: "chore(release): version packages"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
           NPM_CONFIG_PROVENANCE: "true"
 
       # Packs the CLI as npm published it, and stops unless the package
