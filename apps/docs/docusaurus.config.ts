@@ -81,7 +81,6 @@ const config: Config = {
       title: "Scout",
       logo: {
         src: "img/mark.svg",
-        srcDark: "img/mark-dark.svg",
         width: 24,
         height: 24,
       },

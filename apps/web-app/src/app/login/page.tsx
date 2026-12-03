@@ -26,7 +26,7 @@ export default async function LoginPage({
     <div className="flex min-h-[calc(100svh-2.75rem)] items-center justify-center px-6 py-12">
       <div className="panel w-full max-w-xs p-7">
         <div className="flex flex-col items-center gap-3 text-center">
-          <BrandMark className="size-10 rounded-lg" />
+          <BrandMark className="size-10" />
           <div className="space-y-1">
             <h1 className="font-wordmark text-lg font-semibold tracking-[0.01em]">Scout</h1>
             <p className="text-sm text-muted-foreground">
