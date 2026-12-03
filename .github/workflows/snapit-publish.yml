@@ -1,5 +1,5 @@
 name: Snapshot publish
-run-name: Snapshot ${{ inputs.tag }} for #${{ inputs.pr }}
+run-name: "Snapshot ${{ inputs.tag }} for #${{ inputs.pr }}"
 
 # snapit.yml starts this workflow when someone comments /snapit on a pull
 # request. npm accepts trusted publishing (OIDC) from workflow_dispatch runs,
