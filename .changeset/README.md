@@ -23,4 +23,4 @@ Maintainers release from `main`. `.github/workflows/release.yml` opens a version
 
 The release refuses a web app version whose image tag was already pushed from another commit. If the image or chart job fails, re-run it on the release commit: a later push doesn't release that version. Other commits on `main` push only the image's `main` and `main-<sha>` tags.
 
-Snapshot builds come from `/snapit`; see `.github/workflows/snapit.yml`.
+Snapshot builds come from `/snapit`. `.github/workflows/snapit.yml` reads the comment and starts `.github/workflows/snapit-publish.yml`, which builds the snapshot and publishes it to npm with trusted publishing.

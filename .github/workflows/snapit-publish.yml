@@ -1,0 +1,360 @@
+name: Snapshot publish
+run-name: Snapshot ${{ inputs.tag }} for #${{ inputs.pr }}
+
+# snapit.yml starts this workflow when someone comments /snapit on a pull
+# request. npm accepts trusted publishing (OIDC) from workflow_dispatch runs,
+# and its trusted publisher for @scoutui/cli names this file, so renaming it
+# stops snapshot publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Pull request number
+        required: true
+        type: number
+      sha:
+        description: The pull request's head commit
+        required: true
+        type: string
+      tag:
+        description: Snapshot tag
+        required: true
+        type: string
+      triggered_by:
+        description: Who asked for the snapshot
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: snapit-${{ inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  # Runs the pull request's code, so it gets no id-token permission. It packs
+  # the npm packages for the publish job.
+  build:
+    name: Build snapshot
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      pull-requests: read
+    outputs:
+      npm: ${{ steps.pack.outputs.count }}
+      image: ${{ steps.detect.outputs.image }}
+      chart: ${{ steps.detect.outputs.chart }}
+      chart-version: ${{ steps.chart_publish.outputs.chart_version }}
+    steps:
+      # Anyone with write access can start this workflow by hand, so it checks
+      # what snapit.yml checked.
+      - name: Check the request
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          PR_NUMBER: ${{ inputs.pr }}
+          HEAD_SHA: ${{ inputs.sha }}
+          TAG: ${{ inputs.tag }}
+        with:
+          script: |
+            const { PR_NUMBER, HEAD_SHA, TAG } = process.env;
+            if (!/^[a-z][a-z0-9-]{0,63}$/.test(TAG) || TAG === 'latest') {
+              core.setFailed('The snapshot tag must match ^[a-z][a-z0-9-]{0,63}$ and must not be latest');
+              return;
+            }
+            const pr = await github.rest.pulls.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              pull_number: Number(PR_NUMBER),
+            });
+            const repo = `${context.repo.owner}/${context.repo.repo}`;
+            if (pr.data.state !== 'open') {
+              core.setFailed(`#${PR_NUMBER} isn't open.`);
+            } else if (pr.data.head.repo?.full_name !== repo) {
+              core.setFailed(`/snapit only publishes pull requests from branches in ${repo}, not from forks.`);
+            } else if (pr.data.head.sha !== HEAD_SHA) {
+              core.setFailed(`${HEAD_SHA} isn't the head of #${PR_NUMBER} any more. Comment /snapit again.`);
+            }
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.18.0
+
+      - run: corepack enable
+
+      - run: yarn install --immutable
+
+      - run: yarn turbo run build
+
+      - name: Install yq
+        run: |
+          wget -q https://github.com/mikefarah/yq/releases/download/v4.50.1/yq_linux_amd64 \
+            -O "$RUNNER_TEMP/yq"
+          echo "c7a1278e6bbc4924f41b56db838086c39d13ee25dcb22089e7fbf16ac901f0d4  $RUNNER_TEMP/yq" \
+            | sha256sum -c -
+          cp "$RUNNER_TEMP/yq" /usr/local/bin/yq
+          chmod +x /usr/local/bin/yq
+
+      - name: Detect pending artifacts
+        id: detect
+        run: |
+          image=$(grep -rlE '^"@scoutui/web-app":' .changeset/*.md 2>/dev/null | wc -l | tr -d ' ')
+          [ "$image" != "0" ] && echo "image=true"  >> "$GITHUB_OUTPUT" || echo "image=false" >> "$GITHUB_OUTPUT"
+          # The pull request releases a chart when it raises Chart.yaml's version.
+          base=$(git merge-base origin/main HEAD)
+          base_chart=$(git show "$base:charts/scout/Chart.yaml" | yq '.version')
+          [ "$base_chart" != "$(yq '.version' charts/scout/Chart.yaml)" ] && echo "chart=true"  >> "$GITHUB_OUTPUT" || echo "chart=false" >> "$GITHUB_OUTPUT"
+
+      - name: Version snapshot
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          yarn run changeset version --snapshot "$TAG"
+          yarn run version:sync-chart
+          # Reconcile yarn.lock with the bumped snapshot versions. A changeset to a
+          # workspace package others depend on (web-shared, for example) rewrites
+          # their dependency range, and the image build's `yarn install --immutable`
+          # would then fail with YN0028.
+          yarn install --mode=update-lockfile
+
+      # Packs each public package that the snapshot versioned, as npm would
+      # publish it.
+      - name: Pack npm packages
+        id: pack
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/npm"
+          yarn workspaces list --json | jq -r .location | while read -r dir; do
+            manifest="$dir/package.json"
+            [ "$(jq -r '.private // false' "$manifest")" = "false" ] || continue
+            [[ "$(jq -r .version "$manifest")" == *"-$TAG-"* ]] || continue
+            npm pack "./$dir" --pack-destination "$RUNNER_TEMP/npm"
+          done
+          echo "count=$(find "$RUNNER_TEMP/npm" -name '*.tgz' | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
+
+      - name: Upload npm packages
+        if: steps.pack.outputs.count != '0'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.0
+        with:
+          name: snapshot-npm-packages
+          path: ${{ runner.temp }}/npm/*.tgz
+          retention-days: 1
+
+      - name: Login to GHCR
+        if: steps.detect.outputs.image == 'true' || steps.detect.outputs.chart == 'true'
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        if: steps.detect.outputs.image == 'true'
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build + push snapshot image
+        if: steps.detect.outputs.image == 'true'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: apps/web-app/Dockerfile
+          target: runner
+          push: true
+          platforms: linux/amd64
+          tags: |
+            ghcr.io/scoutui/scout-web-app:${{ inputs.tag }}
+
+      - name: Set up Helm
+        if: steps.detect.outputs.chart == 'true'
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+        with:
+          version: v3.20.0
+
+      - name: Build + push snapshot chart
+        if: steps.detect.outputs.chart == 'true'
+        id: chart_publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          IMAGE_PUBLISHED: ${{ steps.detect.outputs.image }}
+        run: |
+          # Pin image.tag so the snapshot chart runs the snapshot image, when this run published one.
+          if [ "$IMAGE_PUBLISHED" = "true" ]; then
+            yq -i '.image.tag = strenv(TAG)' charts/scout/values.yaml
+          fi
+          CHART_VERSION="$(yq '.version' charts/scout/Chart.yaml)-$TAG"
+          helm lint charts/scout
+          helm package charts/scout --version "$CHART_VERSION"
+          echo "$GITHUB_TOKEN" \
+            | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "scout-${CHART_VERSION}.tgz" oci://ghcr.io/scoutui/charts
+          echo "chart_version=${CHART_VERSION}" >> "$GITHUB_OUTPUT"
+
+  # Publishes the packed packages with trusted publishing. It doesn't check out
+  # or run the pull request's code.
+  publish:
+    name: Publish to npm
+    needs: build
+    if: needs.build.outputs.npm != '0'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    outputs:
+      packages: ${{ steps.publish.outputs.packages }}
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24.18.0
+
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.0
+        with:
+          name: snapshot-npm-packages
+          path: ${{ runner.temp }}/npm
+
+      - name: Publish snapshot
+        id: publish
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          published='[]'
+          for tarball in "$RUNNER_TEMP"/npm/*.tgz; do
+            manifest=$(tar -xOzf "$tarball" package/package.json)
+            npm publish "$tarball" --tag "$TAG"
+            published=$(jq -c --argjson p "$manifest" '. + [{ name: $p.name, version: $p.version }]' <<<"$published")
+          done
+          echo "packages=$published" >> "$GITHUB_OUTPUT"
+
+  comment:
+    name: Comment on the pull request
+    needs: [build, publish]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - name: Comment with install instructions
+        if: needs.build.result == 'success' && needs.publish.result != 'failure'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          PR_NUMBER: ${{ inputs.pr }}
+          TAG: ${{ inputs.tag }}
+          HEAD_SHA: ${{ inputs.sha }}
+          PUBLISHED: ${{ needs.publish.outputs.packages }}
+          IMAGE_PUBLISHED: ${{ needs.build.outputs.image }}
+          CHART_PUBLISHED: ${{ needs.build.outputs.chart }}
+          CHART_VERSION: ${{ needs.build.outputs.chart-version }}
+          TRIGGERED_BY: ${{ inputs.triggered_by }}
+        with:
+          script: |
+            const tag = process.env.TAG;
+            const sha = process.env.HEAD_SHA.slice(0, 7);
+            const published = JSON.parse(process.env.PUBLISHED || '[]')
+              .sort((a, b) => a.name.localeCompare(b.name));
+
+            const imagePublished = process.env.IMAGE_PUBLISHED === 'true';
+            const chartPublished = process.env.CHART_PUBLISHED === 'true';
+            const chartVersion = process.env.CHART_VERSION;
+
+            if (published.length === 0 && !imagePublished && !chartPublished) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: Number(process.env.PR_NUMBER),
+                body: `⚠️ \`/snapit\` ran but published nothing. Add a changeset (\`yarn changeset\`) or raise the chart's version in \`charts/scout/Chart.yaml\` on this branch and try again.`,
+              });
+              return;
+            }
+
+            let packageBlock = [];
+            if (published.length > 0) {
+              const installs = published.map((p) => `yarn add ${p.name}@${tag}`).join('\n');
+              const versions = published.map((p) => `${p.name}@${p.version}`).join('\n');
+              packageBlock = [
+                '',
+                'Install any of these in a consumer repo:',
+                '',
+                '```bash',
+                installs,
+                '```',
+                '',
+                '<details><summary>Exact versions</summary>',
+                '',
+                '```',
+                versions,
+                '```',
+                '',
+                '</details>',
+                '',
+                'Each commit gets its own immutable dist-tag, so these installs resolve to this exact commit even if newer snapshots are published later.',
+              ];
+            }
+
+            let deployBlock = '';
+            if (imagePublished || chartPublished) {
+              const lines = [
+                '',
+                '### 🐳 Web-app snapshot',
+                '',
+              ];
+              if (imagePublished) {
+                lines.push('Image:');
+                lines.push('```');
+                lines.push(`ghcr.io/scoutui/scout-web-app:${tag}`);
+                lines.push('```');
+                lines.push('');
+              }
+              if (chartPublished) {
+                lines.push(`Chart: \`oci://ghcr.io/scoutui/charts/scout:${chartVersion}\``);
+                lines.push('');
+                lines.push('Apply this overlay in a test cluster on a throwaway branch to preview:');
+                lines.push('```yaml');
+                lines.push('# your OCIRepository (patch)');
+                lines.push('spec:');
+                lines.push(`  ref:`);
+                lines.push(`    tag: ${chartVersion}`);
+                lines.push('```');
+                lines.push('');
+              }
+              deployBlock = lines.join('\n');
+            }
+
+            const body = [
+              `### 📦 Snapshot published \`${tag}\``,
+              '',
+              `From commit \`${sha}\`. ${published.length} package(s) published.`,
+              ...packageBlock,
+              deployBlock,
+              '',
+              `Triggered by @${process.env.TRIGGERED_BY}.`,
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number(process.env.PR_NUMBER),
+              body,
+            });
+
+      - name: Failure comment
+        if: needs.build.result == 'failure' || needs.publish.result == 'failure'
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7.1.0
+        env:
+          PR_NUMBER: ${{ inputs.pr }}
+        with:
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number(process.env.PR_NUMBER),
+              body: `❌ Snapshot release failed. See [run logs](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}).`,
+            });
