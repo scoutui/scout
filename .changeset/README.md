@@ -18,7 +18,7 @@ Pick the affected packages, choose the bump and write a short summary for that p
 
 Maintainers release from `main`. `.github/workflows/release.yml` opens a version pull request from the pending changesets, and merging it releases what it versions:
 
-- **The CLI** goes to npm, with a GitHub Release `@scoutui/cli@X.Y.Z`.
+- **The CLI** goes to npm, with a GitHub Release `@scoutui/cli@X.Y.Z`. npm accepts it through [trusted publishing](https://docs.npmjs.com/trusted-publishers) from `release.yml`, with no token.
 - **The web app** is pushed as `ghcr.io/scoutui/scout-web-app:X.Y.Z` for amd64 and arm64, and `latest` moves to it if it's the newest version. Then the GitHub Release `web-app@X.Y.Z` is created, and the chart that runs it is published to `oci://ghcr.io/scoutui/charts/scout`.
 
 The release refuses a web app version whose image tag was already pushed from another commit. If the image or chart job fails, re-run it on the release commit: a later push doesn't release that version. Other commits on `main` push only the image's `main` and `main-<sha>` tags.
