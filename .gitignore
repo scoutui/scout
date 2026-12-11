@@ -19,6 +19,7 @@ dist/
 coverage/
 .nyc_output/
 .nyc_output_raw/
+.wrangler/
 
 # Artifacts a scan writes inside a fixture; baselines live in
 # packages/cli/tests/integration/__baselines__/current/

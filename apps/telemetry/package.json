@@ -1,0 +1,32 @@
+{
+  "name": "@scoutui/telemetry",
+  "version": "0.0.0",
+  "description": "Receives the dashboard's anonymous daily usage ping and stores it in Cloudflare D1.",
+  "homepage": "https://scoutui.dev",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "lint": "biome lint src tests",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "deploy": "wrangler d1 migrations apply scout-telemetry --remote && wrangler deploy",
+    "clean": "rm -rf .turbo .wrangler coverage"
+  },
+  "dependencies": {
+    "semver": "7.8.6",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.11.3",
+    "@cloudflare/workers-types": "5.20261208.1",
+    "@types/semver": "7.8.0",
+    "@vitest/coverage-istanbul": "4.1.11",
+    "typescript": "5.9.3",
+    "vitest": "4.1.11",
+    "wrangler": "4.173.1"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

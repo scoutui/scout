@@ -36,6 +36,7 @@ Then run [the check](#the-check) once to confirm everything builds. To work on t
 | `packages/palette` | Colours for the dashboard and the docs site. |
 | `apps/web-app` | The dashboard (Next.js). |
 | `apps/docs` | The documentation site (Docusaurus). |
+| `apps/telemetry` | The Cloudflare Worker that receives the dashboard's anonymous usage ping. |
 | `charts/scout` | The Helm chart for the dashboard. |
 | `test/fixtures` | Fixture repos for scanner tests. |
 | `consumer-ci` | Scans of real public repos that catch scanner regressions. |
