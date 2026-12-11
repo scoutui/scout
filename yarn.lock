@@ -6406,7 +6406,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@scoutui/telemetry@workspace:apps/telemetry":
+"@scoutui/telemetry@npm:0.0.0, @scoutui/telemetry@workspace:apps/telemetry":
   version: 0.0.0-use.local
   resolution: "@scoutui/telemetry@workspace:apps/telemetry"
   dependencies:
@@ -6433,6 +6433,7 @@ __metadata:
     "@fontsource/monaspace-neon": "npm:5.2.5"
     "@scoutui/palette": "npm:0.1.0"
     "@scoutui/scan-format": "npm:0.1.0"
+    "@scoutui/telemetry": "npm:0.0.0"
     "@scoutui/web-shared": "npm:0.1.0"
     "@tailwindcss/postcss": "npm:4.3.0"
     "@tanstack/react-virtual": "npm:^3.14.2"

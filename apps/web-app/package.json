@@ -27,6 +27,7 @@
     "@fontsource/monaspace-neon": "5.2.5",
     "@scoutui/palette": "0.1.0",
     "@scoutui/scan-format": "0.1.0",
+    "@scoutui/telemetry": "0.0.0",
     "@scoutui/web-shared": "0.1.0",
     "@tanstack/react-virtual": "^3.14.2",
     "@xyflow/react": "^12.11.2",

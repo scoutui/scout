@@ -368,3 +368,13 @@ export const chartResults = pgTable("chart_results", {
   payload: json("payload").notNull(),
   builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** The usage ping's one row: the install id it sends, created at the first send, and when a worker last claimed a send. */
+export const usagePing = pgTable("usage_ping", {
+  id: boolean("id").primaryKey().default(true),
+  installId: text("install_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+}, t => ({
+  oneRow: check("usage_ping_one_row", sql`${t.id}`),
+}));

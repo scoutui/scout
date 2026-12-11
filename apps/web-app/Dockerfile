@@ -30,6 +30,8 @@ ENV NODE_ENV=production
 ENV PORT=3000
 # The server applies pending migrations from here at start.
 ENV SCOUTUI_MIGRATIONS_DIR=/app/apps/web-app/drizzle/migrations
+# The worker sends its usage ping only when this is set.
+ENV SCOUTUI_PUBLISHED_IMAGE=true
 COPY --from=builder --chown=node:node /app/apps/web-app/.next/standalone ./
 COPY --from=builder --chown=node:node /native/${TARGETARCH} ./
 COPY --from=builder --chown=node:node /app/apps/web-app/.next/static ./apps/web-app/.next/static

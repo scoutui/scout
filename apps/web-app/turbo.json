@@ -16,7 +16,7 @@
       "passThroughEnv": ["DATABASE_URL", "MIGRATE_ON_START", "SCOUTUI_MIGRATIONS_DIR", "SCOUTUI_MAX_DECODED_ARTIFACT_BYTES", "WORKER_*"]
     },
     "test": {
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/cli/tests/integration/__baselines__/current/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/cli/tests/integration/__baselines__/current/**", "$TURBO_ROOT$/apps/docs/docs/reference/telemetry.md"]
     },
     "typecheck": {
       "dependsOn": ["build"]

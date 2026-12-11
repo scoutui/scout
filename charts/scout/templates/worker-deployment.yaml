@@ -58,6 +58,10 @@ spec:
               value: "3001"
             - name: WORKER_SHUTDOWN_TIMEOUT_MS
               value: {{ .Values.worker.shutdownTimeoutMs | quote }}
+            - name: SCOUTUI_TELEMETRY
+              value: {{ .Values.telemetry.enabled | quote }}
+            - name: SCOUTUI_CHART
+              value: "true"
             {{- $heapMb := include "scout.workerNodeHeapMb" . | trim }}
             {{- if $heapMb }}
             - name: NODE_OPTIONS
