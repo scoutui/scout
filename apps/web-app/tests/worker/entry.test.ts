@@ -4,6 +4,7 @@ import { PROJECTION_VERSION } from "@scoutui/web-shared";
 import { publishScan } from "@/lib/scan-projection";
 import { readWorkerConfig, startWorker } from "@/worker/entry";
 import { startWorkerHealthServer } from "@/worker/health";
+import { USAGE_PING_NOTICE } from "@/worker/usage-ping";
 import { withReadModelDatabase } from "../helpers/read-model-db";
 import { sampleArtifact } from "../helpers/scan-artifact";
 
@@ -123,6 +124,7 @@ describe("worker processing readiness", () => {
 describe.skipIf(!databaseUrl)("worker reconciliation", { timeout: 30_000 }, () => {
   afterEach(() => {
     loop.real = false;
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -162,6 +164,31 @@ describe.skipIf(!databaseUrl)("worker reconciliation", { timeout: 30_000 }, () =
       } finally {
         await worker.close();
       }
+    });
+  });
+
+  it.each([
+    ["sends the usage ping after reconciliation in the published image", { SCOUTUI_PUBLISHED_IMAGE: "true" }, 1],
+    ["never sends the usage ping from a build without the published image's setting", {}, 0],
+  ])("%s", async (_name, env, pings) => {
+    await withReadModelDatabase(async pool => {
+      await publishScan(pool, sampleArtifact(), { uploadedByUserId: null });
+      await pool.query("DELETE FROM scan_jobs");
+      await pool.query("INSERT INTO usage_ping (created_at) VALUES (now() - interval '2 days')");
+      const receiver = vi.fn(async () => new Response(null, { status: 204 }));
+      vi.stubGlobal("fetch", receiver);
+      const logs = vi.spyOn(console, "log").mockImplementation(() => {});
+      const { connectionString } = pool.options;
+      const worker = await startWorker({ ...readWorkerConfig({ DATABASE_URL: connectionString, MIGRATE_ON_START: "false", ...env }), healthPort: 0 });
+      try {
+        await vi.waitFor(() => {
+          expect(logs).toHaveBeenCalledWith("[worker] reconciliation enqueued a results job");
+        }, { timeout: 15_000, interval: 100 });
+      } finally {
+        await worker.close();
+      }
+      expect(receiver).toHaveBeenCalledTimes(pings);
+      expect(logs.mock.calls.filter(([line]) => line === USAGE_PING_NOTICE)).toHaveLength(pings);
     });
   });
 });

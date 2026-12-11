@@ -7,6 +7,7 @@ import { positiveInteger, readScanUploadConfig } from "../lib/scan-upload-config
 import { migrateOnStart, migrateOnStartEnabled, resolveMigrationsDir, schemaIsReady } from "../lib/startup";
 import { startWorkerHealthServer } from "./health";
 import { runScanJobs } from "./runner";
+import { readUsagePingConfig, sendUsagePing, USAGE_PING_NOTICE } from "./usage-ping";
 
 export { errorReason } from "../lib/error-reason";
 
@@ -30,6 +31,7 @@ export function readWorkerConfig(env: Env) {
     shutdownTimeoutMs: positiveInteger(env, "WORKER_SHUTDOWN_TIMEOUT_MS", 2147483647) ?? 30000,
     reconcileIntervalMs: positiveInteger(env, "WORKER_RECONCILE_INTERVAL_MS", 2147483647) ?? 300000,
     reconcileBatchSize: positiveInteger(env, "WORKER_RECONCILE_BATCH_SIZE") ?? 100,
+    usagePing: readUsagePingConfig(env),
   };
 }
 
@@ -70,11 +72,13 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
     } catch (error) {
       console.error(`[worker] reconciliation failed (${errorClass(error)})`);
     }
+    if (config.usagePing && !state.stopping) await sendUsagePing(pool, config.usagePing, processing.signal);
     if (!state.stopping) reconcileTimer = setTimeout(() => { reconciling = reconcile(); }, config.reconcileIntervalMs);
   }
   function startProcessing() {
     state.processingReady = true;
     console.log("[worker] processing scan jobs");
+    if (config.usagePing) console.log(USAGE_PING_NOTICE);
     running = runScanJobs(pool, { owner, signal: processing.signal }).then(() => {
       state.processingReady = false;
     }, (error: unknown) => {

@@ -82,6 +82,8 @@ Set `auth.admins` to your admins' email addresses, or `auth.adminGroup` to a gro
 
 `postgresql.enabled: true` runs a bundled Postgres: a single pod with no backups or failover, which keeps its data on a 2Gi volume. For production, consider [your own Postgres](#use-your-own-postgres) instead.
 
+Once a day, starting a day after it first runs, the worker sends Scout an anonymous [usage ping](/docs/reference/telemetry): counts such as how many repos and scans the dashboard stores, never names or code. To turn it off, set `telemetry.enabled` to `false` in `values.yaml`.
+
 :::warning
 To give the bundled database a different volume size or storage class, set `postgresql.persistence.size` or `postgresql.persistence.storageClass` before the first install. Changing either later makes `helm upgrade` fail.
 :::

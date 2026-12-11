@@ -120,6 +120,14 @@ worker:
     timeoutSeconds: 5
     failureThreshold: 60
 
+# Once a day, starting a day after it first runs, the worker sends Scout an
+# anonymous usage ping: counts such as how many repos and scans the dashboard
+# stores, never names, emails or code. Set false to turn it off. Fields:
+# https://scoutui.dev/docs/reference/telemetry. Privacy notice:
+# https://scoutui.dev/privacy.
+telemetry:
+  enabled: true
+
 # Auth via OIDC for browser sign-in.
 auth:
   # Required. The dashboard's full external address, such as

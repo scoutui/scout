@@ -64,6 +64,7 @@ const sidebars: SidebarsConfig = {
         "reference/artifact",
         "reference/diagnostics",
         "reference/framework-support",
+        "reference/telemetry",
       ],
     },
     {

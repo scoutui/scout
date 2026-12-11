@@ -83,6 +83,8 @@ Optional settings on the web server:
 
 On the worker, `WORKER_DATABASE_POOL_MAX` sets its database connections per pod. It defaults to 3, which is also the minimum.
 
+The worker also sends Scout an anonymous [usage ping](/docs/reference/telemetry) once a day, starting a day after it first runs. To turn it off, set `SCOUTUI_TELEMETRY=false` on the worker. The web server doesn't send the ping, so setting it there does nothing.
+
 ## 4. Let migrations run on start
 
 Both processes apply pending database migrations when they start, before they report ready, so you need no separate migration job, even when several replicas start at once.

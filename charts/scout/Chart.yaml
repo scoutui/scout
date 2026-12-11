@@ -2,7 +2,7 @@ apiVersion: v2
 name: scout
 description: The Scout dashboard, which shows how design-system components are used across your repos and over time, with its scan worker and an optional Postgres.
 type: application
-version: 0.18.1
+version: 0.19.0
 appVersion: "0.13.1"
 home: https://scoutui.dev
 sources:

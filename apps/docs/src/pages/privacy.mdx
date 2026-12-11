@@ -1,6 +1,6 @@
 ---
 title: Privacy
-description: What scoutui.dev collects, what Scout sends, and how to turn analytics off.
+description: What scoutui.dev collects, what the Scout dashboard's daily usage ping sends, and how to turn either off.
 ---
 
 import AnalyticsSwitch from "@site/src/components/AnalyticsSwitch";
@@ -32,15 +32,35 @@ The site is hosted on GitHub Pages. GitHub logs every visitor's IP address for s
 
 ## The Scout CLI and dashboard
 
-The CLI and the dashboard you host send nothing to us. The CLI sends scans only to the dashboard you set it up with.
+The CLI sends nothing to us. It sends scans only to the dashboard you set it up with.
 
 When you run the CLI in a terminal, it asks the npm registry whether there's a newer version, at most once a day. That request goes to npm, not to us. Set `SCOUTUI_NO_UPDATE_CHECK=1` to stop it.
 
+A dashboard you host sends us one anonymous usage ping a day, described below, and nothing else.
+
+## The dashboard's usage ping {#usage-ping}
+
+Once a day, the worker of a dashboard you host sends us a usage ping, so we can see how many dashboards run Scout, which versions they run and which frameworks to support. It's on by default. The first ping goes a day after the dashboard first runs with it, so you can turn it off before anything is sent.
+
+The ping holds:
+
+- a random ID the dashboard creates for itself, which identifies the dashboard, not a person or a company
+- the dashboard's version, and whether Scout's Helm chart deployed it
+- how many repos, scans, saved charts, tags and lifecycle records the dashboard stores
+- how many people signed in to it in the last 30 days
+- how many repos have components of React, Vue, Angular, web components or another framework, worked out from each repo's latest scan
+
+[Telemetry](/docs/reference/telemetry) lists every field. The ping never holds the names of repos, components, packages or tags, people's names or email addresses, the dashboard's address, or code.
+
+We don't collect personal data with the ping. Like any request on the internet, it reaches us with the IP address of the server that sent it. Our receiver, which runs on Cloudflare Workers, doesn't read or store that address, and its logs are off. Its [code is public](https://github.com/scoutui/scout/tree/main/apps/telemetry). We keep each dashboard's pings for 90 days, then only daily totals across every dashboard.
+
+To turn the ping off, set `telemetry.enabled: false` in the Scout Helm chart's values, or `SCOUTUI_TELEMETRY=false` or `DO_NOT_TRACK=1` on the dashboard's worker. It's free and takes effect when the worker restarts.
+
 ## Why we collect it, and your rights
 
-Where analytics involves personal data, such as the IP address that reaches Cloudflare, we rely on legitimate interests: seeing how the docs are used so we can improve them. Cloudflare provides the analytics under its [data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), and may process data in the US under the UK extension to the EU-US Data Privacy Framework.
+Where analytics involves personal data, such as the IP address that reaches Cloudflare, we rely on legitimate interests: seeing how the docs are used so we can improve them. Where the usage ping's IP address counts as personal data while the request passes through, we rely on legitimate interests too: knowing how many dashboards run Scout and what to support. Cloudflare provides the analytics, and runs the ping's receiver, under its [data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), and may process data in the US under the UK extension to the EU-US Data Privacy Framework.
 
-You can ask us for a copy of what we hold about you, or ask us to correct it, delete it or restrict how we use it, by emailing [privacy@scoutui.dev](mailto:privacy@scoutui.dev). The analytics we can see are counts and samples with no names or IP addresses, so we don't hold anything that identifies you.
+You can ask us for a copy of what we hold about you, or ask us to correct it, delete it or restrict how we use it, by emailing [privacy@scoutui.dev](mailto:privacy@scoutui.dev). The analytics and pings we can see are counts, samples and a random ID for each dashboard, with no names or IP addresses, so we don't hold anything that identifies you.
 
 If you're unhappy with how we handle your data, email [privacy@scoutui.dev](mailto:privacy@scoutui.dev) and we'll acknowledge your complaint within 30 days. You can also complain to the [Information Commission](https://ico.org.uk/), the UK's data protection regulator.
 

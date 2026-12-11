@@ -27,6 +27,7 @@ Before you upgrade, read the entries in [`CHANGELOG.md`](CHANGELOG.md) newer tha
 | `auth.editorGroup` | A group in your sign-in provider whose members are Editors |
 | `auth.rolesFromGroupsOnly` | Takes roles only from `auth.adminGroup`, `auth.editorGroup` and `auth.admins`, so they can't be changed on the People page. Needs `auth.adminGroup` or `auth.editorGroup` |
 | `auth.guestView` | Lets anyone view the dashboard without signing in, read-only. Every repo on the dashboard becomes public |
+| `telemetry.enabled` | Set `false` to stop the worker's anonymous daily [usage ping](https://scoutui.dev/docs/reference/telemetry). On by default |
 
 [`values.yaml`](values.yaml) lists every value with its default.
 

@@ -90,6 +90,21 @@ tests:
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: WORKER_DATABASE_POOL_MAX, value: "4" }
+  - it: turns the usage ping on and tells the worker that Scout's chart deployed it
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SCOUTUI_TELEMETRY, value: "true" }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SCOUTUI_CHART, value: "true" }
+  - it: turns the usage ping off with telemetry.enabled false
+    set:
+      telemetry.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: SCOUTUI_TELEMETRY, value: "false" }
   - it: supports an explicit worker heap cap
     set:
       worker.nodeMaxOldSpaceSizeMb: 700

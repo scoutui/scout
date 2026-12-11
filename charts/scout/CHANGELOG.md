@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.19.0
+
+- New `telemetry.enabled`, on by default: once a day, starting a day after the upgraded worker first runs, the worker sends Scout an anonymous usage ping with counts such as how many repos and scans the dashboard stores. [The telemetry page](https://scoutui.dev/docs/reference/telemetry) lists every field. Set `telemetry.enabled: false` to turn it off. It takes effect from web app 0.14.0.
+
 ## 0.18.1
 
 - Run web app 0.13.1 by default.
