@@ -19,7 +19,7 @@ Each framework count is stored in its own column, such as `repos_react`. The Wor
 
 It doesn't read the request's IP address, headers or Cloudflare's location data, and its logs are off (`observability` in `wrangler.jsonc`).
 
-Every day at 03:30 UTC, it adds up pings older than 90 days into one row per day in `daily_totals`, then deletes them.
+It keeps each day's pings for 90 days. On the 90th day after, its 03:30 UTC run adds them up into one row in `daily_totals` and deletes them.
 
 ## Read the data
 

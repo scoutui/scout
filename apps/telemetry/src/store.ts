@@ -30,19 +30,19 @@ export async function storePing(db: D1Database, ping: Ping, day: string): Promis
 }
 
 /**
- * Adds up the pings of each day more than 90 days before `now` into one row of
+ * Adds up the pings of each day 90 or more days before `now` into one row of
  * `daily_totals`, then deletes those pings. Both happen in one transaction.
  */
 export async function rollUpOldPings(db: D1Database, now: number): Promise<void> {
-  const cutoff = utcDay(now - RETENTION_DAYS * DAY_MS);
+  const lastDay = utcDay(now - RETENTION_DAYS * DAY_MS);
   await db.batch([
     db
       .prepare(
         `INSERT INTO daily_totals (day, installs, scout_chart_installs, ${COUNT_COLUMNS.join(", ")})
          SELECT day, COUNT(*), SUM(scout_chart), ${COUNT_COLUMNS.map((column) => `SUM(${column})`).join(", ")}
-         FROM pings WHERE day < ? GROUP BY day`,
+         FROM pings WHERE day <= ? GROUP BY day`,
       )
-      .bind(cutoff),
-    db.prepare("DELETE FROM pings WHERE day < ?").bind(cutoff),
+      .bind(lastDay),
+    db.prepare("DELETE FROM pings WHERE day <= ?").bind(lastDay),
   ]);
 }

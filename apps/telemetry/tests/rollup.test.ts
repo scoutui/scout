@@ -31,17 +31,17 @@ async function rows(table: "pings" | "daily_totals") {
 }
 
 describe("daily rollup", () => {
-  it("adds up each day older than 90 days into one row and deletes its pings", async () => {
-    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 5, true), "2026-09-11");
-    await storePing(env.DB, ping("22222222-2222-4222-8222-222222222222", 7, false), "2026-09-11");
-    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 6, true), "2026-09-12");
+  it("adds up each day 90 or more days ago into one row and deletes its pings", async () => {
+    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 5, true), "2026-09-12");
+    await storePing(env.DB, ping("22222222-2222-4222-8222-222222222222", 7, false), "2026-09-12");
+    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 6, true), "2026-09-13");
     await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 8, true), "2026-12-11");
 
     await runRollup();
 
     expect(await rows("daily_totals")).toEqual([
       {
-        day: "2026-09-11",
+        day: "2026-09-12",
         installs: 2,
         scout_chart_installs: 1,
         repos: 12,
@@ -57,12 +57,12 @@ describe("daily rollup", () => {
         repos_other: 0,
       },
     ]);
-    expect((await rows("pings")).map((row) => row.day)).toEqual(["2026-09-12", "2026-12-11"]);
+    expect((await rows("pings")).map((row) => row.day)).toEqual(["2026-09-13", "2026-12-11"]);
   });
 
   it("changes nothing when it runs again", async () => {
-    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 5, true), "2026-09-11");
-    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 6, true), "2026-09-12");
+    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 5, true), "2026-09-12");
+    await storePing(env.DB, ping("11111111-1111-4111-8111-111111111111", 6, true), "2026-09-13");
     await runRollup();
     const totals = await rows("daily_totals");
     const pings = await rows("pings");
