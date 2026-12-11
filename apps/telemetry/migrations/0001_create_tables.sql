@@ -10,6 +10,11 @@ CREATE TABLE pings (
   tags INTEGER NOT NULL,
   governance_records INTEGER NOT NULL,
   people_signed_in_30d INTEGER NOT NULL,
+  repos_react INTEGER NOT NULL,
+  repos_vue INTEGER NOT NULL,
+  repos_angular INTEGER NOT NULL,
+  repos_web_components INTEGER NOT NULL,
+  repos_other INTEGER NOT NULL,
   PRIMARY KEY (day, install_id)
 ) WITHOUT ROWID;
 
@@ -23,5 +28,10 @@ CREATE TABLE daily_totals (
   saved_charts INTEGER NOT NULL,
   tags INTEGER NOT NULL,
   governance_records INTEGER NOT NULL,
-  people_signed_in_30d INTEGER NOT NULL
+  people_signed_in_30d INTEGER NOT NULL,
+  repos_react INTEGER NOT NULL,
+  repos_vue INTEGER NOT NULL,
+  repos_angular INTEGER NOT NULL,
+  repos_web_components INTEGER NOT NULL,
+  repos_other INTEGER NOT NULL
 ) WITHOUT ROWID;

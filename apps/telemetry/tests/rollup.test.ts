@@ -17,6 +17,7 @@ function ping(installId: string, repos: number, scoutChart: boolean) {
     tags: 2,
     governance_records: 3,
     people_signed_in_30d: 4,
+    repos_by_framework: { react: repos, vue: 1, angular: 0, web_components: 2, other: 0 },
   };
 }
 
@@ -49,6 +50,11 @@ describe("daily rollup", () => {
         tags: 4,
         governance_records: 6,
         people_signed_in_30d: 8,
+        repos_react: 12,
+        repos_vue: 2,
+        repos_angular: 0,
+        repos_web_components: 4,
+        repos_other: 0,
       },
     ]);
     expect((await rows("pings")).map((row) => row.day)).toEqual(["2026-09-12", "2026-12-11"]);

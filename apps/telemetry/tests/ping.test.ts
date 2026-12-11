@@ -12,6 +12,24 @@ const PING = {
   tags: 3,
   governance_records: 9,
   people_signed_in_30d: 4,
+  repos_by_framework: { react: 9, vue: 2, angular: 1, web_components: 3, other: 0 },
+};
+
+const STORED = {
+  install_id: PING.install_id,
+  version: "0.14.2",
+  scout_chart: 1,
+  repos: 12,
+  scans: 340,
+  saved_charts: 5,
+  tags: 3,
+  governance_records: 9,
+  people_signed_in_30d: 4,
+  repos_react: 9,
+  repos_vue: 2,
+  repos_angular: 1,
+  repos_web_components: 3,
+  repos_other: 0,
 };
 
 function send(body: unknown, init: RequestInit = {}) {
@@ -28,22 +46,22 @@ async function storedPings() {
 }
 
 describe("POST /v1/ping", () => {
-  it("stores the nine fields under today's UTC date", async () => {
+  it("stores every field under today's UTC date", async () => {
     const response = await send(PING);
 
     expect(response.status).toBe(204);
-    expect(await storedPings()).toEqual([
-      { ...PING, scout_chart: 1, day: utcDay(Date.now()) },
-    ]);
+    expect(await storedPings()).toEqual([{ ...STORED, day: utcDay(Date.now()) }]);
   });
 
-  it("drops fields it doesn't know", async () => {
-    const response = await send({ ...PING, hostname: "scout.example.com" });
+  it("drops fields and frameworks it doesn't know", async () => {
+    const response = await send({
+      ...PING,
+      hostname: "scout.example.com",
+      repos_by_framework: { ...PING.repos_by_framework, svelte: 4 },
+    });
 
     expect(response.status).toBe(204);
-    expect(await storedPings()).toEqual([
-      { ...PING, scout_chart: 1, day: utcDay(Date.now()) },
-    ]);
+    expect(await storedPings()).toEqual([{ ...STORED, day: utcDay(Date.now()) }]);
   });
 
   it("accepts a prerelease version", async () => {
@@ -74,6 +92,8 @@ describe("POST /v1/ping", () => {
     ["a fractional count", { ...PING, scans: 1.5 }],
     ["a count above 2,147,483,647", { ...PING, tags: 2_147_483_648 }],
     ["a ping with a missing field", (({ people_signed_in_30d: _, ...rest }) => rest)(PING)],
+    ["a negative framework count", { ...PING, repos_by_framework: { ...PING.repos_by_framework, vue: -1 } }],
+    ["a framework count that's missing", { ...PING, repos_by_framework: { react: 9 } }],
   ])("rejects %s and stores nothing", async (_, body) => {
     const response = await send(body);
 
