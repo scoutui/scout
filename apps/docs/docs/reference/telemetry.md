@@ -22,7 +22,7 @@ The ping is a JSON object with these ten fields and no others.
 | `tags` | How many [tags](/docs/reference/glossary#tag) it has |
 | `governance_records` | How many [lifecycle records](/docs/reference/glossary#lifecycle-record) it has |
 | `people_signed_in_30d` | How many people signed in during the last 30 days, in a browser or from the CLI. Guests on a dashboard with guest view aren't counted |
-| `repos_by_framework` | How many repos use components of each framework in their latest scan, under five keys: `react`, `vue`, `angular`, `web_components` and `other`. A repo that uses several frameworks counts once under each, and any other framework counts as `other` |
+| `repos_by_framework` | How many repos have components of each framework in their latest scan, under five keys: `react`, `vue`, `angular`, `web_components` and `other`. A repo with several frameworks counts once under each, and any other framework counts as `other` |
 
 ```json title="An example ping"
 {
@@ -44,13 +44,13 @@ The ping never contains the names of repos, components, packages or tags, people
 ## When it sends
 
 - **First ping:** a day after the worker first runs with the ping on, so after an upgrade too.
-- **After that:** once each UTC day. With several worker replicas, one of them sends.
+- **After that:** once a day. With several worker replicas, one of them sends.
 - **A failed send:** the worker gives up after 5 seconds and tries again the next day. A dashboard with no outbound network access works as before.
-- **Which dashboards:** only the published image, `ghcr.io/scoutui/scout-web-app`, sends. A dashboard [run from a clone of the repository](/docs/guides/run-the-dashboard-locally) never does.
+- **Which dashboards:** only the dashboard's Docker image sends: the published `ghcr.io/scoutui/scout-web-app`, or one you build from the repository's Dockerfile. A dashboard [run with Node from a clone of the repository](/docs/guides/run-the-dashboard-locally) never does.
 
 ## Where it goes
 
-The worker sends the ping as a `POST` to `https://telemetry.scoutui.dev/v1/ping`. The receiver's [code is in the Scout repository](https://github.com/scoutui/scout/tree/main/apps/telemetry). It stores the ping's fields and nothing else, not even the IP address the request comes from. It keeps each dashboard's pings for 90 days, then only daily totals across every dashboard.
+The worker sends the ping as a `POST` to `https://telemetry.scoutui.dev/v1/ping`. The receiver's [code is in the Scout repository](https://github.com/scoutui/scout/tree/main/apps/telemetry). It stores the ping's fields and the day it arrived, and nothing else, not even the IP address the request comes from. It keeps each dashboard's pings for 90 days, then only daily totals across every dashboard.
 
 ## What the worker logs
 
@@ -58,7 +58,7 @@ The worker sends the ping as a `POST` to `https://telemetry.scoutui.dev/v1/ping`
 | --- | --- |
 | `[worker] usage ping on: …` | At start, when the ping is on. It links [Privacy](/privacy) and says how to turn the ping off |
 | `[worker] usage ping sent` | After a send |
-| `[worker] usage ping not sent (<reason>); trying again tomorrow` | After a send that failed, such as one with no network access or one that took longer than 5 seconds |
+| `[worker] usage ping not sent (<reason>); trying again tomorrow` | After a send that failed, such as one with no network access or one that timed out |
 
 ## Settings that turn it off
 
@@ -67,7 +67,7 @@ The ping is on by default. Any one of these turns it off:
 | Setting | Where |
 | --- | --- |
 | `telemetry.enabled: false` | The values of [Scout's Helm chart](/docs/guides/deploy-the-dashboard), which sets `SCOUTUI_TELEMETRY=false` on the worker |
-| `SCOUTUI_TELEMETRY=false` | The worker's environment |
+| `SCOUTUI_TELEMETRY=false` | The worker's environment. Only `false`, in any case, turns the ping off |
 | `DO_NOT_TRACK=1` | The worker's environment. Any value other than `0` turns the ping off |
 
 Only the worker reads these settings. Under [your own chart](/docs/guides/deploy-with-your-own-chart), set them on the worker's container; on the web server they do nothing.

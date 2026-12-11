@@ -48,7 +48,7 @@ The ping holds:
 - the dashboard's version, and whether Scout's Helm chart deployed it
 - how many repos, scans, saved charts, tags and lifecycle records the dashboard stores
 - how many people signed in to it in the last 30 days
-- how many repos use React, Vue, Angular, web components or another framework, worked out from each repo's latest scan
+- how many repos have components of React, Vue, Angular, web components or another framework, worked out from each repo's latest scan
 
 [Telemetry](/docs/reference/telemetry) lists every field. The ping never holds the names of repos, components, packages or tags, people's names or email addresses, the dashboard's address, or code.
 
@@ -60,7 +60,7 @@ To turn the ping off, set `telemetry.enabled: false` in the Scout Helm chart's v
 
 Where analytics involves personal data, such as the IP address that reaches Cloudflare, we rely on legitimate interests: seeing how the docs are used so we can improve them. Where the usage ping's IP address counts as personal data while the request passes through, we rely on legitimate interests too: knowing how many dashboards run Scout and what to support. Cloudflare provides the analytics, and runs the ping's receiver, under its [data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), and may process data in the US under the UK extension to the EU-US Data Privacy Framework.
 
-You can ask us for a copy of what we hold about you, or ask us to correct it, delete it or restrict how we use it, by emailing [privacy@scoutui.dev](mailto:privacy@scoutui.dev). The analytics and pings we can see are counts and samples with no names or IP addresses, so we don't hold anything that identifies you.
+You can ask us for a copy of what we hold about you, or ask us to correct it, delete it or restrict how we use it, by emailing [privacy@scoutui.dev](mailto:privacy@scoutui.dev). The analytics and pings we can see are counts, samples and a random ID for each dashboard, with no names or IP addresses, so we don't hold anything that identifies you.
 
 If you're unhappy with how we handle your data, email [privacy@scoutui.dev](mailto:privacy@scoutui.dev) and we'll acknowledge your complaint within 30 days. You can also complain to the [Information Commission](https://ico.org.uk/), the UK's data protection regulator.
 
