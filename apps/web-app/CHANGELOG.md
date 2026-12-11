@@ -1,5 +1,11 @@
 # @scoutui/web-app
 
+## 0.14.0
+
+### Minor Changes
+
+- [#292](https://github.com/scoutui/scout/pull/292) [`84b22fc`](https://github.com/scoutui/scout/commit/84b22fcf0dfbf918d03a5bce69ce887671ae0b73) Thanks [@siggerzz](https://github.com/siggerzz)! - The dashboard's worker now sends Scout an anonymous usage ping once a day, starting a day after the upgraded worker first runs: a random ID for the dashboard, its version, whether Scout's Helm chart deployed it, how many repos, scans, saved charts, tags and lifecycle records it stores, how many people signed in during the last 30 days, and how many repos have components of each framework. It never sends names, email addresses or code. [Telemetry](https://scoutui.dev/docs/reference/telemetry) lists every field, and [Privacy](https://scoutui.dev/privacy) says how we handle it. To turn it off, set `telemetry.enabled: false` in the Helm chart's values, or `SCOUTUI_TELEMETRY=false` or `DO_NOT_TRACK=1` on the worker. At start, a worker with the ping on logs `[worker] usage ping on:` and how to turn it off. Only the dashboard's Docker image sends the ping; a dashboard run with Node from a clone of the repository never does.
+
 ## 0.13.1
 
 ### Patch Changes
