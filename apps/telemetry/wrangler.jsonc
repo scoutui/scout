@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "scout-telemetry",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "telemetry.scoutui.dev", "custom_domain": true }],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "scout-telemetry",
+      "database_id": "7ef087d1-734a-4466-825d-60e242196339",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "triggers": { "crons": ["30 3 * * *"] },
+  "observability": { "enabled": false }
+}
