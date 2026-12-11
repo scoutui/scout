@@ -165,13 +165,15 @@ pre,
 }
 
 /* Content links are monochrome, so the underline marks them. Only in prose
-   (.markdown): navbar, sidebar, TOC, card and pagination links stay undecorated. */
-.markdown a:not(.card) {
+   (.markdown and MDX pages): navbar, sidebar, TOC, card and pagination links stay undecorated. */
+.markdown a:not(.card),
+.mdx-page article a {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.15em;
 }
-.markdown a:not(.card):hover {
+.markdown a:not(.card):hover,
+.mdx-page article a:hover {
   text-decoration-thickness: 2px;
 }
 
