@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "semver": "7.8.6",
-    "zod": "3.25.76"
+    "zod": "4.6.6"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",
