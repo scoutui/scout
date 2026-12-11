@@ -1,0 +1,49 @@
+---
+title: Privacy
+description: What scoutui.dev collects, what Scout sends, and how to turn analytics off.
+---
+
+import AnalyticsSwitch from "@site/src/components/AnalyticsSwitch";
+
+# Privacy
+
+Scout is open source and maintained by Ben Siggery in the UK. This page explains what this website collects and what the Scout CLI and dashboard send. For questions or requests, email [privacy@scoutui.dev](mailto:privacy@scoutui.dev).
+
+## Analytics on this site {#analytics}
+
+<AnalyticsSwitch />
+
+scoutui.dev counts visits with [Cloudflare Web Analytics](https://developers.cloudflare.com/web-analytics/about/), so we can see which pages people read and how fast they load. A small script records:
+
+- the page you view and the page that linked you here, without any query string
+- your country
+- your browser, operating system and device type
+- how long the page took to load
+
+The script sets no cookies, stores nothing in your browser and doesn't track you from one visit to the next ([Cloudflare's description](https://blog.cloudflare.com/privacy-first-web-analytics/)). Like any request on the web, its requests reach Cloudflare with your IP address. Cloudflare keeps the full records for 7 days, then a sample of about 10% that we can view for six months ([Cloudflare's FAQ](https://developers.cloudflare.com/web-analytics/faq/)).
+
+You can turn analytics off at any time with the setting above. It's free and takes effect straight away, and this browser remembers your choice. If your browser sends [Global Privacy Control](https://globalprivacycontrol.org/), analytics stays off without you doing anything.
+
+The live demo at [demo.scoutui.dev](https://demo.scoutui.dev) uses the same analytics, added by Cloudflare. The setting above doesn't cover the demo.
+
+## Hosting
+
+The site is hosted on GitHub Pages. GitHub logs every visitor's IP address for security purposes ([GitHub's docs](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection)), as described in [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+
+## The Scout CLI and dashboard
+
+The CLI and the dashboard you host send nothing to us. The CLI sends scans only to the dashboard you set it up with.
+
+When you run the CLI in a terminal, it asks the npm registry whether there's a newer version, at most once a day. That request goes to npm, not to us. Set `SCOUTUI_NO_UPDATE_CHECK=1` to stop it.
+
+## Why we collect it, and your rights
+
+Where analytics involves personal data, such as the IP address that reaches Cloudflare, we rely on legitimate interests: seeing how the docs are used so we can improve them. Cloudflare provides the analytics under its [data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/), and may process data in the US under the UK extension to the EU-US Data Privacy Framework.
+
+You can ask us for a copy of what we hold about you, or ask us to correct it, delete it or restrict how we use it, by emailing [privacy@scoutui.dev](mailto:privacy@scoutui.dev). The analytics we can see are counts and samples with no names or IP addresses, so we don't hold anything that identifies you.
+
+If you're unhappy with how we handle your data, email [privacy@scoutui.dev](mailto:privacy@scoutui.dev) and we'll acknowledge your complaint within 30 days. You can also complain to the [Information Commission](https://ico.org.uk/), the UK's data protection regulator.
+
+## Changes
+
+We'll update this page before Scout collects anything new. Last updated 11 December 2026.

@@ -232,7 +232,7 @@ export default function Hero(): React.ReactElement {
                   Usage analytics for design-system teams, built for React, Vue and Angular.
                 </span>{" "}
                 <span className={styles.sentence}>
-                  Open source and <span className={shared.nowrap}>self-hosted</span>, so nothing leaves your
+                  Open source and <span className={shared.nowrap}>self-hosted</span>, so your code never leaves your
                   infrastructure.
                 </span>
               </p>
