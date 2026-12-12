@@ -1,0 +1,35 @@
+name: Vale
+
+# Lints the prose in Markdown and MDX with Vale (see .vale.ini) and shows each
+# alert as an annotation on the pull request's added lines. This is a trial,
+# so the job never fails: it reports what it finds and nothing more.
+on:
+  pull_request:
+    paths:
+      - "**/*.md"
+      - "**/*.mdx"
+      - ".vale.ini"
+      - ".github/styles/**"
+      - ".github/workflows/vale.yml"
+
+permissions: {}
+
+jobs:
+  vale:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # reviewdog reads the pull request's diff to annotate only added lines.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: vale-cli/vale-action@518a9136acc6e6668ce7c00d367051e0941e87ff # v3.0.0
+        with:
+          version: 3.29.0
+          files: apps/docs/docs,apps/docs/src/pages,apps/docs/CONTRIBUTING.md,README.md,CONTRIBUTING.md,CODING_STANDARDS.md,SECURITY.md,apps/web-app/README.md,apps/telemetry/README.md,charts/scout/README.md,packages
+          separator: ","
+          reporter: github-pr-annotations
+          filter_mode: added
+          fail_on_error: false

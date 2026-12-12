@@ -1,0 +1,9 @@
+# apps/docs/CONTRIBUTING.md: cut filler such as "It is worth noting that".
+extends: existence
+message: "Cut '%s' and state the point."
+level: warning
+ignorecase: true
+tokens:
+  - '(?:it is |it''s )?worth noting(?: that)?'
+  - 'important to (?:note|understand|remember) that'
+  - 'keep in mind(?: that)?'

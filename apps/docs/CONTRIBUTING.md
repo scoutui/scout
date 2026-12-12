@@ -193,6 +193,32 @@ source links off the page itself.
 A fact the code contradicts is a bug, however well the page reads. If you start
 from an older draft or page, check every fact in it again before you reuse it.
 
+## Checking with Vale
+
+[Vale](https://github.com/vale-cli/vale) checks the prose on every pull request
+that changes Markdown, and shows what it finds as annotations on the lines you
+added. It's a trial, so it never blocks a merge. Treat an alert as a
+question to consider, not an order.
+
+It runs these rules, set in `.vale.ini`:
+
+- **Scout's own rules** in `.github/styles/Scout`, taken from this guide, such
+  as no dashes in prose.
+- **Google's developer documentation style guide**, as published. Its rule
+  against first-person plural is off in tutorials, where this guide asks for it.
+- **Voices**, which flags phrasing common in machine-generated text.
+- **Spelling**, with Scout's own words in
+  `.github/styles/config/vocabularies/Scout/accept.txt`. Add a word there when
+  it's spelled right and Vale doesn't know it.
+
+To run it locally, [install Vale](https://github.com/vale-cli/vale#installation)
+and run, from the repository root:
+
+```bash
+vale sync
+vale apps/docs/docs
+```
+
 ## Review
 
 A maintainer reviews every page against this guide.
