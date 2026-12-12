@@ -78,7 +78,7 @@ In a narrower window or on a phone, the details open in a sheet from the bottom 
 
 ### Share a filtered view
 
-The tab keeps its search and filters in the page URL, so you can copy the address bar and share the filtered table. To write or edit a link by hand, use these parameters:
+The tab keeps its search, filters, and selected row in the page URL, so you can copy the address bar and share the filtered table with the same component selected. Going back from a component's page, with your browser's **Back** button or the repo's name at the top of the page, selects that component's row again. To write or edit a link by hand, use these parameters:
 
 | Parameter | Example |
 | --- | --- |
@@ -92,6 +92,7 @@ The tab keeps its search and filters in the page URL, so you can copy the addres
 | `used-in` | `used-in=@acme/web`, which keeps the components used in that package |
 | `changed` | `changed=true` |
 | `unused-props` | `unused-props=true` |
+| `selected` | `selected=` and a component's id, as it appears after `/components/` in the address of the component's page. If the filters hide that component, or the scan doesn't have it, the first row is selected |
 
 Different parameters must all match. Repeating `kind`, `package`, or `tag` matches any of the values. Write a space as `+`. For example:
 
