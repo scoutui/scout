@@ -1,8 +1,8 @@
 name: Vale
 
 # Lints the prose in Markdown and MDX with Vale (see .vale.ini) and shows each
-# alert as an annotation on the pull request's added lines. This is a trial,
-# so the job never fails: it reports what it finds and nothing more.
+# alert as an annotation on the pull request's added lines. The job doesn't
+# fail on alerts.
 on:
   pull_request:
     paths:

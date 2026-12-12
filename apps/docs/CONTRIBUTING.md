@@ -197,8 +197,8 @@ from an older draft or page, check every fact in it again before you reuse it.
 
 [Vale](https://github.com/vale-cli/vale) checks the prose on every pull request
 that changes Markdown, and shows what it finds as annotations on the lines you
-added. It's a trial, so it never blocks a merge. Treat an alert as a
-question to consider, not an order.
+added. It doesn't block a merge. Fix what it finds, or say in the pull request
+why an alert doesn't apply.
 
 It runs these rules, set in `.vale.ini`:
 
