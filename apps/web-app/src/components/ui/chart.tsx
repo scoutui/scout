@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils"
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
 
+/** Axis tick text for every chart: 12px, the dashboard's smallest size. */
+const CHART_TICK_FONT = { fontSize: 12, fontFamily: "var(--font-sans)" } as const
+
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
 
@@ -367,6 +370,7 @@ function getPayloadConfigFromPayload(
 }
 
 export {
+  CHART_TICK_FONT,
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,

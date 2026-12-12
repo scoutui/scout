@@ -16,6 +16,7 @@ import { componentHref, packageArea } from "@/lib/usage-url";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { sortByVersion } from "@/lib/version-order";
 import { cn } from "@/lib/utils";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 /** The outline badge for `added` and `removed` rows. Its border clears the 3:1
  *  non-text minimum on the panel (3.3:1 light, 3.8:1 dark); the default
@@ -37,9 +38,9 @@ const COMPONENT_MIN = 14;
 /** The sticky header row's height in px (`h-9`), which covers the top of the scroller. */
 const HEAD_HEIGHT = 36;
 const COMPONENT_MAX = 22;
-/** One character of a component name (Monaspace Neon at text-sm) and of a package name (at text-xs), and the cell's padding. */
+/** One character of a component name (Monaspace Neon at text-sm, 14px) and of a package name (at text-xs, 13px), and the cell's padding. Change these with the type scale in globals.css. */
 const NAME_CHAR = 0.5425;
-const PACKAGE_CHAR = 0.465;
+const PACKAGE_CHAR = 0.504;
 const CELL_PADDING = 1.5;
 /** At least the Package header's width. */
 const PACKAGE_MIN = 6.5;
@@ -378,7 +379,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
           {r.packageName ? (
             <span className="min-w-0 max-w-full truncate font-mono" title={r.packageName}>{r.packageName}</span>
           ) : null}
-          {r.packageName && r.version ? <Dot /> : null}
+          {r.packageName && r.version ? <SeparatorDot /> : null}
           {r.version ? (
             <span className="font-mono tabular-nums">{r.version}</span>
           ) : null}
@@ -390,7 +391,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
             {r.occurrenceCount === 1 ? " use" : " uses"}
             {showChange && delta !== 0 ? <OccurrenceDelta delta={delta} deprecated={deprecated} /> : null}
           </span>
-          <Dot />
+          <SeparatorDot />
           <span className="tabular-nums">
             {r.fileCount.toLocaleString()} {r.fileCount === 1 ? "file" : "files"}
           </span>
@@ -502,10 +503,3 @@ export function shortenPath(path: string, segments = 2): string {
  * panel in dark mode, and in stacked rows this dot is the only thing separating
  * package from version.
  */
-function Dot() {
-  return (
-    <span aria-hidden className="text-faint">
-      ·
-    </span>
-  );
-}

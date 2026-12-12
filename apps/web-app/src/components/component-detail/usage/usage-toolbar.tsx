@@ -126,7 +126,7 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
         }}
         aria-label="Search files and props"
         aria-keyshortcuts="/"
-        placeholder={wide ? "Search files and props" : "Search"}
+        placeholder={wide ? "Search files and props…" : "Search…"}
         className="w-full min-w-0 bg-transparent font-mono text-base placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground @max-[4.5rem]:placeholder:text-transparent sm:text-xs"
       />
       {draft ? (
@@ -142,7 +142,7 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
           <X aria-hidden className="size-3.5" />
         </button>
       ) : (
-        <kbd aria-hidden title="Press / to search" className="hidden h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] text-muted-foreground sm:inline-flex">
+        <kbd aria-hidden title="Press / to search" className="hidden h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-xs text-muted-foreground sm:inline-flex">
           /
         </kbd>
       )}

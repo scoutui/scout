@@ -15,6 +15,8 @@ import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Charts" };
@@ -52,20 +54,26 @@ export default async function DashboardsPage() {
 
   return (
     <div>
-      <div className="mb-5 flex items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-display">Charts</h1>
-          <p className="mt-1 text-sm tabular-nums text-muted-foreground">
-            {listed.length.toLocaleString()} {listed.length === 1 ? "chart" : "charts"}
-            {latestScan ? ` · latest scan ${relativeTime(latestScan)}` : ""}
-          </p>
-        </div>
-        {canEdit ? (
+      <PageHeader
+        title="Charts"
+        className="mb-6"
+        meta={
+          <>
+            <span>{listed.length.toLocaleString()} {listed.length === 1 ? "chart" : "charts"}</span>
+            {latestScan ? (
+              <>
+                <SeparatorDot />
+                <span>latest scan {relativeTime(latestScan)}</span>
+              </>
+            ) : null}
+          </>
+        }
+        actions={canEdit ? (
           <Link href="/charts/new" className={cn(buttonVariants({ size: "sm" }))}>
             New chart
           </Link>
         ) : null}
-      </div>
+      />
 
       {notice ? (
         <div className="mb-6">
@@ -95,7 +103,7 @@ export default async function DashboardsPage() {
 
       {rows.length === 0 ? (
         <EmptyState
-          title="No charts yet"
+          title="No charts yet."
           description={canEdit ? "Compare libraries, packages or components across scans." : undefined}
           action={
             canEdit ? (

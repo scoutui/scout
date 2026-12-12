@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ListFilter, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { paletteToken } from "@/lib/chart-palette";
 import { cn } from "@/lib/utils";
@@ -93,28 +94,13 @@ export function FacetedFilterBar({
           max-w-xs below xl because at 1024 only ~328px is left beside the
           controls and the changed view's count. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md">
-          <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          {/* pe-8 keeps the value clear of the absolutely-positioned clear
-              button; without it a long term runs underneath the ×. */}
-          <Input
-            aria-label={search.label}
-            value={search.value}
-            onChange={(e) => search.onChange(e.target.value)}
-            placeholder={search.placeholder}
-            className="h-8 ps-8 pe-8 font-mono text-base placeholder:font-sans sm:text-xs"
-          />
-          {search.value ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => search.onChange("")}
-              className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          aria-label={search.label}
+          value={search.value}
+          onValueChange={search.onChange}
+          placeholder={search.placeholder}
+          className="grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md"
+        />
 
         {chips}
 
@@ -134,13 +120,9 @@ export function FacetedFilterBar({
               <span className={cn("font-medium", p.mono && "font-mono")}>{p.value}</span>
             </Pill>
           ))}
-          <button
-            type="button"
-            onClick={onClearAll}
-            className="ms-1 inline-flex h-6 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
+          <Button variant="ghost" size="xs" onClick={onClearAll} className="ms-1 text-muted-foreground">
             Clear all
-          </button>
+          </Button>
           {countLine}
         </div>
       ) : null}

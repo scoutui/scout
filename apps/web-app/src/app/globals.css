@@ -12,6 +12,11 @@
   --font-mono: "Monaspace Neon", ui-monospace, monospace;
   --font-heading: var(--font-mona-sans), system-ui, sans-serif;
   --font-wordmark: "Geologica", var(--font-mona-sans), system-ui, sans-serif;
+  /* Type scale. Nothing on screen is set below 12px. text-xs, the size for
+     secondary text (counts, metadata, hints, chips), is 13px rather than
+     Tailwind's 12px, so dense tables and panels stay readable. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
   --tracking-display: -0.015em;
   --tracking-headline: -0.01em;
   --color-ring: var(--ring);
@@ -280,10 +285,10 @@
   }
 }
 
-/* Label role for column headers and tag keys. */
+/* Label role for column headers and tag keys: the smallest text on screen. */
 @utility text-label {
-  font-size: 0.6875rem;
-  line-height: 1.2;
+  font-size: 0.75rem;
+  line-height: 1.25;
   font-weight: 500;
   font-feature-settings: "liga" off;
 }

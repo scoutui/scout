@@ -7,6 +7,7 @@ import { kindLabel } from "@/lib/component-facets";
 import { TagChips } from "@/components/tags/tag-chip";
 import { QuickTag } from "@/components/tags/quick-tag";
 import { versionRangeLabel } from "@/lib/version-order";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 export function PackageDetailHeader({
   detail,
@@ -37,12 +38,12 @@ export function PackageDetailHeader({
           </span>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {frameworks ? (<><span>{frameworks}</span><Sep /></>) : null}
+          {frameworks ? (<><span>{frameworks}</span><SeparatorDot /></>) : null}
           <span className="tabular-nums">{detail.consumerCount.toLocaleString()} {detail.consumerCount === 1 ? "repo" : "repos"}</span>
-          <Sep />
-          {versions ? (<><span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span><Sep /></>) : null}
+          <SeparatorDot />
+          {versions ? (<><span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span><SeparatorDot /></>) : null}
           <span className="tabular-nums">{detail.componentCount.toLocaleString()} components</span>
-          <Sep />
+          <SeparatorDot />
           <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
         </div>
       </div>
@@ -58,8 +59,4 @@ export function PackageDetailHeader({
       ) : null}
     </header>
   );
-}
-
-function Sep() {
-  return <span aria-hidden className="text-border">·</span>;
 }

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 import type { CohortSeries, RepoCoverage } from "@scoutui/web-shared";
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { CHART_TICK_FONT, ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { NO_KEYS, cohortChartConfig, dayTicks, expandRowShares, seriesToRows } from "@/lib/dashboard-chart-data";
 import { formatDayTick, formatPct, sharedPackage } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
@@ -76,7 +76,7 @@ export function CohortShareOverTime({
             tickLine={false}
             axisLine={false}
             tickFormatter={formatDayTick}
-            tick={{ fontSize: 11, fontFamily: "var(--font-sans)", fill: "var(--faint)" }}
+            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
             minTickGap={32}
             interval="preserveStartEnd"
           />
@@ -87,7 +87,7 @@ export function CohortShareOverTime({
             domain={[0, 1]}
             ticks={[0, 0.25, 0.5, 0.75, 1]}
             tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
-            tick={{ fontSize: 11, fontFamily: "var(--font-sans)", fill: "var(--faint)" }}
+            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
           />
           <ChartTooltip
             cursor={{ stroke: "var(--border)", strokeWidth: 1 }}

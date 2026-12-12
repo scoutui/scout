@@ -11,6 +11,7 @@ import { deprecatedComponentsHref } from "@/lib/package-facets";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { TagChips } from "@/components/tags/tag-chip";
 import { versionRangeLabel } from "@/lib/version-order";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 type SortKey = "packageName" | "consumerCount" | "componentCount" | "distinctVersionCount" | "totalOccurrences" | "deprecatedCount";
 
@@ -78,11 +79,11 @@ export function PackagesTable({
                 {/* Stacked summary tier below sm. */}
                 <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs tabular-nums text-muted-foreground sm:hidden">
                   <span>{p.consumerCount.toLocaleString()} {p.consumerCount === 1 ? "repo" : "repos"}</span>
-                  <span aria-hidden className="text-border">·</span>
+                  <SeparatorDot />
                   <span>{p.componentCount.toLocaleString()} {p.componentCount === 1 ? "component" : "components"}</span>
-                  <span aria-hidden className="text-border">·</span>
+                  <SeparatorDot />
                   <span className="font-mono">{versionRangeLabel(p.versionRange) ?? "unversioned"}</span>
-                  <span aria-hidden className="text-border">·</span>
+                  <SeparatorDot />
                   <span>{plural(p.totalOccurrences, "use")}</span>
                 </span>
                 {p.deprecatedCount > 0 ? (

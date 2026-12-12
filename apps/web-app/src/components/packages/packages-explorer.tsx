@@ -5,6 +5,7 @@ import type { PackageSummary } from "@scoutui/web-shared";
 import { PackageFilterBar } from "@/components/packages/package-filter-bar";
 import { PackagesTable } from "@/components/packages/packages-table";
 import { useQueryParamsState } from "@/lib/use-query-synced-state";
+import { NoMatches } from "@/components/ui/no-matches";
 import {
   emptyPackageFacets,
   filterPackageRows,
@@ -37,16 +38,9 @@ export function PackagesExplorer({
     <div className="panel overflow-hidden">
       <PackageFilterBar facets={facets} onChange={setFacets} options={options} resultCount={filtered.length} canEdit={canEdit} />
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">No packages match these filters.</p>
-          <button
-            type="button"
-            onClick={() => setFacets(emptyPackageFacets())}
-            className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Clear filters
-          </button>
-        </div>
+        <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyPackageFacets())}>
+          No packages match these filters.
+        </NoMatches>
       ) : (
         <PackagesTable rows={filtered} deprecatedOnly={facets.deprecated === true} />
       )}

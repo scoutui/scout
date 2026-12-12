@@ -15,6 +15,7 @@ import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortabl
 import { sortByVersion } from "@/lib/version-order";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 type SortKey = "repoId" | "version" | "occurrenceCount" | "deprecated" | "committedAt";
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["occurrenceCount", "committedAt"]);
@@ -66,10 +67,10 @@ export function CrossRepoUsedInTable({
                   <span className="block text-code max-sm:whitespace-normal max-sm:wrap-anywhere sm:truncate"><SlashBreaks text={u.repoId} /></span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs tabular-nums text-muted-foreground sm:hidden">
                     <span className="font-mono">{u.version ?? "unversioned"}</span>
-                    <Dot />
+                    <SeparatorDot />
                     <span>{plural(u.occurrenceCount, "use")}</span>
-                    {u.deprecated ? (<><Dot /><span className="font-medium text-status-warn-text">deprecated</span></>) : null}
-                    <Dot />
+                    {u.deprecated ? (<><SeparatorDot /><span className="font-medium text-status-warn-text">deprecated</span></>) : null}
+                    <SeparatorDot />
                     <span>{relativeTime(u.committedAt)}</span>
                   </span>
                 </CellLink>
@@ -103,8 +104,4 @@ export function CrossRepoUsedInTable({
       </Table>
     </div>
   );
-}
-
-function Dot() {
-  return <span aria-hidden className="text-border">·</span>;
 }

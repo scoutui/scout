@@ -17,6 +17,7 @@ import type { SourceRef } from "@/lib/source-link";
 import { cn } from "@/lib/utils";
 import { useQueryParamsState, useQuerySyncedState } from "@/lib/use-query-synced-state";
 import { componentHref, packageArea } from "@/lib/usage-url";
+import { NoMatches } from "@/components/ui/no-matches";
 import {
   deprecatedInUse,
   emptyFacets,
@@ -355,16 +356,9 @@ export function ComponentsExplorer({
         actions={detailsToggle}
       />
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">No components match these filters.</p>
-          <button
-            type="button"
-            onClick={() => setFacets(emptyFacets())}
-            className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Clear filters
-          </button>
-        </div>
+        <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>
+          No components match these filters.
+        </NoMatches>
       ) : (
         <ComponentsTable
           repoId={repoId}

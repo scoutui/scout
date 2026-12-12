@@ -29,10 +29,13 @@ vi.mock("next/navigation", async () => ({
 type Props = { children?: ReactNode; text?: string; entries?: { id: string; kind: string }[]; tracking?: { id: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode };
 
 /** The text the page renders itself, joined; child components are not rendered. */
+/** The text in a tree, including text passed to a component through an element-valued prop, such as PageHeader's `meta`. */
 function textOf(node: ReactNode): string {
   return Children.toArray(node).map(child => {
     if (typeof child === "string" || typeof child === "number") return String(child);
-    return isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : "";
+    if (!isValidElement<Props>(child)) return "";
+    const fromProps = Object.entries(child.props).filter(([key, value]) => key !== "children" && isValidElement(value)).map(([, value]) => textOf(value as ReactNode));
+    return [...fromProps, textOf(child.props.children as ReactNode)].join("");
   }).join("");
 }
 
@@ -53,6 +56,9 @@ function hrefsIn(node: ReactNode, found: string[] = []): string[] {
     if (!isValidElement<{ children?: ReactNode; href?: unknown }>(child)) continue;
     if (typeof child.props.href === "string") found.push(child.props.href);
     hrefsIn(child.props.children, found);
+    for (const [key, value] of Object.entries(child.props)) {
+      if (key !== "children" && isValidElement(value)) hrefsIn(value, found);
+    }
   }
   return found;
 }
@@ -197,7 +203,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       expect(hrefsIn(viewerTree)).not.toContain("/charts/new");
       expect(allPropsFor(viewerTree, "EmptyState")).toEqual([
         { className: "mb-6", icon: expect.anything(), title: "No migrations or retirements tracked yet." },
-        { title: "No charts yet" },
+        { title: "No charts yet." },
       ]);
 
       reader = editor;

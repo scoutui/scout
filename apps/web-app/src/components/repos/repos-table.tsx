@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
 import { deltaTone, movementParts, signedCount } from "@/lib/scan-diff-view";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 // Identity, scan provenance, size and deprecated use only. Everything else
 // (remote, packages, occurrences, origin split) is on the repo's masthead.
@@ -241,15 +242,7 @@ function ScanMeta({ row: r, lead, className }: { row: RepoSummary; lead?: boolea
   if (parts.length === 0) return null;
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground", className)}>
-      {parts.map((part, i) => (i === 0 ? part : [<Dot key={`dot-${part.key}`} />, part]))}
-    </span>
-  );
-}
-
-function Dot() {
-  return (
-    <span aria-hidden className="shrink-0 text-border">
-      ·
+      {parts.map((part, i) => (i === 0 ? part : [<SeparatorDot key={`dot-${part.key}`}  />, part]))}
     </span>
   );
 }

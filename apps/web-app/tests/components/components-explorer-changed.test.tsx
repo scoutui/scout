@@ -412,11 +412,11 @@ describe("ComponentsExplorer details", () => {
     const details = () => screen.getByRole("complementary", { name: /^Details for/ });
     const summary = (text: string) => within(details()).findByText((_, el) => el?.tagName === "P" && el.textContent === text);
     const { unmount } = explorer();
-    expect(await summary("6 to 9 uses in 3 months · +3 since previous scan")).toBeInTheDocument();
+    expect(await summary("6 to 9 uses since 1 Sep · +3 since previous scan")).toBeInTheDocument();
     unmount();
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?changed=true");
     explorer();
-    expect(await summary("6 to 9 uses in 3 months")).toBeInTheDocument();
+    expect(await summary("6 to 9 uses since 1 Sep")).toBeInTheDocument();
     expect(within(details()).queryByText(/since previous scan|in this scan/)).toBeNull();
   });
 
@@ -522,15 +522,15 @@ describe("ComponentsExplorer details", () => {
     const busy = () => [...aside().querySelectorAll<HTMLElement>('[aria-busy="true"]')];
     const [story, props] = busy();
     expect(busy().map((el) => el.className)).toEqual(["opacity-60", "opacity-60"]);
-    expect(within(story as HTMLElement).getByRole("heading", { name: "Uses · 3 months" })).toBeInTheDocument();
-    expect(story).toHaveTextContent("8 to 9 uses in 3 months");
+    expect(within(story as HTMLElement).getByRole("heading", { name: "Uses" })).toBeInTheDocument();
+    expect(story).toHaveTextContent("8 to 9 uses since 1 Sep");
     expect(within(props as HTMLElement).getByText("primary").closest("a, span.rounded-md")?.tagName).toBe("SPAN");
     expect(screen.queryByRole("link", { name: /source/ })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(busy()[1]).toHaveTextContent("variant");
     await land("same", topProp("size", "small", 4));
     expect(busy()).toEqual([]);
-    expect(within(aside()).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 to 4 uses in 3 months")).toBeInTheDocument();
+    expect(within(aside()).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 to 4 uses since 1 Sep")).toBeInTheDocument();
     expect(screen.queryByText("primary")).toBeNull();
     expect(screen.getByRole("link", { name: "small, 4 uses, size" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Same source" })).toHaveAttribute("href", "https://github.com/example/app/blob/abc/src/size.tsx#L1");
@@ -580,7 +580,7 @@ describe("ComponentsExplorer details", () => {
     mergedMigration(1440, rows);
     await act(() => vi.advanceTimersByTimeAsync(200));
     await land("card", topProp("variant", "primary", 27));
-    expect(within(aside()).getByRole("heading", { name: "Migration · 3 months" })).toBeInTheDocument();
+    expect(within(aside()).getByRole("heading", { name: "Migration" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "primary, 27 uses, variant" })).toBeInTheDocument();
     fireEvent.keyDown(within(screen.getByRole("table")).getByRole("link", { name: "Card" }), { key: "ArrowDown" });
     expect(within(aside()).getByRole("heading", { level: 2, name: "Grew" })).toBeInTheDocument();
@@ -619,6 +619,6 @@ describe("ComponentsExplorer details", () => {
     viewport(1440);
     const fresh: ComponentRow = { ...base, componentId: "fresh", displayName: "Fresh", usedIn: { "@example/web": { occurrenceCount: 1, fileCount: 1 } } };
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={[fresh]} deprecatedTotal={0} diff={diff} packages={[{ name: "@example/web", folder: "apps/web" }]} canEdit />);
-    expect(await screen.findByText("New in this scan, so its history starts here.")).toBeInTheDocument();
+    expect(await screen.findByText("First seen in this scan.")).toBeInTheDocument();
   });
 });

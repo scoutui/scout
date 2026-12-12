@@ -6,7 +6,7 @@ import { friendlyKind } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
 import { MigrationLine } from "@/components/governance/migration-line";
 import { kindLabel, NO_PACKAGE_TITLE, ORIGIN_DESCRIPTION, ORIGIN_LABEL, selectedRowHref } from "@/lib/component-facets";
-import { cn } from "@/lib/utils";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
   return (
@@ -44,12 +44,12 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
             <span className="font-mono" title={detail.packageName ? undefined : NO_PACKAGE_TITLE}>{detail.packageName ?? "—"}</span>
           )}
         </span>
-        {detail.publicEntry ? (<><Sep /><span className="font-mono">{detail.publicEntry}</span></>) : null}
-        {detail.version ? (<><Sep /><span className="font-mono">v{detail.version}</span></>) : null}
+        {detail.publicEntry ? (<><SeparatorDot /><span className="font-mono">{detail.publicEntry}</span></>) : null}
+        {detail.version ? (<><SeparatorDot /><span className="font-mono">v{detail.version}</span></>) : null}
         {detail.definedAt ? (
           <>
             {/* Below sm the path always starts its own line, so it needs no separator. */}
-            <Sep className="max-sm:hidden" />
+            <SeparatorDot className="max-sm:hidden"  />
             <span className="wrap-anywhere max-sm:basis-full">
               defined at{" "}
               <span className="font-mono">{detail.definedAt.filePath}:{detail.definedAt.line}:{detail.definedAt.column}</span>
@@ -63,7 +63,4 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
 }
 
 // Not `text-border`: it measured 1.15:1 against the panel, which is invisible.
-function Sep({ className }: { className?: string }) {
-  return <span aria-hidden className={cn("text-faint", className)}>·</span>;
-}
 
