@@ -10,8 +10,8 @@ Write every page for someone **using the tool**: an engineer running
 how their components are used. Pages aren't for Scout maintainers,
 so leave out:
 
-- **Source-file paths and internal names** of functions, modules, symbols or
-  seams (for example `emitReact`, `sfcOwnerRef`, `resolve(graph)`). Describe
+- **Source-file paths and internal names** of functions, modules, symbols,
+  or seams (for example `emitReact`, `sfcOwnerRef`, `resolve(graph)`). Describe
   what the reader can observe, not the code that produces it.
 - **Internal field names** that don't appear in the scan file. Document
   only the fields readers see in their own output (for example
@@ -45,7 +45,7 @@ and link them.
 
 One allowance: a how-to guide may open with one or two sentences on what the
 feature is for, so the reader knows they're on the right page. Anything longer
-is teaching a concept; link to the explanation page instead.
+teaches a concept, so link to the explanation page instead.
 
 Use the list for your page's type as a self-check before you open a pull
 request.
@@ -59,14 +59,14 @@ A tutorial takes a newcomer from nothing to a working result.
 - [ ] Someone who has never used the tool can follow it from start to finish
       and reach a concrete result.
 - [ ] Every step says what the reader should see: file contents, terminal
-      output or a UI state, not just the action.
+      output, or a UI state, not just the action.
 - [ ] The steps follow one fixed order, with no branches or "choose your own
       path".
-- [ ] It has no full tables of options, flags or config. When a step touches
+- [ ] It has no full tables of options, flags, or config. When a step touches
       something with many options, it uses the one value it needs and links to
       the reference page.
 - [ ] It doesn't stop to explain *why* at length. One line of reasoning is
-      fine; a longer discussion links to an explanation page.
+      fine. A longer discussion links to an explanation page.
 
 ### A good how-to guide
 
@@ -80,7 +80,7 @@ tool.
 - [ ] It covers one goal from start to finish. Two unrelated problems make two
       guides.
 - [ ] It links to reference pages instead of repeating full flag lists, schema
-      fields or output shapes.
+      fields, or output shapes.
 - [ ] It links to explanation pages instead of teaching concepts or giving
       background.
 - [ ] It assumes the setup already exists, or links to the tutorial that sets
@@ -91,7 +91,7 @@ shape, 60 to 120 lines:
 
 1. A short opener: what the area is for, with a concrete example using the
    invented names (`@acme/ui`, `storefront`, `Button`).
-2. How to use it, as steps or short sections. UI labels are in **bold**, not
+2. How to use it: steps or short sections. UI labels are in **bold**, not
    backticks, spelled exactly as the screen shows them.
 3. Screenshots where they help a reader find something on screen.
 4. A short "How it's counted" or "Good to know" section, only if needed,
@@ -102,14 +102,14 @@ shape, 60 to 120 lines:
 
 A reference page is for looking things up.
 
-- [ ] It describes *what is*: signatures, schemas, flags, fields, defaults and
-      types. It never says how to do a task or why something was designed that
+- [ ] It describes *what is*: signatures, schemas, flags, fields, defaults,
+      and types. It never says how to do a task or why something was designed that
       way.
-- [ ] It uses tables, lists and definitions, not first- or second-person
+- [ ] It uses tables, lists, and definitions, not first- or second-person
       walkthroughs.
-- [ ] It's complete for its scope. If it documents a flag set, a config schema
+- [ ] It's complete for its scope. If it documents a flag set, a config schema,
       or an output shape, it lists every member, with no "and more".
-- [ ] Every fact has been [checked against the code](#accuracy).
+- [ ] You've [checked every fact against the code](#accuracy).
 - [ ] Examples are short illustrations, such as one example value per field.
       A task-shaped walkthrough belongs in a how-to guide, linked from here.
 
@@ -117,12 +117,12 @@ A reference page is for looking things up.
 
 An explanation page helps the reader understand, rather than act.
 
-- [ ] It discusses concepts, design reasoning, trade-offs or how the pieces
+- [ ] It discusses concepts, design reasoning, trade-offs, or how the pieces
       relate. The reader comes away understanding more, not with a finished
       task.
 - [ ] It has no numbered procedure to follow. Short illustrative snippets are
       fine.
-- [ ] Any command on the page illustrates a point; it isn't a "run this, then
+- [ ] Any command on the page illustrates a point. It isn't a "run this, then
       run that" sequence.
 - [ ] It can compare approaches and give the reasoning behind a choice. This
       is where "why X and not Y" belongs.
@@ -135,45 +135,50 @@ The page type decides *what* a page says. These rules decide whether it's easy
 to read, and they apply to every page.
 
 - **Apply the cut test.** Keep a detail only if a reader would get stuck,
-  misread the screen or lose work without it. Cut:
-  - exact thresholds and timings that don't change what the reader does (for
+  misread the screen, or lose work without it. Cut:
+  - Exact thresholds and timings that don't change what the reader does (for
     example "under 45 seconds")
-  - singular and plural variants of messages, hover and tooltip text, UTC notes
-  - exhaustive tables of every state, empty state or message; keep only the one
-    or two a reader will actually meet
-  - messages or states a reader can't trigger
-  - differences in how frameworks or code paths work internally
-  - suspected-bug notes (they go in the pull request, not on the page)
-  - anything phrased as "the code does X"
+  - Singular and plural variants of messages, hover and tooltip text, UTC notes
+  - Exhaustive tables of every state, empty state, or message: keep only the
+    one or two a reader actually meets
+  - Messages or states a reader can't trigger
+  - Differences in how frameworks or code paths work internally
+  - Suspected-bug notes, which go in the pull request, not on the page
+  - Anything phrased as "the code does X"
 - **Use callouts sparingly.** A gotcha, a "this is expected, not a bug"
   reassurance, or a trap the reader would miss in running prose goes in a
   Docusaurus admonition. Use `:::note` for an aside or a "this is expected"
-  clarification, and `:::warning` for a trap that will cost the reader time. A
+  clarification, and `:::warning` for a trap that costs the reader time. A
   collapsible `<details>` can hold a deeper "why" most readers can skip. Leave
-  out `:::tip`, `:::info` and `:::danger`, and don't stack callouts: if
-  everything is flagged, nothing stands out.
+  out `:::tip`, `:::info`, and `:::danger`, and don't stack callouts: if
+  you flag everything, nothing stands out.
 - **Put the fix next to the mistake.** When a page names a wrong or tempting
   approach (a mis-scoped glob, Plug'n'Play, a shallow clone), show the
   corrected version right beside it, ideally as "wrong" and "right" blocks side
   by side. Every "don't do X" comes with "do Y instead".
 - **Say what's common and what's rare.** When a page lists many options of
   unequal importance (a flag table, a config schema), mark the ones most
-  readers will rarely touch, so attention lands on the common path. Put
+  readers rarely change, so attention lands on the common path. Put
   advanced or rarely needed material towards the end, not mixed in with the
   basics.
 - **Define terms on first use.** A term the tool coins or uses in its own way
   (*origin*, *grain*, *use*, *owner edge*, *enrichment*) gets a short
   definition in italics the first time it appears on a page. Link to the
-  explanation page for the full discussion instead of teaching it again. A
-  term the glossary defines links to its entry
-  (`/docs/reference/glossary#use`) instead of being defined again.
+  explanation page for the full discussion instead of teaching it again. For
+  a term the glossary defines, link to its entry
+  (`/docs/reference/glossary#use`) instead of defining it again.
 - **Show complete, labelled examples.** An example the reader should
   understand as a whole appears in full, labelled with its file
   (```` ```json title="..." ````) or the exact command, and with the expected
   output where that helps. Use fragments only to show a shape, never for
   copying.
-- **No em-dashes or en-dashes in prose.** Use a comma, a full stop, a colon or
-  parentheses, or rephrase. If a comma would make a run-on sentence, split it
+- **Write in British English.** Spell "colour", "recognised", and
+  "behaviour" that way, write dates as 11 December 2026, and put full stops
+  outside quotation marks.
+- **Use the Oxford comma** in a list of three or more: "React, Vue, or
+  Angular".
+- **No em-dashes or en-dashes in prose.** Use a comma, a full stop, a colon,
+  or parentheses, or rephrase. If a comma would make a run-on sentence, split it
   instead. The one exception is a code or output block that quotes real tool
   output containing a dash: don't change real output.
 - **Write plainly**, as if you were explaining to a capable colleague. Cut
@@ -197,15 +202,16 @@ from an older draft or page, check every fact in it again before you reuse it.
 
 [Vale](https://github.com/vale-cli/vale) checks the prose on every pull request
 that changes Markdown, and shows what it finds as annotations on the lines you
-added. It doesn't block a merge. Fix what it finds, or say in the pull request
-why an alert doesn't apply.
+added. An error fails the check, so fix it before you merge. Fix warnings and
+suggestions too, or say in the pull request why one doesn't apply.
 
 It runs these rules, set in `.vale.ini`:
 
 - **Scout's own rules** in `.github/styles/Scout`, taken from this guide, such
   as no dashes in prose.
-- **Google's developer documentation style guide**, as published. Its rule
-  against first-person plural is off in tutorials, where this guide asks for it.
+- **Google's developer documentation style guide**, apart from the rules for
+  American spelling, punctuation, and dates. Its rule against first-person
+  plural is off in tutorials, where this guide asks for it.
 - **Voices**, which flags phrasing common in machine-generated text.
 - **Spelling**, with Scout's own words in
   `.github/styles/config/vocabularies/Scout/accept.txt`. Add a word there when

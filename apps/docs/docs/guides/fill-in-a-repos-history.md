@@ -1,5 +1,5 @@
 ---
-description: "Scan one commit a week of a repo's history with scout backfill, so its charts show the last six months straight away."
+description: "Run a Scout backfill to scan one commit a week of a repo's history, so its charts show the last six months straight away."
 sidebar_label: "Fill in a repo's history"
 ---
 
@@ -40,9 +40,9 @@ Found 27 commits on origin/main, one a week since 3 Apr 2026. 1 is already on th
 ⠹ 9b07c3d (25 Sep 2026): installing dependencies…  ──────────────────────────────  1 of 26
 ```
 
-It picks the latest commit on the branch and, for each earlier week, the newest commit of that week. A commit the dashboard already has, such as the one your first `scout scan` uploaded, is left as it is.
+It picks the latest commit on the branch and, for each earlier week, the newest commit of that week. Backfill leaves alone any commit the dashboard already has, such as the one your first `scout scan` uploaded.
 
-Each commit is installed from its own lockfile and scanned with your current `scout.config.json`, so commits from before you added the config are scanned too, with the same `include` and `exclude`. Every commit gets a full install, so a run takes a while.
+Backfill installs each commit from its own lockfile and scans it with your current `scout.config.json`, so it also scans commits from before you added the config, with the same `include` and `exclude`. Every commit gets a full install, so a run takes a while.
 
 When it's done, it prints what happened and links to the repo's page, where the charts now show the history:
 
@@ -59,7 +59,7 @@ Backfill goes back six months unless you pass `--since` with the earliest commit
 npx scout backfill --since 2026-01-01
 ```
 
-The latest commit is always included, whatever its date.
+Backfill always includes the latest commit, whatever its date.
 
 ## Replace scans already on the dashboard
 
@@ -71,7 +71,7 @@ npx scout backfill --rescan
 
 ## Fix a skipped commit
 
-When a commit can't be scanned, backfill skips it, says why, and carries on with the next one:
+When backfill can't scan a commit, it skips it, says why, and carries on with the next one:
 
 ```text
 ! Warning: Skipped 51d8e20 (18 Sep 2026): pnpm install failed.
@@ -79,23 +79,23 @@ When a commit can't be scanned, backfill skips it, says why, and carries on with
 
 | Reason | What to do |
 | --- | --- |
-| `npm ci failed.`, `yarn install failed.` or `pnpm install failed.` | Run backfill again with `--debug` to read the install's errors. If the repo installs another way, set [`install`](#set-the-install-command). |
+| `npm ci failed.`, `yarn install failed.`, or `pnpm install failed.` | Run backfill again with `--debug` to read the errors from the install. If the repo installs another way, set [`install`](#set-the-install-command). |
 | `the install command in scout.config.json failed.` | Run backfill again with `--debug` to read the command's output, and fix the command. |
 | `the install changed tracked files. Set "install" in scout.config.json to the command this repo installs with.` | Set `install` as the line says. `--debug` lists the files the install changed. |
 | `some dependencies are missing after the install.` | A package in `dependencies` or `devDependencies` wasn't installed. Set `install` to a command that installs them all. |
 | `nuxt prepare failed.` | Run backfill again with `--debug` to read the output. If you set `install`, the command must prepare the Nuxt app too, because backfill then runs only that command. |
-| `there's no lockfile to install from.` | Backfill installs from a `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml` in the config's folder or a folder above it. For any other package manager, set `install`. |
-| `it installs with Yarn Plug'n'Play, which Scout can't read.` | Nothing: that commit can't be scanned. Commits from after the repo [switched Yarn to `node_modules`](/docs/guides/install#2-switch-yarn-off-plugnplay) can. |
+| `there's no lockfile to install from.` | Backfill installs from a `package-lock.json`, `yarn.lock`, or `pnpm-lock.yaml` in the config's folder or one of its parent folders. For any other package manager, set `install`. |
+| `it installs with Yarn Plug'n'Play, which Scout can't read.` | Nothing: Scout can't scan that commit. Commits from after the repo [switched Yarn to `node_modules`](/docs/guides/install#2-switch-yarn-off-plugnplay) can. |
 | `the scan found no components.` | Usually nothing: at that commit, the files the scan reads held no components yet. |
 | Anything else | The dashboard refused that commit's scan. The line says why. |
 
 Backfill uses the Yarn or pnpm version each commit pins, for example in `packageManager`. If older commits pin none and fail with `yarn install failed.`, set [`install`](#set-the-install-command).
 
-If a commit was skipped for a reason you can fix, backfill fails when it ends, so a CI job shows that history is missing, unless the run stopped at a [`charts start at`](#where-the-charts-start) line. Once you've fixed it, run backfill again: it scans only the commits that aren't on the dashboard yet.
+If backfill skipped a commit for a reason you can fix, the run fails when it ends, so a CI job shows that history is missing, unless the run stopped at a [`charts start at`](#where-the-charts-start) line. Once you've fixed it, run backfill again: it scans only the commits that aren't on the dashboard yet.
 
 ### Set the install command
 
-`install` in `scout.config.json` replaces backfill's own install. Backfill runs it through the shell at every commit, from the top of the repository, even when the config is in a subfolder:
+`install` in `scout.config.json` replaces the install backfill runs itself. Backfill runs it through the shell at every commit, from the top of the repository, even when the config is in a subfolder:
 
 ```json title="scout.config.json"
 {
@@ -104,7 +104,7 @@ If a commit was skipped for a reason you can fix, backfill fails when it ends, s
 }
 ```
 
-Backfill runs the command with your own tools and doesn't download Yarn or pnpm for it, so if the command uses one of them, it must be installed.
+Backfill runs the command with your own tools and doesn't download Yarn or pnpm for it, so if the command uses one of them, you need it installed.
 
 For a Nuxt app, the command must also prepare the app, because backfill then doesn't run `nuxt prepare` itself. For a Nuxt app at the top of the repository, for example, that's `yarn install --immutable && yarn nuxt prepare`. For one in a subfolder, change into it first: `yarn install --immutable && cd apps/web && yarn nuxt prepare`.
 
@@ -115,13 +115,13 @@ For a Nuxt app, the command must also prepare the app, because backfill then doe
 Backfill can stop before it reaches the `--since` date. It then prints where the charts start, followed by the `Backfilled` line:
 
 - `3 commits in a row wouldn't install, so the charts start at 6 Apr 2026. Check the lines above, or set "install" in scout.config.json.` This usually means older history needs older tools. To go further back, fix what the skip lines name, often by setting [`install`](#set-the-install-command), and run backfill again.
-- `apps/web doesn't exist before 6 Apr 2026, so the charts start there.` The config's folder isn't in older commits, for example because the app was created or moved then. Older commits can't be scanned with this config.
+- `apps/web doesn't exist before 6 Apr 2026, so the charts start there.` The config's folder isn't in older commits, for example because someone created or moved the app then. Backfill can't scan older commits with this config.
 
 ## If backfill stops with `Error:`
 
 | Message starts with | What to do |
 | --- | --- |
-| `Error: Couldn't install the 3 newest commits, so nothing was uploaded.` | Fix what the skip lines above it name, often by setting [`install`](#set-the-install-command), and run backfill again. |
+| `Error: Couldn't install the 3 newest commits, so nothing was uploaded.` | Fix what the skip lines before it name, often by setting [`install`](#set-the-install-command), and run backfill again. |
 | `Error: <folder> isn't on <remote>/<branch> yet` | The config's folder is only on a branch that isn't merged yet. Merge it, run `git fetch`, then run backfill again. |
 | `Error: Couldn't download Corepack` | Check your connection and your npm registry settings, then run backfill again. Or set [`install`](#set-the-install-command) to the command the repo installs with: backfill then doesn't need Corepack. |
 | `Error: Couldn't scan <commit> (<date>): the scan stopped unexpectedly.` | Run backfill again with `--debug` to see how far the scan got before it stopped. A scan can stop like this when it runs out of memory, for example in a container with a low memory limit. |

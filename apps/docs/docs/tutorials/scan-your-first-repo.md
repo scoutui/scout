@@ -10,9 +10,9 @@ In this tutorial we'll install the Scout CLI in a repo that uses a design system
 ## Before we start
 
 - **Node.js 24 or later.**
-- **A git repository with at least one commit** that uses components from a design-system package, in React, Vue or Angular. Web components such as `<acme-button>` count in any of them.
+- **A git repository with at least one commit** that uses components from a design-system package, in React, Vue, or Angular. Web components such as `<acme-button>` count in any of them.
 
-We'll follow along with a small React repo called `storefront`; on our own repo the steps are the same, only the names and numbers change. It uses `Button` and `Card` from a design-system package, `@acme/ui`, and an older `LegacyButton` from `@acme/ui-legacy`. Its `package.json` lists both packages under `dependencies`, and besides that and a `tsconfig.json`, it has three source files. The app renders a product card and a button:
+We'll follow along with a small React repo called `storefront`. On our own repo the steps are the same, and only the names and numbers change. It uses `Button` and `Card` from a design-system package, `@acme/ui`, and an older `LegacyButton` from `@acme/ui-legacy`. Its `package.json` lists both packages under `dependencies`, and besides that and a `tsconfig.json`, it has three source files. The app renders a product card and a button:
 
 ```tsx title="src/App.tsx"
 import { Button } from "@acme/ui";
@@ -28,7 +28,7 @@ export function App() {
 }
 ```
 
-`ProductCard` is defined in the repo and builds on `Card` and `Button`:
+The repo defines its own `ProductCard`, which builds on `Card` and `Button`:
 
 ```tsx title="src/components/ProductCard.tsx"
 import { Button, Card } from "@acme/ui";
@@ -53,7 +53,7 @@ export function Checkout() {
 }
 ```
 
-## Step 1: Install dependencies and the CLI
+## 1. Install dependencies and the CLI
 
 The scan needs the repo's dependencies installed. In the root of our repo, we install them and add the CLI as a dev dependency:
 
@@ -75,10 +75,10 @@ Scout couldn't match 4 more uses to a component. See https://scoutui.dev/docs/gu
 4 of them are from packages that aren't installed.
 ```
 
-`Button`, `Card` and `LegacyButton` are then missing from the results, and `scan` refuses to upload. [Dependencies aren't installed](/docs/guides/troubleshoot-a-scan#dependencies-arent-installed) shows the fix.
+`Button`, `Card`, and `LegacyButton` are then missing from the results, and `scan` refuses to upload. [Dependencies aren't installed](/docs/guides/troubleshoot-a-scan#dependencies-arent-installed) shows the fix.
 :::
 
-## Step 2: Create a config
+## 2. Create a config
 
 The scan reads its settings from `scout.config.json`. We create one with `init`:
 
@@ -105,11 +105,11 @@ The file it wrote looks like this:
 }
 ```
 
-- `repoId` is the name the scan is recorded under, taken from the owner and name in our git remote, `git@github.com:acme/storefront.git`.
+- `repoId` is the name Scout records the scan under, taken from the owner and name in our git remote, `git@github.com:acme/storefront.git`.
 - `branch` is the branch a dashboard tracks when we upload scans to it, taken from our remote's default branch.
-- `exclude` lists what to leave out of the scan. Ours leaves out nothing, so the scan reads every JavaScript, TypeScript and Vue file in the repo. It skips tests, stories and `node_modules` on its own. The [config reference](/docs/reference/config) lists every field.
+- `exclude` lists what to leave out of the scan. Ours leaves out nothing, so the scan reads every JavaScript, TypeScript, and Vue file in the repo. It skips tests, stories, and `node_modules` on its own. The [config reference](/docs/reference/config) lists every field.
 
-## Step 3: Run the scan
+## 3. Run the scan
 
 A plain `scout scan` uploads to a dashboard, and we don't have one yet. So we add `--dry-run`, which scans without uploading and writes the result to a file:
 
@@ -136,20 +136,20 @@ Most used:
 ```
 
 :::note
-A repo without a `tsconfig.json` prints `Path aliases: no tsconfig.json found. If yours has another name, set "tsconfigPath" in scout.config.json.` instead. The scan still runs; it just can't follow import aliases such as `@/components`.
+A repo without a `tsconfig.json` prints `Path aliases: no tsconfig.json found. If yours has another name, set "tsconfigPath" in scout.config.json.` instead. The scan still runs, but it can't follow import aliases such as `@/components`.
 :::
 
-The first line names what we scanned: Scout's version, our repo and its commit. The summary's first line says the scan read our three files and found six components. Three come from packages: `Button`, `Card` and `LegacyButton`. The other three, `App`, `ProductCard` and `Checkout`, are defined in the repo.
+The first line names what we scanned: Scout's version, our repo, and its commit. The summary's first line says the scan read our three files and found six components. Three come from packages: `Button`, `Card`, and `LegacyButton`. The repo itself defines the other three: `App`, `ProductCard`, and `Checkout`.
 
-It also counted five [uses](/docs/reference/glossary#use), places in the code where a component is used, and tied each one to a component. A use it can't tie to a component is [unmatched](/docs/reference/glossary#unmatched-use). When there are any, the summary counts them on a second line, `Scout couldn't match … more uses to a component.` Ours has none, so that line isn't there.
+It also counted five [uses](/docs/reference/glossary#use), places in the code that use a component, and tied each one to a component. A use it can't tie to a component is [unmatched](/docs/reference/glossary#unmatched-use). When there are any, the summary counts them on a second line, `Scout couldn't match … more uses to a component.` Ours has none, so that line isn't there.
 
 `Most used` lists up to five components by their uses, with where each comes from: its package, or the file that defines it in our repo. `Button` has two uses, one in `App` and one in `ProductCard`. `App` and `Checkout` aren't listed because nothing in the repo uses them.
 
 The last line says the scan wrote `scout-scan.json` and didn't upload it.
 
-## Step 4: Read the results
+## 4. Read the results
 
-The scan wrote `scout-scan.json` next to the config. It has four top-level keys. Here it is with the two long lists folded away:
+The scan wrote `scout-scan.json` next to the config. It has four top-level keys. Here's the file with the two long lists folded away:
 
 ```json title="scout-scan.json"
 {
@@ -174,7 +174,7 @@ The scan wrote `scout-scan.json` next to the config. It has four top-level keys.
 }
 ```
 
-`meta` records which repo, commit and branch this scan came from, and which CLI version wrote it. `diagnostics` lists anything the scan saw but couldn't follow; ours is empty. `components` has one entry per component. We find the one for `Button`:
+`meta` records which repo, commit, and branch this scan came from, and which CLI version wrote it. `diagnostics` lists anything the scan saw but couldn't follow. Ours is empty. `components` has one entry per component. We find the one for `Button`:
 
 ```json
 {
@@ -205,10 +205,10 @@ The scan wrote `scout-scan.json` next to the config. It has four top-level keys.
 ```
 
 - `identity` says `Button` is a `package-export`: it comes from `@acme/ui`, imported from the package root, so `publicEntry` is empty. Components defined in our repo have `"kind": "repository-declaration"` and a `filePath` instead.
-- `stats` says it is used twice, across two files, and `props` counts each value passed to `variant`. `version` is the installed version of `@acme/ui`.
+- `stats` says the repo uses it twice, across two files, and `props` counts each value passed to `variant`. `version` is the installed version of `@acme/ui`.
 - `composition.renderedByCount` lists the components that render `Button` by their `id`: `0a12a8f48dc0e818` is `App` and `98464c541cecabae` is `ProductCard`.
 
-`occurrences` has one entry per place a component is used. We find the `Button` inside `ProductCard`:
+`occurrences` has one entry per place that uses a component. We find the `Button` inside `ProductCard`:
 
 ```json
 {
@@ -225,12 +225,12 @@ The scan wrote `scout-scan.json` next to the config. It has four top-level keys.
 }
 ```
 
-- `resolution` says the scan tied this use to a component, and its `componentId` matches the `id` of the `Button` entry above.
-- `filePath`, `line` and `column` point at the spot in `ProductCard.tsx`, and `props` shows the value written there.
+- `resolution` says the scan tied this use to a component, and its `componentId` matches the `id` of the earlier `Button` entry.
+- `filePath`, `line`, and `column` point at the spot in `ProductCard.tsx`, and `props` shows the value written there.
 - `credit` and `trace` say how the scan got there: this line renders `Button`, which the file imports from `@acme/ui`.
 - `ownerComponentId` is the `id` of the component whose code contains this line: `ProductCard`.
 
-We've run a real scan and followed one component from its summary to the line where it is used.
+We've run a real scan and followed one component from its summary to the line that uses it.
 
 ## Next
 

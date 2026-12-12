@@ -27,7 +27,7 @@ Tags apply to every scan already uploaded, including older ones, so you don't ne
 
 Repeat for `acme-ui-legacy` with the exact name `@acme/ui-legacy`.
 
-![The Tags section of the governance page, with a new form-libs tag being added and the three packages it matches](/img/dashboard/governance-tags.png)
+![The Tags section of the governance page, with the form for a new form-libs tag open and the three packages it matches](/img/dashboard/governance-tags.png)
 
 To change a tag later, press its **Edit** button, then **Save**. **Delete** in the same form removes the tag, and every chart that uses it loses its line.
 
@@ -35,7 +35,7 @@ To change a tag later, press its **Edit** button, then **Save**. **Delete** in t
 
 A glob pattern saves listing every package when a library spans several packages whose names share a start. `*` matches any run of characters, so `@acme/icons*` matches `@acme/icons` and any package added later whose name starts the same way.
 
-A pattern must match the whole package name, case included, and `*` is the only wildcard: braces, `?` and square brackets match only themselves.
+A pattern must match the whole package name, case included, and `*` is the only wildcard: braces, `?`, and square brackets match only themselves.
 
 Check what else a pattern catches: before you save, the form shows how many scanned packages it matches and names the first few. Here `@acme/ui*` looks right for `acme-ui`, but it also matches `@acme/ui-legacy`:
 
@@ -55,15 +55,15 @@ A package that matches two tags counts under both. See [Why shares can overlap](
 
 ## Add a package from its page
 
-To add one package to a tag without going to the **governance** page, open the package from the **packages** list and press the tag button beside its name. Tick a tag to add the package to that tag; untick it to remove it. See [Tag a package from its page](/docs/guides/dashboard/packages#tag-a-package-from-its-page).
+To add one package to a tag without going to the **governance** page, open the package from the **packages** list and press the tag button beside its name. Tick a tag to add the package to that tag, or untick it to remove it. See [Tag a package from its page](/docs/guides/dashboard/packages#tag-a-package-from-its-page).
 
 ## Check it worked
 
-1. Select **packages**, press **Filter** and open **Tag**.
+1. Select **packages**, press **Filter**, and open **Tag**.
 2. Select `acme-ui`. The list narrows to the packages the tag matches, each with an `acme-ui` chip.
-3. Select **repos** and open a repo that uses `@acme/ui`. On its **Components** tab, press **Filter**, open **Tag** and select `acme-ui`. The table narrows to the components from `@acme/ui`. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
+3. Select **repos** and open a repo that uses `@acme/ui`. On its **Components** tab, press **Filter**, open **Tag**, and select `acme-ui`. The table narrows to the components from `@acme/ui`. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
 
-If the tag is missing from the **Tag** filter, it matches no package in any repo's latest scan. Find the package in the packages list, compare its name in the **Package** column with the tag's **Packages**, character for character, and fix the entry. A package missing from the packages list isn't used in any latest scan yet, so the tag has nothing to match until a scan that uses it is uploaded.
+If the tag is missing from the **Tag** filter, it matches no package in any repo's latest scan. Find the package in the packages list, compare its name in the **Package** column with the tag's **Packages**, character for character, and fix the entry. A package missing from the packages list isn't used in any latest scan yet, so the tag has nothing to match until someone uploads a scan that uses it.
 
 ## Next step
 

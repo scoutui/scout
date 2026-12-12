@@ -1,6 +1,6 @@
 # Scout dashboard
 
-The [Scout](https://scoutui.dev) dashboard collects scans from your repos and keeps their history, so a design-system team can see which components are used where, plan migrations and follow adoption over time. [Explore the dashboard](https://scoutui.dev/docs/tutorials/explore-the-dashboard) is a guided first look.
+The [Scout](https://scoutui.dev) dashboard collects scans from your repos and keeps their history, so a design-system team can see which components are used where, plan migrations, and follow adoption over time. [Explore the dashboard](https://scoutui.dev/docs/tutorials/explore-the-dashboard) is a guided first look.
 
 ## Run it
 

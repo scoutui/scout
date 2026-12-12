@@ -1,4 +1,4 @@
-# @scoutui/scan-format
+# `@scoutui/scan-format`
 
 The format of the JSON file a [Scout](https://scoutui.dev) scan writes: its types, its schema and the checks that validate it, plus the small helpers that read it. The CLI uses it to write scans, and the dashboard uses it to read them.
 

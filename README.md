@@ -4,7 +4,7 @@
     <img alt="Scout: see how your design system is used across every repo" src="./branding/banner/scout-banner-light.svg" width="640">
   </picture>
 
-_An open-source dashboard and CLI that track which components your teams use, where, and on which version._
+_An open source dashboard and CLI that track which components your teams use, where, and on which version._
 
 [Documentation](https://scoutui.dev/docs/overview) • [Scan a repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) • [Deploy the dashboard](https://scoutui.dev/docs/guides/deploy-the-dashboard) • [Discussions](https://github.com/scoutui/scout/discussions)
 
@@ -16,7 +16,7 @@ _An open-source dashboard and CLI that track which components your teams use, wh
 
 ## What is Scout?
 
-Scout is an adoption dashboard for design-system teams. Its CLI scans a React, Vue or Angular repository, web components included, and records every component the code uses, where it's used and with which props. The dashboard collects those scans from all your repos, so you can see adoption at a glance, plan migrations and track each one until it's done.
+Scout is an adoption dashboard for design-system teams. Its CLI scans a React, Vue, or Angular repository, web components included, and records every component the code uses, where it's used, and with which props. The dashboard collects those scans from all your repos, so you can see adoption at a glance, plan migrations, and track each one until it's done.
 
 ## Features
 
@@ -28,7 +28,7 @@ Scout is an adoption dashboard for design-system teams. Its CLI scans a React, V
 
 ## Get started
 
-Install the CLI in the repo you want to scan (Node 24 or later):
+Install the CLI in the repo you want to scan. It needs Node 24 or later:
 
 ```bash
 npm i -D @scoutui/cli
@@ -42,8 +42,8 @@ To share scans with your team, [deploy the dashboard](https://scoutui.dev/docs/g
 
 ## Contributing
 
-Bug reports, ideas and fixes are welcome in [GitHub Issues](https://github.com/scoutui/scout/issues), and questions in [GitHub Discussions](https://github.com/scoutui/scout/discussions). The [contributing guide](CONTRIBUTING.md) explains how to set up the repository. To report a security issue, follow [SECURITY.md](SECURITY.md).
+Bug reports, ideas, and fixes are welcome in [GitHub Issues](https://github.com/scoutui/scout/issues), and questions in [GitHub Discussions](https://github.com/scoutui/scout/discussions). The [contributing guide](CONTRIBUTING.md) explains how to set up the repository. To report a security issue, follow [SECURITY.md](SECURITY.md).
 
 ## License
 
-Scout is open-source software under the [MIT License](LICENSE).
+Scout is open source software under the [MIT License](LICENSE).

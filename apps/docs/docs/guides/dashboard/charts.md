@@ -1,11 +1,11 @@
 ---
-description: "Follow every migration and retirement across your repos, and build saved charts that compare libraries, packages or components scan by scan."
+description: "Follow every migration and retirement across your repos, and build saved charts that compare libraries, packages, or components scan by scan."
 sidebar_label: "Charts"
 ---
 
 # Charts
 
-The charts area shows how usage changes across your repos over time. It holds the running status of every [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement), and the charts you save to compare libraries, packages or components across [scans](/docs/reference/glossary#scan).
+The charts area shows how usage changes across your repos over time. It holds the running status of every [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement), and the charts you save to compare libraries, packages, or components across [scans](/docs/reference/glossary#scan).
 
 For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved chart shows the new library's usage rising while the old one falls, scan by scan, across every repo.
 
@@ -14,15 +14,15 @@ For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved ch
 Select **charts** in the top navigation. The page has these parts:
 
 - **Migrations and retirements**: a row for each package your migrations and retirements move away from, such as `@acme/ui-legacy`, with its **Uses left**, the [uses](/docs/reference/glossary#use) of its deprecated components still in the code. Select a package to list every migration and retirement in it. A migration, such as `LegacyButton` to `Button · @acme/ui`, also reads how much is **Migrated**. Records that name the same replacement share one row, and a record that covers a whole package is that package's row.
-- **Shared charts**: one row per chart [shared with everyone](#share-a-chart), with its name, chart type, scope and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
+- **Shared charts**: one row per chart [shared with everyone](#share-a-chart), with its name, chart type, scope, and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
 - **Private**: your own charts that aren't shared.
 - **Other people's charts**: for Admins only, everyone else's private charts and who created them.
 
-Beside each row is the change in uses left over the last 30 days, such as **6 fewer** in green or **2 more** in red. A package's change includes migrations and retirements that finished in that time. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, search above the list for a component or package.
+Beside each row is the change in uses left over the last 30 days, such as **6 fewer** in green or **2 more** in red. A package's change includes migrations and retirements that finished in that time. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, search at the top of the list for a component or package.
 
 ![The charts list with six migrations and retirements in progress, one complete, and four shared charts with their previews](/img/dashboard/charts-list.png)
 
-Select a migration, retirement or chart to open it.
+Select a migration, retirement, or chart to open it.
 
 ## Chart types
 
@@ -31,9 +31,9 @@ Select a migration, retirement or chart to open it.
 | **Trend** | One line per series over time. |
 | **Bars** | One bar per series, counted from each repo's latest scan. |
 | **Stacked** | Each series' share of the chart, as one bar for the latest scans and as bands over time. |
-| **Table** | One row per series, with its latest value, its change ([how it's counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted)) and how many components it holds. |
+| **Table** | One row per series, with its latest value, its change ([how it's counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted)), and how many components it holds. |
 
-A *series* is one line, bar or row on the chart. Over time, a chart gains a point for each new commit scanned in a repo in its scope.
+A *series* is one line, bar, or row on the chart. Over time, a chart gains a point for each new commit scanned in a repo in its scope.
 
 ## Build a chart
 
@@ -48,9 +48,9 @@ To compare libraries you need a [tag](/docs/reference/glossary#tag) for each. [T
 7. In the **Series** column beside the preview, check `acme-ui` and `acme-ui-legacy` under **Tags**.
 8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears under **Private** or **Shared charts** on the charts page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
 
-![The new chart builder searching for button: @calcom/ui and @payloadcms/ui open on their matching components, with Button from each added, drawn in the preview and listed in the table under it](/img/dashboard/chart-builder.png)
+![The new chart builder searching for button, with Button from @calcom/ui and @payloadcms/ui added to the preview and the table under it](/img/dashboard/chart-builder.png)
 
-If the preview reads **Trends appear once these repos have been scanned more than once.**, the repos in scope have only been scanned once. Save the chart anyway: it fills in as new scans arrive.
+If the preview reads **Trends appear once these repos have been scanned more than once.**, each repo in scope has only one scan. Save the chart anyway: it fills in as new scans arrive.
 
 ### Add other kinds of series
 
@@ -58,13 +58,13 @@ The **Series** column charts more than tags. With nothing typed, it lists your t
 
 - **Local components** counts every component [defined in the repo](/docs/reference/glossary#local) rather than imported from a package.
 - A package, such as `@acme/icons`, adds the whole package as one series. To pick from its components instead, press its component count, such as **52 components**: its five most used components open under it, and **Show all 52** lists the rest. Press the count again to close the package.
-- A component adds just that component, such as `Button` from `@acme/ui`. A component defined in your own code reads **Local** and its repo, such as **Local · storefront**, in place of a package. When two components in a package share a name, each shows the entry point or file that tells them apart, such as `button`.
+- A component adds just that component, such as `Button` from `@acme/ui`. A component defined in your own code reads **Local** and its repo, such as **Local · storefront**, in place of a package. When two components in a package share a name, each shows the entry point or file that distinguishes them, such as `button`.
 
 While you type, each matching component shows under its package, whose count says how many of its components match, such as **4 of 126**. A package whose name matches shows its five most used components instead, with **Show all** for the rest. A component with no package shows under **No package**.
 
 To find a component in one package, type a word from the package's name, then the start of the component's, such as `icons arrow` for the arrow icons in `@acme/icons`. A search shows at most 50 components: keep typing to narrow it, or clear the search and open a package to see all of its components.
 
-The series you've added are listed in a table under the preview, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. Press a column heading to sort it. To remove a series, uncheck it in the **Series** column, or press its **×** in the table.
+A table under the preview lists the series you've added, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. Press a column heading to sort it. To remove a series, clear it in the **Series** column, or press its **×** in the table.
 
 With one repo picked under **Repos**, the list holds only what that repo uses or has used. A component series you added before picking the repo greys out in the table if that repo doesn't have the component, and reads, for example, **Not in checkout**: pick **All repos** or a repo that has it to chart it again.
 
@@ -86,9 +86,9 @@ To start from a chart someone else made, open it, press **⋯**, then **Duplicat
 
 ## Look at a shorter period or one line
 
-On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **3 months**, **6 months**, **1 year** or **All** above the chart. The period ends at the chart's latest scan. The link keeps your pick, so whoever you send it to sees the same period.
+On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **3 months**, **6 months**, **1 year**, or **All** at the top of the chart. The period ends at the chart's latest scan. The link keeps your pick, so whoever you send it to sees the same period.
 
-To see one line of a **Trend** chart on its own, press its name at the end of the line or under the chart. Press it again to see every line. On a saved chart's page, a chart with two or more lines lists them in a table under the chart, with each line's latest uses or share and how much it changed over the period you picked. Search above the table for a component or package name to find a line. While you search, the chart draws only the matching lines, and an export takes only those lines.
+To see one line of a **Trend** chart on its own, press its name at the end of the line or under the chart. Press it again to see every line. On a saved chart's page, a chart with two or more lines lists them in a table under the chart, with each line's latest uses or share and how much it changed over the period you picked. To find a line, search for a component or package name at the top of the table. While you search, the chart draws only the matching lines, and an export takes only those lines.
 
 ## Export a chart
 
@@ -99,7 +99,7 @@ On a saved chart's page, press **Export**.
 - **Copy image** copies the same image as **Download PNG**, ready to paste.
 - **Copy table** copies the same table as **Download CSV**, ready to paste into a spreadsheet.
 
-The export covers the period picked above the chart and the lines drawn. A **Table** chart offers only **Download CSV** and **Copy table**. So does a **Trend** or **Stacked** chart until its repos have been scanned more than once.
+The export covers the period picked at the top of the chart and the lines drawn. A **Table** chart offers only **Download CSV** and **Copy table**. So does a **Trend** or **Stacked** chart until its repos have more than one scan.
 
 ## Change or delete a chart
 
@@ -107,7 +107,7 @@ On a chart's page, except for a **Stacked** chart, the **Uses** and **% of uses*
 
 Only the person who created a chart, or an Admin, can change or delete it, so only they see **Edit** and **Delete**.
 
-To change the chart itself, press **Edit**. The chart builder opens with the chart's name, repos, chart type, metric and series. Make your changes and press **Save chart** to update the same chart, or **Cancel** to leave without saving. The period picked above the preview when you save is the one the chart opens at.
+To change the chart itself, press **Edit**. The chart builder opens with the chart's name, repos, chart type, metric, and series. Make your changes and press **Save chart** to update the same chart, or **Cancel** to leave without saving. The period picked at the top of the preview when you save is the one the chart opens at.
 
 To delete a chart, open it, press **Delete**, then **Delete chart**. Deleting can't be undone.
 
@@ -115,8 +115,8 @@ To delete a chart, open it, press **Delete**, then **Delete chart**. Deleting ca
 
 A chart leaves off any series it has no data for, and its row on the charts list reads **Some components can't be found**. That happens when a tag has been deleted, when none of the chart's scans holds a component, or when the chart is set to one repo and that repo doesn't have the component.
 
-1. Open the chart. Above it, a notice such as **2 series are left out · not in checkout** says how many and why. Open it to see which series.
-2. Press **Edit**. Only the chart's creator or an Admin can; anyone else, ask one of them.
+1. Open the chart. Over it, a notice such as **2 series are left out · not in checkout** says how many and why. Open it to see which series.
+2. Press **Edit**. Only the chart's creator or an Admin can. If you're neither, ask one of them.
 3. For a series that isn't in the chart's repo, pick **All repos** or a repo that has it under **Repos**, or remove the series.
 4. To remove a series, press its **×** in the table of series under the preview. It reads **Unknown component**, or **Deleted tag** for a tag, when the dashboard has no name left for it. To keep charting that component, add it again with **Add a series**. A chart needs at least one series before you can save it.
 5. Press **Save chart**.
@@ -130,8 +130,8 @@ These charts have no **Edit** or **Delete**, but you can [export](#export-a-char
 ## Good to know
 
 - With **% of uses** or **Stacked**, series can share components, for example a tag and a package under that tag, or **Local components** with a package. A component in two series counts in both. See [Why shares can overlap](/docs/explanation/dashboard/reading-the-numbers#why-shares-can-overlap).
-- The **Migrations and retirements** rows and the saved-chart previews on the charts list catch up a moment after a scan is uploaded or a record, tag or chart is saved. A chart you've just saved shows a flat preview until then.
-- A chart over time leaves out scans that aren't ready and lists them above the chart, for example **1 scan is left out**. A chart of the latest scans uses each repo's newest ready scan and says which repos it shows at an older scan.
+- The **Migrations and retirements** rows and the saved-chart previews on the charts list catch up a moment after a scan is uploaded or a record, tag, or chart is saved. A chart you've just saved shows a flat preview until then.
+- A chart over time leaves out scans that aren't ready and lists them at the top of the chart, for example **1 scan is left out**. A chart of the latest scans uses each repo's newest ready scan and says which repos it shows at an older scan.
 - If the new chart builder or a chart's page shows **Preparing scan data** instead of its content, the dashboard is still getting scan data ready, and the chart loads by itself when it's done. **Scan data can't be read** means the dashboard can't read a stored scan the chart needs. See [When a page shows Preparing scan data](/docs/explanation/cli-and-dashboard#scan-preparing).
 
 ## Next step
