@@ -1,8 +1,8 @@
 name: Vale
 
 # Lints the prose in Markdown and MDX with Vale (see .vale.ini) and shows each
-# alert as an annotation on the pull request's added lines. The job doesn't
-# fail on alerts.
+# alert as an annotation on the pull request's added lines. The job fails on an
+# error-level alert in those lines; warnings and suggestions don't fail it.
 on:
   pull_request:
     paths:
@@ -32,4 +32,4 @@ jobs:
           separator: ","
           reporter: github-pr-annotations
           filter_mode: added
-          fail_on_error: false
+          fail_on_error: true

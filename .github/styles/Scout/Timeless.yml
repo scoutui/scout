@@ -1,0 +1,9 @@
+# Google.Timeless without "latest", which Scout uses for a repo's latest scan.
+extends: existence
+message: "Avoid time-based words like '%s' in product documentation."
+link: https://developers.google.com/style/timeless-documentation
+level: suggestion
+ignorecase: true
+tokens:
+  - currently
+  - 'soon(?! as)'
