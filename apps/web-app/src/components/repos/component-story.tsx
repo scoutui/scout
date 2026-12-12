@@ -14,20 +14,18 @@ import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { cn } from "@/lib/utils";
 
 const TITLE: Record<Story["kind"], string> = { migration: "Migration", retirement: "Retirement", uses: "Uses" };
-const EMPTY: Record<NonNullable<Story["empty"]>, string> = {
-  new: "New in this scan, so there's no history yet.",
-  "one-scan": "Only one scan so far, so there's no history yet.",
-};
 const FILL_IN_GUIDE = "https://scoutui.dev/docs/guides/fill-in-a-repos-history";
-/** The note inside a uses story's frame when it has one point. */
+/** The note beside a story's single point, the same for uses, migrations and retirements. "one-scan" also covers
+ *  the first of many scans, shown from the scan switcher, so it names the first scan rather than a count. */
 const FIRST_POINT: Record<NonNullable<Story["empty"]>, ReactNode> = {
-  new: "New in this scan, so its history starts here.",
+  new: "First seen in this scan.",
   "one-scan": (
     <>
-      History starts with the next scan.{" "}
+      This is the repo's first scan.{" "}
       <a href={FILL_IN_GUIDE} className="rounded-sm text-foreground underline decoration-border underline-offset-3 hover:decoration-current">
         Fill in past scans
-      </a>
+      </a>{" "}
+      to see a trend.
     </>
   ),
 };
@@ -77,7 +75,8 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <h3 id="details-story" className="text-label text-muted-foreground">
-            {TITLE[story.kind]} · {span}
+            {TITLE[story.kind]}
+            {story.empty === null ? ` · ${span}` : null}
           </h3>
           {usedIn || story.wholePackages.length > 0 || story.components !== null ? (
             <InfoNote label="How this is counted">
@@ -106,7 +105,7 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
         ) : null}
       </div>
       {story.entry ? (
-        olderScanAt === null ? <TrackingReadout entry={story.entry} /> : null
+        olderScanAt === null ? <TrackingReadout entry={story.entry} change={{ delta: windowChange(story), window: WINDOW[story.range] }} /> : null
       ) : (
         <UsesLine series={story.series[0]} range={story.range} empty={story.empty !== null} change={change} deprecated={row.deprecated} />
       )}
@@ -123,10 +122,8 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
       ) : null}
       {story.empty === null ? (
         <StoryChart series={story.series} colors={colors} names={story.entry ? names : [usesName]} />
-      ) : story.entry ? (
-        <p className="text-xs text-muted-foreground">{EMPTY[story.empty]}</p>
       ) : (
-        <FirstPointChart series={story.series[0]} colors={colors} name={usesName} note={previous ? null : FIRST_POINT[story.empty]} />
+        <FirstPointChart series={story.series} colors={colors} names={story.entry ? names : [usesName]} note={previous ? null : FIRST_POINT[story.empty]} />
       )}
     </section>
   );
@@ -236,22 +233,24 @@ function StoryChart({ series, colors, names }: { series: CohortSeries[]; colors:
  * A uses story's frame when it has one point: the axis, the point as a dot at the end on the chart's scale, with its
  * day under it, and any `note` inside the frame.
  */
-function FirstPointChart({ series, colors, name, note }: { series: CohortSeries | undefined; colors: ReadonlyMap<string, string>; name: string; note: ReactNode }) {
-  const point = series?.points.at(-1);
-  const day = point ? formatDayTick(Date.parse(point.t)) : null;
+function FirstPointChart({ series, colors, names, note }: { series: CohortSeries[]; colors: ReadonlyMap<string, string>; names: string[]; note: ReactNode }) {
+  const points = series.flatMap((s, i) => {
+    const point = s.points.at(-1);
+    return point ? [{ key: s.cohortKey, name: names[i] ?? s.label, value: point.value, t: point.t }] : [];
+  });
+  const last = points.at(-1);
+  const day = last ? formatDayTick(Date.parse(last.t)) : null;
   const H = heightOf(1);
-  const y = scaleY(H, Math.max(1, point?.value ?? 0));
+  const y = scaleY(H, Math.max(1, ...points.map((p) => p.value)));
+  const label = points.length > 0 ? `${points.map((p) => `${p.name}: ${p.value.toLocaleString()}`).join(", ")} on ${day}.` : `${names.join(", ")}.`;
   return (
     <div>
       <div className="relative">
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          role="img"
-          aria-label={point ? `${name}: ${point.value.toLocaleString()} on ${day}.` : `${name}.`}
-          className="block h-auto w-full overflow-visible"
-        >
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="block h-auto w-full overflow-visible">
           <line x1={PAD} x2={W - PAD} y1={y(0)} y2={y(0)} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
-          {series && point ? <circle cx={W - PAD} cy={y(point.value)} r={3.5} fill={colors.get(series.cohortKey)} stroke="var(--card)" strokeWidth={2} /> : null}
+          {points.map((p) => (
+            <circle key={p.key} cx={W - PAD} cy={y(p.value)} r={3.5} fill={colors.get(p.key)} stroke="var(--card)" strokeWidth={2} />
+          ))}
         </svg>
         <div className="absolute inset-0 flex items-center pe-10">
           <p className="text-xs text-muted-foreground">{note}</p>
@@ -262,4 +261,15 @@ function FirstPointChart({ series, colors, name, note }: { series: CohortSeries 
       </div>
     </div>
   );
+}
+
+/**
+ * A migration's or retirement's change in uses left over the window the story draws, so the readout and the chart
+ * cover the same months: the old side's last point less its first. Null with fewer than two points.
+ */
+function windowChange(story: Story): number | null {
+  const old = story.series.find((s) => s.role === "deprecated") ?? story.series[0];
+  const first = old?.points[0];
+  const last = old?.points.at(-1);
+  return story.empty !== null || !first || !last ? null : last.value - first.value;
 }

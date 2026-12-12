@@ -91,10 +91,10 @@ describe("ComponentDetailsPanel", () => {
       expect(screen.getByRole("link", { name: "View Button source" })).toHaveAttribute("href", "https://github.com/example/app/blob/abc123/src/Button.tsx#L12");
     }],
     ["a component new in this scan, on the sheet", { mode: "sheet", mark: { kind: "added" }, showChange: true, row: { ...row, usedIn: { "@example/web": counts(30), "@example/admin": counts(10) } } }, { props: { kept: true, uses: 40, top: [variant], declared: null }, history: [{ t: "2026-11-13T00:00:00.000Z", value: 40 }] }, () => {
-      expect(screen.getByRole("heading", { name: "Uses · 3 months" })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { name: "Uses" })).toBeInTheDocument();
       expect(paragraph("40 uses in this scan")).toBeInTheDocument();
       expectOneDotAtTheEnd("Uses of Button: 40 on 13 Nov.", "13 Nov");
-      expect(paragraph("New in this scan, so its history starts here.")).toBeInTheDocument();
+      expect(paragraph("First seen in this scan.")).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Fill in past scans" })).toBeNull();
       expect(screen.getByRole("heading", { name: "Top props" })).toBeInTheDocument();
       expect(screen.getByRole("heading", { name: "Top packages" })).toBeInTheDocument();
@@ -277,12 +277,12 @@ describe("ComponentDetailsPanel", () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
-  it("tells a replaced component's migration over three months, as its chart reads it, opens that chart, and says the row's change on its own line", () => {
+  it("tells a replaced component's migration over three months, as its chart reads it, with the change over those months, opens that chart, and says the row's change on its own line", () => {
     panel({ entry: entry("g-button"), mark: { kind: "changed", delta: -3 }, showChange: true });
     expect(screen.getByText("−3 since previous scan")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Migration · 3 months" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open chart" })).toBeInTheDocument();
-    expect(paragraph("10.8% migrated · 370 left · 10 fewer in the last 30 days")).toBeInTheDocument();
+    expect(paragraph("10.8% migrated · 370 left · 28 fewer in 3 months")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Button@acme/old370", "Button@acme/new45"]);
     expect(screen.getByRole("img")).toHaveAccessibleName("Button · @acme/old: 398 on 13 Aug, 370 on 13 Nov. Button · @acme/new: 0 on 13 Aug, 45 on 13 Nov.");
     expect(screen.queryByRole("button", { name: "How this is counted" })).toBeNull();
@@ -291,7 +291,7 @@ describe("ComponentDetailsPanel", () => {
   it("names a record that covers a whole package behind an info button, which a press opens, a second press keeps open and Esc closes", async () => {
     panel({ row: { ...row, displayName: "Card" }, entry: entry("g-old") });
     expect(screen.getByRole("heading", { name: "Retirement · 3 months" })).toBeInTheDocument();
-    expect(paragraph("420 left · 10 fewer in the last 30 days")).toBeInTheDocument();
+    expect(paragraph("420 left · 28 fewer in 3 months")).toBeInTheDocument();
     const info = screen.getByRole("button", { name: "How this is counted" });
     expect(screen.queryByText("Counts the whole", { exact: false })).toBeNull();
     fireEvent.click(info);
@@ -301,6 +301,15 @@ describe("ComponentDetailsPanel", () => {
     fireEvent.keyDown(info, { key: "Escape" });
     await act(async () => {});
     expect(info).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("draws a migration on the repo's first scan as its two first points, with the same note and link as a uses story", () => {
+    panel({ entry: entry("g-button"), olderScanAt: scans[0]?.meta.committedAt ?? null });
+    expect(screen.getByRole("heading", { name: "Migration" })).toBeInTheDocument();
+    expect(screen.getByRole("img").getAttribute("aria-label")).toMatch(/^Button · @acme\/old: \d+, Button · @acme\/new: \d+ on /);
+    expect(paragraph("This is the repo's first scan. Fill in past scans to see a trend.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Fill in past scans" })).toHaveAttribute("href", "https://scoutui.dev/docs/guides/fill-in-a-repos-history");
+    expect(screen.queryByText(/no history yet/)).toBeNull();
   });
 
   it("ends a migration at an older scan, with that scan's counts and without the latest scan's summary", () => {
@@ -321,10 +330,10 @@ describe("ComponentDetailsPanel", () => {
 
   it("starts a repo's first scan's story at its one point, saying one use, with a link to fill in past scans", () => {
     panel({ row: { ...row, occurrenceCount: 1 } }, { history: [{ t: "2026-11-13T00:00:00.000Z", value: 1 }] });
-    expect(screen.getByRole("heading", { name: "Uses · 3 months" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Uses" })).toBeInTheDocument();
     expect(paragraph("1 use in this scan")).toBeInTheDocument();
     expectOneDotAtTheEnd("Uses of Button: 1 on 13 Nov.", "13 Nov");
-    expect(paragraph("History starts with the next scan. Fill in past scans")).toBeInTheDocument();
+    expect(paragraph("This is the repo's first scan. Fill in past scans to see a trend.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fill in past scans" })).toHaveAttribute("href", "https://scoutui.dev/docs/guides/fill-in-a-repos-history");
   });
 
@@ -337,7 +346,7 @@ describe("ComponentDetailsPanel", () => {
   it("fades the last one-point story without its note while the next component's facts load", () => {
     panel({ facts: { state: "loading", previous: { state: "ready", facts: { ...facts, history: [{ t: "2026-11-13T00:00:00.000Z", value: 9 }] } }, previousId: "c0", slow: false }, previousUsesStory: true });
     expect(paragraph("9 uses in this scan").closest('[aria-busy="true"]')).toHaveClass("opacity-60");
-    expect(screen.queryByText(/History starts/)).toBeNull();
+    expect(screen.queryByText(/first scan/)).toBeNull();
   });
 
   it("holds the props' place while they load, and says when they couldn't", () => {

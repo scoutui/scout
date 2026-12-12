@@ -619,6 +619,6 @@ describe("ComponentsExplorer details", () => {
     viewport(1440);
     const fresh: ComponentRow = { ...base, componentId: "fresh", displayName: "Fresh", usedIn: { "@example/web": { occurrenceCount: 1, fileCount: 1 } } };
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={[fresh]} deprecatedTotal={0} diff={diff} packages={[{ name: "@example/web", folder: "apps/web" }]} canEdit />);
-    expect(await screen.findByText("New in this scan, so its history starts here.")).toBeInTheDocument();
+    expect(await screen.findByText("First seen in this scan.")).toBeInTheDocument();
   });
 });
