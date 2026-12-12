@@ -146,7 +146,7 @@ describe("ComponentDetailsPanel", () => {
     "in the %s, says the row's change after its uses story's summary and repeats its uses and files: %s",
     (mode, repeated) => {
       panel({ mode, mark: { kind: "changed", delta: -3 }, showChange: true }, { history: [{ t: "2026-10-30T00:00:00.000Z", value: 43 }, { t: "2026-11-13T00:00:00.000Z", value: 40 }] });
-      expect(paragraph("43 to 40 uses in 3 months · −3 since previous scan")).toBeInTheDocument();
+      expect(paragraph("43 to 40 uses since 30 Oct · −3 since previous scan")).toBeInTheDocument();
       expect(screen.queryByText((_, el) => el?.tagName === "SPAN" && el.textContent === "40 uses") !== null).toBe(repeated);
     },
   );
@@ -277,12 +277,12 @@ describe("ComponentDetailsPanel", () => {
     expect(onNext).toHaveBeenCalledTimes(1);
   });
 
-  it("tells a replaced component's migration over three months, as its chart reads it, with the change over those months, opens that chart, and says the row's change on its own line", () => {
+  it("tells a replaced component's migration as its chart reads it, with the change since the chart's first day, opens that chart, and says the row's change on its own line", () => {
     panel({ entry: entry("g-button"), mark: { kind: "changed", delta: -3 }, showChange: true });
     expect(screen.getByText("−3 since previous scan")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Migration · 3 months" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Migration" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open chart" })).toBeInTheDocument();
-    expect(paragraph("10.8% migrated · 370 left · 28 fewer in 3 months")).toBeInTheDocument();
+    expect(paragraph("10.8% migrated · 370 left · 28 fewer since 13 Aug")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Button@acme/old370", "Button@acme/new45"]);
     expect(screen.getByRole("img")).toHaveAccessibleName("Button · @acme/old: 398 on 13 Aug, 370 on 13 Nov. Button · @acme/new: 0 on 13 Aug, 45 on 13 Nov.");
     expect(screen.queryByRole("button", { name: "How this is counted" })).toBeNull();
@@ -290,8 +290,8 @@ describe("ComponentDetailsPanel", () => {
 
   it("names a record that covers a whole package behind an info button, which a press opens, a second press keeps open and Esc closes", async () => {
     panel({ row: { ...row, displayName: "Card" }, entry: entry("g-old") });
-    expect(screen.getByRole("heading", { name: "Retirement · 3 months" })).toBeInTheDocument();
-    expect(paragraph("420 left · 28 fewer in 3 months")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Retirement" })).toBeInTheDocument();
+    expect(paragraph("420 left · 28 fewer since 13 Aug")).toBeInTheDocument();
     const info = screen.getByRole("button", { name: "How this is counted" });
     expect(screen.queryByText("Counts the whole", { exact: false })).toBeNull();
     fireEvent.click(info);
@@ -320,8 +320,8 @@ describe("ComponentDetailsPanel", () => {
 
   it("tells an ungoverned component's uses in this repo, with no chart to open, and no change since the previous scan anywhere", () => {
     panel({ showChange: true }, { history: [["2026-07-01", 30], ["2026-08-01", 32], ["2026-09-01", 35], ["2026-11-13", 40]].map(([d, value]) => ({ t: `${d}T00:00:00.000Z`, value: Number(value) })) });
-    expect(screen.getByRole("heading", { name: "Uses · 3 months" })).toBeInTheDocument();
-    expect(paragraph("32 to 40 uses in 3 months")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Uses" })).toBeInTheDocument();
+    expect(paragraph("32 to 40 uses since 13 Aug")).toBeInTheDocument();
     expect(screen.queryByText(/since previous scan/)).toBeNull();
     expect(screen.getByRole("img")).toHaveAccessibleName("Uses of Button: 32 on 13 Aug, 40 on 13 Nov.");
     expect(screen.queryByRole("link", { name: "Open chart" })).toBeNull();
@@ -335,6 +335,21 @@ describe("ComponentDetailsPanel", () => {
     expectOneDotAtTheEnd("Uses of Button: 1 on 13 Nov.", "13 Nov");
     expect(paragraph("This is the repo's first scan. Fill in past scans to see a trend.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Fill in past scans" })).toHaveAttribute("href", "https://scoutui.dev/docs/guides/fill-in-a-repos-history");
+  });
+
+  it("says the change since the chart's first day when the history is shorter than 3 months, not \"in 3 months\"", () => {
+    panel({}, { history: [{ t: "2026-11-03T00:00:00.000Z", value: 38 }, { t: "2026-11-13T00:00:00.000Z", value: 40 }] });
+    expect(screen.getByRole("heading", { name: "Uses" })).toBeInTheDocument();
+    expect(paragraph("38 to 40 uses since 3 Nov")).toBeInTheDocument();
+    expect(screen.getByRole("img")).toHaveAccessibleName("Uses of Button: 38 on 3 Nov, 40 on 13 Nov.");
+    expect(screen.queryByText(/3 months/)).toBeNull();
+  });
+
+  it("puts the year on the chart's days when they fall in different years", () => {
+    panel({}, { history: [{ t: "2025-11-13T00:00:00.000Z", value: 30 }, { t: "2026-11-13T00:00:00.000Z", value: 40 }] });
+    expect(paragraph("30 to 40 uses since 13 Nov 2025")).toBeInTheDocument();
+    expect(screen.getByRole("img")).toHaveAccessibleName("Uses of Button: 30 on 13 Nov 2025, 40 on 13 Nov 2026.");
+    expect(screen.getByText("13 Nov 2026")).toBeInTheDocument();
   });
 
   it("says the story counts the whole repo while a Used in package is picked, when its info button gets keyboard focus", async () => {

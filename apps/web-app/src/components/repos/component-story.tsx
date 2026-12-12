@@ -7,7 +7,7 @@ import { CohortLabelText } from "@/components/dashboards/cohort-label";
 import { TrackingReadout } from "@/components/dashboards/tracking-rows";
 import type { PanelFactsState } from "@/components/repos/component-details-panel";
 import { InfoNote } from "@/components/info-note";
-import { componentStory, type StoryRange, type ComponentStory as Story } from "@/lib/component-story";
+import { componentStory, type ComponentStory as Story } from "@/lib/component-story";
 import { lineColors } from "@/lib/dashboard-chart-data";
 import { formatDayTick } from "@/lib/dashboard-format";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
@@ -29,7 +29,18 @@ const FIRST_POINT: Record<NonNullable<Story["empty"]>, ReactNode> = {
     </>
   ),
 };
-const WINDOW: Record<StoryRange, string> = { "3m": "in 3 months", all: "across all scans" };
+/**
+ * The first and last day of a story's chart, as its axis labels them: "13 Aug", or "13 Nov 2025" when the two
+ * fall in different years. The change lines say "since" the first, so they match the axis whatever span it covers.
+ */
+function storyDays(series: CohortSeries[]): { first: string; last: string } | null {
+  const times = series.flatMap((s) => s.points.map((p) => Date.parse(p.t)));
+  if (times.length === 0) return null;
+  const [first, last] = [Math.min(...times), Math.max(...times)];
+  const year = (t: number) => new Date(t).getUTCFullYear();
+  const day = (t: number) => (year(first) === year(last) ? formatDayTick(t) : `${formatDayTick(t)} ${year(t)}`);
+  return { first: day(first), last: day(last) };
+}
 const W = 400;
 const PAD = 8;
 /** The chart's height in viewBox units for `lines` lines. */
@@ -68,7 +79,7 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
   const change = !previous && showChange && story.empty === null ? deltaOf(mark, row.occurrenceCount) : 0;
   const usesName = previous ? "Uses" : `Uses of ${row.displayName}`;
   const names = story.series.map((s) => (s.role === "deprecated" && story.entry?.fromCount ? countLabel(story.entry.fromCount) : s.label));
-  const span = story.range === "3m" ? "3 months" : "all scans";
+  const days = storyDays(story.series);
   const colors = lineColors(story.series.map((s) => ({ cohortKey: s.cohortKey, color: s.color, role: s.role })));
   const section = (
     <section aria-labelledby="details-story" className="space-y-1.5">
@@ -76,7 +87,6 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
         <div className="flex min-w-0 items-center gap-1">
           <h3 id="details-story" className="text-label text-muted-foreground">
             {TITLE[story.kind]}
-            {story.empty === null ? ` · ${span}` : null}
           </h3>
           {usedIn || story.wholePackages.length > 0 || story.components !== null ? (
             <InfoNote label="How this is counted">
@@ -105,9 +115,9 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
         ) : null}
       </div>
       {story.entry ? (
-        olderScanAt === null ? <TrackingReadout entry={story.entry} change={{ delta: windowChange(story), window: WINDOW[story.range] }} /> : null
+        olderScanAt === null ? <TrackingReadout entry={story.entry} change={{ delta: windowChange(story), window: `since ${days?.first ?? ""}` }} /> : null
       ) : (
-        <UsesLine series={story.series[0]} range={story.range} empty={story.empty !== null} change={change} deprecated={row.deprecated} />
+        <UsesLine series={story.series[0]} since={days?.first ?? ""} empty={story.empty !== null} change={change} deprecated={row.deprecated} />
       )}
       {story.entry ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
@@ -158,9 +168,10 @@ function countLabel({ components, packageName }: { components: number; packageNa
  * "412 to 370 uses in 3 months", "370 uses, no change in 3 months", or with one point, "370 uses in this scan", then
  * " · −4 since previous scan" for a `change` other than 0, in `deltaTone`'s ink.
  */
-function UsesLine({ series, range, empty, change, deprecated }: {
+function UsesLine({ series, since, empty, change, deprecated }: {
   series: CohortSeries | undefined;
-  range: StoryRange;
+  /** The first day on the chart's axis. */
+  since: string;
   empty: boolean;
   change: number;
   deprecated: boolean;
@@ -168,7 +179,7 @@ function UsesLine({ series, range, empty, change, deprecated }: {
   const from = series?.points[0]?.value ?? 0;
   const to = series?.points.at(-1)?.value ?? 0;
   const uses = plural(to, "use");
-  const [count, rest] = empty ? [uses, " in this scan"] : from === to ? [uses, `, no change ${WINDOW[range]}`] : [`${from.toLocaleString()} to ${uses}`, ` ${WINDOW[range]}`];
+  const [count, rest] = empty ? [uses, " in this scan"] : from === to ? [uses, `, no change since ${since}`] : [`${from.toLocaleString()} to ${uses}`, ` since ${since}`];
   return (
     <p className="text-sm tabular-nums text-muted-foreground">
       <span className="font-medium text-foreground">{count}</span>
@@ -193,8 +204,9 @@ function StoryChart({ series, colors, names }: { series: CohortSeries[]; colors:
   const max = Math.max(1, ...series.flatMap((s) => s.points.map((p) => p.value)));
   const x = (t: number) => (last === first ? W / 2 : PAD + ((t - first) / (last - first)) * (W - 2 * PAD));
   const y = scaleY(H, max);
+  const days = storyDays(series);
   const label = series
-    .map((s, i) => `${names[i] ?? s.label}: ${(s.points[0]?.value ?? 0).toLocaleString()} on ${formatDayTick(first)}, ${(s.points.at(-1)?.value ?? 0).toLocaleString()} on ${formatDayTick(last)}`)
+    .map((s, i) => `${names[i] ?? s.label}: ${(s.points[0]?.value ?? 0).toLocaleString()} on ${days?.first}, ${(s.points.at(-1)?.value ?? 0).toLocaleString()} on ${days?.last}`)
     .join(". ")
     .concat(".");
   return (
@@ -222,8 +234,8 @@ function StoryChart({ series, colors, names }: { series: CohortSeries[]; colors:
         })}
       </svg>
       <div aria-hidden className="mt-0.5 flex justify-between gap-2 text-xs tabular-nums text-muted-foreground">
-        <span>{formatDayTick(first)}</span>
-        <span>{formatDayTick(last)}</span>
+        <span>{days?.first}</span>
+        <span>{days?.last}</span>
       </div>
     </div>
   );
