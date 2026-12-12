@@ -1,0 +1,8 @@
+# apps/docs/CONTRIBUTING.md: use :::note and :::warning only.
+extends: existence
+message: "Use ':::note' or ':::warning' instead of '%s'."
+level: error
+scope: raw
+nonword: true
+tokens:
+  - ':::(?:tip|info|danger)\b'

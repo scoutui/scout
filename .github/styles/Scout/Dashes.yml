@@ -1,0 +1,8 @@
+# apps/docs/CONTRIBUTING.md: "No em-dashes or en-dashes in prose." Code blocks
+# and inline code are skipped, so quoted tool output keeps its dashes.
+extends: existence
+message: "Replace the dash with a comma, full stop, colon or parentheses, or rephrase."
+level: error
+nonword: true
+tokens:
+  - '[—–]'
