@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelRight } from "lucide-react";
 import type { ComponentRow, GovernanceTracking, ScanDiff } from "@scoutui/web-shared";
 import { plural, scanDiffRowCount } from "@scoutui/web-shared/client";
@@ -15,7 +15,7 @@ import { Toggle } from "@/components/ui/toggle";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
 import type { SourceRef } from "@/lib/source-link";
 import { cn } from "@/lib/utils";
-import { useQueryParamsState } from "@/lib/use-query-synced-state";
+import { useQueryParamsState, useQuerySyncedState } from "@/lib/use-query-synced-state";
 import { componentHref, packageArea } from "@/lib/usage-url";
 import {
   deprecatedInUse,
@@ -28,6 +28,7 @@ import {
   packageFilterHref,
   paramsToFacets,
   rowsUsedIn,
+  SELECTED_PARAM,
   usedInOptions,
   type FacetState,
 } from "@/lib/component-facets";
@@ -93,6 +94,44 @@ function useOtherRepoCounts(repoId: string, scanId: string): Record<string, numb
   return read?.key === key ? read.counts : null;
 }
 
+const parseSelected = (q: string): string | null => q || null;
+const serializeSelected = (id: string | null) => id ?? "";
+
+/**
+ * The selected component's id, kept in `?selected=` so Back from its usage page, or a shared link, selects the same
+ * row. The choice applies at once; the URL follows it at most once per SETTLE_MS, so holding ↓ stays under the
+ * browsers' limits on history writes. A different id the URL brings in later, such as on Back, becomes the choice.
+ * `now` also writes the URL at once, for a selection made just before the page leaves.
+ */
+function useSelectedId(): [string | null, (id: string, now?: boolean) => void] {
+  const [inUrl, writeUrl] = useQuerySyncedState(parseSelected, serializeSelected, SELECTED_PARAM);
+  const [chosen, setChosen] = useState(inUrl);
+  const [seen, setSeen] = useState(inUrl);
+  if (inUrl !== seen) {
+    setSeen(inUrl);
+    if (inUrl !== null) setChosen(inUrl);
+  }
+  const lastWrite = useRef(0);
+  useEffect(() => {
+    if (chosen === null || chosen === inUrl) return;
+    const write = setTimeout(() => {
+      lastWrite.current = Date.now();
+      writeUrl(chosen);
+    }, Math.max(0, lastWrite.current + SETTLE_MS - Date.now()));
+    return () => clearTimeout(write);
+  }, [chosen, inUrl, writeUrl]);
+  const choose = useCallback(
+    (id: string, now = false) => {
+      setChosen(id);
+      if (!now) return;
+      lastWrite.current = Date.now();
+      writeUrl(id);
+    },
+    [writeUrl],
+  );
+  return [chosen, choose];
+}
+
 /** What a screen reader hears when the selection changes: the name and the row's facts, never the whole panel. */
 function announcement(row: ComponentRow, change: string | null): string {
   return [
@@ -107,7 +146,7 @@ function announcement(row: ComponentRow, change: string | null): string {
  * Client-side faceted explorer over the repo's full component set. The server
  * ships every row once and filtering runs here. Facet state lives in the URL
  * (via useQueryParamsState) and writes back with history.replaceState, so a
- * URL stays shareable. The selected row's details sit beside the table from
+ * URL stays shareable; so does the selected row, in `?selected=`. The selected row's details sit beside the table from
  * 64rem, open on every visit; below that they open in a bottom sheet.
  */
 export function ComponentsExplorer({
@@ -198,11 +237,12 @@ export function ComponentsExplorer({
   const marks = changedActive ? diffMarks : undefined;
   const sort = useSortedRows(filtered, marks, changedActive);
 
-  // The selection is a component id, so it survives sorting, filtering and
-  // the changed view; a row the filters remove hands it to the first row.
+  // The selection is a component id, kept in the URL, so it survives sorting,
+  // filtering, the changed view and a visit to the usage page; a row the
+  // filters remove, or the shown scan lacks, hands it to the first row.
   // Removed rows have no details, so they can't be selected.
   const selectable = useMemo(() => sort.sorted.filter((r) => marks?.[r.componentId]?.kind !== "removed"), [sort.sorted, marks]);
-  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [chosenId, setChosenId] = useSelectedId();
   const selectedIndex = Math.max(0, selectable.findIndex((r) => r.componentId === chosenId));
   const selected = selectable[selectedIndex] ?? null;
   // The selected row's replacement, when the latest scan holds it: a replacement component's page, in the Used in
@@ -243,7 +283,9 @@ export function ComponentsExplorer({
   function select(id: string, how: SelectHow | "step") {
     const row = selectable.find((r) => r.componentId === id);
     if (!row) return;
-    setChosenId(id);
+    // A row whose name's link was clicked is written to the URL before the link leaves, so Back returns to it.
+    setChosenId(id, how === "link");
+    if (how === "link") return;
     if (how === "click") setShown(true);
     setSpoken(announcement(row, diffMarks ? changeText(diffMarks[id], row.occurrenceCount) : null));
   }
