@@ -260,7 +260,7 @@ const ListNode = memo(function ListNode({ id, data }: NodeProps) {
           data-focus-key={`filter:${id}`}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter by name or file"
+          placeholder="Filter by name or file…"
           aria-label={`Filter the ${componentsWord(n)}`}
           className="h-7 w-full rounded-md border border-control bg-transparent px-2 font-mono text-base placeholder:font-sans placeholder:text-muted-foreground sm:text-xs"
         />

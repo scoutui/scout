@@ -328,7 +328,7 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
                 onChange={(e) => setFind(e.target.value)}
                 aria-label="Find a prop"
                 aria-keyshortcuts="f"
-                placeholder="Find a prop"
+                placeholder="Find a prop…"
                 className={FIND_INPUT}
                 style={BELOW_PIN}
               />

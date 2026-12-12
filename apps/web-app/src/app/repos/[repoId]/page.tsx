@@ -81,7 +81,7 @@ export default async function RepoDetailPage({
             {rows.length === 0 ? (
               <EmptyState
                 icon={<Layers className="size-6" />}
-                title="No components found"
+                title="No components found."
                 description={'This scan found no components. Check "include" and "exclude" in scout.config.json, then scan again.'}
               />
             ) : <ComponentsExplorer repoId={repoId} scanId={detail.scanId} rows={rows} notInLatest={notInLatest} deprecatedTotal={detail.deprecatedCount} diff={detail.diff} packages={detail.scope?.packages ?? []} source={{ remote: parseGitRemote(detail.gitRemote), commit: detail.commit }} canEdit={canEdit} tracking={tracking} olderScanAt={olderScan ? scanOrderTime(detail) : null} />}

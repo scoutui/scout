@@ -233,7 +233,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       expect(propsFor(guest, "RepoDetailHeader")).toMatchObject({ canOpenSettings: false });
       const empty = await page({ params: Promise.resolve({ repoId: "repo-empty" }), searchParams });
       expect(propsFor(empty, "EmptyState")).toMatchObject({
-        title: "No components found",
+        title: "No components found.",
         description: 'This scan found no components. Check "include" and "exclude" in scout.config.json, then scan again.',
       });
     });

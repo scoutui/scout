@@ -203,7 +203,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       expect(hrefsIn(viewerTree)).not.toContain("/charts/new");
       expect(allPropsFor(viewerTree, "EmptyState")).toEqual([
         { className: "mb-6", icon: expect.anything(), title: "No migrations or retirements tracked yet." },
-        { title: "No charts yet" },
+        { title: "No charts yet." },
       ]);
 
       reader = editor;

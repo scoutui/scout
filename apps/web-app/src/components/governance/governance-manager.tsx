@@ -1245,7 +1245,7 @@ function RecordDialog({
           <TargetSearch
             id="gov-by"
             search={searchReplacements}
-            placeholder="Search for a replacement"
+            placeholder="Search for a replacement…"
             emptyText={emptyText}
             listBeforeTyping={false}
             pinnedClassName="bg-(--selected)"
@@ -1334,7 +1334,7 @@ function RecordDialog({
                   <TargetSearch
                     id="gov-source"
                     search={searchSources}
-                    placeholder="Search packages and components"
+                    placeholder="Search packages and components…"
                     emptyText={emptyText}
                     pinnedClassName="bg-popover"
                     error={fieldErrors.source ? "gov-source-error" : undefined}

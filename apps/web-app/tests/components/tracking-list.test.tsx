@@ -193,7 +193,7 @@ describe("TrackingList", () => {
     expect(screen.queryByRole("searchbox")).toBeNull();
     cleanup();
     render(<TrackingList scope={all} entries={entries} />);
-    fireEvent.change(screen.getByRole("searchbox", { name: "Find a component or package" }), { target: { value: "button" } });
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search components and packages" }), { target: { value: "button" } });
     expect(rowNames()).toEqual(["Button"]);
     expect(screen.getByRole("button", { name: "In progress 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Complete 1" })).toBeInTheDocument();

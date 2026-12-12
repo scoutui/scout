@@ -84,10 +84,10 @@ export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]
             {entries.length > SEARCH_PAST ? (
               <SearchInput
                 type="search"
-                aria-label="Find a component or package"
+                aria-label="Search components and packages"
                 value={query}
                 onValueChange={setQuery}
-                placeholder="Find a component or package"
+                placeholder="Search components and packages…"
                 className="max-w-md flex-1 basis-56"
               />
             ) : null}

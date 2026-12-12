@@ -103,7 +103,7 @@ export default async function DashboardsPage() {
 
       {rows.length === 0 ? (
         <EmptyState
-          title="No charts yet"
+          title="No charts yet."
           description={canEdit ? "Compare libraries, packages or components across scans." : undefined}
           action={
             canEdit ? (

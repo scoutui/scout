@@ -54,7 +54,7 @@ export default async function PackagesPage() {
         <EmptyState
           icon={<Package className="size-6" />}
           title="No packages tracked yet."
-          description="Packages appear once a scanned repo is uploaded."
+          description="Packages appear here once a scan is uploaded."
           action={<FirstScanCta />}
         />
       ) : (

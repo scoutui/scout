@@ -563,7 +563,7 @@ describe("GovernanceManager", () => {
     const source = searchBox("Package or component");
     expect(source).toHaveValue("");
     await vi.waitFor(() => expect(source).toHaveFocus());
-    expect(source).toHaveAttribute("placeholder", "Search packages and components");
+    expect(source).toHaveAttribute("placeholder", "Search packages and components…");
     expect(screen.queryByRole("group", { name: "What should teams do instead?" })).toBeNull();
 
     const created = rec("new", "old-icons", "Star", { kind: "superseded", by: { packageName: "@acme/new", exportName: "Button" } });
