@@ -142,7 +142,7 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
           <X aria-hidden className="size-3.5" />
         </button>
       ) : (
-        <kbd aria-hidden title="Press / to search" className="hidden h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-[11px] text-muted-foreground sm:inline-flex">
+        <kbd aria-hidden title="Press / to search" className="hidden h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-xs text-muted-foreground sm:inline-flex">
           /
         </kbd>
       )}

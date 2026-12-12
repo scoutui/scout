@@ -6,6 +6,7 @@ import { friendlyKind, plural } from "@scoutui/web-shared/client";
 import { kindLabel, ORIGIN_LABEL } from "@/lib/component-facets";
 import { MigrationLine } from "@/components/governance/migration-line";
 import { versionRangeLabel } from "@/lib/version-order";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 export function CrossRepoHeader({ detail }: { detail: CrossRepoComponentDetail }) {
   const versions = versionRangeLabel(detail.versionRange);
@@ -23,11 +24,11 @@ export function CrossRepoHeader({ detail }: { detail: CrossRepoComponentDetail }
         </div>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
           <span>{kindLabel(friendlyKind(detail.kind))}</span>
-          {detail.scope === "local" ? (<><Sep /><span>{ORIGIN_LABEL.local}</span></>) : null}
-          <Sep />
+          {detail.scope === "local" ? (<><SeparatorDot /><span>{ORIGIN_LABEL.local}</span></>) : null}
+          <SeparatorDot />
           <span className="tabular-nums">{detail.repoCount.toLocaleString()} {repoNoun}</span>
-          <Sep />
-          {versions ? (<><span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span><Sep /></>) : null}
+          <SeparatorDot />
+          {versions ? (<><span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span><SeparatorDot /></>) : null}
           <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
         </div>
       </div>
@@ -46,8 +47,4 @@ export function CrossRepoHeader({ detail }: { detail: CrossRepoComponentDetail }
       <MigrationLine status={detail.migrationStatus} />
     </header>
   );
-}
-
-function Sep() {
-  return <span aria-hidden className="text-faint">·</span>;
 }

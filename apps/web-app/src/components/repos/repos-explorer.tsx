@@ -1,15 +1,16 @@
 "use client";
 
 import { useMemo } from "react";
-import { GitCompareArrows, Search, X } from "lucide-react";
+import { GitCompareArrows, } from "lucide-react";
 import type { RepoSummary } from "@scoutui/web-shared";
 import { plural, repoDeltaMoved } from "@scoutui/web-shared/client";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { StatusFilterChip } from "@/components/status-filter-chip";
 import { ReposTable } from "@/components/repos/repos-table";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
 import { useQueryParamsState } from "@/lib/use-query-synced-state";
 import { parseRepoQuery, REPO_QUERY_PARAMS, serializeRepoQuery, type RepoQuery } from "@/lib/repo-query";
+import { NoMatches } from "@/components/ui/no-matches";
 
 /**
  * The repos page's search strip: a text search plus the `Changed since previous scan`
@@ -43,26 +44,13 @@ export function ReposExplorer({
           edge (`ml-auto`), so the count appearing only fills the free gap and
           never moves the chip. */}
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
-        <div className="relative min-w-0 max-w-md flex-1 basis-48">
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Search repos by id, remote, or branch"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder={`Search ${plural(rows.length, "repo")}…`}
-            className="h-8 pl-8 font-mono text-base placeholder:font-sans sm:text-xs"
-          />
-          {text ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setText("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          aria-label="Search repos by id, remote, or branch"
+          value={text}
+          onValueChange={setText}
+          placeholder={`Search ${plural(rows.length, "repo")}…`}
+          className="max-w-md flex-1 basis-48"
+        />
         {/* Counts repos that moved; pressing it again clears it. */}
         {movedCount > 0 ? (
           <StatusFilterChip
@@ -83,18 +71,9 @@ export function ReposExplorer({
         ) : null}
       </div>
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">
-            No repos match <span className="font-mono">{text.trim()}</span>.
-          </p>
-          <button
-            type="button"
-            onClick={() => setText("")}
-            className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Clear search
-          </button>
-        </div>
+        <NoMatches clearLabel="Clear search" onClear={() => setText("")}>
+          No repos match <span className="font-mono">{text.trim()}</span>.
+        </NoMatches>
       ) : (
         <ReposTable rows={filtered} />
       )}

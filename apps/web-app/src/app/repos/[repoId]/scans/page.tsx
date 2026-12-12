@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BackLink } from "@/components/ui/back-link";
 import { notFound } from "next/navigation";
 import { CircleX } from "lucide-react";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
@@ -13,6 +12,8 @@ import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { relativeTime } from "@/lib/relative-time";
 import { shortScanId } from "@/lib/scan-id";
+import { SeparatorDot } from "@/components/ui/separator-dot";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Table,
   TableBody,
@@ -56,15 +57,17 @@ export default async function RepoScansPage({
 
   return (
     <div className="space-y-6">
-      <div className="space-y-3">
-        <BackLink href={`/repos/${encodeURIComponent(repoId)}`} code>{repoId}</BackLink>
-        <h1 className="text-2xl font-semibold tracking-headline">
-          Scan history
-          <span className="ml-2 text-sm tabular-nums text-muted-foreground">
-            {scans.length.toLocaleString()}
-          </span>
-        </h1>
-      </div>
+      <PageHeader
+        back={{ href: `/repos/${encodeURIComponent(repoId)}`, label: repoId, code: true }}
+        title={
+          <>
+            Scan history
+            <span className="ml-2 text-sm tabular-nums text-muted-foreground">
+              {scans.length.toLocaleString()}
+            </span>
+          </>
+        }
+      />
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
 
       {scans.length === 0 ? (
@@ -118,7 +121,7 @@ export default async function RepoScansPage({
                       </div>
                       <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground sm:hidden">
                         <span className="flex flex-wrap items-center gap-x-1.5 font-mono">
-                          {s.branch ? (<><span>{s.branch}</span><Dot /></>) : null}
+                          {s.branch ? (<><span>{s.branch}</span><SeparatorDot /></>) : null}
                           <span>{s.commit.slice(0, 7)}</span>
                         </span>
                         <span>scanned {relativeTime(s.arrivedAt)}</span>
@@ -155,8 +158,4 @@ export default async function RepoScansPage({
       )}
     </div>
   );
-}
-
-function Dot() {
-  return <span aria-hidden className="text-border">·</span>;
 }

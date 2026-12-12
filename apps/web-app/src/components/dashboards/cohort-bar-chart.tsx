@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Bar, BarChart, type BarShapeProps, Cell, LabelList, Rectangle, XAxis, YAxis } from "recharts";
 import type { CohortPoint, CohortRole } from "@scoutui/web-shared";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { CHART_TICK_FONT, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { NO_KEYS, barOrder, cohortChartConfig, } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, barRowLabel, formatMetric } from "@/lib/dashboard-format";
 import { TooltipSeriesName } from "./cohort-label";
@@ -185,7 +185,7 @@ export function CohortBarChart({
             offset={8}
             formatter={(v) => formatMetric(Number(v), metric)}
             className="tabular-nums"
-            style={{ fontSize: 11, fontFamily: "var(--font-sans)", fill: "var(--muted-foreground)" }}
+            style={{ ...CHART_TICK_FONT, fill: "var(--muted-foreground)" }}
           />
         </Bar>
       </BarChart>

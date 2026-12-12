@@ -1,9 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Search, X } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { CohortSeries, DashboardScope, GovernanceTracking } from "@scoutui/web-shared";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DashboardSparkline } from "@/components/dashboards/dashboard-sparkline";
 import { deltaDirection, formatChange, formatPct, formatReposAdded } from "@/lib/dashboard-format";
@@ -82,27 +82,14 @@ export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]
               </ToggleGroup>
             ) : null}
             {entries.length > SEARCH_PAST ? (
-              <div className="relative min-w-0 max-w-md flex-1 basis-56">
-                <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="search"
-                  aria-label="Find a component or package"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Find a component or package"
-                  className="h-8 ps-8 font-mono text-base placeholder:font-sans sm:text-xs [&::-webkit-search-cancel-button]:hidden"
-                />
-                {query ? (
-                  <button
-                    type="button"
-                    aria-label="Clear search"
-                    onClick={() => setQuery("")}
-                    className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-                  >
-                    <X className="size-3.5" />
-                  </button>
-                ) : null}
-              </div>
+              <SearchInput
+                type="search"
+                aria-label="Find a component or package"
+                value={query}
+                onValueChange={setQuery}
+                placeholder="Find a component or package"
+                className="max-w-md flex-1 basis-56"
+              />
             ) : null}
           </div>
         ) : null}

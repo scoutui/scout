@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ScanFinding, ScanFindingKind } from "@scoutui/web-shared";
 import { cn } from "@/lib/utils";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 const DOCS = "https://scoutui.dev/docs";
 
@@ -70,8 +71,6 @@ const KINDS: Record<ScanFindingKind, { label: [string, string]; fix: ReactNode; 
   },
 };
 
-const Dot = () => <span aria-hidden className="text-faint">·</span>;
-
 /** What the shown scan couldn't see, one row per kind: its count, its most frequent examples, its fix and a link to the docs. */
 export function ScanFindingRows({ findings }: { findings: ScanFinding[] }) {
   return findings.map(finding => {
@@ -86,12 +85,12 @@ export function ScanFindingRows({ findings }: { findings: ScanFinding[] }) {
         <p className="flex flex-wrap gap-x-1.5 text-muted-foreground">
           {finding.examples.map((example, index) => (
             <span key={example.text} className="flex min-w-0 items-baseline gap-x-1.5">
-              {index > 0 ? <><Dot />{" "}</> : null}
+              {index > 0 ? <><SeparatorDot />{" "}</> : null}
               <span className="break-all font-mono text-foreground/80">{example.text}</span>{" "}
               <span className="tabular-nums">{example.count.toLocaleString()}</span>{" "}
             </span>
           ))}
-          {finding.more > 0 ? <span className="flex items-baseline gap-x-1.5 whitespace-nowrap"><Dot /> {finding.more.toLocaleString()} more</span> : null}
+          {finding.more > 0 ? <span className="flex items-baseline gap-x-1.5 whitespace-nowrap"><SeparatorDot /> {finding.more.toLocaleString()} more</span> : null}
         </p>
         <p className="text-muted-foreground">
           {kind.fix}{" "}

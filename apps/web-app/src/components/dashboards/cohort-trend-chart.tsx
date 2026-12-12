@@ -2,7 +2,7 @@
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Area, AreaChart, CartesianGrid, DefaultZIndexes, type InverseScaleFunction, type MouseHandlerDataParam, type ScaleFunction, type TooltipContentProps, XAxis, YAxis, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisInverseScale, useYAxisScale } from "recharts";
 import type { CohortRole, CohortSeries, RepoCoverage } from "@scoutui/web-shared";
-import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { CHART_TICK_FONT, type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { labelMoved, spread } from "@/lib/chart-figure";
 import { NO_KEYS, cohortChartConfig, dayTicks, lineJoins, scanDetail, seriesToRows, seriesWashes, shownSeries, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, endLabelLines, formatAxisCount, formatDayTick, formatMetric, formatScanStamp, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
@@ -195,7 +195,7 @@ export function CohortTrendChart({
             tickLine={false}
             axisLine={false}
             tickFormatter={formatDayTick}
-            tick={{ fontSize: 11, fontFamily: "var(--font-sans)", fill: "var(--faint)" }}
+            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
             minTickGap={32}
             interval="preserveStartEnd"
           />
@@ -204,7 +204,7 @@ export function CohortTrendChart({
             axisLine={false}
             width={40}
             tickFormatter={(v: number) => (metric === "share" ? `${Math.round(v * 100)}%` : formatAxisCount(v))}
-            tick={{ fontSize: 11, fontFamily: "var(--font-sans)", fill: "var(--faint)" }}
+            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
           />
           <ScaleProbe into={yScale} />
           <ChartTooltip

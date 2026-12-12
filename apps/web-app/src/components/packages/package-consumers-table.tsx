@@ -16,6 +16,7 @@ import { sortByVersion } from "@/lib/version-order";
 import { packageFilterHref } from "@/lib/component-facets";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 type SortKey = "repoId" | "version" | "occurrenceCount" | "committedAt";
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["occurrenceCount", "committedAt"]);
@@ -67,9 +68,9 @@ export function PackageConsumersTable({
                   <span className="block text-code max-sm:whitespace-normal max-sm:wrap-anywhere sm:truncate"><SlashBreaks text={c.repoId} /></span>
                   <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs tabular-nums text-muted-foreground sm:hidden">
                     <span className="font-mono">{c.version ?? "unversioned"}</span>
-                    <Dot />
+                    <SeparatorDot />
                     <span>{plural(c.occurrenceCount, "use")}</span>
-                    <Dot />
+                    <SeparatorDot />
                     <span>{relativeTime(c.committedAt)}</span>
                   </span>
                 </CellLink>
@@ -95,8 +96,4 @@ export function PackageConsumersTable({
       </Table>
     </div>
   );
-}
-
-function Dot() {
-  return <span aria-hidden className="text-border">·</span>;
 }

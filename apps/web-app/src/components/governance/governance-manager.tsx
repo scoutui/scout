@@ -53,6 +53,7 @@ import {
   wholePackageLabel,
 } from "@/lib/governance-map";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -324,19 +325,17 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="text-3xl font-semibold tracking-display">Governance</h1>
-            {canEdit ? (
-              <Button ref={addRecordRef} size="sm" onClick={() => openDialog()}>
-                <Plus />
-                Add record
-              </Button>
-            ) : null}
-          </div>
-          {summary ? <p className="text-xs tabular-nums text-muted-foreground">{summary}</p> : null}
-        </div>
+      <PageHeader
+        title="Governance"
+        className="space-y-3"
+        meta={summary ? <p>{summary}</p> : null}
+        actions={canEdit ? (
+          <Button ref={addRecordRef} size="sm" onClick={() => openDialog()}>
+            <Plus />
+            Add record
+          </Button>
+        ) : null}
+      >
         {canEdit ? null : (
           <div className="flex min-w-0 items-start gap-2 rounded-md border border-border bg-accent/40 px-3 py-2 text-xs">
             <Eye aria-hidden className="mt-px size-3.5 shrink-0 text-muted-foreground" />
@@ -350,7 +349,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
         <p className="max-w-prose text-sm text-muted-foreground">
           Replaced and retired packages and components. Their uses show as deprecated in every repo.
         </p>
-      </header>
+      </PageHeader>
 
       {records.length > 1 || query !== "" ? (
         <RecordSearch value={query} onChange={search} count={matches.length} />

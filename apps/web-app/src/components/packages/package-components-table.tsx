@@ -1,7 +1,6 @@
 "use client";
 import { useMemo } from "react";
 import Link from "next/link";
-import { Search, X } from "lucide-react";
 import type { PackageComponentRow } from "@scoutui/web-shared";
 import { isUsed, plural } from "@scoutui/web-shared/client";
 import { shortenPath } from "@/components/repos/components-table";
@@ -13,11 +12,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { DeprecatedMark } from "@/components/deprecated-mark";
 import { useQueryParamsState } from "@/lib/use-query-synced-state";
+import { NoMatches } from "@/components/ui/no-matches";
 import {
   PACKAGE_COMPONENT_FILTER_PARAMS,
   packageComponentFiltersToParams,
@@ -58,26 +58,13 @@ export function PackageComponentsTable({
   return (
     <div className="panel overflow-hidden">
       <div className="flex items-center gap-2 border-b px-3 py-2.5">
-        <div className="relative min-w-0 flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            aria-label="Search components by name"
-            value={filters.text}
-            onChange={(e) => setFilters({ ...filters, text: e.target.value })}
-            placeholder={`Search ${plural(components.length, "component")} by name…`}
-            className="h-8 pl-8 font-mono text-base placeholder:font-sans sm:text-xs"
-          />
-          {filters.text ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => setFilters({ ...filters, text: "" })}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          aria-label="Search components by name"
+          value={filters.text}
+          onValueChange={(text) => setFilters({ ...filters, text })}
+          placeholder={`Search ${plural(components.length, "component")} by name…`}
+          className="flex-1"
+        />
         {deprecatedCount > 0 || filters.deprecated ? (
           <DeprecatedFilterChip
             count={deprecatedCount}
@@ -96,16 +83,9 @@ export function PackageComponentsTable({
         </span>
       </div>
       {visible.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">No components match these filters.</p>
-          <button
-            type="button"
-            onClick={() => setFilters({ text: "", deprecated: false })}
-            className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Clear filters
-          </button>
-        </div>
+        <NoMatches clearLabel="Clear filters" onClear={() => setFilters({ text: "", deprecated: false })}>
+          No components match these filters.
+        </NoMatches>
       ) : (
         <Table containerClassName="max-h-[70vh] overflow-y-auto">
           <TableHeader className="sticky top-0 z-10">

@@ -9,6 +9,7 @@ import { identify } from "@/lib/identity";
 import { listPeople, listRoleChanges, type RoleChange } from "@/lib/people";
 import { relativeTime } from "@/lib/relative-time";
 import { listRemovals, type Removal } from "@/lib/scan-removal";
+import { PageHeader } from "@/components/ui/page-header";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Settings" };
@@ -49,7 +50,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-10">
-      <h1 className="text-3xl font-semibold tracking-display">Settings</h1>
+      <PageHeader title="Settings" />
 
       <section aria-labelledby="people-title" className="space-y-3">
         <h2 id="people-title" className="text-base font-medium">People</h2>

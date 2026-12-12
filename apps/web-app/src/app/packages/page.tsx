@@ -8,6 +8,8 @@ import { FirstScanCta } from "@/components/ui/first-scan-cta";
 import { PackagesExplorer } from "@/components/packages/packages-explorer";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
+import { SeparatorDot } from "@/components/ui/separator-dot";
+import { PageHeader } from "@/components/ui/page-header";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Packages" };
@@ -25,19 +27,20 @@ export default async function PackagesPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-display">Packages</h1>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="tabular-nums">{decorated.length.toLocaleString()} {decorated.length === 1 ? "package" : "packages"}</span>
-          {multiVersion > 0 ? (
-            <>
-              <Sep />
-              <span>
-                <span className="tabular-nums">{multiVersion.toLocaleString()}</span> on multiple versions
-              </span>
-            </>
-          ) : null}
-        </div>
+      <PageHeader
+        title="Packages"
+        meta={
+          <>
+            <span>{decorated.length.toLocaleString()} {decorated.length === 1 ? "package" : "packages"}</span>
+            {multiVersion > 0 ? (
+              <>
+                <SeparatorDot />
+                <span>{multiVersion.toLocaleString()} on multiple versions</span>
+              </>
+            ) : null}
+          </>
+        }
+      >
         {withDeprecated > 0 ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
             <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
@@ -45,7 +48,7 @@ export default async function PackagesPage() {
             {withDeprecated === 1 ? "package with deprecated components in use" : "packages with deprecated components in use"}
           </span>
         ) : null}
-      </header>
+      </PageHeader>
       <SkippedScansNotice fallbacks={page.fallbacks} />
       {decorated.length === 0 ? (
         <EmptyState
@@ -61,8 +64,4 @@ export default async function PackagesPage() {
       )}
     </div>
   );
-}
-
-function Sep() {
-  return <span aria-hidden className="text-border">·</span>;
 }

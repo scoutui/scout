@@ -1,8 +1,8 @@
 "use client";
 import { type ReactNode, useRef, useState } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, } from "lucide-react";
 import type { CohortSeries } from "@scoutui/web-shared";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { searchedSeries } from "@/lib/dashboard-chart-data";
@@ -98,27 +98,14 @@ export function TrendLegendTable({
   return (
     <div className="mt-3">
       {capped ? (
-        <div className="relative mb-2 max-w-sm">
-          <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            aria-label="Search series by component or package name"
-            value={query}
-            onChange={(e) => onQueryChange?.(e.target.value)}
-            placeholder={`Search ${series.length.toLocaleString()} series…`}
-            className="h-8 pl-8 font-mono text-base placeholder:font-sans sm:text-xs [&::-webkit-search-cancel-button]:hidden"
-          />
-          {query ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => onQueryChange?.("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          type="search"
+          aria-label="Search series by component or package name"
+          value={query}
+          onValueChange={(value) => onQueryChange?.(value)}
+          placeholder={`Search ${series.length.toLocaleString()} series…`}
+          className="mb-2 max-w-sm"
+        />
       ) : null}
       <Table containerClassName={cn("@container overflow-x-clip", added && ADDED_SCROLL)} className="@max-md:[&_td]:px-2 @max-md:[&_th]:px-2 @max-2xl:[&_th]:align-bottom @max-2xl:[&_th]:pb-1.5 @max-2xl:[&_th_button]:items-end">
         <TableHeader className={cn(added ? "sticky top-0" : "pin-under-top-bar", "z-20")}>
