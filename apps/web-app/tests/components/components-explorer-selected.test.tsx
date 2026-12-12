@@ -93,4 +93,24 @@ describe("ComponentsExplorer ?selected=", () => {
     act(() => at("?selected=fresh"));
     expect(details()).toHaveAccessibleName("Details for Fresh");
   });
+
+  it("writes a row whose name is clicked to the URL at once, before its link leaves", () => {
+    at("?selected=same");
+    explorer();
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(rowButton("Same"));
+    fireEvent.click(screen.getByRole("link", { name: "Fresh" }));
+    expect(selectedParam()).toBe("fresh");
+  });
+
+  it("leaves the selection alone when a row's name opens in a new tab", () => {
+    at("?selected=same");
+    explorer();
+    for (const modifier of [{ metaKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+      fireEvent.click(screen.getByRole("link", { name: "Fresh" }), modifier);
+    }
+    act(() => vi.runOnlyPendingTimers());
+    expect(selectedParam()).toBe("same");
+    expect(details()).toHaveAccessibleName("Details for Same");
+  });
 });

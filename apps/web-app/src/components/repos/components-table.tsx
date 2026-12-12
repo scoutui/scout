@@ -91,8 +91,11 @@ export function useSortedRows(rows: ComponentRow[], marks: Record<string, DiffMa
 
 export type SortedRows = ReturnType<typeof useSortedRows>;
 
-/** How a row came to be selected: its button, by a click, Enter or Space, or ↑↓ from the row before. */
-export type SelectHow = "click" | "key";
+/**
+ * How a row came to be selected: its button, by a click, Enter or Space, ↑↓ from the row before, or a plain click on
+ * its name's link, just before the link leaves for the component's page.
+ */
+export type SelectHow = "click" | "key" | "link";
 
 /**
  * One row per component, keyed and linked by its component id. Each row has a
@@ -206,6 +209,13 @@ export function ComponentsTable({
     onSelect?.(row.componentId, "click");
   }
 
+  // A plain click on a row's name selects the row before the link leaves, so Back returns to it. A click that opens
+  // a new tab or window leaves this page as it is.
+  function onRowLinkClick(e: MouseEvent<HTMLAnchorElement>, row: ComponentRow) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    onSelect?.(row.componentId, "link");
+  }
+
   // table-fixed only where the column grid exists (a table 43rem wide and up);
   // in stacked rows the single visible cell must take the full width under
   // auto layout.
@@ -267,6 +277,7 @@ export function ComponentsTable({
                 selected={selected}
                 tabStop={row.componentId === tabStop}
                 onButtonClick={(e) => onRowButtonClick(e, row)}
+                onLinkClick={(e) => onRowLinkClick(e, row)}
                 mark={mark}
                 showChange={marks !== undefined}
                 writtenAs={search ? writtenNameMatch(row, search) : undefined}
@@ -310,7 +321,7 @@ function useTruncatedClass(): RefCallback<HTMLElement> {
 }
 
 /** The cells of one component: its button, name and detail link, package, version, files, uses and, given, its change. */
-function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, mark, showChange, writtenAs, showUnusedProps }: { r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; mark?: DiffMark | undefined; showChange: boolean; writtenAs?: string | undefined; showUnusedProps: boolean }) {
+function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, onLinkClick, mark, showChange, writtenAs, showUnusedProps }: { r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; onLinkClick: (e: MouseEvent<HTMLAnchorElement>) => void; mark?: DiffMark | undefined; showChange: boolean; writtenAs?: string | undefined; showUnusedProps: boolean }) {
   const deprecated = r.deprecated;
   const delta = deltaOf(mark, r.occurrenceCount);
   const title = deprecated ? `${r.displayName} (deprecated)` : r.displayName;
@@ -333,7 +344,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
           {href === undefined ? (
             <span ref={nameRef} title={title} className="truncate-reveal font-mono font-medium"><span>{r.displayName}</span></span>
           ) : (
-            <Link ref={nameRef} href={href} prefetch={false} tabIndex={tabStop ? 0 : -1} title={title} className="relative z-1 truncate-reveal font-mono font-medium underline-offset-3 hover:underline">
+            <Link ref={nameRef} href={href} prefetch={false} onClick={onLinkClick} tabIndex={tabStop ? 0 : -1} title={title} className="relative z-1 truncate-reveal font-mono font-medium underline-offset-3 hover:underline">
               <span>{r.displayName}</span>
             </Link>
           )}

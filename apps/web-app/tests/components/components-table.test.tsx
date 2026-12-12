@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
 import { type ComponentProps, useState } from "react";
-import { ComponentsTable as Table, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
+import { ComponentsTable as Table, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ghostRow } from "@/lib/scan-diff-view";
 
 import type { ComponentRow, DiffMark } from "@scoutui/web-shared";
@@ -224,30 +224,35 @@ describe("ComponentsTable", () => {
     const named = (id: string, displayName: string, occurrenceCount: number): ComponentRow => ({ ...row, componentId: id, displayName, occurrenceCount });
     const rows = [named("a", "Alpha", 30), named("b", "Beta", 20), named("c", "Gamma", 10)];
     const gone = ghostRow({ componentId: "gone", displayName: "Gone", packageName: "@x/lib", scope: "external", kind: "react-component", occurrenceCount: 25, deprecated: false, tags: [] });
-    function Selecting({ given = rows, marks, onSelect }: { given?: ComponentRow[]; marks?: Record<string, DiffMark>; onSelect?: (id: string) => void }) {
+    function Selecting({ given = rows, marks, onSelect }: { given?: ComponentRow[]; marks?: Record<string, DiffMark>; onSelect?: (id: string, how: SelectHow) => void }) {
       const [selectedId, setSelectedId] = useState<string | null>("a");
       return (
         <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId}
-          onSelect={(id) => { setSelectedId(id); onSelect?.(id); }} />
+          onSelect={(id, how) => { setSelectedId(id); onSelect?.(id, how); }} />
       );
     }
     const link = (name: string) => screen.getByRole("link", { name });
     const button = (name: string) => screen.getByRole("button", { name: `Details for ${name}` });
 
-    it("selects a row from its button, focusing it and marking it current; a click on the name only follows the link", () => {
+    it("selects a row from its button, focusing it and marking it current, and from a plain click on its name, which still follows the link", () => {
       const onSelect = vi.fn();
       render(<Selecting onSelect={onSelect} />);
       expect(button("Alpha")).toHaveAttribute("aria-current", "true");
       fireEvent.click(button("Beta"));
-      expect(onSelect).toHaveBeenLastCalledWith("b");
+      expect(onSelect).toHaveBeenLastCalledWith("b", "click");
       expect(button("Beta")).toHaveAttribute("aria-current", "true");
       expect(button("Beta")).toHaveFocus();
       expect(button("Alpha")).not.toHaveAttribute("aria-current");
       const stay = (e: Event) => e.preventDefault();
       window.addEventListener("click", stay);
+      fireEvent.click(link("Gamma"), { metaKey: true });
+      expect(onSelect).toHaveBeenCalledTimes(1);
       fireEvent.click(link("Gamma"));
       window.removeEventListener("click", stay);
-      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect).toHaveBeenCalledTimes(2);
+      expect(onSelect).toHaveBeenLastCalledWith("c", "link");
+      // The focus stays on the row it was on: the page is leaving.
+      expect(button("Beta")).toHaveFocus();
     });
 
     it("moves the selection and focus between rows' buttons with ↓ and ↑, from a button or a name, past a removed row; the selected row's button, then its name, are the only tab stops", () => {

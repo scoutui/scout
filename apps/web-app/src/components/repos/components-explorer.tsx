@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelRight } from "lucide-react";
 import type { ComponentRow, GovernanceTracking, ScanDiff } from "@scoutui/web-shared";
 import { plural, scanDiffRowCount } from "@scoutui/web-shared/client";
@@ -101,8 +101,9 @@ const serializeSelected = (id: string | null) => id ?? "";
  * The selected component's id, kept in `?selected=` so Back from its usage page, or a shared link, selects the same
  * row. The choice applies at once; the URL follows it at most once per SETTLE_MS, so holding ↓ stays under the
  * browsers' limits on history writes. A different id the URL brings in later, such as on Back, becomes the choice.
+ * `now` also writes the URL at once, for a selection made just before the page leaves.
  */
-function useSelectedId(): [string | null, (id: string) => void] {
+function useSelectedId(): [string | null, (id: string, now?: boolean) => void] {
   const [inUrl, writeUrl] = useQuerySyncedState(parseSelected, serializeSelected, SELECTED_PARAM);
   const [chosen, setChosen] = useState(inUrl);
   const [seen, setSeen] = useState(inUrl);
@@ -119,7 +120,16 @@ function useSelectedId(): [string | null, (id: string) => void] {
     }, Math.max(0, lastWrite.current + SETTLE_MS - Date.now()));
     return () => clearTimeout(write);
   }, [chosen, inUrl, writeUrl]);
-  return [chosen, setChosen];
+  const choose = useCallback(
+    (id: string, now = false) => {
+      setChosen(id);
+      if (!now) return;
+      lastWrite.current = Date.now();
+      writeUrl(id);
+    },
+    [writeUrl],
+  );
+  return [chosen, choose];
 }
 
 /** What a screen reader hears when the selection changes: the name and the row's facts, never the whole panel. */
@@ -273,7 +283,9 @@ export function ComponentsExplorer({
   function select(id: string, how: SelectHow | "step") {
     const row = selectable.find((r) => r.componentId === id);
     if (!row) return;
-    setChosenId(id);
+    // A row whose name's link was clicked is written to the URL before the link leaves, so Back returns to it.
+    setChosenId(id, how === "link");
+    if (how === "link") return;
     if (how === "click") setShown(true);
     setSpoken(announcement(row, diffMarks ? changeText(diffMarks[id], row.occurrenceCount) : null));
   }
