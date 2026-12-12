@@ -1,17 +1,17 @@
 ---
-description: "Deploy the Scout dashboard and its worker to Kubernetes with the Helm chart, an OIDC identity provider and Postgres, then keep it running through upgrades."
+description: "Deploy the Scout dashboard and its worker to Kubernetes with the Helm chart, an OpenID Connect identity provider, and Postgres, then keep it running through upgrades."
 sidebar_label: "Deploy the dashboard"
 ---
 
 # Deploy the dashboard
 
-Run a shared dashboard for your team on Kubernetes with the Scout Helm chart. The chart runs the web server, the *worker* (which [processes uploaded scans](/docs/explanation/cli-and-dashboard#after-upload) so they appear in the dashboard) and, unless you bring your own, a Postgres database. To try the dashboard on your own machine first, see [Run the dashboard locally](/docs/guides/run-the-dashboard-locally).
+Run a shared dashboard for your team on Kubernetes with the Scout Helm chart. The chart runs the web server, the *worker*, and, unless you bring your own, a Postgres database. The worker [processes uploaded scans](/docs/explanation/cli-and-dashboard#after-upload) so they appear in the dashboard. To try the dashboard on your own machine first, see [Run the dashboard locally](/docs/guides/run-the-dashboard-locally).
 
 You need:
 
 - A Kubernetes cluster with an ingress controller, and a TLS certificate for the dashboard's host.
-- Helm 3, `kubectl` and `openssl`.
-- An identity provider that speaks OpenID Connect (OIDC), such as Keycloak, Authentik, Zitadel, Okta or Google. A deployed dashboard has no dev sign-in. GitHub sign-in is not OIDC and does not work.
+- Helm 3, `kubectl`, and `openssl`.
+- An identity provider that speaks OpenID Connect (OIDC), such as Keycloak, authentik, Zitadel, Okta, or Google. A deployed dashboard has no dev sign-in. GitHub sign-in isn't OIDC and doesn't work.
 
 The examples use the host `scout.example.com` and the Helm release name `scout`.
 
@@ -21,10 +21,10 @@ Create a client for the dashboard in your identity provider:
 
 1. Make it a confidential client, so it has a client secret.
 2. Set the redirect URI to `https://scout.example.com/api/auth/callback/oidc`.
-3. Allow the scopes `openid`, `email` and `profile`.
-4. Note the issuer URL, the client ID and the client secret.
+3. Allow the scopes `openid`, `email`, and `profile`.
+4. Note the issuer URL, the client ID, and the client secret.
 
-## 2. Create the Secret
+## 2. Create the secret
 
 Create a Kubernetes Secret with these three keys. Keep the names exactly as shown:
 
@@ -35,7 +35,7 @@ kubectl create secret generic scout-secret \
   --from-literal=POSTGRES_PASSWORD="$(openssl rand -hex 24)"
 ```
 
-`POSTGRES_PASSWORD` must not contain `@`, `:`, `/`, `?`, `#` or `%`; `openssl rand -hex` makes one that doesn't. On a GitOps cluster, create the same Secret with your own tooling instead.
+`POSTGRES_PASSWORD` must not contain `@`, `:`, `/`, `?`, `#`, or `%`. `openssl rand -hex` makes one that doesn't. On a GitOps cluster, create the same Secret with your own tooling instead.
 
 ## 3. Write the values
 
@@ -74,7 +74,7 @@ postgresql:
     existingSecret: scout-secret
 ```
 
-Adjust the `ingress` block to your ingress controller and certificate. Whichever controller you use, it must accept request bodies of at least 42 MiB and wait at least 240 seconds for a response, or large uploads fail. The annotations above set that for ingress-nginx.
+Adjust the `ingress` block to your ingress controller and certificate. Whichever controller you use, it must accept request bodies of at least 42 MiB and wait at least 240 seconds for a response, or large uploads fail. The annotations in this example set that for ingress-nginx.
 
 Use the address people reach the dashboard on for `auth.url`.
 
@@ -82,7 +82,7 @@ Set `auth.admins` to your admins' email addresses, or `auth.adminGroup` to a gro
 
 `postgresql.enabled: true` runs a bundled Postgres: a single pod with no backups or failover, which keeps its data on a 2Gi volume. For production, consider [your own Postgres](#use-your-own-postgres) instead.
 
-Once a day, starting a day after it first runs, the worker sends Scout an anonymous [usage ping](/docs/reference/telemetry): counts such as how many repos and scans the dashboard stores, never names or code. To turn it off, set `telemetry.enabled` to `false` in `values.yaml`.
+Once a day, starting a day after it first runs, the worker sends Scout an anonymous [usage ping](/docs/reference/telemetry): counts such as how many repos and scans the dashboard stores. It never sends names or code. To turn it off, set `telemetry.enabled` to `false` in `values.yaml`.
 
 :::warning
 To give the bundled database a different volume size or storage class, set `postgresql.persistence.size` or `postgresql.persistence.storageClass` before the first install. Changing either later makes `helm upgrade` fail.
@@ -98,7 +98,7 @@ helm install scout oci://ghcr.io/scoutui/charts/scout \
 
 `helm show chart oci://ghcr.io/scoutui/charts/scout` prints the latest chart version.
 
-The web server applies database migrations when it starts, so there is no separate migrate step. Check that both processes started:
+The web server applies database migrations when it starts, so there's no separate migrate step. Check that both processes started:
 
 ```bash
 kubectl logs deploy/scout | grep '\[startup\]'
@@ -128,7 +128,7 @@ The upload ends with `Uploaded the scan of <commit>: https://scout.example.com/r
 
 ## Upgrade
 
-Upgrade the dashboard before your teams upgrade the CLI ([Upgrade Scout](/docs/guides/upgrade-scout)).
+Upgrade the dashboard before your teams upgrade the CLI. [Upgrade Scout](/docs/guides/upgrade-scout) explains why.
 
 Some chart versions need a step of their own. Before you upgrade, download the new version and read every entry in `scout/CHANGELOG.md` newer than the version you run:
 
@@ -136,7 +136,7 @@ Some chart versions need a step of their own. Before you upgrade, download the n
 helm pull oci://ghcr.io/scoutui/charts/scout --version <chart version> --untar
 ```
 
-The dashboard needs `auth.admins` or `auth.adminGroup`. If your values set neither, add one first ([Name the first admins](/docs/guides/manage-people-and-roles#name-the-first-admins)), or the upgrade fails with `Set auth.admins to your admins' email addresses, or auth.adminGroup to a group in your sign-in provider.`
+The dashboard needs `auth.admins` or `auth.adminGroup`. If your values set neither, add one first, as in [Name the first admins](/docs/guides/manage-people-and-roles#name-the-first-admins). Otherwise the upgrade fails with `Set auth.admins to your admins' email addresses, or auth.adminGroup to a group in your sign-in provider.`
 
 Then upgrade with your values file:
 
@@ -146,17 +146,17 @@ helm upgrade scout oci://ghcr.io/scoutui/charts/scout \
   -f values.yaml
 ```
 
-Migrations run when the new pods start. Some versions rebuild existing scans, which the worker does by itself unless the version's CHANGELOG entry says otherwise. While it does, some pages may show **Preparing scan data** ([what that means](/docs/explanation/cli-and-dashboard#scan-preparing)).
+Migrations run when the new pods start. Some versions rebuild existing scans, which the worker does by itself unless the version's CHANGELOG entry says otherwise. While it does, some pages may show **Preparing scan data**. [How the CLI and the dashboard fit together](/docs/explanation/cli-and-dashboard#scan-preparing) explains what that means.
 
-Admins named in `auth.admins` or `auth.adminGroup` become Admins at their next browser sign-in, so once the upgrade is done, have them sign out of the dashboard and sign in again.
+Admins named in `auth.admins` or `auth.adminGroup` become Admins at their next browser sign-in, so once the upgrade finishes, have them sign out of the dashboard and sign in again.
 
 ### Retry scans that failed to rebuild
 
-When the worker gives up on a rebuild, pages say a repo's latest scan couldn't be prepared, or show **Scan data couldn't be prepared**. The same steps also retry chart numbers shown as **Numbers may be out of date**.
+When the worker gives up on a rebuild, pages say the dashboard couldn't prepare a repo's latest scan, or show **Scan data couldn't be prepared**. The same steps also retry chart numbers shown as **Numbers may be out of date**.
 
-Fix the cause, then queue the failed rebuilds again. The rebuild command isn't in the container image, so run it from a clone of the Scout repository at the commit your image was built from, with Node.js 24. A different commit may find nothing to retry.
+Fix the cause, then queue the failed rebuilds again. The rebuild command isn't in the container image, so run it from a clone of the Scout repository at the commit your image comes from, with Node.js 24. A different commit may find nothing to retry.
 
-1. Find the commit the running web server's image was built from:
+1. Find the commit behind the running web server's image:
 
    ```bash
    image=$(kubectl get pods -l app.kubernetes.io/instance=scout,app.kubernetes.io/component=web-app \
@@ -174,13 +174,13 @@ Fix the cause, then queue the failed rebuilds again. The rebuild command isn't i
    yarn turbo run build --filter=@scoutui/web-shared
    ```
 
-3. In a second terminal, forward a local port to the bundled Postgres (skip this with your own Postgres):
+3. In a second terminal, forward a local port to the bundled Postgres. Skip this step if you use your own Postgres:
 
    ```bash
    kubectl port-forward svc/scout-postgresql 15432:5432
    ```
 
-4. Queue the failed rebuilds and wait for the worker to finish them. `<password>` is `POSTGRES_PASSWORD` from your Secret. With your own Postgres, put its host, port, user and database name in the URL, and end it with `?sslmode=<mode>` if you set `database.sslMode`.
+4. Queue the failed rebuilds and wait for the worker to finish them. `<password>` is `POSTGRES_PASSWORD` from your Secret. With your own Postgres, put its host, port, user, and database name in the URL, and end it with `?sslmode=<mode>` if you set `database.sslMode`.
 
    ```bash
    DATABASE_URL="postgres://scout:<password>@localhost:15432/scout" \
@@ -210,7 +210,7 @@ database:
 
 ### Connect to your Postgres over TLS
 
-Managed services such as Amazon RDS (PostgreSQL 15 and later) require TLS by default, and reject the dashboard with `no pg_hba.conf entry ... no encryption` without it. Set `database.sslMode` next to `database.host`:
+Managed services such as Amazon RDS for PostgreSQL 15 and later require TLS by default, and reject the dashboard with `no pg_hba.conf entry ... no encryption` without it. Set `database.sslMode` next to `database.host`:
 
 | `database.sslMode` | What the dashboard does |
 | --- | --- |
@@ -218,7 +218,7 @@ Managed services such as Amazon RDS (PostgreSQL 15 and later) require TLS by def
 | `no-verify` | Encrypts without checking the certificate, so an impostor server would go unnoticed. Use it only when your provider signs with its own authority, as Amazon RDS and Google Cloud SQL do, and you haven't added that authority. `verify-full` fails there with `unable to verify the first certificate`. |
 | `disable`, or unset | Connects without TLS. |
 
-Set `verify-full` or `no-verify`. `require`, `prefer` and `verify-ca` behave like `verify-full`.
+Set `verify-full` or `no-verify`. `require`, `prefer`, and `verify-ca` behave like `verify-full`.
 
 ### Trust your database's certificate authority
 
@@ -262,11 +262,11 @@ worker:
 
 ### Add environment variables or volumes
 
-`extraEnv`, `extraEnvFrom`, `extraVolumes` and `extraVolumeMounts` take the standard Kubernetes container and pod fields. At the top level they add to the web server, and under `worker` to the worker. The previous section shows them in use.
+`extraEnv`, `extraEnvFrom`, `extraVolumes`, and `extraVolumeMounts` take the standard Kubernetes container and pod fields. At the top level they add to the web server, and under `worker` to the worker. The previous section shows them in use.
 
 ### Schedule the pods onto specific nodes
 
-`nodeSelector`, `tolerations` and `affinity` take the standard Kubernetes pod fields. Set them at the top level for the web server, under `worker` for the worker, and under `postgresql` for the bundled database.
+`nodeSelector`, `tolerations`, and `affinity` take the standard Kubernetes pod fields. Set them at the top level for the web server, under `worker` for the worker, and under `postgresql` for the bundled database.
 
 ### Limit network traffic to the pods
 
@@ -274,7 +274,7 @@ Set `networkPolicy.enabled: true` to add NetworkPolicies that let traffic reach 
 
 ### Restrict who can sign in
 
-Without a restriction, anyone your provider can authenticate can sign in. That's fine when your provider only lets your people use the application, for example by assigning them to it in Keycloak, authentik or Okta. With a public provider such as Google, it means anyone with a Google account.
+Without a restriction, anyone your provider can authenticate can sign in. That's fine when your provider only lets your people use the app, for example by assigning them to it in Keycloak, authentik, or Okta. With a public provider such as Google, it means anyone with a Google Account.
 
 To let in only your own email domains, set `auth.oidc.allowedDomains` to them, separated by commas, such as `"acme.com,acme.co.uk"`. The provider must mark the email as verified.
 
@@ -283,7 +283,7 @@ To let in only your own email domains, set `auth.oidc.allowedDomains` to them, s
 For a public demo, set `auth.guestView: true`. Anyone who isn't signed in can then view the dashboard, read-only.
 
 :::warning
-Guest view makes every repo on the dashboard public. Anyone who can reach its address sees every repo, package, component and scan, including the name or email address of whoever uploaded each scan, every governance record and tag, and every chart shared with everyone. Turn it on only for a dashboard that holds nothing private.
+Guest view makes every repo on the dashboard public. Anyone who can reach its address sees every repo, package, component, and scan, including the name or email address of whoever uploaded each scan, every governance record and tag, and every chart shared with everyone. Turn it on only for a dashboard that holds nothing private.
 :::
 
 A visitor who isn't signed in sees **Guest** at the right of the top bar. They can't make or change charts, change governance or tags, or see charts that aren't shared with everyone. The dashboard shows them no sign-in link: people sign in at `/login`, such as `https://scout.example.com/login`.
@@ -298,7 +298,7 @@ CLI sign-in is rate limited per client address. The dashboard reads that address
    - A CDN or tunnel in front of the ingress, such as Cloudflare, adds one.
    - A cloud HTTP load balancer usually adds one.
    - A TCP load balancer adds none, so don't count it.
-   - ingress-nginx replaces the header instead of adding to it, unless you set both `use-forwarded-headers` and `compute-full-forwarded-for` to `"true"` in its ConfigMap. Until you do, no count helps behind another proxy.
+   - The ingress-nginx controller replaces the header instead of adding to it, unless you set both `use-forwarded-headers` and `compute-full-forwarded-for` to `"true"` in its ConfigMap. Until you do, no count helps behind another proxy.
 
    If the count isn't 1, set it:
 
@@ -308,7 +308,7 @@ CLI sign-in is rate limited per client address. The dashboard reads that address
        value: "2"
    ```
 
-2. From a machine outside your network, send sign-in requests until one is rejected. Each request carries a made-up address, `203.0.113.1`, the way a caller trying to dodge the limit would:
+2. From a machine outside your network, send sign-in requests until the dashboard rejects one. Each request carries a made-up address, `203.0.113.1`, the way a caller trying to dodge the limit would:
 
    ```bash
    for i in $(seq 1 500); do
@@ -329,17 +329,17 @@ The check uses up that address's CLI sign-in limit for ten minutes, so run it be
 
 ### End sessions when people sign out of the provider
 
-A browser session lasts up to 12 hours. A CLI sign-in lasts until 30 days pass without use, or 90 days after sign-in. Both keep working after the person signs out of the provider or loses access to it. If your provider sends OIDC back-channel logouts (Keycloak, Authentik and Zitadel do; Okta, Google and GitLab don't), the dashboard ends that person's browser sessions and CLI sign-ins when they sign out. Register this URL with the provider:
+A browser session lasts up to 12 hours. A CLI sign-in lasts until 30 days pass without use, or 90 days after sign-in. Both keep working after the person signs out of the provider or loses access to it. If your provider sends OIDC back-channel logouts, the dashboard ends that person's browser sessions and CLI sign-ins when they sign out. Keycloak, authentik, and Zitadel send them. Okta, Google, and GitLab don't. Register this URL with the provider:
 
 ```text
 https://scout.example.com/api/auth/backchannel-logout
 ```
 
 - **Keycloak:** set **Backchannel logout URL** on the client.
-- **Authentik** (2025.8 or later): on the OAuth2 provider, set **Logout URI** to the URL and **Logout Method** to **Back-channel**, and select a **Signing Key**.
+- **Authentik** 2025.8 or later: on the OAuth 2.0 provider, set **Logout URI** to the URL and **Logout Method** to **Back-channel**, and select a **Signing Key**.
 
 :::warning
-The provider must sign logout tokens with an asymmetric key (RSA or EC) that it publishes. Otherwise sign-in still works, but the dashboard rejects every logout. Authentik, for example, signs with the client secret when no **Signing Key** is selected. Check that your provider publishes at least one key:
+The provider must sign logout tokens with an asymmetric key (RSA or EC) that it publishes. Otherwise sign-in still works, but the dashboard rejects every logout. Authentik, for example, signs with the client secret when you haven't selected a **Signing Key**. Check that your provider publishes at least one key:
 
 ```bash
 curl -s "https://sso.example.com/realms/acme/.well-known/openid-configuration" \
@@ -351,12 +351,12 @@ A count of `0` means you need to set up a signing key on the provider.
 
 ### Size the pods
 
-- **Memory.** The web server, the worker and the bundled Postgres each default to a 1Gi limit (`resources.limits.memory`, `worker.resources.limits.memory`, `postgresql.resources.limits.memory`). Raise it if pods are killed for running out of memory.
+- **Memory.** The web server, the worker, and the bundled Postgres each default to a 1Gi limit, set by `resources.limits.memory`, `worker.resources.limits.memory`, and `postgresql.resources.limits.memory`. Raise it if pods are killed for running out of memory.
 - **Database connections.** Keep web replicas × `database.poolMax` (default 10), plus worker replicas × `worker.databasePoolMax` (default and minimum 3), plus one per pod starting during a rollout, below your database's connection limit.
 
 ### Reset a repository's remote {#reset-a-repositorys-remote}
 
-When a repository is renamed or moved, the dashboard refuses its uploads with `Couldn't upload the scan: <repoId> on the dashboard comes from <address>.` Clear the remote it has for that `repoId`:
+When someone renames or moves a repository, the dashboard refuses its uploads with `Couldn't upload the scan: <repoId> on the dashboard comes from <address>.` Clear the remote it has for that `repoId`:
 
 ```bash
 kubectl exec scout-postgresql-0 -- \
@@ -365,11 +365,11 @@ kubectl exec scout-postgresql-0 -- \
 
 It prints `UPDATE 1`. The next upload under that `repoId` records the remote it comes from, so make it from a clone of the renamed or moved repository. With your own Postgres, run the same statement against your database.
 
-Clones made before the move still have the old address, so their uploads are refused after this; update them with `git remote set-url <remote> <new address>`.
+Clones made before the move still have the old address, so the dashboard refuses their uploads after this. Update them with `git remote set-url <remote> <new address>`.
 
 ### Check what the image contains
 
-Each released image carries an SPDX software bill of materials and build provenance for each architecture. Read the bill of materials with:
+Each released image carries a Software Package Data Exchange (SPDX) software bill of materials and build provenance for each architecture. Read the bill of materials with:
 
 ```bash
 docker buildx imagetools inspect ghcr.io/scoutui/scout-web-app:<version> \

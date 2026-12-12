@@ -113,7 +113,7 @@ const config: Config = {
         {
           title: "Concepts",
           items: [
-            { label: "How components are found", to: "/docs/explanation/mental-model" },
+            { label: "How a scan finds components", to: "/docs/explanation/mental-model" },
             {
               label: "The CLI and the dashboard",
               to: "/docs/explanation/cli-and-dashboard",

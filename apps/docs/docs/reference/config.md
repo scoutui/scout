@@ -1,5 +1,5 @@
 ---
-description: "Every field in scout.config.json, with its type, default and what paths are relative to, plus repo-id resolution and validation errors."
+description: "Every field in the Scout config file, with its type, default, and what paths are relative to, plus repo-id resolution and validation errors."
 sidebar_label: "Config"
 ---
 
@@ -7,13 +7,13 @@ sidebar_label: "Config"
 
 [`scan`](/docs/reference/cli#scan) and [`backfill`](/docs/reference/cli#backfill) read `scout.config.json` from the current directory, or the file named by their `--config` flag. The file is plain JSON: comments and trailing commas are errors.
 
-The smallest valid config is an empty object. With it, the scan reads every JavaScript, TypeScript and Vue file below the config folder:
+The smallest valid config is an empty object. With it, the scan reads every JavaScript, TypeScript, and Vue file below the config folder:
 
 ```json title="scout.config.json"
 {}
 ```
 
-The *config folder* is the folder that holds the config file. Relative paths in the config resolve against it, whatever directory you run `scan` or `backfill` from. The one exception is `aliases`; see [Paths](#paths).
+The *config folder* is the folder that holds the config file. Relative paths in the config resolve against it, whatever directory you run `scan` or `backfill` from. The one exception is `aliases`. See [Paths](#paths).
 
 ## Fields
 
@@ -21,16 +21,16 @@ The *config folder* is the folder that holds the config file. Relative paths in 
 
 | Field | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `include` | array of non-empty strings, at least one | `["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,vue}"]`: every `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts` and `.vue` file below the config folder | Glob patterns for the files to scan. |
-| `exclude` | array of non-empty strings | `[]` | Glob patterns for files to leave out, even when `include` matches them. A path with no glob characters, such as `apps/playground`, leaves out that folder or file. |
-| `repoId` | non-empty string | derived; see [Repo identity](#repo-identity) | The [repo id](/docs/reference/glossary#repo-id) the scan is recorded under. `--repo-id` replaces it. |
+| `include` | array of non-empty strings, at least one | `["**/*.{js,jsx,ts,tsx,mjs,cjs,mts,cts,vue}"]`: every `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`, and `.vue` file below the config folder | Glob patterns for the files to scan. |
+| `exclude` | array of non-empty strings | `[]` | Glob patterns for files to leave out, even when `include` matches them. A path with no glob characters leaves out the folder or file it names, for example `apps/playground`. |
+| `repoId` | non-empty string | derived: see [Repo identity](#repo-identity) | The [repo id](/docs/reference/glossary#repo-id) the scan is recorded under. `--repo-id` replaces it. |
 
 The scan skips:
 
-- test, spec and story files (`*.test.*`, `*.spec.*`, `*.stories.*`), files in `__tests__` folders, type declaration files (`*.d.ts`, `*.d.mts`, `*.d.cts`) and anything in `node_modules`, even when an `include` pattern names them;
-- files and folders whose names start with a dot, such as `.next`, unless an `include` pattern names them, for example `src/.generated/*.tsx`;
-- files ignored by `.gitignore`, unless [`gitignore`](#other-fields) is `false`;
-- a folder below the config folder that holds its own git repository, such as a submodule or another clone, even when an `include` pattern points into it.
+- Test, spec, and story files (`*.test.*`, `*.spec.*`, `*.stories.*`), files in `__tests__` folders, type declaration files (`*.d.ts`, `*.d.mts`, `*.d.cts`), and anything in `node_modules`, even when an `include` pattern names them.
+- Files and folders whose names start with a dot, such as `.next`, unless an `include` pattern names them, for example `src/.generated/*.tsx`.
+- Files ignored by `.gitignore`, unless [`gitignore`](#other-fields) is `false`.
+- A folder below the config folder that holds its own git repository, such as a submodule or another clone, even when an `include` pattern points into it.
 
 When an `exclude` entry has no glob characters and nothing exists at that path, the scan warns and carries on.
 
@@ -40,8 +40,8 @@ Only needed when you upload scans to a dashboard.
 
 | Field | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `host` | non-empty string | none | Dashboard that `scan` and `backfill` upload to and the `auth` commands sign in to. `--host` and `SCOUTUI_HOST` win over it; it wins over your default host. See [Host resolution](/docs/reference/cli#host-resolution). `init` writes it when you give a dashboard address. |
-| `branch` | non-empty string | the remote's default branch | Branch the dashboard tracks. Without it, `scan` and `backfill` follow the remote's default branch as the clone recorded it (`<remote>/HEAD`). `init` writes it when it can tell which branch that is. |
+| `host` | non-empty string | none | Dashboard that `scan` and `backfill` upload to and the `auth` commands sign in to. `--host` and `SCOUTUI_HOST` win over it, and it wins over your default host. See [Host resolution](/docs/reference/cli#host-resolution). `init` writes it when you give a dashboard address. |
+| `branch` | non-empty string | the remote's default branch | Branch the dashboard tracks. Without it, `scan` and `backfill` follow the remote's default branch as the clone recorded it (`<remote>/HEAD`). `init` writes it when it can work out that branch. |
 
 ### Backfill fields
 
@@ -49,7 +49,7 @@ Only [`backfill`](/docs/reference/cli#backfill) reads this field. `scan` ignores
 
 | Field | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `install` | non-empty string | none: `backfill` works out the install from the lockfile | Command `backfill` runs at each commit to install dependencies, through the shell, from the top of the repository. It replaces `backfill`'s own install, `nuxt prepare` included, so for a Nuxt app the command must prepare the app too. Example: `"yarn install --immutable"`. |
+| `install` | non-empty string | none: `backfill` works out the install from the lockfile | Command `backfill` runs at each commit to install dependencies, through the shell, from the top of the repository. It replaces the install `backfill` runs itself, `nuxt prepare` included, so for a Nuxt app the command must prepare the app too. Example: `"yarn install --immutable"`. |
 
 ### Import resolution fields
 
@@ -57,15 +57,15 @@ Rarely needed. Set these only when imports go through path aliases the scan can'
 
 | Field | Type | Default | Behavior |
 | --- | --- | --- | --- |
-| `tsconfigPath` | non-empty string | none: the scan looks for a tsconfig itself | tsconfig whose `compilerOptions.paths` are used, following `extends`. Absolute, or relative to the config folder. If the file can't be read, the scan prints a warning naming it and carries on without it. |
+| `tsconfigPath` | non-empty string | none: the scan looks for a tsconfig itself | tsconfig whose `compilerOptions.paths` the scan uses, following `extends`. Absolute, or relative to the config folder. If the scan can't read the file, it prints a warning naming it and carries on without it. |
 | `aliases` | object: each key an import pattern, each value an array of non-empty strings | none | Import aliases that aren't in a tsconfig, such as ones only in a bundler config. |
 
 How `aliases` entries match:
 
-- A key without `*` matches only that exact import. A `*` in the key matches any text, for example `"~/*"` matches `~/components/Card`. In each value, `*` is replaced by the text it matched.
-- Values are tried in order, and the first one that points at an existing file wins. When more than one key matches, keys are tried in the order they appear in the file.
+- A key without `*` matches only that exact import. A `*` in the key matches any text, for example `"~/*"` matches `~/components/Card`. In each value, the text it matched replaces `*`.
+- The scan tries values in order, and the first one that points at an existing file wins. When more than one key matches, it tries keys in the order they appear in the file.
 - A value can leave out the file extension, or point at a folder that holds an `index` file.
-- `aliases` are tried before tsconfig `paths`. If no value points at an existing file, the scan falls back to tsconfig `paths`.
+- The scan tries `aliases` before tsconfig `paths`. If no value points at an existing file, the scan falls back to tsconfig `paths`.
 
 ```json
 "aliases": {
@@ -81,7 +81,7 @@ How `aliases` entries match:
 | `$schema` | string | none | Lets editors validate the file and suggest fields. `init` sets it to `https://unpkg.com/@scoutui/cli/schema/config.schema.json`. The scan ignores it. |
 | `gitignore` | boolean | `true` | `true` skips files ignored by the repo's `.gitignore` files. `false` scans them too, for example to include untracked work. |
 
-No other keys are allowed; an unknown or misspelled key is an error. See [Validation errors](#validation-errors).
+The config allows no other keys. An unknown or misspelled key is an error. See [Validation errors](#validation-errors).
 
 ## Paths
 
@@ -97,7 +97,7 @@ What each path in the config is relative to:
 
 ## Repo identity
 
-The [repo id](/docs/reference/glossary#repo-id) comes from the first of these that is set:
+The [repo id](/docs/reference/glossary#repo-id) comes from the first of these that's set:
 
 | Order | Source | Example |
 | --- | --- | --- |
@@ -118,4 +118,4 @@ A config error stops `scan` or `backfill` before it scans. `<path>` is the confi
 | The file isn't valid JSON | `<path> isn't valid JSON. Fix it and try again.` With `--debug`, the next line says where the parser stopped. |
 | A field that isn't in [Fields](#fields), such as a misspelled name | `<path> has a field Scout doesn't use: "<field>". Remove it and try again.` With several, it names every one. |
 | Anything else the schema rejects | Each field it rejects and what's wrong, such as `"include" in <path> can't be an empty list. Fix it and try again.` |
-| On a dry run ([`scout scan --dry-run`](/docs/reference/cli#scan)), `scout-scan.json` in the config folder links to a file outside it | `scout-scan.json in <folder> links to a file outside that folder, so the scan won't write it. Delete the link and try again.` |
+| On a dry run with [`scout scan --dry-run`](/docs/reference/cli#scan), `scout-scan.json` in the config folder links to a file outside it | `scout-scan.json in <folder> links to a file outside that folder, so the scan won't write it. Delete the link and try again.` |

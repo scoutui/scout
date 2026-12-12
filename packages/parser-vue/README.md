@@ -1,4 +1,4 @@
-# @scoutui/parser-vue
+# `@scoutui/parser-vue`
 
 Finds the components used in Vue single-file components (`.vue` files) for the [Scout](https://scoutui.dev) CLI: the components and web components in each template, where they're imported from, and the props passed.
 

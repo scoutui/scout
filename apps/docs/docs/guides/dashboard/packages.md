@@ -1,5 +1,5 @@
 ---
-description: "See which packages your repos use, which are on more than one version and which carry deprecated components, then open a package to see who uses it and how."
+description: "See which packages your repos use, which are on more than one version, and which carry deprecated components, then open a package to see who uses it and how."
 sidebar_label: "Packages"
 ---
 
@@ -9,9 +9,9 @@ The packages area lists every package your repos' components come from, counted 
 
 ## Find a package
 
-Select **packages** in the top navigation. Each row is one package, with how many **Repos** use it, how many of its **Components** are used, its **Version**, its total [**Uses**](/docs/reference/glossary#use) and how many **Deprecated** components are in use. The most-used packages come first; select a column header to sort by it.
+Select **packages** in the top navigation. Each row is one package, with how many **Repos** use it, how many of its **Components** are in use, its **Version**, its total [**Uses**](/docs/reference/glossary#use), and how many **Deprecated** components are in use. The most-used packages come first. Select a column header to sort by it.
 
-![The packages list with 4 on multiple versions, the deprecated chip, tag chips on the rows and the Filter menu open on Tag](/img/dashboard/packages-list.png)
+![The packages list with 4 on multiple versions, the deprecated chip, tag chips on the rows, and the Filter menu open on Tag](/img/dashboard/packages-list.png)
 
 Two counts answer the common questions:
 
@@ -22,13 +22,13 @@ To narrow the list:
 
 - Type part of a package name into the search box.
 - Press the **deprecated** chip to show only packages with deprecated components in use. While other filters are on, it reads, for example, **deprecated 1 of 3**: 1 of the 3 packages with deprecated components in use matches the other filters.
-- Press **Filter** to choose by [**Tag**](/docs/reference/glossary#tag) or by **Versions**: **Multiple versions**, **Single version** or **Unversioned**. Picking two tags shows packages that carry either; filters in different facets must all match.
+- Press **Filter** to choose by [**Tag**](/docs/reference/glossary#tag) or by **Versions**: **Multiple versions**, **Single version**, or **Unversioned**. Picking two tags shows packages that carry either. Filters in different facets must all match.
 
 The search and each **Filter** choice show as a pill you can remove, and **Clear all** removes every filter.
 
 The **Version** column shows the version itself, such as `4.2.0`, or the oldest and newest version when the scans recorded more than one, such as `3.1.0 – 4.2.0`. Hover over a range to see how many versions it spans. Sort by **Version** to bring the packages on the most versions to the top.
 
-If the list reads **No packages tracked yet.**, no scan has been uploaded. [Run in CI](/docs/guides/run-in-ci) sets up uploads.
+If the list reads **No packages tracked yet.**, no one has uploaded a scan. [Run in CI](/docs/guides/run-in-ci) sets up uploads.
 
 ## Read a package page
 
@@ -46,11 +46,11 @@ Select a row to open that repo's **Components** tab filtered to this package. Se
 
 ### See which components are used
 
-**Components** lists the package's components with how many repos use each (**Repos**) and their total **Uses**, most-used first. Search by name, or press the **deprecated** chip to show only deprecated components in use.
+**Components** lists the package's components, most-used first, with how many **Repos** use each and their total **Uses**. Search by name, or press the **deprecated** chip to show only deprecated components in use.
 
 The table also lists components with no uses, so it can have more rows than the header's component count.
 
-The same name can appear on two rows when repos import a component through two entry points, such as `@acme/ui` and `@acme/ui/button`. They are two components, and the subpath row shows `button` under the name.
+The same name can appear on two rows when repos import a component through two entry points, such as `@acme/ui` and `@acme/ui/button`. They're two components, and the subpath row shows `button` under the name.
 
 Select a component to open its page across repos. See [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used).
 
@@ -81,9 +81,9 @@ A package page's **Components** table keeps its search and **deprecated** chip i
 
 ## Good to know
 
-- A package that only re-exports components from another package isn't listed. If your code imports `Button` through `@acme/all`, which re-exports it from `@acme/ui`, `Button` counts under `@acme/ui`, at the version of `@acme/ui` that is installed.
-- A dash (`—`) in **Version** means no version was recorded: a package of components [defined in the repo](/docs/reference/glossary#local) (a workspace package, or the repo's [root package](/docs/reference/artifact#root-package)), or an installed package whose version the scan could not read.
-- A [web component](/docs/reference/glossary#web-component) is listed under a package only when the scan links the tag to it. [Link web components to your package](/docs/guides/link-web-components-to-your-package) shows how.
+- A package that only re-exports components from another package isn't listed. If your code imports `Button` through `@acme/all`, which re-exports it from `@acme/ui`, `Button` counts under `@acme/ui`, at the installed version of `@acme/ui`.
+- A dash (`—`) in **Version** means the scans recorded no version. The package either holds components [defined in the repo](/docs/reference/glossary#local), as a workspace package or the repo's [root package](/docs/reference/artifact#root-package) does, or it's an installed package whose version the scan couldn't read.
+- A [web component](/docs/reference/glossary#web-component) appears under a package only when the scan links the tag to it. [Link web components to your package](/docs/guides/link-web-components-to-your-package) shows how.
 
 ## Next step
 

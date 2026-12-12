@@ -1,11 +1,11 @@
 ---
-description: "The anonymous usage ping the Scout dashboard sends once a day: every field it sends, when it sends, where it goes, what it logs and the settings that turn it off."
+description: "The anonymous usage ping the Scout dashboard sends once a day: every field it sends, when it sends, where it goes, what it logs, and the settings that turn it off."
 sidebar_label: "Telemetry"
 ---
 
 # Telemetry reference
 
-Once a day, the dashboard's worker sends Scout an anonymous *usage ping*: a few counts that show how many dashboards run Scout, which versions they run and which frameworks their repos use. The CLI sends no ping. [Privacy](/privacy) says what happens to a ping once it arrives.
+Once a day, the dashboard's worker sends Scout an anonymous *usage ping*: a few counts that show how many dashboards run Scout, which versions they run, and which frameworks their repos use. The CLI sends no ping. [Privacy](/privacy) says what happens to a ping once it arrives.
 
 ## What it sends
 
@@ -13,7 +13,7 @@ The ping is a JSON object with these ten fields and no others.
 
 | Field | What it is |
 | --- | --- |
-| `install_id` | A random ID the dashboard creates the first time it sends. It identifies the dashboard, not a person or a company |
+| `install_id` | A random ID the dashboard creates the first time it sends. It identifies the dashboard rather than a person or a company |
 | `version` | The dashboard's version |
 | `scout_chart` | `true` when Scout's Helm chart deployed the dashboard |
 | `repos` | How many repos the dashboard stores |
@@ -21,8 +21,8 @@ The ping is a JSON object with these ten fields and no others.
 | `saved_charts` | How many saved charts it has |
 | `tags` | How many [tags](/docs/reference/glossary#tag) it has |
 | `governance_records` | How many [lifecycle records](/docs/reference/glossary#lifecycle-record) it has |
-| `people_signed_in_30d` | How many people signed in during the last 30 days, in a browser or from the CLI. Guests on a dashboard with guest view aren't counted |
-| `repos_by_framework` | How many repos have components of each framework in their latest scan, under five keys: `react`, `vue`, `angular`, `web_components` and `other`. A repo with several frameworks counts once under each, and any other framework counts as `other` |
+| `people_signed_in_30d` | How many people signed in from a browser or the CLI during the last 30 days. Guests on a dashboard with guest view aren't counted |
+| `repos_by_framework` | How many repos have components of each framework in their latest scan, under five keys: `react`, `vue`, `angular`, `web_components`, and `other`. A repo with several frameworks counts once under each, and any other framework counts as `other` |
 
 ```json title="An example ping"
 {
@@ -39,7 +39,7 @@ The ping is a JSON object with these ten fields and no others.
 }
 ```
 
-The ping never contains the names of repos, components, packages or tags, people's names or email addresses, the dashboard's address, or anything from a scan other than the framework counts.
+The ping never contains the names of repos, components, packages, or tags, people's names or email addresses, the dashboard's address, or anything from a scan other than the framework counts.
 
 ## When it sends
 
@@ -70,4 +70,4 @@ The ping is on by default. Any one of these turns it off:
 | `SCOUTUI_TELEMETRY=false` | The worker's environment. Only `false`, in any case, turns the ping off |
 | `DO_NOT_TRACK=1` | The worker's environment. Any value other than `0` turns the ping off |
 
-Only the worker reads these settings. Under [your own chart](/docs/guides/deploy-with-your-own-chart), set them on the worker's container; on the web server they do nothing.
+Only the worker reads these settings. Under [your own chart](/docs/guides/deploy-with-your-own-chart), set them on the worker's container. On the web server they do nothing.

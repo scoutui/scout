@@ -9,7 +9,7 @@ Run the dashboard at `http://localhost:3000` on your own machine, sign in withou
 
 The dashboard runs as two processes from a clone of the Scout repository: the web server, and the *worker*, which processes uploaded scans so they appear in the dashboard. [How the CLI and the dashboard fit together](/docs/explanation/cli-and-dashboard#after-upload) explains more.
 
-You need Node.js 24, Yarn through Corepack (run `corepack enable` once), Docker for Postgres, and `openssl`. Run every command from the root of your clone unless a step says otherwise.
+You need Node.js 24, Yarn through Corepack, Docker for Postgres, and `openssl`. For Yarn, run `corepack enable` once. Run every command from the root of your clone unless a step says otherwise.
 
 ## 1. Install and build
 
@@ -43,7 +43,7 @@ AUTH_SECRET=<generated secret>
 DEV_AUTH_PASSWORD=letmein
 ```
 
-`DEV_AUTH_PASSWORD` turns on the *dev sign-in*, which accepts any email address with this password. It only works under `yarn dev`; a shared dashboard needs a real identity provider, as set up in [Deploy the dashboard](/docs/guides/deploy-the-dashboard).
+`DEV_AUTH_PASSWORD` turns on the *dev sign-in*, which accepts any email address with this password. It only works under `yarn dev`. A shared dashboard needs a real identity provider, as set up in [Deploy the dashboard](/docs/guides/deploy-the-dashboard).
 
 ## 4. Start the dashboard
 
@@ -54,7 +54,7 @@ cd apps/web-app
 yarn dev
 ```
 
-It applies any database migrations on start, so there is no separate migrate step. Leave it running once it prints `✓ Ready`.
+It applies any database migrations on start, so there's no separate migrate step. Leave it running once it prints `✓ Ready`.
 
 ## 5. Start the worker
 
@@ -71,19 +71,19 @@ The worker doesn't read `.env.local`, so pass `DATABASE_URL` on the command line
 
 Open `http://localhost:3000`, enter any email address and your dev password, pick a **Role**, and press **Dev sign-in**. You land on the repos list, which is empty until the first upload.
 
-**Admin**, the default role, can do everything. Pick **Viewer** or **Editor** to try the dashboard as someone with that role; [Manage people and roles](/docs/guides/manage-people-and-roles) lists what each can do. To switch, sign out from the account menu and sign in again. Locally you don't need `SCOUTUI_ADMINS` or `SCOUTUI_ADMIN_GROUP`; a deployed dashboard does.
+**Admin**, the default role, can do everything. Pick **Viewer** or **Editor** to try the dashboard as someone with that role. [Manage people and roles](/docs/guides/manage-people-and-roles) lists what each can do. To switch, sign out from the account menu and sign in again. You don't need `SCOUTUI_ADMINS` or `SCOUTUI_ADMIN_GROUP` locally, but a deployed dashboard does.
 
 To try the [guest view](/docs/guides/deploy-the-dashboard#let-people-view-the-dashboard-without-signing-in), add `SCOUTUI_GUEST_VIEW=true` to `.env.local`, restart `yarn dev`, and open `http://localhost:3000` in a private window, where you aren't signed in.
 
 ## 7. Sign the CLI in
 
-In a repo that has its dependencies and the CLI installed and a `scout.config.json` (see [Scan your first repo](/docs/tutorials/scan-your-first-repo)), run:
+Use a repo that has its dependencies and the CLI installed and a `scout.config.json`, as set up in [Scan your first repo](/docs/tutorials/scan-your-first-repo). In that repo, run:
 
 ```bash
 npx scout auth login --host http://localhost:3000
 ```
 
-Include `http://`; without a scheme the CLI assumes `https://`. The CLI opens your browser at an approval page showing the same code as the terminal. Press **Approve**, and the terminal prints `✓ Signed in as <your email> to http://localhost:3000 as an Admin.`, or the role you picked. [Authenticate the CLI for uploads](/docs/guides/authenticate-uploads) covers checking and switching hosts.
+Include `http://`. Without a scheme, the CLI assumes `https://`. The CLI opens your browser at an approval page showing the same code as the terminal. Press **Approve**, and the terminal prints `✓ Signed in as <your email> to http://localhost:3000 as an Admin.`, or the role you picked. [Authenticate the CLI for uploads](/docs/guides/authenticate-uploads) covers checking and switching hosts.
 
 ## Verify
 
@@ -103,11 +103,11 @@ The output ends with a link to your repo's page in the dashboard:
 
 ## If something goes wrong
 
-- **The CLI ends with `Error: The dashboard is still processing the scan after 5 minutes.`** The worker isn't running. Start it (step 5) and the waiting upload is processed.
-- **The worker prints `[worker] couldn't start:` and exits.** Check that Postgres is running (step 2) and that you passed `DATABASE_URL` on the command line. If the line mentions `EADDRINUSE`, port 3001 (the worker's health check) is in use; set `WORKER_HEALTH_PORT=3101` on the same command line.
-- **`yarn dev` starts on a port other than 3000.** Something else holds port 3000; the `Local:` line shows the port it chose. Stop the other process and restart, or use the printed address in every step.
+- **The CLI ends with `Error: The dashboard is still processing the scan after 5 minutes.`** The worker isn't running. Start it as in step 5, and it processes the waiting upload.
+- **The worker prints `[worker] couldn't start:` and exits.** Check that Postgres from step 2 is running and that you passed `DATABASE_URL` on the command line. If the line mentions `EADDRINUSE`, the worker's health-check port, 3001, is in use. Set `WORKER_HEALTH_PORT=3101` on the same command line.
+- **`yarn dev` starts on a port other than 3000.** Something else holds port 3000. The `Local:` line shows the port `yarn dev` chose. Stop the other process and restart, or use the printed address in every step.
 
 ## Next
 
-- [Explore the dashboard](/docs/tutorials/explore-the-dashboard) walks through the repo page, a component's uses, tags and a migration, starting from this setup.
+- [Explore the dashboard](/docs/tutorials/explore-the-dashboard) walks through the repo page, a component's uses, tags, and a migration, starting from this setup.
 - [Deploy the dashboard](/docs/guides/deploy-the-dashboard) runs a shared dashboard for your team.
