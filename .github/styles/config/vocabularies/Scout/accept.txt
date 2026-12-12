@@ -28,6 +28,7 @@ UTC
 UUID
 Vue
 Zitadel
+ZORRO
 [Aa]uthentik
 [Bb]ackchannel
 [Gg]it

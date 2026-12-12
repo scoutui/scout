@@ -40,7 +40,7 @@ Tables list every component the scan recorded, including ones with no uses, such
 
 ## Which components add up across repos
 
-Whether a component counts once across all your repos, or once per repo, depends on its kind, as [How components are found](/docs/explanation/mental-model) explains:
+Whether a component counts once across all your repos, or once per repo, depends on its kind, as [How a scan finds components](/docs/explanation/mental-model) explains:
 
 - **A component [from a package](/docs/reference/glossary#external), or any [web component](/docs/reference/glossary#web-component), is the same component in every repo.** `Button` from `@acme/ui` used in `storefront` and `checkout` counts as one component across both, and so does `<acme-button>`.
 - **A component [defined in the repo](/docs/reference/glossary#local) belongs to that repo.** A `Card` in `storefront` and a `Card` in `checkout` are separate code, even when their files look alike, so they count as two.

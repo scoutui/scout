@@ -1,9 +1,9 @@
 ---
 description: "What a Scout scan counts as a component: the two kinds, how Scout matches each across repos, and what happens when your dependencies aren't installed."
-sidebar_label: "How components are found"
+sidebar_label: "How a scan finds components"
 ---
 
-# How components are found
+# How a scan finds components
 
 A scan reads your repo's React, Vue, and Angular files and records every component it finds in use. [Framework support](/docs/reference/framework-support) lists what counts as a component in each framework. This page explains the two kinds of component, how Scout matches each across repos, and what happens when your dependencies aren't installed.
 

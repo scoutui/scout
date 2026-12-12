@@ -12,7 +12,7 @@ For example, the dashboard can show that `storefront` and `checkout` both use `B
 
 The CLI reads React, Vue, and Angular. It also counts web components such as `<acme-button>` in all three. [Framework support](/docs/reference/framework-support) lists what it reads in each.
 
-Install the repo's dependencies before you scan: the CLI can't find components from a package that isn't installed. [How components are found](/docs/explanation/mental-model) explains what happens when they aren't.
+Install the repo's dependencies before you scan: the CLI can't find components from a package that isn't installed. [How a scan finds components](/docs/explanation/mental-model) explains what happens when they aren't.
 
 ## Start here
 
