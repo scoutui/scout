@@ -264,6 +264,17 @@ export const FACET_PARAMS = ["q", "origin", "kind", "package", "tag", "deprecate
 const OCCURRENCE_WORDS: Record<OccurrenceOp, string> = { ">=": "gte:", ">": "gt:", "<=": "lte:", "<": "lt:", "=": "" };
 const OCCURRENCE_RE = /^(gte:|gt:|lte:|lt:)?(\d+)$/;
 
+/**
+ * The param the components table keeps its selected row in, apart from the facets: a component id, written with
+ * history.replaceState like them, so selecting rows adds no history entries.
+ */
+export const SELECTED_PARAM = "selected";
+
+/** A link to a repo's components table with one component's row selected, under no filters. */
+export function selectedRowHref(repoId: string, componentId: string): string {
+  return hrefWithQuery(`/repos/${encodeURIComponent(repoId)}`, [[SELECTED_PARAM, componentId]]);
+}
+
 /** A link to a repo's components table filtered to one package. */
 export function packageFilterHref(repoId: string, packageName: string): string {
   return hrefWithQuery(`/repos/${encodeURIComponent(repoId)}`, facetsToParams({ ...emptyFacets(), packages: [packageName] }));

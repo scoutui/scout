@@ -23,6 +23,11 @@ function identityLine(): string {
 }
 
 describe("ComponentDetailHeader", () => {
+  it("links back to the repo's components table with this component selected", () => {
+    render(<ComponentDetailHeader detail={makeDetail({ repoId: "acme/web", componentId: "pkg:@example/ui#Button" })} />);
+    expect(screen.getByRole("link", { name: "acme/web" })).toHaveAttribute("href", "/repos/acme%2Fweb?selected=pkg:@example/ui%23Button");
+  });
+
   it("shows a package export's package and public entry", () => {
     render(<ComponentDetailHeader detail={makeDetail()} />);
     expect(identityLine()).toBe("From @example/ui·dist/button");

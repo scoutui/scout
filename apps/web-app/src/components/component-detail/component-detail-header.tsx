@@ -5,14 +5,15 @@ import type { ComponentDetail } from "@scoutui/web-shared";
 import { friendlyKind } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
 import { MigrationLine } from "@/components/governance/migration-line";
-import { kindLabel, NO_PACKAGE_TITLE, ORIGIN_DESCRIPTION, ORIGIN_LABEL } from "@/lib/component-facets";
+import { kindLabel, NO_PACKAGE_TITLE, ORIGIN_DESCRIPTION, ORIGIN_LABEL, selectedRowHref } from "@/lib/component-facets";
 import { cn } from "@/lib/utils";
 
 export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
   return (
     <header className="space-y-2">
       <div className="text-xs text-muted-foreground">
-        <BackLink href={`/repos/${encodeURIComponent(detail.repoId)}`} code>{detail.repoId}</BackLink>
+        {/* Back to the repo's components table with this component's row selected. */}
+        <BackLink href={selectedRowHref(detail.repoId, detail.componentId)} code>{detail.repoId}</BackLink>
       </div>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-2">
         <h1 className="font-mono text-2xl font-semibold">{detail.displayName}</h1>
