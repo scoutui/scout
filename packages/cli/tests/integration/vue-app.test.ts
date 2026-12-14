@@ -172,19 +172,19 @@ describe("integration: vue-app fixture", () => {
   });
 
   // `<Toggle :onLabel="'On'" :onClick="flip">` binds a written value and a
-  // handler to props named `on` plus a capital letter.
+  // handler to props named `on` plus a capital letter. `Toggle` declares
+  // `onLabel` and not `onClick`.
   describe("on-props", () => {
-    it("keeps a bound on* prop's written value as a prop, and counts a bound handler among the component's events", () => {
+    it("keeps a declared on* prop's written value as a prop, and records a handler the component doesn't declare as its event", () => {
       const S = "on-props";
       const toggle = local(S, "components/Toggle.vue", "Toggle");
       expect(rendersIn(S)).toEqual([
         row("pages/index.vue:2:3", toggle, local(S, "pages/index.vue", "Index"), [imported("../components/Toggle.vue", "default")], {
           onLabel: { tier: "written", value: "On" },
-          onClick: { tier: "dynamic" },
         }),
       ]);
       expect(componentOf(toggle)?.props.onLabel).toEqual({ values: [{ provenance: "written", value: "On", count: 1 }], dynamic: 0, omitted: 0 });
-      expect(componentOf(toggle)?.events).toEqual({ onClick: { boundCount: 1 } });
+      expect(componentOf(toggle)?.events).toEqual({ click: { boundCount: 1 } });
     });
   });
 

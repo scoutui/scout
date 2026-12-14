@@ -71,8 +71,8 @@
       },
       "framework": "vue",
       "stats": {
-        "occurrenceCount": 1,
-        "fileCount": 1
+        "occurrenceCount": 2,
+        "fileCount": 2
       },
       "usage": "direct",
       "props": {
@@ -81,7 +81,7 @@
             {
               "provenance": "written",
               "value": "Orders",
-              "count": 1
+              "count": 2
             }
           ],
           "dynamic": 0,
@@ -96,11 +96,11 @@
             }
           ],
           "dynamic": 0,
-          "omitted": 0
+          "omitted": 1
         },
         "onClose": {
           "values": [],
-          "dynamic": 1,
+          "dynamic": 2,
           "omitted": 0
         }
       },
@@ -109,7 +109,7 @@
           "boundCount": 1
         },
         "onClose": {
-          "boundCount": 1
+          "boundCount": 2
         }
       },
       "declared": {
@@ -136,8 +136,8 @@
         "renderedByCount": {
           "1a0f56bf6720edb6": 1
         },
-        "isRootCount": 0,
-        "isLeafCount": 1
+        "isRootCount": 1,
+        "isLeafCount": 2
       }
     },
     {
@@ -150,8 +150,8 @@
       },
       "framework": "vue",
       "stats": {
-        "occurrenceCount": 1,
-        "fileCount": 1
+        "occurrenceCount": 2,
+        "fileCount": 2
       },
       "usage": "direct",
       "props": {
@@ -160,7 +160,7 @@
             {
               "provenance": "written",
               "value": "open",
-              "count": 1
+              "count": 2
             }
           ],
           "dynamic": 0,
@@ -169,6 +169,9 @@
       },
       "events": {
         "tab-change": {
+          "boundCount": 1
+        },
+        "update:activeKey": {
           "boundCount": 1
         }
       },
@@ -190,8 +193,8 @@
         "renderedByCount": {
           "1a0f56bf6720edb6": 1
         },
-        "isRootCount": 0,
-        "isLeafCount": 1
+        "isRootCount": 1,
+        "isLeafCount": 2
       }
     },
     {
@@ -204,8 +207,8 @@
       },
       "framework": "vue",
       "stats": {
-        "occurrenceCount": 1,
-        "fileCount": 1
+        "occurrenceCount": 2,
+        "fileCount": 2
       },
       "usage": "direct",
       "props": {
@@ -217,7 +220,7 @@
               "count": 1
             }
           ],
-          "dynamic": 0,
+          "dynamic": 1,
           "omitted": 0
         },
         "rowKey": {
@@ -229,12 +232,12 @@
             }
           ],
           "dynamic": 0,
-          "omitted": 0
+          "omitted": 1
         }
       },
       "events": {
         "row-click": {
-          "boundCount": 1
+          "boundCount": 2
         }
       },
       "declared": {
@@ -258,8 +261,8 @@
         "renderedByCount": {
           "1a0f56bf6720edb6": 1
         },
-        "isRootCount": 0,
-        "isLeafCount": 1
+        "isRootCount": 1,
+        "isLeafCount": 2
       }
     },
     {
@@ -300,6 +303,11 @@
           "omitted": 0
         }
       },
+      "events": {
+        "load": {
+          "boundCount": 1
+        }
+      },
       "declared": {
         "props": {
           "size": {
@@ -332,19 +340,30 @@
       },
       "framework": "vue",
       "stats": {
-        "occurrenceCount": 1,
-        "fileCount": 1
+        "occurrenceCount": 2,
+        "fileCount": 2
       },
       "usage": "direct",
-      "props": {},
+      "props": {
+        "onToggle": {
+          "values": [],
+          "dynamic": 1,
+          "omitted": 1
+        }
+      },
+      "events": {
+        "onToggle": {
+          "boundCount": 1
+        }
+      },
       "version": "2.1.0",
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
           "1a0f56bf6720edb6": 1
         },
-        "isRootCount": 0,
-        "isLeafCount": 1
+        "isRootCount": 1,
+        "isLeafCount": 2
       }
     },
     {
@@ -357,8 +376,8 @@
       },
       "framework": "vue",
       "stats": {
-        "occurrenceCount": 1,
-        "fileCount": 1
+        "occurrenceCount": 2,
+        "fileCount": 2
       },
       "usage": "direct",
       "props": {
@@ -367,6 +386,11 @@
             {
               "provenance": "written",
               "value": "Save",
+              "count": 1
+            },
+            {
+              "provenance": "written",
+              "value": "Retry",
               "count": 1
             }
           ],
@@ -382,11 +406,14 @@
             }
           ],
           "dynamic": 0,
-          "omitted": 0
+          "omitted": 1
         }
       },
       "events": {
         "click": {
+          "boundCount": 1
+        },
+        "click.once": {
           "boundCount": 1
         }
       },
@@ -414,8 +441,8 @@
         "renderedByCount": {
           "1a0f56bf6720edb6": 1
         },
-        "isRootCount": 0,
-        "isLeafCount": 1
+        "isRootCount": 1,
+        "isLeafCount": 2
       }
     }
   ],
@@ -550,7 +577,10 @@
           "value": "2"
         }
       },
-      "ownerComponentId": "1a0f56bf6720edb6"
+      "ownerComponentId": "1a0f56bf6720edb6",
+      "events": [
+        "load"
+      ]
     },
     {
       "occurrenceId": "8288330108044cfc",
@@ -607,6 +637,171 @@
         "click"
       ],
       "ownerComponentId": "1a0f56bf6720edb6"
+    },
+    {
+      "occurrenceId": "4d887f1b17c3c0e6",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "56511e05ea8eaa36"
+      },
+      "filePath": "src/toolbar.ts",
+      "line": 7,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "helper-call",
+          "callee": "renderToolbar",
+          "calleeFile": "src/toolbar.ts"
+        },
+        {
+          "kind": "import",
+          "specifier": "@example/vue-typings-ui",
+          "name": "Table"
+        }
+      ],
+      "props": {
+        "data": {
+          "tier": "dynamic"
+        }
+      },
+      "events": [
+        "row-click"
+      ]
+    },
+    {
+      "occurrenceId": "ca172216023e84cc",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "b07290ac9b1afe34"
+      },
+      "filePath": "src/toolbar.ts",
+      "line": 8,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "helper-call",
+          "callee": "renderToolbar",
+          "calleeFile": "src/toolbar.ts"
+        },
+        {
+          "kind": "import",
+          "specifier": "@example/vue-typings-ui",
+          "name": "Tabs"
+        }
+      ],
+      "props": {
+        "activeKey": {
+          "tier": "written",
+          "value": "open"
+        }
+      },
+      "events": [
+        "update:activeKey"
+      ]
+    },
+    {
+      "occurrenceId": "d8e495eb36847dc0",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "46ec94f3a7667089"
+      },
+      "filePath": "src/toolbar.ts",
+      "line": 9,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "helper-call",
+          "callee": "renderToolbar",
+          "calleeFile": "src/toolbar.ts"
+        },
+        {
+          "kind": "import",
+          "specifier": "@example/vue-typings-ui",
+          "name": "Button"
+        }
+      ],
+      "props": {
+        "label": {
+          "tier": "written",
+          "value": "Retry"
+        }
+      },
+      "events": [
+        "click.once"
+      ]
+    },
+    {
+      "occurrenceId": "bd03647d57b45d73",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "5255cd4b12fe216f"
+      },
+      "filePath": "src/toolbar.ts",
+      "line": 10,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "helper-call",
+          "callee": "renderToolbar",
+          "calleeFile": "src/toolbar.ts"
+        },
+        {
+          "kind": "import",
+          "specifier": "@example/vue-typings-ui",
+          "name": "Card"
+        }
+      ],
+      "props": {
+        "title": {
+          "tier": "written",
+          "value": "Orders"
+        },
+        "onClose": {
+          "tier": "dynamic"
+        }
+      }
+    },
+    {
+      "occurrenceId": "6203e0ec179148c2",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "cd29704855743f79"
+      },
+      "filePath": "src/toolbar.ts",
+      "line": 11,
+      "column": 3,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "helper-call",
+          "callee": "renderToolbar",
+          "calleeFile": "src/toolbar.ts"
+        },
+        {
+          "kind": "import",
+          "specifier": "@example/vue-typings-ui",
+          "name": "Divider"
+        }
+      ],
+      "props": {
+        "onToggle": {
+          "tier": "dynamic"
+        }
+      }
     }
   ],
   "diagnostics": []
