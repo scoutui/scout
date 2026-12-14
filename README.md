@@ -78,7 +78,7 @@ Before you change a component, see everything that renders it, at any depth, and
 
 Counting imports tells you a package is installed. Scout tells you how it's used.
 
-- **It finds the package behind every component,** through path aliases, workspace packages, and re-exports, so a `Button` your app defines and one from your design system stay two components. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
+- **It counts every use against the right package,** even when the import goes through a path alias, a workspace package, or a re-export. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
 - **It reads React, Vue, and Angular 19 or later the way each compiles,** auto-imports and web components included. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
 - **It says what it couldn't read,** instead of dropping it, so a gap in the results shows up as a gap. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
 - **There's nothing to add to your app.** The CLI reads source files without building or running them.
