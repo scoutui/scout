@@ -79,7 +79,7 @@ Before you change a component, see everything that renders it, at any depth, and
 
 Counting imports tells you a package is installed. Scout tells you how it's used.
 
-- **It finds the package behind every component,** through path aliases, workspace packages, and re-exports, so your own `Button` and the one from `@acme/ui` stay two components. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
+- **It finds the package behind every component,** through path aliases, workspace packages, and re-exports, so a `Button` your app defines and one from your design system stay two components. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
 - **It reads React, Vue, and Angular 19 or later the way each compiles,** auto-imports and web components included. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
 - **It says what it couldn't read,** instead of dropping it, so a gap in the results shows up as a gap. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
 - **There's nothing to add to your app.** The CLI reads source files without building or running them.
@@ -95,25 +95,7 @@ npx scout init
 npx scout scan --dry-run
 ```
 
-The dry run scans without uploading and writes the result to `scout-scan.json`:
-
-```console
-scout 0.7.1 · acme/storefront at 8676019
-
-Path aliases: tsconfig.json
-
-Scanned 3 files in 0.1s: 6 components, 5 uses.
-
-Most used:
-  Button        @acme/ui                        2
-  ProductCard   src/components/ProductCard.tsx  1
-  Card          @acme/ui                        1
-  LegacyButton  @acme/ui-legacy                 1
-
-✓ Wrote scout-scan.json (not uploaded).
-```
-
-[Scan your first repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) walks through the result.
+The dry run scans without uploading, prints a summary of what it found, and writes the full result to `scout-scan.json`. [Scan your first repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) walks through it.
 
 ## Run the dashboard
 
