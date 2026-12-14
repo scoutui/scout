@@ -973,6 +973,51 @@
       }
     },
     {
+      "id": "c98f18f169b0fc2e",
+      "identity": {
+        "kind": "package-export",
+        "packageName": "@example/vue-ds",
+        "publicEntry": "",
+        "exportName": "VChip"
+      },
+      "framework": "vue",
+      "stats": {
+        "occurrenceCount": 1,
+        "fileCount": 1
+      },
+      "usage": "direct",
+      "props": {
+        "tone": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": "success",
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 0
+        }
+      },
+      "declared": {
+        "props": {
+          "tone": {
+            "type": "String",
+            "hasDefault": false
+          }
+        },
+        "hasRest": false,
+        "source": "propsOption"
+      },
+      "version": "0.0.0",
+      "composition": {
+        "rendersByCount": {},
+        "renderedByCount": {},
+        "isRootCount": 1,
+        "isLeafCount": 1
+      }
+    },
+    {
       "id": "499e5bce2c8cca46",
       "identity": {
         "kind": "tag",
@@ -1386,6 +1431,32 @@
       "trace": [],
       "props": {},
       "ownerComponentId": "3894bb5ac33d1c7c"
+    },
+    {
+      "occurrenceId": "27333f44378f6663",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "c98f18f169b0fc2e"
+      },
+      "filePath": "src/render-helper/status-cell.ts",
+      "line": 7,
+      "column": 18,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [
+        {
+          "kind": "import",
+          "specifier": "@example/vue-ds",
+          "name": "VChip"
+        }
+      ],
+      "props": {
+        "tone": {
+          "tier": "written",
+          "value": "success"
+        }
+      }
     },
     {
       "occurrenceId": "d87b090df4366c22",

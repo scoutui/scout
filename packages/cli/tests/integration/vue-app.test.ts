@@ -98,6 +98,21 @@ describe("integration: vue-app fixture", () => {
     });
   });
 
+  // `status-cell.ts` renders `VChip` through `h()`, and no template renders
+  // it. `@example/vue-ds` names no framework in its package.json; the
+  // fixture's own package.json names `vue`.
+  describe("render-helper", () => {
+    it("labels a package component that only a script file renders with the framework the app's package.json names", () => {
+      const vChip = { kind: "package-export", packageName: "@example/vue-ds", publicEntry: "", exportName: "VChip" };
+      expect(rendersIn("render-helper")).toEqual([
+        row("status-cell.ts:7:18", vChip, undefined, [imported("@example/vue-ds", "VChip")], {
+          tone: { tier: "written", value: "success" },
+        }),
+      ]);
+      expect(componentOf(vChip)?.framework).toBe("vue");
+    });
+  });
+
   // `pages/index.vue` imports `{ Card }` from `../components`, a `.ts` barrel
   // that re-exports the default export of `./Card.vue`.
   describe("ts-barrel", () => {
