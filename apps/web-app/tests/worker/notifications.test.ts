@@ -248,7 +248,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
     });
   });
 
-  it("waits until the scan before can be read again, rather than comparing with an older one", async () => {
+  it("waits for the scan before to be rebuilt, rather than comparing with an older one or marking the channel failing", async () => {
     await withReadModelDatabase(async pool => {
       await addChannel(pool);
       await deprecate(pool, "LegacyButton", { kind: "retired", reason: "Unused" });
@@ -265,6 +265,14 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       await makeDue(pool);
       await runUntilIdle(pool);
       expect(slack.requests.map(({ message }) => message.text)).toEqual(["New deprecated uses in acme/web: LegacyButton +1"]);
+
+      await publish(pool, scan("latest", 4, nine));
+      await pool.query("UPDATE scan_read_models SET format_version = 0 WHERE scan_id = 'after'");
+      await pool.query("UPDATE notifications SET attempts = 4");
+      await runUntilIdle(pool);
+      expect(slack.requests).toHaveLength(1);
+      expect(await queued(pool)).toEqual([]);
+      expect(await channels(pool)).toEqual([{ name: "#design-system", sent: true, failed: false }]);
     });
   });
 

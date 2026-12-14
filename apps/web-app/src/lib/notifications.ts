@@ -37,7 +37,7 @@ export async function claimNotification(pool: Pool): Promise<ClaimedNotification
 
 type Settled = Pick<ClaimedNotification, "destinationId" | "scanId">;
 
-/** Removes a notification that had nothing to send. */
+/** Removes a notification without changing what its destination shows. */
 export async function dropNotification(pool: Pool, { destinationId, scanId }: Settled): Promise<void> {
   await pool.query("DELETE FROM notifications WHERE destination_id = $1 AND scan_id = $2", [destinationId, scanId]);
 }

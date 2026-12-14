@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool } from "pg";
+import { ReadModelUnavailableError } from "@scoutui/web-shared";
 import { readNewDeprecatedUses } from "../lib/new-deprecated-uses";
 import {
   claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS, type ClaimedNotification,
@@ -12,7 +13,7 @@ import { postToSlack, type SlackResult } from "../lib/slack-webhook";
 /** `authSecret` decrypts the stored webhook URLs and `dashboardUrl` starts each message's link. Either is null when it isn't set. */
 export type NotificationConfig = { authSecret: string | null; dashboardUrl: string | null };
 
-type Outcome = SlackResult | { result: "nothing-to-send" | "auth-secret-missing" | "auth-secret-changed" };
+type Outcome = SlackResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" };
 
 function log(notification: ClaimedNotification, event: string): void {
   console.log(`[worker] Slack message to ${notification.destinationName} about scan ${notification.scanId} ${event}`);
@@ -58,10 +59,17 @@ async function processNotification(pool: Pool, notification: ClaimedNotification
   if (notification.attempt > NOTIFICATION_MAX_ATTEMPTS) {
     return giveUp(pool, notification, `not sent; giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`);
   }
-  const outcome = await send(pool, notification, config).catch((error: unknown): Outcome => ({ result: "unreachable", reason: errorClass(error) }));
+  const outcome = await send(pool, notification, config).catch((error: unknown): Outcome =>
+    error instanceof ReadModelUnavailableError ? { result: "waiting-for-rebuild" } : { result: "unreachable", reason: errorClass(error) });
   switch (outcome.result) {
     case "nothing-to-send":
       return dropNotification(pool, notification);
+    case "waiting-for-rebuild":
+      if (notification.attempt < NOTIFICATION_MAX_ATTEMPTS) {
+        return log(notification, `not sent yet (waiting for a scan to be rebuilt); trying again in ${inMinutes(notification.retryInSeconds)}`);
+      }
+      await dropNotification(pool, notification);
+      return log(notification, `not sent (a scan is still waiting to be rebuilt); giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`);
     case "sent":
       await completeNotification(pool, notification);
       return log(notification, "sent");
