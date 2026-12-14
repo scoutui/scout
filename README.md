@@ -6,7 +6,7 @@
 
 ### Open source usage analytics for design systems
 
-Scout scans your React, Vue, and Angular repos for every component, every use, and every prop value, then tracks adoption and migrations across all of them in a dashboard you host yourself.
+Scout scans your React, Vue, and Angular repos for every component, use, and prop value. Its dashboard, which you host yourself, charts adoption across all of them, tracks legacy components until they're gone, and shows what a change reaches before you make it.
 
 **[Try the live demo](https://demo.scoutui.dev)** • [Scan your first repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) • [Documentation](https://scoutui.dev/docs/overview) • [Discussions](https://github.com/scoutui/scout/discussions)
 
@@ -24,41 +24,42 @@ Scout scans your React, Vue, and Angular repos for every component, every use, a
 
 Across every repo you scan, Scout answers questions such as:
 
-- Which repos use your `Button`, and which version of the package are they on?
-- Which `variant` values do teams pass in practice, and does anyone still pass `size="xs"`?
-- If you change `Card`, which screens does that reach?
-- How far has each repo moved from `ant-design-vue` to `antdv-next`, and who's left?
-- Who still imports the package you retired, and where?
+- Is your design system gaining ground on the libraries it replaces, and in which repos?
+- Which legacy components are still in use, and where?
+- Which components does `Card` render, and which render it?
+- If you change `Card`, what does that reach?
+- Which `variant` values do teams pass in practice, and which props does no one set?
+- Which repos are behind on your package's version?
 
 The CLI reads your source files as they are: no build, no runtime tracking, and no code added to your app's bundle. The dashboard runs on your own infrastructure, so your code never leaves it.
 
 ## Features
 
-### Adoption across every repo, over time
+### Show the value of your design system
 
-Chart any mix of packages and components, across all your repos or one, scan by scan. Compare uses or share of uses as a trend, bars, a stacked chart, or a table, and save charts to share with your team.
+Chart the adoption of any mix of components, packages, or libraries, across all your repos or one, scan by scan. Group packages into libraries with tags, then compare your design system's share of uses with the libraries it replaces. Save a chart to share with your team and your leadership.
 
 <img alt="The chart builder comparing uses of Button from cal.com's UI package and from Payload's UI package over two months" src="./apps/docs/static/img/dashboard/chart-builder.png" width="860">
 
-### Every use, every prop value
+### Find legacy components and clear them out
 
-Open a component to see each file and line that uses it, the values each use passes, and which of its declared props no use sets. Filter by a value, such as `buttonStyle = secondary`, to list exactly the uses you need to change.
+Mark a package or a single component as replaced by another, or as retired. Every scan then flags the uses that remain, shows how far each repo has moved, and follows the work until none remain. A package's page also lists its components that no repo uses, and a repo's own components list the props no use sets.
 
-### Which version each repo is on
+<img alt="A repo's Adoption tab: one retired package with 32 uses left, and two migrations at 51.3% and 96.9%" src="./apps/docs/static/img/dashboard/repo-adoption-tab.png" width="860">
+
+### See how components are composed
+
+The **Composition** tab shows the components a component renders and the components that render it.
+
+### Know the impact of a change before you make it
+
+Before you change a component, see every component that renders it, at any depth, and each file and line that uses it, with the values each use passes. Filter by a value, such as `buttonStyle = secondary`, to list exactly the uses a change touches.
+
+### See which version each repo is on
 
 See every repo that uses a component, the version of its package each one installs, and whether the component is deprecated there.
 
 <img alt="A component's page: used in two repos, one on version 5.8.0 and one on 5.9.0, and deprecated in both" src="./apps/docs/static/img/dashboard/component-across-repos.png" width="860">
-
-### Impact before you change something
-
-The **Composition** tab lists the components a component renders and every component that renders it, at any depth. Before you change a component, you can see which screens the change reaches.
-
-### Migrations and retirements
-
-Mark a whole package or a single component as replaced by another, or as retired. Every scan then shows how far each repo has moved and how many uses remain, until the migration is complete.
-
-<img alt="A repo's Adoption tab: one retired package with 32 uses left, and two migrations at 51.3% and 96.9%" src="./apps/docs/static/img/dashboard/repo-adoption-tab.png" width="860">
 
 ### Six months of history on day one
 
