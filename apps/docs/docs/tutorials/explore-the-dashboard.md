@@ -141,13 +141,13 @@ We select **repos** and open `acme/storefront`:
 
 - The status line now starts with `1 deprecated component in use`.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
-- On the **Migrations** tab, **Migrations and retirements in this repo** has one row, `@acme/ui-legacy`, with `1` under **Uses left**. We select it, and its one migration, `LegacyButton` with `to Button · @acme/ui` under it, reads `66.7%` under **Migrated**. That's `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
+- The **Migrations** tab has one row, `LegacyButton · @acme/ui-legacy`, with `to Button · @acme/ui` under it. It reads `66.7%` under **Migrated** and `1` under **Uses left**. That percentage is `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
 
 ## 7. See the migration's chart
 
-We select **charts** in the top navigation. Under **Migrations and retirements** is the same `@acme/ui-legacy` row. We select it, and `LegacyButton` reads `66.7%` under **Migrated** and `1` under **Uses left**. We didn't have to build this chart. The dashboard made it from our record.
+We select **charts** in the top navigation. Under **Migrations and retirements** is the same `LegacyButton · @acme/ui-legacy` row, reading `66.7%` under **Migrated** and `1` under **Uses left**. We didn't have to build this chart. The dashboard made it from our record.
 
-We click `LegacyButton`. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
+We click the row. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
 
 ## 8. Scan again
 

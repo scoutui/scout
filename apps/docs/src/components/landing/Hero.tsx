@@ -189,7 +189,7 @@ function ProductView(): React.ReactElement {
 
           <div className={styles.tabs}>
             <span className={clsx(styles.tab, styles.tabActive)}>Components</span>
-            <span className={styles.tab}>Adoption</span>
+            <span className={styles.tab}>Migrations</span>
           </div>
 
           <div className={styles.panel}>

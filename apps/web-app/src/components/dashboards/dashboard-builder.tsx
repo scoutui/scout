@@ -637,7 +637,7 @@ export function DashboardBuilder({
               <div className={cn("space-y-4 transition-opacity duration-200", loadingPreview && "opacity-50")}>
                 <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
                 {previewType === "table" && !isEmptyView(preview.view) ? null : (
-                  <DashboardChart config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
+                  <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
                 )}
               </div>
             ) : previewType === "table" ? null : (

@@ -92,6 +92,19 @@ export function dayTicks(rows: Array<Record<string, string | number>>): number[]
   return ticks;
 }
 
+/** The days an axis has room to label, at least `gap` apart by `xOf`: the first, the last when it fits, and each one between that fits. */
+export function labelledDays(days: readonly number[], xOf: (ts: number) => number, gap: number): number[] {
+  const first = days[0];
+  const last = days.at(-1);
+  if (first === undefined || last === undefined) return [];
+  const labelled = [first];
+  for (const ts of days.slice(1, -1)) {
+    if (xOf(ts) - xOf(labelled.at(-1) ?? ts) >= gap && xOf(last) - xOf(ts) >= gap) labelled.push(ts);
+  }
+  if (xOf(last) - xOf(first) >= gap) labelled.push(last);
+  return labelled;
+}
+
 /**
  * A tooltip's rows: every series at that scan, largest value first, and `under`, the series under the pointer at `at`,
  * a value on the y-axis. That is the line nearest it, the one later in `payload` where lines share a value, or with `stack`, the

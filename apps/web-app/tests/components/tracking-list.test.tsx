@@ -35,7 +35,7 @@ function entry(id: string, from: GovernanceRule[], over: Partial<GovernanceTrack
     recordIds: [id],
     name: `Migration: ${id}`,
     from,
-    fromLabel: from.map((rule) => `${rule.targetExport ?? rule.targetPackage} · ${rule.targetPackage}`).join(", "),
+    fromLabel: from.map((rule) => (rule.targetExport === null ? rule.targetPackage : `${rule.targetExport} · ${rule.targetPackage}`)).join(", "),
     fromCount: null,
     toLabel: "@example/ui",
     config: { scope: { kind: "all" }, cohorts: [], chartType: "trend", metric: "count" },
@@ -55,13 +55,15 @@ const estate: DashboardScope = { kind: "all" };
 const fold = (packageName: string) => screen.getByRole("button", { name: packageName });
 const rowNames = () => screen.queryAllByRole("link").map((link) => link.querySelector(".font-mono")?.textContent);
 const packageRow = (packageName: string) => fold(packageName).closest("[data-slot=package-row]") as HTMLElement;
+/** The row of the entry that moves away from `name` first. */
+const entryRow = (name: string) => screen.getByRole("link", { name: new RegExp(`^${name} `) });
 /** The change column's cell in a row, as it reads. */
 const changeCell = (row: HTMLElement) => [...(row.querySelector("[data-slot=change]")?.children ?? [])].map((part) => part.textContent);
 /** The part of the line under a row's name on a phone that reads `text`. */
 const phonePart = (row: HTMLElement, text: string) => within(row).getByText((_, el) => el?.tagName === "SPAN" && el.parentElement?.tagName === "DIV" && el.textContent === text);
 
 describe("TrackingList", () => {
-  it("groups entries under their old package, most uses left first, each folded", () => {
+  it("groups entries under their old package, most uses left first, folding each package with several", () => {
     render(
       <TrackingList
         scope={estate}
@@ -73,15 +75,9 @@ describe("TrackingList", () => {
       />,
     );
     const folds = screen.getAllByRole("button", { expanded: false });
-    expect(folds.map((button) => button.textContent)).toEqual(["@example/legacy", "@example/forms"]);
+    expect(folds.map((button) => button.textContent)).toEqual(["@example/legacy"]);
     expect(within(fold("@example/legacy").closest("[data-slot=package-row]") as HTMLElement).getAllByText("45").length).toBeGreaterThan(0);
-    expect(screen.queryAllByRole("link")).toEqual([]);
-  });
-
-  it("starts a lone package folded too", () => {
-    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "Button")])]} />);
-    expect(fold("@example/legacy")).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryAllByRole("link")).toEqual([]);
+    expect(rowNames()).toEqual(["Input · @example/forms"]);
   });
 
   it("opens a package onto every entry in it, most uses left first, named in full without the package", () => {
@@ -106,7 +102,7 @@ describe("TrackingList", () => {
     expect(screen.queryByText(/more$/)).toBeNull();
   });
 
-  it("shows a package one entry covers whole as that entry's row, with no fold", () => {
+  it("shows a package with one entry as that entry's row, named with its package, with no fold", () => {
     const whole: GovernanceRule = { grain: "package", targetPackage: "@example/icons-v1", targetExport: null };
     render(
       <TrackingList
@@ -117,9 +113,9 @@ describe("TrackingList", () => {
         ]}
       />,
     );
-    expect(screen.queryByRole("button", { name: "@example/icons-v1" })).toBeNull();
+    expect(screen.queryAllByRole("button", { expanded: false })).toEqual([]);
     expect(screen.getByRole("link", { name: /@example\/icons-v1/ })).toHaveAttribute("href", "/charts/migration%3Aicons");
-    expect(fold("@example/legacy")).toBeInTheDocument();
+    expect(rowNames()).toEqual(["@example/icons-v1", "Button · @example/legacy"]);
   });
 
   it("lists an entry covering two packages under its oldest record's package, naming each package", () => {
@@ -129,8 +125,7 @@ describe("TrackingList", () => {
         entries={[entry("both", [component("@example/forms", "Button"), component("@example/legacy", "Button")], { record: { targetPackage: "@example/legacy" } as never })]}
       />,
     );
-    expect(screen.queryByRole("button", { name: "@example/forms" })).toBeNull();
-    fireEvent.click(fold("@example/legacy"));
+    expect(screen.queryAllByRole("button", { expanded: false })).toEqual([]);
     expect(rowNames()).toEqual(["Button · @example/forms, Button · @example/legacy"]);
   });
 
@@ -150,6 +145,7 @@ describe("TrackingList", () => {
     expect(within(screen.getByRole("link", { name: /^B/ })).getAllByText("2 more")[0]).toHaveClass("text-status-err");
     expect(within(screen.getByRole("link", { name: /^C/ })).getAllByText("no change")[0]).not.toHaveClass("text-status-ok", "text-status-err");
     expect(within(screen.getByRole("link", { name: /^A/ })).getAllByText("1 repo added").length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: /^A/ })).toHaveAccessibleName("A to @example/ui 50% migrated 5 left 3 fewer since 31 Jul 1 repo added");
   });
 
   it("totals a package's change and trend over every entry in it, finished ones too", () => {
@@ -184,9 +180,10 @@ describe("TrackingList", () => {
     );
     expect(screen.getByText("Since 31 Jul")).toBeInTheDocument();
     expect(screen.queryByText("Change")).toBeNull();
-    expect(changeCell(packageRow("@example/legacy"))).toEqual(["10 fewer"]);
+    expect(changeCell(entryRow("A"))).toEqual(["10 fewer"]);
     expect(changeCell(packageRow("@example/forms"))).toEqual(["2 more"]);
-    expect(phonePart(packageRow("@example/legacy"), "10 fewer since 31 Jul")).toBeInTheDocument();
+    expect(phonePart(entryRow("A"), "10 fewer since 31 Jul")).toBeInTheDocument();
+    expect(phonePart(packageRow("@example/forms"), "2 more since 31 Jul")).toBeInTheDocument();
   });
 
   it("names each row's own day under its change when the rows shown start on different days, with the year when it isn't this one", () => {
@@ -201,9 +198,9 @@ describe("TrackingList", () => {
     );
     expect(screen.getByText("Change")).toBeInTheDocument();
     expect(screen.queryByText(/^Since /)).toBeNull();
-    expect(changeCell(packageRow("@example/legacy"))).toEqual(["10 fewer", "since 31 Jul"]);
-    expect(changeCell(packageRow("@example/forms"))).toEqual(["2 more", `since 3 Nov ${year - 1}`]);
-    expect(phonePart(packageRow("@example/forms"), `2 more since 3 Nov ${year - 1}`)).toBeInTheDocument();
+    expect(changeCell(entryRow("A"))).toEqual(["10 fewer", "since 31 Jul"]);
+    expect(changeCell(entryRow("B"))).toEqual(["2 more", `since 3 Nov ${year - 1}`]);
+    expect(phonePart(entryRow("B"), `2 more since 3 Nov ${year - 1}`)).toBeInTheDocument();
   });
 
   it("reads each row's change at the range its sparkline draws", () => {
@@ -235,7 +232,7 @@ describe("TrackingList", () => {
     fireEvent.click(fold("@example/legacy"));
     expect(screen.getByText("Change")).toBeInTheDocument();
     expect(changeCell(screen.getByRole("link", { name: /^B/ }))).toEqual(["2 fewer", "since 14 Sep"]);
-    expect(changeCell(packageRow("@example/forms"))).toEqual(["1 fewer", "since 31 Jul"]);
+    expect(changeCell(entryRow("C"))).toEqual(["1 fewer", "since 31 Jul"]);
   });
 
   it("switches between entries in progress and complete, and hides the switch when nothing is complete", () => {
@@ -269,7 +266,7 @@ describe("TrackingList", () => {
     cleanup();
     render(<TrackingList scope={estate} entries={entries} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search components and packages" }), { target: { value: "button" } });
-    expect(rowNames()).toEqual(["Button"]);
+    expect(rowNames()).toEqual(["Button · @example/legacy"]);
     expect(screen.getByRole("button", { name: "In progress 1" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Complete 1" })).toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "nothing-like-it" } });
@@ -277,12 +274,12 @@ describe("TrackingList", () => {
   });
 
   it.each([
-    { scope: estate, heading: "Migrations and retirements", query: "" },
-    { scope: { kind: "repo", repoId: "example/web" } as const, heading: "Migrations and retirements in this repo", query: "?repo=example/web" },
-  ])("names its heading, links each row and draws each package's trend for $scope.kind", ({ scope, heading, query }) => {
+    { scope: estate, headings: ["Migrations and retirements"], query: "" },
+    { scope: { kind: "repo", repoId: "example/web" } as const, headings: [], query: "?repo=example/web" },
+  ])("has a heading only across every repo, links each row and draws each package's trend for $scope.kind", ({ scope, headings, query }) => {
     const whole: GovernanceRule = { grain: "package", targetPackage: "@example/icons-v1", targetExport: null };
-    render(<TrackingList scope={scope} entries={[entry("icons", [whole]), entry("b", [component("@example/legacy", "Button")])]} />);
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent(heading);
+    render(<TrackingList scope={scope} entries={[entry("icons", [whole]), entry("b", [component("@example/legacy", "Button")]), entry("c", [component("@example/legacy", "Card")])]} />);
+    expect(screen.queryAllByRole("heading").map((h) => h.textContent)).toEqual(headings);
     expect(screen.getByRole("link", { name: /@example\/icons-v1/ })).toHaveAttribute("href", `/charts/migration%3Aicons${query}`);
     expect(sparklines.find((props) => props.uid === "package-@example/legacy")?.config.scope).toEqual(scope);
   });
@@ -290,7 +287,7 @@ describe("TrackingList", () => {
   it("brings the page back to a package's row when it's folded from below", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
-    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "A")])]} />);
+    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "A")]), entry("b", [component("@example/legacy", "B")])]} />);
     fireEvent.click(fold("@example/legacy"));
     const row = fold("@example/legacy").closest("[data-slot=package-row]") as HTMLElement;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -304,7 +301,7 @@ describe("TrackingList", () => {
   it("leaves the page where it is when a package is folded from its own row", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
-    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "A")])]} />);
+    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "A")]), entry("b", [component("@example/legacy", "B")])]} />);
     fireEvent.click(fold("@example/legacy"));
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 120 }) as DOMRect);
     fireEvent.click(fold("@example/legacy"));

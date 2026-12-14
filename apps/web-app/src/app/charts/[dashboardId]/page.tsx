@@ -21,7 +21,7 @@ import { privateChart } from "@/components/dashboards/private-chart";
 import { ChartTrackingReadout } from "@/components/dashboards/chart-tracking-readout";
 import { LeftOutSeriesNotice } from "@/components/dashboards/left-out-series-notice";
 import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
-import { derivedChartHref } from "@/lib/derived-dashboards";
+import { componentsByLine, derivedChartHref, type UsedComponent } from "@/lib/derived-dashboards";
 import { chartSkippedNotices, loadChartDigests } from "@/lib/dashboard-load";
 import { chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
 import { buttonVariants } from "@/components/ui/button";
@@ -31,10 +31,35 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ dashboardId: string }> }) {
+/** A migration or retirement's title: what it moves away from, and what to, as its page heading reads. */
+function trackingTitle(entry: GovernanceTracking): string {
+  const counted = entry.fromCount;
+  const from = counted ? `${counted.components} components${counted.packageName ? ` · ${counted.packageName}` : ""}` : entry.fromLabel;
+  return `${entry.kind === "migration" ? "Migration" : "Retirement"}: ${from}${entry.toLabel ? ` → ${entry.toLabel}` : ""}`;
+}
+
+/** The scope a migration or retirement page counts in: one repo with `?repo=`, else every repo. */
+function trackingScopeOf(sp: Record<string, string | string[] | undefined>): DashboardScope {
+  // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
+  const repoParam = sp["repo"];
+  return typeof repoParam === "string" && repoParam ? { kind: "repo", repoId: repoParam } : { kind: "all" };
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ dashboardId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { dashboardId } = await params;
   const id = decodeURIComponent(dashboardId);
-  if (id.startsWith("migration:") || id.startsWith("retirement:")) return { title: "Chart" };
+  if (id.startsWith("migration:") || id.startsWith("retirement:")) {
+    const scope = trackingScopeOf(await searchParams);
+    const tracking = await readModelPage(getStorage(), snapshot => snapshot.getStoredTracking(scope));
+    const entry = tracking.state === "ready" ? tracking.value?.find((t) => t.id === id) : undefined;
+    return { title: entry ? trackingTitle(entry) : "Chart" };
+  }
   const page = await readModelPage(getStorage(), snapshot => snapshot.getDashboard(id));
   if (page.state !== "ready") return { title: readModelTitle(page.state) };
   const dashboard = page.value;
@@ -58,9 +83,7 @@ export default async function DashboardViewPage({
   const metricParam = Array.isArray(rawMetric) ? rawMetric[0] : rawMetric;
   // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
   const rangeParam = chartRange(sp["range"]);
-  // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
-  const repoParam = sp["repo"];
-  const trackingScope: DashboardScope = typeof repoParam === "string" && repoParam ? { kind: "repo", repoId: repoParam } : { kind: "all" };
+  const trackingScope = trackingScopeOf(sp);
 
   const governancePage = id.startsWith("migration:") || id.startsWith("retirement:");
   const identity = await identify({ browser: true });
@@ -102,6 +125,7 @@ export default async function DashboardViewPage({
   let change: ChangeByRange | undefined;
   let paths: Record<string, string> = {};
   let leftOut: LeftOutCohort[] = [];
+  let used: { repoId: string; byKey: Record<string, UsedComponent[]> } | undefined;
   if (page.value.kind === "tracking") {
     const { tracking, registry, governance } = page.value;
     const entry = tracking?.find((t) => t.id === id);
@@ -117,6 +141,11 @@ export default async function DashboardViewPage({
     }
     if (!governance.some((r) => entry.recordIds.includes(r.id))) notFound();
     derivedEntry = entry;
+    if (trackingScope.kind === "repo") {
+      const rows = await readModelPage(getStorage(), snapshot => snapshot.listComponentsForRepo(trackingScope.repoId, ""));
+      const byKey = rows.state === "ready" ? componentsByLine(entry, rows.value) : {};
+      if (Object.keys(byKey).length > 0) used = { repoId: trackingScope.repoId, byKey };
+    }
     dashboard = {
       id,
       name: entry.name,
@@ -157,14 +186,16 @@ export default async function DashboardViewPage({
   const canChange = !derived && can(identity, "edit", { chart: dashboard });
   const showMetricToggle = !governancePage && config.chartType !== "stacked-share";
   const counted = derivedEntry?.fromCount;
-  const title = derivedEntry
-    ? `${derivedEntry.kind === "migration" ? "Migration" : "Retirement"}: ${counted ? `${counted.components} components${counted.packageName ? ` · ${counted.packageName}` : ""}` : derivedEntry.fromLabel}${derivedEntry.toLabel ? ` → ${derivedEntry.toLabel}` : ""}`
-    : dashboard.name;
+  const title = derivedEntry ? trackingTitle(derivedEntry) : dashboard.name;
 
   return (
     <div>
       <div className="mb-2">
-        <BackLink href="/charts">Charts</BackLink>
+        {derivedEntry && trackingScope.kind === "repo" ? (
+          <BackLink href={`/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`} code>{trackingScope.repoId}</BackLink>
+        ) : (
+          <BackLink href="/charts">Charts</BackLink>
+        )}
       </div>
 
       <ChartExportProvider title={title}>
@@ -294,7 +325,7 @@ export default async function DashboardViewPage({
         ) : (
           /* A table runs flush to the panel edge; plotted charts sit inset. */
           <div className={config.chartType === "table" ? "panel overflow-hidden" : "panel p-4"}>
-            <LinkedDashboardChart config={config} view={view} range={range} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} />
+            <LinkedDashboardChart title={title} config={config} view={view} range={range} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} used={used} />
           </div>
         )}
       </ChartExportProvider>

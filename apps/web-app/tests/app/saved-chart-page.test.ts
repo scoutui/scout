@@ -308,7 +308,7 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       expect(textOf(own)).toContain("Created by Ana Lopez");
       expect(propsOf(own, "ChartVisibilityLabel")).toEqual({ visibility: "private", mine: true });
       expect(propsOf(own, "LinkedDashboardChart")).toBeDefined();
-      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }) })).toEqual({ title: "Secret rollout" });
+      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Secret rollout" });
 
       reader = { ...editor, userId: "someone-else" };
       const theirs = await open();
@@ -316,14 +316,14 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       expect(propsOf(theirs, "ChartMenu")).toBeUndefined();
       expect(propsOf(theirs, "EmptyState")).toEqual({ titleAs: "h1", title: "This chart is private.", description: "Ask Ana Lopez to share it with everyone." });
       expect(textOf(theirs)).not.toContain("Secret rollout");
-      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }) })).toEqual({ title: "Private chart" });
+      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Private chart" });
 
       reader = { kind: "guest" };
       const guests = await open();
       expect(propsOf(guests, "LinkedDashboardChart")).toBeUndefined();
       expect(propsOf(guests, "EmptyState")).toEqual({ titleAs: "h1", title: "This chart is private.", description: "Ask Ana Lopez to share it with everyone." });
       expect(textOf(guests)).not.toContain("Secret rollout");
-      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }) })).toEqual({ title: "Private chart" });
+      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Private chart" });
 
       reader = { ...editor, userId: "someone-else", role: "admin" };
       const admins = await open();

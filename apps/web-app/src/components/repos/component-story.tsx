@@ -9,7 +9,7 @@ import type { PanelFactsState } from "@/components/repos/component-details-panel
 import { InfoNote } from "@/components/info-note";
 import { componentStory, type ComponentStory as Story } from "@/lib/component-story";
 import { lineColors } from "@/lib/dashboard-chart-data";
-import { formatDayTick } from "@/lib/dashboard-format";
+import { dayTickFormatter, formatDayTick } from "@/lib/dashboard-format";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { cn } from "@/lib/utils";
 
@@ -37,8 +37,7 @@ function storyDays(series: CohortSeries[]): { first: string; last: string } | nu
   const times = series.flatMap((s) => s.points.map((p) => Date.parse(p.t)));
   if (times.length === 0) return null;
   const [first, last] = [Math.min(...times), Math.max(...times)];
-  const year = (t: number) => new Date(t).getUTCFullYear();
-  const day = (t: number) => (year(first) === year(last) ? formatDayTick(t) : `${formatDayTick(t)} ${year(t)}`);
+  const day = dayTickFormatter([first, last]);
   return { first: day(first), last: day(last) };
 }
 const W = 400;

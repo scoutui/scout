@@ -1,15 +1,16 @@
 "use client";
 import { type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { Area, AreaChart, CartesianGrid, DefaultZIndexes, type InverseScaleFunction, type MouseHandlerDataParam, type ScaleFunction, type TooltipContentProps, XAxis, YAxis, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisInverseScale, useYAxisScale } from "recharts";
+import { Area, AreaChart, CartesianGrid, DefaultZIndexes, type InverseScaleFunction, type MouseHandlerDataParam, type ScaleFunction, type TooltipContentProps, YAxis, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisInverseScale, useYAxisScale } from "recharts";
 import type { CohortRole, CohortSeries, RepoCoverage } from "@scoutui/web-shared";
 import { CHART_TICK_FONT, type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { labelMoved, spread } from "@/lib/chart-figure";
-import { NO_KEYS, cohortChartConfig, dayTicks, lineJoins, scanDetail, seriesToRows, seriesWashes, shownSeries, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
-import { DEPRECATED_ONLY, endLabelLines, formatAxisCount, formatDayTick, formatMetric, formatScanStamp, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
+import { NO_KEYS, cohortChartConfig, lineJoins, scanDetail, seriesToRows, seriesWashes, shownSeries, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
+import { DEPRECATED_ONLY, endLabelLines, formatAxisCount, formatMetric, formatScanStamp, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { CohortLabelText, TooltipSeriesName } from "@/components/dashboards/cohort-label";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";
-import { type SeriesChange, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
+import { DayAxis } from "@/components/dashboards/day-axis";
+import { type SeriesChange, type SeriesComponents, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
 import { usePinnedTooltip } from "@/components/dashboards/use-pinned-tooltip";
 
 // Up to this many lines drawn, each line's name sits at its end beside the plot.
@@ -50,9 +51,12 @@ const LINE_REACH = 10;
  * `change.since`. `paths` tells same-named components apart there and at the lines' ends. With no table, a row of names
  * under the chart names the lines when the names can't sit beside it. A search in the table draws only the series it
  * matches; with `onQueryChange`, the search is `query`, and with `onShownChange`, the line shown on its own is `shown`.
- * With `from`, the x-axis starts there and points before it fall outside the plot.
+ * With `from`, the x-axis starts there and points before it fall outside the plot. `title` names the chart for
+ * assistive tech. With `used`, the legend is that table whatever the number of series, with the components one repo
+ * still uses behind each; it also shows while there are too few scans to draw a line.
  */
 export function CohortTrendChart({
+  title,
   series: allSeries,
   coverage,
   colors,
@@ -66,7 +70,9 @@ export function CohortTrendChart({
   onQueryChange,
   shown: shownProp,
   onShownChange,
+  used,
 }: {
+  title: string;
   series: CohortSeries[];
   coverage: RepoCoverage;
   colors: ReadonlyMap<string, string>;
@@ -80,6 +86,7 @@ export function CohortTrendChart({
   onQueryChange?: ((query: string) => void) | undefined;
   shown?: string | null | undefined;
   onShownChange?: ((cohortKey: string | null) => void) | undefined;
+  used?: SeriesComponents | undefined;
 }) {
   // Gate the draw-in animation on the user's motion preference.
   const [animate, setAnimate] = useState(false);
@@ -99,7 +106,6 @@ export function CohortTrendChart({
   const pin = usePinnedTooltip();
 
   const rows = useMemo(() => seriesToRows(allSeries), [allSeries]);
-  const ticks = useMemo(() => dayTicks(rows).filter((t) => from === null || t >= from), [rows, from]);
   const [width, setWidth] = useState<number | null>(null);
   const box = useCallback((el: HTMLDivElement | null) => {
     if (el === null) return;
@@ -122,9 +128,12 @@ export function CohortTrendChart({
 
   if (rows.length < 2) {
     return (
-      <p className="text-sm text-muted-foreground">
-        Trends appear once these repos have been scanned more than once.
-      </p>
+      <>
+        <p className="text-sm text-muted-foreground">
+          Trends appear once these repos have been scanned more than once.
+        </p>
+        {used ? <TrendLegendTable series={allSeries} colors={colors} deprecatedOnly={deprecatedOnly} metric={metric} used={used} shown={null} /> : null}
+      </>
     );
   }
   const series = shownSeries(allSeries, query, shown);
@@ -156,7 +165,7 @@ export function CohortTrendChart({
   const column = width === null ? 0 : Math.max(0, ...named.flatMap(({ lines }) => lines.map((line) => textWidth(line.join(" ")))));
   const labelSpace = LABEL_START + KEY + KEY_GAP + column + LABEL_END;
   const beside = width !== null && named.length > 0 && labelSpace <= labelRoom && width - Y_AXIS - labelSpace >= PLOT_FLOOR;
-  const table = showLegend && allSeries.length >= (change ? 2 : TABLE_LEGEND_FROM);
+  const table = showLegend && (used !== undefined || allSeries.length >= (change ? 2 : TABLE_LEGEND_FROM));
   const chips = showLegend && !table && allSeries.length > 1 && width !== null && !beside;
   const ends = named.map(({ cohortKey, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
@@ -172,6 +181,7 @@ export function CohortTrendChart({
     <div ref={box} className="@container">
       <ChartContainer ref={pin.ref} onKeyDown={pin.onKeyDown} config={config} className={cn("h-[280px] w-full", pin.className)}>
         <AreaChart
+          title={title}
           data={rows}
           margin={{ left: 8, right: beside ? labelSpace : NO_LABELS_MARGIN, top: 12, bottom: 4 }}
           onMouseMove={(state) => setLineHovered(lineAt(state))}
@@ -187,18 +197,7 @@ export function CohortTrendChart({
             ))}
           </defs>
           <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
-          <XAxis
-            dataKey="ts"
-            type="number"
-            domain={[from ?? "dataMin", "dataMax"]}
-            ticks={ticks}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={formatDayTick}
-            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
-            minTickGap={32}
-            interval="preserveStartEnd"
-          />
+          <DayAxis rows={rows} from={from} />
           <YAxis
             tickLine={false}
             axisLine={false}
@@ -285,10 +284,11 @@ export function CohortTrendChart({
           metric={metric}
           change={change}
           paths={paths}
+          used={used}
           query={query}
           onQueryChange={setQuery}
           shown={shown}
-          onToggle={toggleShown}
+          onToggle={allSeries.length > 1 ? toggleShown : undefined}
           onHover={setHovered}
         />
       ) : chips ? (

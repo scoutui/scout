@@ -179,6 +179,13 @@ describe("chartFigure", () => {
     });
   });
 
+  it("puts the year on the first date on the time axis and the first one there's room for in a new year", () => {
+    const days = ["2025-09-01", "2025-12-31", "2026-01-02", "2026-03-15", "2026-06-01", "2026-11-13"];
+    const years: CohortSeries[] = [{ ...web, points: days.map((day, value) => ({ t: `${day}T08:00:00Z`, value })) }];
+    const { xLabels } = drawn(config("trend"), { kind: "series", series: years, coverage });
+    expect(lines(xLabels)).toEqual(["1 Sep 2025", "31 Dec", "15 Mar 2026", "1 Jun", "13 Nov"]);
+  });
+
   it("gives a line drawn from part of the chart the colour it has in the whole chart", () => {
     const wholeView: DashboardView = { kind: "series", series: countSeries.map((s, i) => (i === 0 ? { ...s, role: "deprecated" as const } : s)), coverage };
     const whole = drawn(config("trend"), wholeView);

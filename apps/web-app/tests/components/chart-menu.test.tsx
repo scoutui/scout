@@ -92,7 +92,7 @@ function renderChart(chartType: DashboardConfig["chartType"], range: ChartRange 
   render(
     <ChartExportProvider title={TITLE}>
       <ChartMenu id="chart 1" {...menu} />
-      <LinkedDashboardChart config={config} view={views[chartType]} range={range} />
+      <LinkedDashboardChart title="Uses over time" config={config} view={views[chartType]} range={range} />
     </ChartExportProvider>,
   );
   return config;
@@ -256,7 +256,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
-        <LinkedDashboardChart config={config} view={views.trend} range="all" paths={paths} />
+        <LinkedDashboardChart title="Uses over time" config={config} view={views.trend} range="all" paths={paths} />
       </ChartExportProvider>,
     );
     open();
@@ -282,7 +282,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
-        <LinkedDashboardChart config={config} view={whole} range="all" />
+        <LinkedDashboardChart title="Uses over time" config={config} view={whole} range="all" />
       </ChartExportProvider>,
     );
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "button" } });
@@ -316,7 +316,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
-        <LinkedDashboardChart config={config} view={whole} range="all" />
+        <LinkedDashboardChart title="Uses over time" config={config} view={whole} range="all" />
       </ChartExportProvider>,
     );
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kit" } });
@@ -353,7 +353,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
-        <LinkedDashboardChart config={config} view={{ kind: "series", series: [...series, ...kits], coverage }} range="all" />
+        <LinkedDashboardChart title="Uses over time" config={config} view={{ kind: "series", series: [...series, ...kits], coverage }} range="all" />
       </ChartExportProvider>,
     );
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kit-0" } });

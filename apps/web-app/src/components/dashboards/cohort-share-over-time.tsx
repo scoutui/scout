@@ -1,13 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
 import type { CohortSeries, RepoCoverage } from "@scoutui/web-shared";
 import { CHART_TICK_FONT, ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { NO_KEYS, cohortChartConfig, dayTicks, expandRowShares, seriesToRows } from "@/lib/dashboard-chart-data";
-import { formatDayTick, formatPct, sharedPackage } from "@/lib/dashboard-format";
+import { NO_KEYS, cohortChartConfig, expandRowShares, seriesToRows } from "@/lib/dashboard-chart-data";
+import { formatPct, sharedPackage } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { CohortShareBar, type ShareSegment } from "./cohort-share-bar";
 import { ScanTooltip } from "./cohort-trend-chart";
+import { DayAxis } from "./day-axis";
 import { usePinnedTooltip } from "./use-pinned-tooltip";
 
 /**
@@ -16,9 +17,10 @@ import { usePinnedTooltip } from "./use-pinned-tooltip";
  * share bar whose labelled row is the legend and highlights a band on hover. With
  * fewer than two scans only the bar renders. With `from`, the x-axis starts there. `expandRowShares` renormalises each
  * timestamp itself rather than using Recharts' `stackOffset="expand"` (see its doc),
- * so overlapping series that double-count still fill exactly 100%.
+ * so overlapping series that double-count still fill exactly 100%. `title` names the chart for assistive tech.
  */
 export function CohortShareOverTime({
+  title,
   series,
   coverage,
   colors,
@@ -26,6 +28,7 @@ export function CohortShareOverTime({
   showLegend = true,
   from = null,
 }: {
+  title: string;
   series: CohortSeries[];
   coverage: RepoCoverage;
   colors: ReadonlyMap<string, string>;
@@ -45,7 +48,6 @@ export function CohortShareOverTime({
     () => expandRowShares(rows, series.map((s) => s.cohortKey)),
     [rows, series],
   );
-  const ticks = useMemo(() => dayTicks(rows).filter((t) => from === null || t >= from), [rows, from]);
 
   const latest: ShareSegment[] = series.map((s) => ({
     cohortKey: s.cohortKey,
@@ -66,20 +68,9 @@ export function CohortShareOverTime({
       <CohortShareBar points={latest} colors={colors} hovered={hovered} {...(showLegend ? { onHover: setHovered } : {})} />
 
       <ChartContainer ref={pin.ref} onKeyDown={pin.onKeyDown} config={config} className={cn("h-[240px] w-full", pin.className)}>
-        <AreaChart data={shareRows} margin={{ left: 8, right: 8, top: 6, bottom: 4 }} onClick={pin.onClick}>
+        <AreaChart title={title} data={shareRows} margin={{ left: 8, right: 8, top: 6, bottom: 4 }} onClick={pin.onClick}>
           <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
-          <XAxis
-            dataKey="ts"
-            type="number"
-            domain={[from ?? "dataMin", "dataMax"]}
-            ticks={ticks}
-            tickLine={false}
-            axisLine={false}
-            tickFormatter={formatDayTick}
-            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
-            minTickGap={32}
-            interval="preserveStartEnd"
-          />
+          <DayAxis rows={rows} from={from} />
           <YAxis
             tickLine={false}
             axisLine={false}

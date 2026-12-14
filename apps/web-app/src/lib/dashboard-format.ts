@@ -176,6 +176,16 @@ export function formatDayTick(ts: number): string {
   return formatDay(new Date(ts).toISOString());
 }
 
+/**
+ * Labels for the `ticks` an axis draws, in UTC: the day ("13 Jul"). When they fall in more than one year, the first
+ * one and the first of each later year have the year too ("13 Jul 2026").
+ */
+export function dayTickFormatter(ticks: readonly number[]): (ts: number) => string {
+  const yearOf = (ts: number) => new Date(ts).getUTCFullYear();
+  const dated = new Set(new Set(ticks.map(yearOf)).size > 1 ? ticks.filter((ts, i) => yearOf(ts) !== yearOf(ticks[i - 1] ?? Number.NaN)) : []);
+  return (ts) => (dated.has(ts) ? `${formatDayTick(ts)} ${yearOf(ts)}` : formatDayTick(ts));
+}
+
 /** Tooltip stamp for a numeric x value: "2026-07-13 · 09:05", in UTC. */
 export function formatScanStamp(ts: number): string {
   return new Date(ts).toISOString().slice(0, 16).replace("T", " · ");

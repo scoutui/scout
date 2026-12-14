@@ -412,7 +412,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
         () => repo.generateMetadata(repoParams), () => pkg.generateMetadata(packageParams),
         () => cross.generateMetadata(crossParams), () => history.generateMetadata(repoParams),
         () => pickableForRepo("repo-a"),
-        () => chartDetail.default({ ...chartParams, searchParams }), () => chartDetail.generateMetadata(chartParams),
+        () => chartDetail.default({ ...chartParams, searchParams }), () => chartDetail.generateMetadata({ ...chartParams, searchParams }),
         () => previewDashboard({ scope: { kind: "repo", repoId: "repo-a" }, cohorts: [{ kind: "local" }], chartType: "trend", metric: "count" }),
       ];
       for (const read of reads) {

@@ -9,6 +9,7 @@ import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
 import { CohortTable } from "./cohort-table";
 import { CohortTrendChart } from "./cohort-trend-chart";
+import type { SeriesComponents } from "./trend-legend-table";
 
 const RANGES: Array<{ value: ChartRange; label: string }> = [
   { value: "3m", label: "3 months" },
@@ -28,9 +29,11 @@ const RANGES: Array<{ value: ChartRange; label: string }> = [
  * `migration` chart, each change is coloured by the way its line's role should move. With `onQueryChange`, the
  * table's search is `query`, and a trend chart draws only the series it matches. With `onShownChange`, the line a
  * trend chart shows on its own is `shown`. A chart over time colours its lines with `lineColors`, any other chart with
- * `chartColors`.
+ * `chartColors`. `title` names a plotted chart for assistive tech. With `used`, a trend chart's table lists the
+ * components one repo still uses behind each line.
  */
 export function DashboardChart({
+  title,
   config,
   view,
   showLegend = true,
@@ -43,7 +46,9 @@ export function DashboardChart({
   onQueryChange,
   shown,
   onShownChange,
+  used,
 }: {
+  title: string;
   config: DashboardConfig;
   view: DashboardView;
   showLegend?: boolean;
@@ -56,6 +61,7 @@ export function DashboardChart({
   onQueryChange?: (query: string) => void;
   shown?: string | null | undefined;
   onShownChange?: ((cohortKey: string | null) => void) | undefined;
+  used?: SeriesComponents | undefined;
 }) {
   if (isEmptyView(view)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Couldn't find the components in this chart.</p>;
@@ -93,9 +99,9 @@ export function DashboardChart({
           </div>
         ) : null}
         {config.chartType === "trend" ? (
-          <CohortTrendChart series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} />
+          <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} used={used} />
         ) : (
-          <CohortShareOverTime series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} showLegend={showLegend} from={from} />
+          <CohortShareOverTime title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} showLegend={showLegend} from={from} />
         )}
       </div>
     );
@@ -105,7 +111,7 @@ export function DashboardChart({
     return view.kind === "table" ? <CohortTable points={view.points} change={view.change} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} /> : <ChartFallback />;
   }
   if (view.kind !== "snapshot") return <ChartFallback />;
-  return config.chartType === "bars" ? <CohortBarChart points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} /> : <ChartFallback />;
+  return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} /> : <ChartFallback />;
 }
 
 /**
@@ -113,19 +119,23 @@ export function DashboardChart({
  * at the range on screen, narrowed by its table's search or to a line shown on its own, is offered for export.
  */
 export function LinkedDashboardChart({
+  title,
   config,
   view,
   range: initial,
   change,
   migration,
   paths,
+  used,
 }: {
+  title: string;
   config: DashboardConfig;
   view: DashboardView;
   range: ChartRange;
   change?: ChangeByRange | undefined;
   migration?: boolean | undefined;
   paths?: Readonly<Record<string, string>> | undefined;
+  used?: SeriesComponents | undefined;
 }) {
   const [range, setRange] = useState(initial);
   const [query, setQuery] = useState("");
@@ -137,7 +147,7 @@ export function LinkedDashboardChart({
     url.searchParams.set("range", next);
     window.history.replaceState(null, "", url);
   };
-  return <DashboardChart config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} />;
+  return <DashboardChart title={title} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
 }
 
 function ChartFallback() {
