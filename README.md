@@ -26,7 +26,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.png">
-    <img width="90%" alt="The cal.diy web app in Scout: its 1,191 components ranked by uses, with the deprecated Button, Badge, and Tooltip flagged" src="./.github/assets/readme/hero-light.png">
+    <img width="90%" alt="The cal.diy web app in Scout: its components by number of uses, with the deprecated Button selected, its replacement, migration progress, and top props" src="./.github/assets/readme/hero-light.png">
   </picture>
 </p>
 
