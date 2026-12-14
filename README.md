@@ -31,7 +31,7 @@
   </picture>
 </p>
 
-Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how its components are used: which repos still import the old `Button`, which props teams pass, and whether adoption went up this quarter. Scout reads the code in every repo, at every scan, and shows you.
+Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how its components are used: which repos still import the old `Button`, which props teams pass, and whether adoption is growing. Scout reads the code in every repo, at every scan, and shows you.
 
 The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal.diy), one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
 
