@@ -30,12 +30,15 @@
   </picture>
 </p>
 
-Your design system's docs say how its components should be used. Scout shows how they're used: in which repos, on which version, with which props, and rendered by what. It's tested on real code, too: every night it scans 10 open source apps, including cal.diy, Payload, Elk, and ng-alain. The screenshots here all follow one of them, [cal.diy](https://github.com/calcom/cal.diy), the open source community edition of Cal.com, partway through a move from its own `@calcom/ui` library to `@coss/ui`. Explore it in the [live demo](https://demo.scoutui.dev).
+Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how it's used: which repos still import the old `Button`, which props teams pass, and whether adoption went up this quarter. Scout reads the code in every repo, at every scan, and shows you.
 
-## What you can do with it
+Every screenshot here comes from a real scan. [cal.diy](https://github.com/calcom/cal.diy), the open source community edition of Cal.com, is partway through a move from its own `@calcom/ui` library to `@coss/ui`, and it's one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
 
-- **Show what your design system is worth.** Chart the adoption of any component, package, or library across every repo, scan by scan, and compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
-- **Find legacy components and clear them out.** Mark a package or component as replaced or retired, and every scan counts the uses left in each repo until there are none. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
+## What Scout shows you
+
+### Whether adoption is growing
+
+Chart any component, package, or library across your repos, and compare your design system's share of uses with the libraries it replaces. In cal.diy, `@coss/ui` went from no uses in January to 17.1% of the two libraries' uses by April. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
 
 <p align="center">
   <picture>
@@ -44,17 +47,9 @@ Your design system's docs say how its components should be used. Scout shows how
   </picture>
 </p>
 
-- **See how components are composed.** Each component lists the components it renders and the components that render it. See [Composition](https://scoutui.dev/docs/explanation/composition-and-ownership).
-- **Know what a change reaches before you make it.** See every component that renders it, at any depth, and every file and line that uses it.
+### What's left to migrate
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/impact-dark.png">
-    <img width="75%" alt="The Composition tab for the deprecated cal.diy Button: rendered directly by 200 components, and by 399 in total" src="./.github/assets/readme/impact-light.png">
-  </picture>
-</p>
-
-- **See which props teams pass.** Every value of every prop, the props no use sets, and a filter that lists exactly the uses passing a value. See [Find where a component is used](https://scoutui.dev/docs/guides/dashboard/find-where-a-component-is-used).
+Mark a package or component as replaced or retired, and every scan counts the uses left in each repo. Filter by a prop value to plan the work: 57 of cal.diy's 370 old `Button` uses pass `color="minimal"`, across 45 files. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
 
 <p align="center">
   <picture>
@@ -63,19 +58,32 @@ Your design system's docs say how its components should be used. Scout shows how
   </picture>
 </p>
 
-- **Know which version each repo is on,** and where a deprecated component is still in use.
-- **Start with history.** `scout backfill` scans one commit a week from a repo's past, so its charts show six months on day one. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
-- **Keep it current from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
+### What a change reaches
 
-## Why Scout
+Before you change a component, see everything that renders it, at any depth, and every file and line that uses it. 200 components render cal.diy's `Button` directly, and 399 do in total. See [Composition](https://scoutui.dev/docs/explanation/composition-and-ownership).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/impact-dark.png">
+    <img width="75%" alt="The Composition tab for the deprecated cal.diy Button: rendered directly by 200 components, and by 399 in total" src="./.github/assets/readme/impact-light.png">
+  </picture>
+</p>
+
+### History, versions, and CI
+
+- **History from day one.** `scout backfill` scans one commit a week from the last six months, so a new repo's charts start with a trend. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
+- **Versions.** See which version of each package every repo is on.
+- **Uploads from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
+
+## Why the numbers hold up
 
 Counting imports tells you a package is installed. Scout tells you how it's used.
 
-- **It finds the package behind every component.** The scan follows imports through path aliases, workspace packages, and a package's own re-exports, so `Button` from `@acme/ui` and a `Button` your repo defines stay two components. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
-- **It reads each framework the way it compiles.** JSX through `lazy()`, `memo()`, and `forwardRef()`. Vue templates, with Nuxt and `unplugin-vue-components` auto-imports. Angular 19 and later templates, read with your repo's own `@angular/compiler`. Web components count in all three. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
-- **It tells you what it couldn't read.** A use it can't match to a definition stays in the results with the reason, and the scan reports what it couldn't follow, such as a component passed as a prop, instead of dropping it. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
-- **Nothing to add to your app.** The CLI reads source files without building or running them: no runtime tracking, and no code in your bundle.
-- **Your code stays with you.** The dashboard is one Docker image or a Helm chart with Postgres, and signs people in through your own OpenID Connect (OIDC) provider, such as Keycloak, Okta, or Google.
+- **It finds the package behind every component,** through path aliases, workspace packages, and re-exports, so your own `Button` and the one from `@acme/ui` stay two components. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
+- **It reads React, Vue, and Angular 19 or later the way each compiles,** auto-imports and web components included. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
+- **It says what it couldn't read,** instead of dropping it, so a gap in the results shows up as a gap. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
+- **There's nothing to add to your app.** The CLI reads source files without building or running them.
+- **Your code stays with you.** Host the dashboard yourself, as one Docker image or a Helm chart with Postgres, and sign people in through your own OpenID Connect provider.
 
 ## Quickstart
 
