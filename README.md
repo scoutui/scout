@@ -30,7 +30,7 @@
   </picture>
 </p>
 
-Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how it's used: which repos still import the old `Button`, which props teams pass, and whether adoption went up this quarter. Scout reads the code in every repo, at every scan, and shows you.
+Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how its components are used: which repos still import the old `Button`, which props teams pass, and whether adoption went up this quarter. Scout reads the code in every repo, at every scan, and shows you.
 
 The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal.diy), one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
 
@@ -38,7 +38,7 @@ The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal
 
 ### Whether adoption is growing
 
-Chart any component or package across your repos, or [tag](https://scoutui.dev/docs/guides/dashboard/tag-your-libraries) a library's packages to chart the whole library as one. Then compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
+Chart any component or package across your repos, or [tag](https://scoutui.dev/docs/guides/dashboard/tag-your-libraries) a library's packages to chart the whole library as one. Then compare your own library's share of uses with the ones it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
 
 <p align="center">
   <picture>
