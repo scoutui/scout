@@ -5,8 +5,8 @@ import { type GovernanceTracking, deriveGovernanceTracking } from "./governance-
 import { type RegistryStats, deriveRecordStats } from "./governance-registry.js";
 import { type GovernanceTarget, listGovernanceTargets } from "./governance.js";
 
-export const CHART_RESULTS_VERSION = 17;
-export const CHART_RESULTS_FORMAT_VERSION = 11;
+export const CHART_RESULTS_VERSION = 18;
+export const CHART_RESULTS_FORMAT_VERSION = 12;
 
 export type DashboardPreview = { view: DashboardView; missing: boolean };
 /** A stored preview, and when the snapshot it was derived from was read. */
@@ -14,7 +14,7 @@ export type StoredPreview = DashboardPreview & { snapshotAt: string };
 export type RegistryResult = RegistryStats & { sources: GovernanceTarget[] };
 /** The stored registry, and when the snapshot it was derived from was read. */
 export type StoredRegistry = RegistryResult & { snapshotAt: string };
-/** `asOf` ends the window the tracking's and tables' change is measured over. */
+/** `asOf` ends the 30 days a saved table's change is measured over. */
 export type ChartResultsInput = { digests: DigestScan[]; tags: Tag[]; governance: GovernanceRecord[]; dashboards: Dashboard[]; asOf: string };
 export type ChartResults = {
   tracking: GovernanceTracking[];
@@ -36,14 +36,14 @@ export const chartResultKey = {
  * being computed twice, unless records share a replacement.
  */
 export function deriveChartResults({ digests, tags, governance, dashboards, asOf }: ChartResultsInput): ChartResults {
-  const tracking = deriveGovernanceTracking(governance, digests, { kind: "all" }, asOf);
+  const tracking = deriveGovernanceTracking(governance, digests, { kind: "all" });
   const repoTracking = Object.fromEntries(
     [...new Set(digests.map((d) => d.meta.repo.id))].map((repoId) => [
       repoId,
-      deriveGovernanceTracking(governance, digests, { kind: "repo", repoId }, asOf),
+      deriveGovernanceTracking(governance, digests, { kind: "repo", repoId }),
     ]),
   );
-  const registry = { ...deriveRecordStats(governance, digests, asOf), sources: listGovernanceTargets(digests) };
+  const registry = { ...deriveRecordStats(governance, digests), sources: listGovernanceTargets(digests) };
   const previews = Object.fromEntries(
     dashboards.map((dashboard) => {
       const scope = dashboard.config.scope;

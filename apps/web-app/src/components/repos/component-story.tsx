@@ -115,7 +115,7 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
         ) : null}
       </div>
       {story.entry ? (
-        olderScanAt === null ? <TrackingReadout entry={story.entry} change={{ delta: windowChange(story), window: `since ${days?.first ?? ""}` }} /> : null
+        olderScanAt === null ? <TrackingReadout entry={story.entry} change={{ delta: windowChange(story) }} since={days?.first ?? ""} /> : null
       ) : (
         <UsesLine series={story.series[0]} since={days?.first ?? ""} empty={story.empty !== null} change={change} deprecated={row.deprecated} />
       )}

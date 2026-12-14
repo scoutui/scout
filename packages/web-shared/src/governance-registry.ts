@@ -42,19 +42,18 @@ export type RegistryStats = {
 export function deriveRecordStats(
   records: GovernanceRecord[],
   scans: DigestScan[],
-  asOf: string,
 ): RegistryStats {
   const estate = new Map(
-    deriveRecordTracking(records, scans, { kind: "all" }, asOf).map((e) => [e.record.id, e]),
+    deriveRecordTracking(records, scans, { kind: "all" }).map((e) => [e.record.id, e]),
   );
   const chartedBy = new Map(
-    deriveGovernanceTracking(records, scans, { kind: "all" }, asOf).flatMap((e) => e.recordIds.map((id) => [id, e.id])),
+    deriveGovernanceTracking(records, scans, { kind: "all" }).flatMap((e) => e.recordIds.map((id) => [id, e.id])),
   );
 
   const repoIds = [...new Set(scans.map((d) => d.meta.repo.id))];
   const leftIn = new Map<string, string[]>();
   for (const repoId of repoIds) {
-    for (const e of deriveRecordTracking(records, scans, { kind: "repo", repoId }, asOf)) {
+    for (const e of deriveRecordTracking(records, scans, { kind: "repo", repoId })) {
       if (e.active) leftIn.set(e.record.id, [...(leftIn.get(e.record.id) ?? []), repoId]);
     }
   }

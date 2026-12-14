@@ -46,7 +46,7 @@ const record = (id: string, over: Partial<GovernanceRecord>): GovernanceRecord =
 });
 const tracking = deriveGovernanceTracking(
   [record("g-button", {}), record("g-old", { grain: "package", targetExport: null, disposition: { kind: "retired", reason: "Use @acme/new" } })],
-  scans, { kind: "repo", repoId: "r1" }, "2026-11-14T00:00:00.000Z",
+  scans, { kind: "repo", repoId: "r1" },
 );
 const entry = (recordId: string) => tracking.find((e) => e.recordIds.includes(recordId)) ?? null;
 const paragraph = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);

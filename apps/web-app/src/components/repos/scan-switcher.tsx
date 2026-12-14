@@ -15,16 +15,24 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
-import { relativeTime } from "@/lib/relative-time";
 import { shortScanId } from "@/lib/scan-id";
-import { adjacentScans, recentScanWindow, scanCountLabel, scanHref } from "@/lib/scan-switcher";
+import { adjacentScans, commitDayLabels, recentScanWindow, scanCountLabel, scanHref } from "@/lib/scan-switcher";
 import { cn } from "@/lib/utils";
 
 const RECENT_LIMIT = 8;
 const LABEL_ID = "scan-switcher-recent-label";
 
-export type ScanSwitcherDetail = Pick<RepoDetail, "repoId" | "scanId" | "gitRemote" | "arrivedAt" | "scanCount" | "packageCount" | "frameworkCounts" | "scannerVersion">;
+export type ScanSwitcherDetail = Pick<
+  RepoDetail,
+  "repoId" | "scanId" | "gitRemote" | "committedAt" | "arrivedAt" | "scanCount" | "packageCount" | "frameworkCounts" | "scannerVersion"
+>;
 
+/** When a scan's commit was made and when the dashboard received it, for its tooltip. */
+function scanTimes(scan: { committedAt: string; arrivedAt: string }): string {
+  return `Committed ${formatAbsoluteUtc(scan.committedAt)}\nUploaded ${formatAbsoluteUtc(scan.arrivedAt)}`;
+}
+
+/** The shown scan by the day its commit was made, then the scans to step to or pick, newest first, labelled the same way. */
 export function ScanSwitcher({
   detail,
   recentScans,
@@ -38,6 +46,7 @@ export function ScanSwitcher({
   const { older, newer } = adjacentScans(recentScans, currentScanId);
   const canStep = older !== undefined || newer !== undefined;
   const frameworks = [...detail.frameworkCounts].sort((a, b) => b.count - a.count);
+  const labels = commitDayLabels(detail, recentScans);
 
   return (
     <Popover>
@@ -45,22 +54,22 @@ export function ScanSwitcher({
         {canStep && !older ? <StepSpacer /> : null}
         <ButtonGroup>
           {older ? (
-            <Step label="Previous scan" scan={older} repoId={repoId} latestScanId={latestScanId}>
+            <Step label="Previous scan" scan={older} day={labels.get(older.scanId)} repoId={repoId} latestScanId={latestScanId}>
               <ChevronLeft aria-hidden />
             </Step>
           ) : null}
           <PopoverTrigger
-            title={formatAbsoluteUtc(detail.arrivedAt)}
+            title={scanTimes(detail)}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "group font-normal")}
           >
-            Scanned {relativeTime(detail.arrivedAt)}
+            Committed {labels.get(currentScanId)}
             <ChevronDown
               aria-hidden
               className="size-3 text-muted-foreground transition-transform group-data-[popup-open]:rotate-180"
             />
           </PopoverTrigger>
           {newer ? (
-            <Step label="Next scan" scan={newer} repoId={repoId} latestScanId={latestScanId}>
+            <Step label="Next scan" scan={newer} day={labels.get(newer.scanId)} repoId={repoId} latestScanId={latestScanId}>
               <ChevronRight aria-hidden />
             </Step>
           ) : null}
@@ -103,8 +112,8 @@ export function ScanSwitcher({
                       isCurrent ? "opacity-100" : "opacity-0",
                     )}
                   />
-                  <span className="shrink-0 text-foreground" title={formatAbsoluteUtc(s.arrivedAt)}>
-                    {relativeTime(s.arrivedAt)}
+                  <span className="shrink-0 text-foreground" title={scanTimes(s)}>
+                    {labels.get(s.scanId)}
                   </span>
                   {s.scanId === latestScanId ? <span className="shrink-0 text-muted-foreground">· latest</span> : null}
                   <span className="ml-auto min-w-0 truncate text-right font-mono text-muted-foreground">
@@ -162,9 +171,11 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
 }
 
 /** A step to the ready scan before or after the shown one. */
-function Step({ label, scan, repoId, latestScanId, children }: {
+function Step({ label, scan, day, repoId, latestScanId, children }: {
   label: string;
   scan: ScanSummary;
+  /** The day the scan's commit was made, as the scan list labels it. */
+  day: string | undefined;
   repoId: string;
   latestScanId: string | undefined;
   children: ReactNode;
@@ -173,7 +184,7 @@ function Step({ label, scan, repoId, latestScanId, children }: {
     <Link
       href={scanHref(repoId, scan.scanId, latestScanId)}
       aria-label={label}
-      title={`${label}, scanned ${relativeTime(scan.arrivedAt)}`}
+      title={`${label}, committed ${day}`}
       className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }), "text-muted-foreground")}
     >
       {children}

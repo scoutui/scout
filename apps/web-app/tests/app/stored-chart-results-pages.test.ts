@@ -284,7 +284,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       expect(stored).toBeDefined();
       const tree = await page(trackingParams(`retirement:${retired.id}`));
       expect(allPropsFor(tree, "LinkedDashboardChart")).toEqual([expect.objectContaining({ view: { kind: "series", series: stored?.series, coverage: stored?.coverage }, change: undefined, migration: false })]);
-      expect(allPropsFor(tree, "TrackingReadout")).toEqual([{ entry: stored }]);
+      expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: stored, range: "all" }]);
       expect(allPropsFor(tree, "ChartExportProvider")).toEqual([{ title: "Retirement: @sample/core", children: expect.anything() }]);
       expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `retirement:${retired.id}`, canDuplicate: false, visibility: null }]);
       expect(allPropsFor(tree, "ChartVisibilityLabel")).toEqual([]);
@@ -314,7 +314,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const { default: page } = await import("@/app/charts/[dashboardId]/page");
       const merged = `migration:${first.id}`;
       const tree = await page(trackingParams(merged));
-      expect(allPropsFor(tree, "TrackingReadout")).toEqual([{ entry: expect.objectContaining({ id: merged, recordIds: [first.id, second.id] }) }]);
+      expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: expect.objectContaining({ id: merged, recordIds: [first.id, second.id] }), range: "all" }]);
       const lines = (await driver.getStoredTracking({ kind: "all" }))?.find(entry => entry.id === merged)?.lines;
       expect(lines?.series.map(s => s.label)).toEqual(expect.arrayContaining(["Button · @sample/core", "Field · @sample/mixed", "Button · @sample/new"]));
       expect(allPropsFor(tree, "LinkedDashboardChart")).toEqual([expect.objectContaining({ view: expect.objectContaining({ series: lines?.series }), change: lines?.change, migration: true })]);
@@ -339,7 +339,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const everywhere = (await driver.getStoredTracking({ kind: "all" }))?.find(entry => entry.id === merged);
       expect(inRepo?.series).not.toEqual(everywhere?.series);
       const tree = await page(trackingParams(merged, "repo-a"));
-      expect(allPropsFor(tree, "TrackingReadout")).toEqual([{ entry: inRepo }]);
+      expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: inRepo, range: "all" }]);
       expect(allPropsFor(tree, "DashboardScopeBadge")).toEqual([expect.objectContaining({ scope: { kind: "repo", repoId: "repo-a" } })]);
       await expect(page(trackingParams(`migration:${second.id}`, "repo-a"))).rejects.toMatchObject({
         digest: expect.stringContaining(`;/charts/${encodeURIComponent(merged)}?repo=repo-a;`),

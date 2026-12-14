@@ -16,7 +16,6 @@ function digest(repoId: string, scannedAt: string, uses: Array<[Component, numbe
 }
 
 const now = "2026-01-01T00:00:00Z";
-const asOf = "2026-01-10T00:00:00Z";
 const record = (id: string, over: Partial<GovernanceRecord>): GovernanceRecord => ({
   id, grain: "component", targetPackage: "legacy-ds", targetExport: "Button",
   disposition: { kind: "superseded", by: { packageName: "@x/example-button" } },
@@ -36,7 +35,7 @@ const scans = [
 
 describe("deriveGovernanceTracking: migrations", () => {
   it("derives one migration per resolvable superseded record: pair config, progress, remaining and the change in what is left", () => {
-    const [m] = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" });
     expect(m).toBeDefined();
     expect(m?.id).toBe("migration:g1");
     expect(m?.kind).toBe("migration");
@@ -55,12 +54,11 @@ describe("deriveGovernanceTracking: migrations", () => {
     expect(m?.remaining).toBe(4);
     expect(m?.active).toBe(true);
     expect(m?.progress).toBeCloseTo(6 / 10);        // succ ÷ (dep + succ) at latest scan
-    expect(m?.delta).toBe(-6);
-    expect(m?.reposAdded).toBe(0);
+    expect(m?.change.all).toEqual({ since: "2026-01-01T00:00:00.000Z", delta: -6, reposAdded: 0 });
   });
 
   it("display series are count-valued and role-stamped (deprecated + successor), with share as a snapshot, not a series", () => {
-    const [m] = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" });
     const [dep, succ] = m?.series ?? [];
     expect(dep?.role).toBe("deprecated");
     expect(succ?.role).toBe("successor");
@@ -69,12 +67,12 @@ describe("deriveGovernanceTracking: migrations", () => {
   });
 
   it("skips records that govern nothing in scope", () => {
-    expect(deriveGovernanceTracking([record("g1", { targetExport: "Modal" })], scans, { kind: "all" }, asOf)).toEqual([]);
+    expect(deriveGovernanceTracking([record("g1", { targetExport: "Modal" })], scans, { kind: "all" })).toEqual([]);
   });
 
   it("a successor export some scan holds charts its components", () => {
     const withExport = record("g1", { disposition: { kind: "superseded", by: { packageName: "@x/example-button", exportName: "ExampleButton" } } });
-    const [m] = deriveGovernanceTracking([withExport], scans, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([withExport], scans, { kind: "all" });
     expect(m?.config.cohorts[1]).toEqual({ kind: "component", componentId: pb.id, role: "successor" });
     expect(m?.toLabel).toBe("ExampleButton · @x/example-button");
   });
@@ -83,7 +81,7 @@ describe("deriveGovernanceTracking: migrations", () => {
     ["an export", { packageName: "@x/example-button", exportName: "Nope" }, "Nope · @x/example-button", "Migration: Button → Nope"],
     ["a package", { packageName: "@x/unused" }, "@x/unused", "Migration: Button → @x/unused"],
   ])("a successor %s no scan holds counts 0 uses under its own name", (_, by, toLabel, name) => {
-    const [m] = deriveGovernanceTracking([record("g2", { disposition: { kind: "superseded", by } })], scans, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([record("g2", { disposition: { kind: "superseded", by } })], scans, { kind: "all" });
     expect(m?.config.cohorts).toEqual([{ kind: "component", componentId: btn.id }]);
     expect(m?.toLabel).toBe(toLabel);
     expect(m?.name).toBe(name);
@@ -91,29 +89,30 @@ describe("deriveGovernanceTracking: migrations", () => {
     expect(m?.progress).toBe(0);
   });
 
-  it("observation window: clips leading scans where the deprecated side is unobserved", () => {
+  it("observation window: clips leading scans where the deprecated side is unobserved, and measures the change from there", () => {
     const late = [
       digest("r2", "2026-01-01T00:00:00Z", [[pb, 3]]),
       digest("r2", "2026-01-02T00:00:00Z", [[btn, 8], [pb, 3]]),
     ];
-    const [m] = deriveGovernanceTracking([record("g1", {})], late, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([record("g1", {})], late, { kind: "all" });
     // Without the clip the first point reads a fictitious "100% migrated".
     expect(m?.series[0]?.points).toHaveLength(1);
     expect(m?.series[0]?.points[0]?.t).toBe("2026-01-02T00:00:00Z");
     expect(m?.coverage).toEqual({ total: 1, repoIds: ["r2"], points: [{ t: "2026-01-02T00:00:00Z", repos: 1 }] });
+    expect(m?.change.all).toEqual({ since: "2026-01-02T00:00:00.000Z", delta: 0, reposAdded: 0 });
   });
 
   it("repo scope: filters digests and skips records not present in that repo", () => {
     const mixed = [...scans, digest("r9", "2026-01-01T00:00:00Z", [[component(packageExport("elsewhere", "Other")), 5]])];
-    const inR1 = deriveGovernanceTracking([record("g1", {})], mixed, { kind: "repo", repoId: "r1" }, asOf);
+    const inR1 = deriveGovernanceTracking([record("g1", {})], mixed, { kind: "repo", repoId: "r1" });
     expect(inR1).toHaveLength(1);
     expect(inR1[0]?.config.scope).toEqual({ kind: "repo", repoId: "r1" });
-    expect(deriveGovernanceTracking([record("g1", {})], mixed, { kind: "repo", repoId: "r9" }, asOf)).toEqual([]);
+    expect(deriveGovernanceTracking([record("g1", {})], mixed, { kind: "repo", repoId: "r9" })).toEqual([]);
   });
 
   it("package-grain deprecated side becomes a package cohort", () => {
     const pkgGrain = record("g1", { grain: "package", targetExport: null });
-    const [m] = deriveGovernanceTracking([pkgGrain], scans, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([pkgGrain], scans, { kind: "all" });
     expect(m?.config.cohorts[0]).toEqual({ kind: "package", packageName: "legacy-ds" });
     expect(m?.fromLabel).toBe("legacy-ds");
   });
@@ -123,7 +122,7 @@ describe("deriveGovernanceTracking: migrations", () => {
       digest("r1", "2026-01-01T00:00:00Z", [[btn, 3], [pb, 5]]),
       digest("r1", "2026-01-02T00:00:00Z", [[btn, 0], [pb, 9]]),
     ];
-    const [m] = deriveGovernanceTracking([record("g1", {})], done, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([record("g1", {})], done, { kind: "all" });
     expect(m?.active).toBe(false);
     expect(m?.remaining).toBe(0);
   });
@@ -141,7 +140,7 @@ describe("deriveGovernanceTracking: migrations", () => {
       digest("r2", "2026-01-03T00:00:00Z", [[btn, 0], [pb, 9]]),
     ], null, [], 0],
   ])("only repos that have used the old component count: %s", (_, digests, progress, successor, repos) => {
-    const [m] = deriveGovernanceTracking([record("g1", {})], digests, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([record("g1", {})], digests, { kind: "all" });
     expect(m?.progress).toEqual(progress === null ? null : expect.closeTo(progress));
     expect(m?.series[1]?.points.map((p) => p.value)).toEqual(successor);
     expect(m?.coverage.total).toBe(repos);
@@ -156,7 +155,7 @@ describe("deriveGovernanceTracking: retirements", () => {
   ];
 
   it("retired records track as retirements: single red count-trend, remaining and its change, no percent", () => {
-    const [r] = deriveGovernanceTracking([retired], utilScans, { kind: "all" }, asOf);
+    const [r] = deriveGovernanceTracking([retired], utilScans, { kind: "all" });
     expect(r?.id).toBe("retirement:g5");
     expect(r?.kind).toBe("retirement");
     expect(r?.config).toEqual({
@@ -169,25 +168,31 @@ describe("deriveGovernanceTracking: retirements", () => {
     expect(r?.name).toBe("Retirement: Util");
     expect(r?.progress).toBeNull();
     expect(r?.remaining).toBe(821);
-    expect(r?.delta).toBe(-12);
+    expect(r?.change.all).toEqual({ since: "2026-01-01T00:00:00.000Z", delta: -12, reposAdded: 0 });
     expect(r?.series[0]?.role).toBe("deprecated");
     expect(r?.series[0]?.points.map((p) => p.value)).toEqual([833, 821]);
   });
 });
 
-describe("deriveGovernanceTracking: change over the last 30 days", () => {
-  const march = "2026-03-01T00:00:00Z";
+describe("deriveGovernanceTracking: change since the chart's start", () => {
   const g1 = record("g1", {});
+  const at = (since: string, delta: number | null, reposAdded = 0) => ({ since, delta, reposAdded });
 
-  it("compares each repo's latest scan with its latest scan on or before the window's start", () => {
+  it("compares each repo's latest scan with its latest scan on or before the day the chart starts at each range", () => {
     const history = [
-      digest("r1", "2026-01-01T00:00:00Z", [[btn, 40], [pb, 1]]),
-      digest("r1", "2026-01-20T00:00:00Z", [[btn, 30], [pb, 2]]),
-      digest("r1", "2026-02-20T00:00:00Z", [[btn, 24], [pb, 8]]),
+      digest("r1", "2025-01-01T00:00:00Z", [[btn, 50], [pb, 1]]),
+      digest("r1", "2025-06-01T00:00:00Z", [[btn, 44], [pb, 2]]),
+      digest("r1", "2025-10-01T00:00:00Z", [[btn, 36], [pb, 4]]),
+      digest("r1", "2026-01-15T00:00:00Z", [[btn, 30], [pb, 6]]),
+      digest("r1", "2026-03-01T00:00:00Z", [[btn, 24], [pb, 8]]),
     ];
-    const [m] = deriveGovernanceTracking([g1], history, { kind: "all" }, march);
-    expect(m?.delta).toBe(-6);
-    expect(m?.reposAdded).toBe(0);
+    const [m] = deriveGovernanceTracking([g1], history, { kind: "all" });
+    expect(m?.change).toEqual({
+      "3m": at("2025-12-01T00:00:00.000Z", -12),
+      "6m": at("2025-09-01T00:00:00.000Z", -20),
+      "1y": at("2025-03-01T00:00:00.000Z", -26),
+      all: at("2025-01-01T00:00:00.000Z", -26),
+    });
   });
 
   it("does not move when only the replacement's uses change", () => {
@@ -195,20 +200,19 @@ describe("deriveGovernanceTracking: change over the last 30 days", () => {
       digest("r1", "2026-01-20T00:00:00Z", [[btn, 17], [pb, 8]]),
       digest("r1", "2026-02-20T00:00:00Z", [[btn, 17], [pb, 5]]),
     ];
-    const [m] = deriveGovernanceTracking([g1], deleted, { kind: "all" }, march);
-    expect(m?.delta).toBe(0);
+    const [m] = deriveGovernanceTracking([g1], deleted, { kind: "all" });
+    expect(m?.change.all).toEqual(at("2026-01-20T00:00:00.000Z", 0));
   });
 
-  it("counts a repo that joined inside the window from its first scan, and says it was added", () => {
+  it("counts a repo that joined after the chart starts from its first scan, and says it was added", () => {
     const joined = [
       digest("r1", "2026-01-20T00:00:00Z", [[btn, 30]]),
       digest("r1", "2026-02-20T00:00:00Z", [[btn, 24]]),
       digest("r2", "2026-02-10T00:00:00Z", [[btn, 4]]),
       digest("r2", "2026-02-25T00:00:00Z", [[btn, 3]]),
     ];
-    const [m] = deriveGovernanceTracking([g1], joined, { kind: "all" }, march);
-    expect(m?.delta).toBe(-7);
-    expect(m?.reposAdded).toBe(1);
+    const [m] = deriveGovernanceTracking([g1], joined, { kind: "all" });
+    expect(m?.change.all).toEqual(at("2026-01-20T00:00:00.000Z", -7, 1));
   });
 
   it("does not count a joined repo as added when its latest scan has no old uses", () => {
@@ -217,27 +221,18 @@ describe("deriveGovernanceTracking: change over the last 30 days", () => {
       digest("r1", "2026-02-20T00:00:00Z", [[btn, 24]]),
       digest("r2", "2026-02-10T00:00:00Z", [[pb, 4]]),
     ];
-    expect(deriveGovernanceTracking([g1], joined, { kind: "all" }, march)[0]?.reposAdded).toBe(0);
+    expect(deriveGovernanceTracking([g1], joined, { kind: "all" })[0]?.change.all).toEqual(at("2026-01-20T00:00:00.000Z", -6));
   });
 
-  it("adds no repo in the first month, when no repo has a scan before the window", () => {
-    const firstMonth = [
-      digest("r1", "2026-02-05T00:00:00Z", [[btn, 30]]),
-      digest("r1", "2026-02-20T00:00:00Z", [[btn, 24]]),
-      digest("r2", "2026-02-10T00:00:00Z", [[btn, 4]]),
-    ];
-    const [m] = deriveGovernanceTracking([g1], firstMonth, { kind: "all" }, march);
-    expect(m?.delta).toBe(-6);
-    expect(m?.reposAdded).toBe(0);
-  });
-
-  it("counts the first use of a retired component from the scans before it appeared", () => {
+  it("counts the first use of a retired component in a repo scanned before it appeared", () => {
     const retired = record("g5", { targetExport: "Util", disposition: { kind: "retired", reason: "gone" } });
     const appeared = [
-      digest("r1", "2026-02-05T00:00:00Z", [[btn, 3]]),
-      digest("r1", "2026-02-20T00:00:00Z", [[btn, 3], [util, 1]]),
+      digest("r1", "2026-01-01T00:00:00Z", [[util, 2]]),
+      digest("r1", "2026-02-20T00:00:00Z", [[util, 2]]),
+      digest("r2", "2026-01-01T00:00:00Z", [[btn, 3]]),
+      digest("r2", "2026-02-20T00:00:00Z", [[btn, 3], [util, 1]]),
     ];
-    expect(deriveGovernanceTracking([retired], appeared, { kind: "all" }, march)[0]?.delta).toBe(1);
+    expect(deriveGovernanceTracking([retired], appeared, { kind: "all" })[0]?.change.all).toEqual(at("2026-01-01T00:00:00.000Z", 1));
   });
 
   it("has no reading until some repo with old uses has two scans", () => {
@@ -246,30 +241,17 @@ describe("deriveGovernanceTracking: change over the last 30 days", () => {
       digest("r2", "2026-02-01T00:00:00Z", [[pb, 2]]),
       digest("r2", "2026-02-21T00:00:00Z", [[pb, 3]]),
     ];
-    expect(deriveGovernanceTracking([g1], once, { kind: "all" }, march)[0]?.delta).toBeNull();
+    expect(deriveGovernanceTracking([g1], once, { kind: "all" })[0]?.change.all).toEqual(at("2026-02-20T00:00:00.000Z", null));
   });
 
-  it("measures a repo scope over the same 30 days, when its last two scans match", () => {
+  it("measures a repo scope from the day that repo's chart starts", () => {
     const history = [
       digest("r1", "2026-01-20T00:00:00Z", [[btn, 30]]),
       digest("r1", "2026-02-20T00:00:00Z", [[btn, 24]]),
-      digest("r1", "2026-02-25T00:00:00Z", [[btn, 24]]),
+      digest("r2", "2025-12-01T00:00:00Z", [[btn, 9]]),
     ];
-    const [m] = deriveGovernanceTracking([g1], history, { kind: "repo", repoId: "r1" }, march);
-    expect(m?.delta).toBe(-6);
-    expect(m?.reposAdded).toBe(0);
-  });
-
-  it.each([
-    [{ kind: "all" } as const],
-    [{ kind: "repo", repoId: "r1" } as const],
-  ])("recomputes when the window's end changes under the same digest array, scope %o", (scope) => {
-    const history = [
-      digest("r1", "2026-01-01T00:00:00Z", [[btn, 30]]),
-      digest("r1", "2026-02-20T00:00:00Z", [[btn, 24]]),
-    ];
-    expect(deriveGovernanceTracking([g1], history, scope, march)[0]?.delta).toBe(-6);
-    expect(deriveGovernanceTracking([g1], history, scope, "2026-04-01T00:00:00Z")[0]?.delta).toBe(0);
+    expect(deriveGovernanceTracking([g1], history, { kind: "repo", repoId: "r1" })[0]?.change.all).toEqual(at("2026-01-20T00:00:00.000Z", -6));
+    expect(deriveGovernanceTracking([g1], history, { kind: "all" })[0]?.change.all).toEqual(at("2025-12-01T00:00:00.000Z", -6, 1));
   });
 });
 
@@ -286,7 +268,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
   ];
 
   it("tracks them as one migration of every part, named after the oldest record", () => {
-    const out = deriveGovernanceTracking([newer, older], cards, { kind: "all" }, asOf);
+    const out = deriveGovernanceTracking([newer, older], cards, { kind: "all" });
     expect(out).toHaveLength(1);
     const [m] = out;
     expect(m?.id).toBe("migration:older");
@@ -300,7 +282,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
     expect(m?.name).toBe("Migration: Card, CardHeader → Card");
     expect(m?.remaining).toBe(15);
     expect(m?.progress).toBeCloseTo(3 / 18);
-    expect(m?.delta).toBe(-3);
+    expect(m?.change.all?.delta).toBe(-3);
     expect(m?.series.map((s) => s.points.map((p) => p.value))).toEqual([[18, 15], [1, 3]]);
     expect(m?.config.cohorts).toEqual([
       { kind: "component", componentId: cardHeader.id },
@@ -311,18 +293,18 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
 
   it("keeps one row per record when the replacements differ", () => {
     const elsewhere = record("elsewhere", { targetExport: "Card", disposition: { kind: "superseded", by: { packageName: "@x/new-ds", exportName: "Panel" } } });
-    expect(deriveGovernanceTracking([elsewhere, older], cards, { kind: "all" }, asOf).map((t) => t.recordIds)).toEqual([["elsewhere"], ["older"]]);
+    expect(deriveGovernanceTracking([elsewhere, older], cards, { kind: "all" }).map((t) => t.recordIds)).toEqual([["elsewhere"], ["older"]]);
   });
 
   it("keeps one row per retirement", () => {
     const gone = { kind: "retired" as const, reason: "gone" };
     const retired = [record("a", { targetExport: "Card", disposition: gone }), record("b", { targetExport: "CardHeader", disposition: gone })];
-    expect(deriveGovernanceTracking(retired, cards, { kind: "all" }, asOf)).toHaveLength(2);
+    expect(deriveGovernanceTracking(retired, cards, { kind: "all" })).toHaveLength(2);
   });
 
   it("counts each use once when a package record and a record for one of its components share the replacement", () => {
     const whole = record("whole", { grain: "package", targetExport: null, disposition: toCard, createdAt: "2025-12-01T00:00:00Z" });
-    const [m] = deriveGovernanceTracking([whole, newer], cards, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([whole, newer], cards, { kind: "all" });
     expect(m?.remaining).toBe(15);
     expect(m?.fromLabel).toBe("legacy-ds");
   });
@@ -334,7 +316,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
       digest("r1", "2026-06-01T00:00:00Z", [[card, 10], [cardHeader, 6], [newCard, 3]]),
       digest("r1", "2026-09-01T00:00:00Z", [[card, 4], [cardHeader, 5], [newCard, 9]]),
     ];
-    const [m] = deriveGovernanceTracking([newer, older], months, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking([newer, older], months, { kind: "all" });
     expect(m?.series.map((s) => s.points.map((p) => p.value))).toEqual([[12, 16, 9], [1, 3, 9]]);
     expect(m?.lines?.series.map((s) => ({ key: s.cohortKey, label: s.label, packageName: s.packageName, role: s.role, values: s.points.map((p) => p.value) }))).toEqual([
       { key: "record:older", label: "CardHeader", packageName: "legacy-ds", role: "deprecated", values: [0, 6, 5] },
@@ -349,7 +331,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
     const field = component(packageExport("old-forms", "Field"));
     const fromForms = record("forms", { targetPackage: "old-forms", targetExport: "Field", disposition: toCard });
     const scan = digest("r1", "2026-01-02T00:00:00Z", [[card, 1], [field, 2], [newCard, 1]]);
-    expect(deriveGovernanceTracking([newer, fromForms], [scan], { kind: "all" }, asOf)[0]?.lines?.series.map((s) => s.label))
+    expect(deriveGovernanceTracking([newer, fromForms], [scan], { kind: "all" })[0]?.lines?.series.map((s) => s.label))
       .toEqual(["Field · old-forms", "Card · legacy-ds", "Card · @x/new-ds"]);
   });
 
@@ -358,7 +340,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
     ["a whole package", [record("whole", { grain: "package", targetExport: null, disposition: toCard })], cards],
     ["records with one part in scope", [newer, older], [digest("r1", "2026-01-01T00:00:00Z", [[card, 12], [newCard, 1]]), digest("r1", "2026-01-02T00:00:00Z", [[card, 10], [newCard, 3]])]],
   ])("draws a migration of %s as its row does", (_title, records, scans) => {
-    const [m] = deriveGovernanceTracking(records, scans, { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking(records, scans, { kind: "all" });
     expect(m?.kind).toBe("migration");
     expect(m?.lines).toBeNull();
   });
@@ -367,7 +349,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
     const parts = ["A", "B", "C", "D", "E", "F"].map((name) => component(packageExport("legacy-ds", name)));
     const records = parts.map((_, i) => record(`p${i}`, { targetExport: ["A", "B", "C", "D", "E", "F"][i] as string, disposition: toCard }));
     const scan = digest("r1", "2026-01-02T00:00:00Z", [...parts.map((c) => [c, 1] as [Component, number]), [newCard, 1]]);
-    expect(deriveGovernanceTracking(records, [scan], { kind: "all" }, asOf)[0]?.fromLabel).toBe("A, B, C, D, E, F · legacy-ds");
+    expect(deriveGovernanceTracking(records, [scan], { kind: "all" })[0]?.fromLabel).toBe("A, B, C, D, E, F · legacy-ds");
   });
 
   const eight = ["A", "B", "C", "D", "E", "F", "G", "H"].map((name): [string, string | null] => ["legacy-ds", name]);
@@ -382,7 +364,7 @@ describe("deriveGovernanceTracking: records that share a replacement", () => {
   ] as Array<[string, Array<[string, string | null]>, GovernanceTracking["fromCount"], string]>)("names %s in the heading, or counts them past two", (_title, parts, fromCount, name) => {
     const records = parts.map(([targetPackage, targetExport], i) => record(`p${i}`, { grain: targetExport === null ? "package" : "component", targetPackage, targetExport, disposition: toCard }));
     const used = parts.map(([packageName, exportName]): [Component, number] => [component(packageExport(packageName, exportName ?? "A")), 1]);
-    const [m] = deriveGovernanceTracking(records, [digest("r1", "2026-01-02T00:00:00Z", [...used, [newCard, 1]])], { kind: "all" }, asOf);
+    const [m] = deriveGovernanceTracking(records, [digest("r1", "2026-01-02T00:00:00Z", [...used, [newCard, 1]])], { kind: "all" });
     expect(m?.fromCount).toEqual(fromCount);
     expect(m?.name).toBe(name);
   });
@@ -395,7 +377,7 @@ describe("deriveGovernanceTracking: ordering", () => {
       record("big", { targetExport: "Util", disposition: { kind: "retired", reason: "x" } }),
     ];
     const both = [digest("r1", "2026-01-02T00:00:00Z", [[btn, 4], [util, 821], [pb, 6]])];
-    const out = deriveGovernanceTracking(two, both, { kind: "all" }, asOf);
+    const out = deriveGovernanceTracking(two, both, { kind: "all" });
     expect(out.map((t) => t.id)).toEqual(["retirement:big", "migration:small"]);
   });
 });
@@ -405,23 +387,23 @@ describe("deriveGovernanceTracking: per-digest-set memo", () => {
   // it reads has to be part of the inner key, or an edit to it is served a stale result.
 
   it("recomputes when the governance records change under the same digest array", () => {
-    const before = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" }, asOf);
+    const before = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" });
     expect(before.map((t) => t.id)).toEqual(["migration:g1"]);
 
     // Same `scans` reference, different records: a renamed record and a second one.
     const after = deriveGovernanceTracking(
       [record("g1", {}), record("g2", { grain: "package", targetExport: null, disposition: { kind: "superseded", by: { packageName: "@x/other" } } })],
-      scans, { kind: "all" }, asOf,
+      scans, { kind: "all" },
     );
     expect(after.map((t) => t.id).sort()).toEqual(["migration:g1", "migration:g2"]);
   });
 
   it("recomputes when a record's disposition changes from superseded to retired", () => {
-    const superseded = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" }, asOf);
+    const superseded = deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" });
     expect(superseded[0]?.kind).toBe("migration");
 
     const retired = deriveGovernanceTracking(
-      [record("g1", { disposition: { kind: "retired", reason: "gone" } })], scans, { kind: "all" }, asOf,
+      [record("g1", { disposition: { kind: "retired", reason: "gone" } })], scans, { kind: "all" },
     );
     // A stale memo would hand back the migration entry for the same digests.
     expect(retired[0]?.kind).toBe("retirement");
@@ -431,7 +413,7 @@ describe("deriveGovernanceTracking: per-digest-set memo", () => {
   it("returns equal results for two digest arrays with equal content", () => {
     // Identity keying must not mean content-equal inputs disagree.
     const copy = scans.map((s) => ({ ...s }));
-    expect(deriveGovernanceTracking([record("g1", {})], copy, { kind: "all" }, asOf))
-      .toEqual(deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" }, asOf));
+    expect(deriveGovernanceTracking([record("g1", {})], copy, { kind: "all" }))
+      .toEqual(deriveGovernanceTracking([record("g1", {})], scans, { kind: "all" }));
   });
 });

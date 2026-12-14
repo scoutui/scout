@@ -18,7 +18,7 @@ Select **charts** in the top navigation. The page has these parts:
 - **Private**: your own charts that aren't shared.
 - **Other people's charts**: for Admins only, everyone else's private charts and who created them.
 
-Beside each row is the change in uses left over the last 30 days, such as **6 fewer** in green or **2 more** in red. A package's change includes migrations and retirements that finished in that time. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, search at the top of the list for a component or package.
+Beside each row is the change in uses left since the first day on its chart, such as **6 fewer** in green or **2 more** in red. The column's heading names that day, such as **Since 31 Jul**, or each row names its own when they start on different days. A package's change includes migrations and retirements that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, search at the top of the list for a component or package.
 
 ![The charts list with six migrations and retirements in progress, one complete, and four shared charts with their previews](/img/dashboard/charts-list.png)
 
@@ -86,7 +86,7 @@ To start from a chart someone else made, open it, press **⋯**, then **Duplicat
 
 ## Look at a shorter period or one line
 
-On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **3 months**, **6 months**, **1 year**, or **All** at the top of the chart. The period ends at the chart's latest scan. The link keeps your pick, so whoever you send it to sees the same period.
+On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **3 months**, **6 months**, **1 year**, or **All** at the top of the chart. The period ends at the chart's latest scan. On a migration's or retirement's chart, the line under the heading gives the change since the period's first day, such as **6 fewer since 14 Sep**. The link keeps your pick, so whoever you send it to sees the same period.
 
 To see one line of a **Trend** chart on its own, press its name at the end of the line or under the chart. Press it again to see every line. On a saved chart's page, a chart with two or more lines lists them in a table under the chart, with each line's latest uses or share and how much it changed over the period you picked. To find a line, search for a component or package name at the top of the table. While you search, the chart draws only the matching lines, and an export takes only those lines.
 

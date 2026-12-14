@@ -13,7 +13,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 const live = (occurrenceCount: number) =>
   component(packageExport("legacy-ds", "Button"), { stats: { occurrenceCount, fileCount: 1 }, usage: "direct" });
 
-const asOf = "2026-02-01T00:00:00Z";
 const digests: DigestScan[] = [
   {
     meta: { scanId: "s1", committedAt: "2026-01-01T00:00:00Z", arrivedAt: "2026-01-01T00:00:00Z", repo: { id: "r1" } },
@@ -78,7 +77,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
 
   it("lists the repo's migrations in progress and complete, each opening its chart for this repo", () => {
     const done = { ...record("g-done", "OldThing"), disposition: { kind: "superseded" as const, by: { packageName: "@x/other-ds" } } };
-    const tracking = deriveGovernanceTracking([record("g-live", "Button"), done], digests, { kind: "repo", repoId: "r1" }, asOf);
+    const tracking = deriveGovernanceTracking([record("g-live", "Button"), done], digests, { kind: "repo", repoId: "r1" });
     render(<RepoAdoptionPanel repoId="r1" tracking={tracking} notice={null} canEdit />);
 
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Migrations and retirements in this repo");
@@ -96,7 +95,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
       components: replaced.map((name) => component(packageExport("legacy-ds", name), { stats: { occurrenceCount: 0, fileCount: 0 }, usage: "direct" })),
     };
     const records = replaced.map((name) => ({ ...record(`g-${name}`, name), disposition: { kind: "superseded" as const, by: { packageName: `@x/${name}` } } }));
-    const tracking = deriveGovernanceTracking(records, [unused], { kind: "repo", repoId: "r2" }, asOf);
+    const tracking = deriveGovernanceTracking(records, [unused], { kind: "repo", repoId: "r2" });
     expect(tracking).toHaveLength(replaced.length);
     render(<RepoAdoptionPanel repoId="r2" tracking={tracking} notice={null} canEdit />);
 
@@ -112,7 +111,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
 
   it("renders the failed state above the stored tracking sections", () => {
     const governance = [record("g-live", "Button")];
-    const tracking = deriveGovernanceTracking(governance, digests, { kind: "repo", repoId: "r1" }, asOf);
+    const tracking = deriveGovernanceTracking(governance, digests, { kind: "repo", repoId: "r1" });
     render(<RepoAdoptionPanel repoId="r1" tracking={tracking} notice={{ state: "failed", scans: [{ scanId: "s2", repoId: "r1", commit: "0123456789" }], retryable: false }} canEdit />);
     expect(screen.getByText("Numbers may be out of date")).toBeDefined();
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Migrations and retirements in this repo");

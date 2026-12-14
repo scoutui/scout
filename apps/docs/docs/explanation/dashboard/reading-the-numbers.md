@@ -94,9 +94,11 @@ Records that name the same replacement, such as one record for each part of a co
 
 Each migration and retirement row shows **N left**, the deprecated side's uses in each repo's latest scan, and how that number changed: **6 fewer**, **2 more**, or **no change**. Fewer is progress on every row. Uses of the replacement don't move it, so deleting code that uses the new component never reads as a step back.
 
-The change covers the last 30 days, on the **charts** page and on a repo's **Adoption** tab alike, and the dashboard compares each repo with itself. A repo scanned for the first time in those 30 days counts from that first scan, so joining isn't a change, and the row on the **charts** page says it joined, for example **3 fewer · 1 repo added**.
+The change counts from the first day on the row's chart, which starts at the first scan that used the deprecated side, and the row names that day: **6 fewer since 31 Jul**. On a migration's or retirement's own chart, it counts from the first day of the period you pick. The dashboard compares each repo with itself. A repo first scanned after that day counts from that first scan, so joining isn't a change, and the row says it joined, for example **3 fewer since 31 Jul · 1 repo added**.
 
-A table chart's **Change** column counts the same way, whether the chart covers all repos or one. With **% of uses**, the change compares the same repos at both ends, so a repo joining doesn't move it.
+A package's row adds up the changes of the migrations and retirements in it when their charts start on the same day. When they start on different days, the row has no change of its own, and each row inside it gives its own.
+
+A table chart's **Change** column counts the same way over the last 30 days, whether the chart covers all repos or one. With **% of uses**, the change compares the same repos at both ends, so a repo joining doesn't move it.
 
 A record is complete when the deprecated side has no uses in any latest scan: on a repo's **Adoption** tab, that repo's; on the **charts** page, every repo's. So a migration can be complete on one repo's **Adoption** tab and still in progress on the **charts** page. A repo that never used `LegacyButton` has no row for it on its **Adoption** tab.
 
