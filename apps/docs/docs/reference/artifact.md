@@ -36,7 +36,7 @@ One entry per [component](/docs/reference/glossary#component). A component appea
 | --- | --- | --- |
 | `id` | `string` | 16-character id computed from `identity`. The same identity gets the same `id` in every scan, so you can match a component across scans. `occurrences[]` entries and `composition` refer to components by this value. |
 | `identity` | object | What the component is and where it comes from. See [Component identity](#component-identity). |
-| `framework` | `string` \| absent | The component's framework: `"react"` or `"vue"`. A newer CLI can add more as Scout supports other frameworks, as the note under [Top-level shape](#top-level-shape) says. Absent on web components. |
+| `framework` | `string` \| absent | The component's framework: `"react"`, `"vue"`, or `"angular"`. A newer CLI can add more as Scout supports other frameworks, as the note under [Top-level shape](#top-level-shape) says. Absent on web components. A package's component gets the framework its package's `package.json` depends on: `react`, `vue`, or `@angular/core`, read from the same install as `version`. When that `package.json` names none of them, or more than one, the component gets the framework of the first file that uses it. A script file, such as a `.ts` or `.js` file, which can render a Vue component through `h()`, counts as the framework your app's `package.json` names, and as React when it names none. |
 | `stats.occurrenceCount` | `number` | Number of uses of this component, including uses that pass it to a call. See [`credit`](#credit). |
 | `stats.fileCount` | `number` | Number of distinct files those uses are in. |
 | `usage` | `"direct" \| "root" \| "none"` | Why the component appears. See [`usage`](#usage). |
