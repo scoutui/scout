@@ -35,7 +35,10 @@ describe("worker configuration", () => {
     expect(readWorkerConfig({ DATABASE_URL: "postgres://localhost/worker", DATABASE_POOL_MAX: "30" })).toMatchObject({
       databaseUrl: "postgres://localhost/worker", poolMax: 3, healthPort: 3001, schemaCheckIntervalMs: 5000,
       shutdownTimeoutMs: 30000, reconcileIntervalMs: 300000, reconcileBatchSize: 100,
+      notifications: { authSecret: null, dashboardUrl: null },
     });
+    expect(readWorkerConfig({ DATABASE_URL: "postgres://localhost/worker", AUTH_SECRET: "", AUTH_URL: "" }).notifications)
+      .toEqual({ authSecret: null, dashboardUrl: null });
     expect(readWorkerConfig({ DATABASE_URL: "postgres://localhost/worker", WORKER_DATABASE_POOL_MAX: "4" }).poolMax).toBe(4);
   });
 

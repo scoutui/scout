@@ -6,6 +6,7 @@ import { reconcileChartResults, reconcileScanJobs } from "../lib/scan-reconcilia
 import { positiveInteger, readScanUploadConfig } from "../lib/scan-upload-config";
 import { migrateOnStart, migrateOnStartEnabled, resolveMigrationsDir, schemaIsReady } from "../lib/startup";
 import { startWorkerHealthServer } from "./health";
+import { runNotifications } from "./notifications";
 import { runScanJobs } from "./runner";
 import { readUsagePingConfig, sendUsagePing, USAGE_PING_NOTICE } from "./usage-ping";
 
@@ -14,7 +15,7 @@ export { errorReason } from "../lib/error-reason";
 type Env = Record<string, string | undefined>;
 
 export function readWorkerConfig(env: Env) {
-  const { DATABASE_URL: databaseUrl } = env;
+  const { DATABASE_URL: databaseUrl, AUTH_SECRET: authSecret, AUTH_URL: dashboardUrl } = env;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
   readScanUploadConfig(env);
   const poolMax = positiveInteger(env, "WORKER_DATABASE_POOL_MAX") ?? 3;
@@ -32,6 +33,7 @@ export function readWorkerConfig(env: Env) {
     reconcileIntervalMs: positiveInteger(env, "WORKER_RECONCILE_INTERVAL_MS", 2147483647) ?? 300000,
     reconcileBatchSize: positiveInteger(env, "WORKER_RECONCILE_BATCH_SIZE") ?? 100,
     usagePing: readUsagePingConfig(env),
+    notifications: { authSecret: authSecret || null, dashboardUrl: dashboardUrl || null },
   };
 }
 
@@ -40,6 +42,7 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
   const owner = `${hostname()}:${process.pid}:${randomUUID()}`;
   const processing = new AbortController();
   let running: Promise<void> | undefined;
+  let notifying: Promise<void> | undefined;
   const pool = new Pool({
     connectionString: config.databaseUrl,
     max: config.poolMax,
@@ -85,6 +88,7 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
       state.processingReady = false;
       console.error(`[worker] scan job processing stopped (${error instanceof Error ? error.name : "unknown"})`);
     });
+    notifying = runNotifications(pool, { ...config.notifications, signal: processing.signal });
     reconciling = reconcile();
   }
   async function checkSchema() {
@@ -123,6 +127,7 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
         await checking;
         await running;
         await reconciling;
+        await notifying;
         await Promise.all([health.close(), pool.end()]);
       })();
       return closing;
