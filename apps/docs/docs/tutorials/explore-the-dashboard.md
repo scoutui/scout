@@ -79,11 +79,11 @@ The table has one row per component, sorted by **Uses**, highest first. A [use](
 
 - `Button` first, with **Package** `@acme/ui`, **Version** `4.2.0`, and **Uses** `2`.
 - `Card`, from `@acme/ui`, and `LegacyButton`, from `@acme/ui-legacy`, with `1` each.
-- `ProductCard` with `1`, and `App` and `Checkout` with `0`. These show `—` under **Package**, because the repo defines them.
+- `ProductCard` with `1`, and `App` and `Checkout` with `0`. The repo defines these, so **Package** shows the name in our `package.json`, `storefront`, and **Version** shows `—`.
 
 Beside the table, the details of the first row, `Button`, are open. Clicking anywhere on another row except its name shows that component's details instead.
 
-![The storefront repo page on its Components tab, with the first scan status line and six components](/img/tutorial/repo-page.png)
+![The storefront repo page on its Components tab, with the first scan status line, six components, and Button's details beside them](/img/tutorial/repo-page.png)
 
 We click the **Migrations** tab. It reads `No migrations or retirements tracked yet.`, with an **Open Governance** link. We'll give it a migration in step 6. [Repos](/docs/guides/dashboard/repos#read-a-repo-page) describes the rest of this page.
 
@@ -94,10 +94,10 @@ We go back to the **Components** tab and click `Button`'s name. The component pa
 The tab has a column of filters on the left and the list of files on the right:
 
 - **Used in** has `src/` beside it, and lists two folders, `components` and `src/`, with `1` use each.
-- **Prop values** lists `variant`, set on both uses.
+- **Prop values** lists `children`, the content between the component's tags, and `variant`. Both are set on both uses.
 - The list has a row for each file, `src/App.tsx` and `ProductCard.tsx`, and the count at the top of the list reads `2 files`.
 
-`Button` has only two uses, so both files are already open, with one line per use. `src/App.tsx` shows **Rendered by** `App` and `:8 variant="secondary"`. `ProductCard.tsx` shows **Rendered by** `ProductCard` and `:7 variant="primary"`. **Rendered by** names the component whose code renders that use.
+`Button` has only two uses, so both files are already open, with one line per use. `src/App.tsx` shows **Rendered by** `App` and `:8 children={…} variant="secondary"`. `ProductCard.tsx` shows **Rendered by** `ProductCard` and `:7 children={…} variant="primary"`. **Rendered by** names the component whose code renders that use.
 
 We press `variant` under **Prop values** to open its values: `primary` and `secondary`, each with `1`. We press `primary`. A pill reading `variant = primary` appears at the top of the list, the count changes to `1 of 2 uses · 1 file`, and only `ProductCard.tsx` remains.
 
@@ -139,7 +139,7 @@ Under **Records**, `LegacyButton` now reads **Replaced by** `Button · @acme/ui`
 
 We select **repos** and open `acme/storefront`:
 
-- The status line now starts with `1 deprecated component in use`.
+- The status line now includes `1 deprecated in use`.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
 - On the **Migrations** tab, **Migrations and retirements in this repo** has one row, `@acme/ui-legacy`, with `1` under **Uses left**. We select it, and its one migration, `LegacyButton` with `to Button · @acme/ui` under it, reads `66.7%` under **Migrated**. That's `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
 
@@ -162,7 +162,7 @@ npx scout scan --host http://localhost:3000
 
 When it prints `Uploaded the scan`, we refresh the chart page. It now draws two lines across the two scans: `LegacyButton` at 1 and `Button` at 2. The lines are flat because the new commit changes no code.
 
-![The LegacyButton to Button migration chart after two scans, with LegacyButton flat at 1, Button flat at 2, and the legend below](/img/tutorial/migration-chart.png)
+![The LegacyButton to Button migration chart after two scans, with Button flat at 2 and LegacyButton flat at 1](/img/tutorial/migration-chart.png)
 
 Back on the charts list, the row now reads `no change`. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
 
