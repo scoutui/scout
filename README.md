@@ -6,8 +6,7 @@
     </picture>
   </p>
   <p>
-    Usage analytics for design-system teams, built for React, Vue, and Angular.<br>
-    You host it, so your code stays on your own servers.
+    Self-hosted usage analytics for design-system teams using React, Vue, or Angular.
   </p>
   <p>
     <a href="https://www.npmjs.com/package/@scoutui/cli"><img alt="npm" src="https://img.shields.io/npm/v/@scoutui/cli"></a>
