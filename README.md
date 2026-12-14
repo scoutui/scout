@@ -7,7 +7,7 @@
   </p>
   <p>
     Usage analytics for design-system teams, built for React, Vue, and Angular.<br>
-    Host it yourself, so your code never leaves your infrastructure.
+    You host it, so your code stays on your own servers.
   </p>
   <p>
     <a href="https://www.npmjs.com/package/@scoutui/cli"><img alt="npm" src="https://img.shields.io/npm/v/@scoutui/cli"></a>
@@ -72,7 +72,7 @@ Before you change a component, see everything that renders it, at any depth, and
 
 ### History, versions, and CI
 
-- **History from day one.** `scout backfill` scans one commit a week from a repo's past, so its charts start with a trend. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
+- **History.** `scout backfill` scans one commit a week from a repo's past, so its charts start with a trend. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
 - **Versions.** See which version of each package every repo is on.
 - **Scans from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
 
