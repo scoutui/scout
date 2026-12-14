@@ -32,7 +32,7 @@
 
 Your design system has docs, a Figma library, and a changelog, but they can't tell you which repos still import the old `Button`, which props teams pass, or whether adoption is growing. Scout reads the code in your repos and shows you.
 
-The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal.diy), one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
+The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal.diy). Explore it in the [live demo](https://demo.scoutui.dev).
 
 ## What Scout shows you
 
