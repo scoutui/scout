@@ -24,25 +24,48 @@
 </div>
 
 <p align="center">
-  <img width="90%" alt="The Scout dashboard listing every use of Payload's Button component, the values passed to each prop, and the file and line of each use" src="./apps/docs/static/img/dashboard/component-usage-tab.png">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.png">
+    <img width="90%" alt="The cal.diy web app in Scout: its components by number of uses, with the deprecated Button selected, its replacement, migration progress, and top props" src="./.github/assets/readme/hero-light.png">
+  </picture>
 </p>
 
-Your design system's docs say how its components should be used. Scout shows how they're used: in which repos, on which version, with which props, and rendered by what. It's tested on real code, too: every night it scans 10 open source apps, including Payload, cal.diy, Elk, and ng-alain.
+Your design system's docs say how its components should be used. Scout shows how they're used: in which repos, on which version, with which props, and rendered by what. It's tested on real code, too: every night it scans 10 open source apps, including cal.diy, Payload, Elk, and ng-alain. Every screenshot here comes from those scans, in the [live demo](https://demo.scoutui.dev).
 
 ## What you can do with it
 
 - **Show what your design system is worth.** Chart the adoption of any component, package, or library across every repo, scan by scan, and compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/adoption-dark.png">
+    <img width="90%" alt="A stacked chart of a Next.js app's component uses: the PIE design system's share rising from about 75% to 86.5% over a year, local components falling" src="./.github/assets/readme/adoption-light.png">
+  </picture>
+</p>
+
 - **Find legacy components and clear them out.** Mark a package or component as replaced or retired, and every scan counts the uses left in each repo until there are none. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/migration-dark.png">
+    <img width="90%" alt="A chart of the cal.diy web app moving from its own UI library to a new one: the old library falling to 82.9% of uses, the new one rising to 17.1%" src="./.github/assets/readme/migration-light.png">
+  </picture>
+</p>
+
 - **See how components are composed.** Each component lists the components it renders and the components that render it. See [Composition](https://scoutui.dev/docs/explanation/composition-and-ownership).
 - **Know what a change reaches before you make it.** See every component that renders it, at any depth, and every file and line that uses it.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/impact-dark.png">
+    <img width="75%" alt="The Composition tab for the deprecated cal.diy Button: rendered directly by 200 components, and by 399 in total" src="./.github/assets/readme/impact-light.png">
+  </picture>
+</p>
+
 - **See which props teams pass.** Every value of every prop, the props no use sets, and a filter that lists exactly the uses passing a value. See [Find where a component is used](https://scoutui.dev/docs/guides/dashboard/find-where-a-component-is-used).
 - **Know which version each repo is on,** and where a deprecated component is still in use.
 - **Start with history.** `scout backfill` scans one commit a week from a repo's past, so its charts show six months on day one. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
 - **Keep it current from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
-
-<p align="center">
-  <img width="90%" alt="The chart builder comparing uses of Button from two UI packages over two months" src="./apps/docs/static/img/dashboard/chart-builder.png">
-</p>
 
 ## Why Scout
 
