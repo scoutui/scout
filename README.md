@@ -26,7 +26,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.png">
-    <img width="90%" alt="The cal.diy web app in Scout: its components by number of uses, with the deprecated Button selected, its replacement, migration progress, and top props" src="./.github/assets/readme/hero-light.png">
+    <img width="90%" alt="The Usage tab for the deprecated Button in the cal.diy web app: how often each value of its color prop is passed, filtered to the 57 uses that pass minimal, in 45 files" src="./.github/assets/readme/hero-light.png">
   </picture>
 </p>
 
