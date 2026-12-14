@@ -85,7 +85,7 @@ Beside the table, the details of the first row, `Button`, are open. Clicking any
 
 ![The storefront repo page on its Components tab, with the first scan status line and six components](/img/tutorial/repo-page.png)
 
-We click the **Adoption** tab. It reads `No migrations or retirements tracked yet.`, with an **Open Governance** link. We'll give it a migration in step 6. [Repos](/docs/guides/dashboard/repos#read-a-repo-page) describes the rest of this page.
+We click the **Migrations** tab. It reads `No migrations or retirements tracked yet.`, with an **Open Governance** link. We'll give it a migration in step 6. [Repos](/docs/guides/dashboard/repos#read-a-repo-page) describes the rest of this page.
 
 ## 4. Open a component and see where it's used
 
@@ -141,7 +141,7 @@ We select **repos** and open `acme/storefront`:
 
 - The status line now starts with `1 deprecated component in use`.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
-- On the **Adoption** tab, **Migrations and retirements in this repo** has one row, `@acme/ui-legacy`, with `1` under **Uses left**. We select it, and its one migration, `LegacyButton` with `to Button · @acme/ui` under it, reads `66.7%` under **Migrated**. That's `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
+- On the **Migrations** tab, **Migrations and retirements in this repo** has one row, `@acme/ui-legacy`, with `1` under **Uses left**. We select it, and its one migration, `LegacyButton` with `to Button · @acme/ui` under it, reads `66.7%` under **Migrated**. That's `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
 
 ## 7. See the migration's chart
 

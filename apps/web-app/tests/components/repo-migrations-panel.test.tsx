@@ -39,12 +39,12 @@ const record = (id: string, targetExport: string): GovernanceRecord => ({
   updatedAt: "2026-01-01T00:00:00Z",
 });
 
-const { RepoAdoptionPanel } = await import("@/components/repos/repo-adoption-panel");
+const { RepoMigrationsPanel } = await import("@/components/repos/repo-migrations-panel");
 
-describe("RepoAdoptionPanel governance tracking", () => {
+describe("RepoMigrationsPanel governance tracking", () => {
   it("shows the Governance empty state when no tracking applies to this repo", () => {
     render(
-      <RepoAdoptionPanel
+      <RepoMigrationsPanel
         repoId="r1"
         tracking={[]}
         notice={null}
@@ -61,7 +61,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
   });
 
   it("shows someone who can't edit only the empty state's title, with no Open Governance link", () => {
-    render(<RepoAdoptionPanel repoId="r1" tracking={[]} notice={null} canEdit={false} />);
+    render(<RepoMigrationsPanel repoId="r1" tracking={[]} notice={null} canEdit={false} />);
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
     expect(screen.queryByText(/Mark a component as replaced/)).toBeNull();
@@ -69,7 +69,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
   });
 
   it("shows the Governance empty state when tracking is absent without a preparation notice", () => {
-    render(<RepoAdoptionPanel repoId="r1" tracking={null} notice={null} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" tracking={null} notice={null} canEdit />);
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
     expect(screen.getByRole("link", { name: "Open Governance" }).getAttribute("href")).toBe("/governance");
@@ -78,7 +78,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
   it("lists the repo's migrations in progress and complete, each opening its chart for this repo", () => {
     const done = { ...record("g-done", "OldThing"), disposition: { kind: "superseded" as const, by: { packageName: "@x/other-ds" } } };
     const tracking = deriveGovernanceTracking([record("g-live", "Button"), done], digests, { kind: "repo", repoId: "r1" });
-    render(<RepoAdoptionPanel repoId="r1" tracking={tracking} notice={null} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" tracking={tracking} notice={null} canEdit />);
 
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Migrations and retirements in this repo");
     expect(screen.getByRole("button", { name: "Complete 1" })).toBeInTheDocument();
@@ -97,14 +97,14 @@ describe("RepoAdoptionPanel governance tracking", () => {
     const records = replaced.map((name) => ({ ...record(`g-${name}`, name), disposition: { kind: "superseded" as const, by: { packageName: `@x/${name}` } } }));
     const tracking = deriveGovernanceTracking(records, [unused], { kind: "repo", repoId: "r2" });
     expect(tracking).toHaveLength(replaced.length);
-    render(<RepoAdoptionPanel repoId="r2" tracking={tracking} notice={null} canEdit />);
+    render(<RepoMigrationsPanel repoId="r2" tracking={tracking} notice={null} canEdit />);
 
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
   });
 
   it("renders the preparing state in place of the tracking sections when no stored tracking exists", () => {
-    render(<RepoAdoptionPanel repoId="r1" tracking={null} notice={{ state: "preparing", scans: [], retryable: true }} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" tracking={null} notice={{ state: "preparing", scans: [], retryable: true }} canEdit />);
     expect(screen.getByRole("status").textContent).toContain("This loads on its own when it's ready.");
     expect(screen.queryByText(/Migrations and retirements/)).toBeNull();
   });
@@ -112,7 +112,7 @@ describe("RepoAdoptionPanel governance tracking", () => {
   it("renders the failed state above the stored tracking sections", () => {
     const governance = [record("g-live", "Button")];
     const tracking = deriveGovernanceTracking(governance, digests, { kind: "repo", repoId: "r1" });
-    render(<RepoAdoptionPanel repoId="r1" tracking={tracking} notice={{ state: "failed", scans: [{ scanId: "s2", repoId: "r1", commit: "0123456789" }], retryable: false }} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" tracking={tracking} notice={{ state: "failed", scans: [{ scanId: "s2", repoId: "r1", commit: "0123456789" }], retryable: false }} canEdit />);
     expect(screen.getByText("Numbers may be out of date")).toBeDefined();
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Migrations and retirements in this repo");
   });

@@ -177,7 +177,7 @@ export function ComponentsExplorer({
   /** The shown scan's remote and commit, for source links. */
   source: SourceRef | null;
   canEdit: boolean;
-  /** The repo's stored migration and retirement tracking, as the Adoption tab shows it; null until it's derived. */
+  /** The repo's stored migration and retirement tracking, as the Migrations tab shows it; null until it's derived. */
   tracking?: GovernanceTracking[] | null | undefined;
   /** Where the shown scan sits in the repo's history when it isn't the latest; null on the latest. */
   olderScanAt?: string | null | undefined;

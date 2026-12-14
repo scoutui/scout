@@ -458,9 +458,9 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const repo = await import("@/app/repos/[repoId]/page");
       const repoTree = await repo.default({ params: Promise.resolve({ repoId: "repo-b" }), searchParams: Promise.resolve({}) });
       expect(repoStored).not.toBeNull();
-      const [adoption] = allPropsFor(repoTree, "RepoAdoptionPanel");
-      expect(adoption?.notice).toBeNull();
-      expect(adoption?.tracking?.map(entry => entry.id)).toEqual([...(repoStored ?? []).map(entry => entry.id), `retirement:${added.id}`]);
+      const [migrations] = allPropsFor(repoTree, "RepoMigrationsPanel");
+      expect(migrations?.notice).toBeNull();
+      expect(migrations?.tracking?.map(entry => entry.id)).toEqual([...(repoStored ?? []).map(entry => entry.id), `retirement:${added.id}`]);
     });
   });
 
@@ -515,17 +515,17 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     });
   });
 
-  it("passes the repo's stored tracking to the adoption panel and the components' details, and the preparing state before it is stored", async () => {
+  it("passes the repo's stored tracking to the Migrations panel and the components' details, and the preparing state before it is stored", async () => {
     await withReadModelDatabase(async pool => {
       const { retired } = await seed(pool);
       const { default: page } = await import("@/app/repos/[repoId]/page");
       const params = { params: Promise.resolve({ repoId: "repo-a" }), searchParams: Promise.resolve({}) };
-      expect(allPropsFor(await page(params), "RepoAdoptionPanel")).toEqual([expect.objectContaining({ tracking: null, notice: preparing })]);
+      expect(allPropsFor(await page(params), "RepoMigrationsPanel")).toEqual([expect.objectContaining({ tracking: null, notice: preparing })]);
       await storeResults(pool);
       const stored = await driver.getStoredTracking({ kind: "repo", repoId: "repo-a" });
       expect(stored?.map(entry => entry.id)).toEqual([`retirement:${retired.id}`]);
       const tree = await page(params);
-      expect(allPropsFor(tree, "RepoAdoptionPanel")).toEqual([expect.objectContaining({ tracking: stored, notice: null })]);
+      expect(allPropsFor(tree, "RepoMigrationsPanel")).toEqual([expect.objectContaining({ tracking: stored, notice: null })]);
       expect(allPropsFor(tree, "ComponentsExplorer")).toEqual([expect.objectContaining({ tracking: stored })]);
     });
   });

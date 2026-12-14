@@ -82,7 +82,7 @@ export default async function DashboardsPage() {
       ) : null}
 
       {/* Only a page with no governance records gets an empty state, as on the
-          repo adoption tab. */}
+          repo Migrations tab. */}
       {governance.length === 0 ? (
         <EmptyState
           className="mb-6"

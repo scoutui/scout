@@ -214,7 +214,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
     });
   });
 
-  it("collects repo header, table, history and adoption data before returning JSX, shows a guest the same rows without editing or settings, and shows an empty state for a scan with no components", async () => {
+  it("collects repo header, table, history and migration data before returning JSX, shows a guest the same rows without editing or settings, and shows an empty state for a scan with no components", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       const { default: page } = await import("@/app/repos/[repoId]/page");
@@ -222,7 +222,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       const tree = await recorder.read(() => page({ ...repoParams, searchParams }));
       const explorer = propsFor(tree, "ComponentsExplorer");
       expect(explorer?.rows).toEqual(expect.arrayContaining([expect.objectContaining({ componentId: button })]));
-      expect(propsFor(tree, "RepoAdoptionPanel")).toMatchObject({ tracking: null, notice: null });
+      expect(propsFor(tree, "RepoMigrationsPanel")).toMatchObject({ tracking: null, notice: null });
       expect(recorder.queries.filter(q => q.startsWith("BEGIN"))).toHaveLength(1);
       expect(recorder.queries.at(-1)).toBe("COMMIT");
       expect(propsFor(tree, "RepoDetailHeader")).toMatchObject({ canOpenSettings: true });
@@ -308,7 +308,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       const rows = propsFor(tree, "ComponentsExplorer")?.rows as Array<{ componentId: string; tags: unknown[]; deprecated: boolean }>;
       expect(rows.some(row => row.componentId === late.id)).toBe(false);
       expect(rows.every(row => row.tags.length === 0 && !row.deprecated)).toBe(true);
-      expect(propsFor(tree, "RepoAdoptionPanel")).toMatchObject({ tracking: null, notice: null });
+      expect(propsFor(tree, "RepoMigrationsPanel")).toMatchObject({ tracking: null, notice: null });
       const fresh = await recorder.read(() => page({ ...repoParams, searchParams }));
       expect(propsFor(fresh, "RepoDetailHeader")?.detail).toMatchObject({ scanId: "scan-next" });
       expect(propsFor(fresh, "ComponentsExplorer")?.rows).toEqual(expect.arrayContaining([expect.objectContaining({ componentId: late.id, deprecated: true, tags: [expect.objectContaining({ id: "new-tag" })] })]));

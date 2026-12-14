@@ -18,7 +18,7 @@ When a repo's latest scan isn't ready, its numbers come from its newest scan tha
 Two places read more than the latest scan:
 
 - A repo page opened on an older scan shows that scan.
-- Charts over time, including the migration and retirement charts opened from a repo's **Adoption** tab, read the whole history. Each point in time uses every repo's most recent ready scan as of that moment.
+- Charts over time, including the migration and retirement charts opened from a repo's **Migrations** tab, read the whole history. Each point in time uses every repo's most recent ready scan as of that moment.
 
 A repo joins a chart over time at its first scan. A line starts at the first scan of a repo that uses it, and when another repo that uses it has its first scan, the line can jump though no code changed. A small ring marks that point.
 
@@ -80,7 +80,7 @@ If `checkout` has 30 uses of `LegacyButton` and 90 of its replacement `Button`, 
 
 The denominator is the pair, not every use in the repo, so the other libraries a repo uses don't change its progress.
 
-The replacement side counts only in repos that have used the deprecated side in any of their scans, so a repo that never needed to migrate doesn't raise the figure. If `storefront` uses `Button` 400 times and never used `LegacyButton`, the **charts** page still reads **75% migrated**, the same as `checkout`'s **Adoption** tab.
+The replacement side counts only in repos that have used the deprecated side in any of their scans, so a repo that never needed to migrate doesn't raise the figure. If `storefront` uses `Button` 400 times and never used `LegacyButton`, the **charts** page still reads **75% migrated**, the same as `checkout`'s **Migrations** tab.
 
 A repo that has finished still counts its uses of `Button`, because an earlier scan of it used `LegacyButton`. A repo first scanned after it finished has no uses of `LegacyButton` on record, so it isn't counted until you [fill in its history](/docs/guides/fill-in-a-repos-history) back to a commit that used it.
 
@@ -100,7 +100,7 @@ A package's row adds up the changes of the migrations and retirements in it when
 
 A table chart's **Change** column counts the same way over the last 30 days, whether the chart covers all repos or one. With **% of uses**, the change compares the same repos at both ends, so a repo joining doesn't move it.
 
-A record is complete when the deprecated side has no uses in any latest scan: on a repo's **Adoption** tab, that repo's; on the **charts** page, every repo's. So a migration can be complete on one repo's **Adoption** tab and still in progress on the **charts** page. A repo that never used `LegacyButton` has no row for it on its **Adoption** tab.
+A record is complete when the deprecated side has no uses in any latest scan: on a repo's **Migrations** tab, that repo's; on the **charts** page, every repo's. So a migration can be complete on one repo's **Migrations** tab and still in progress on the **charts** page. A repo that never used `LegacyButton` has no row for it on its **Migrations** tab.
 
 ## Why shares can overlap
 

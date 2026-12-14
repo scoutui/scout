@@ -8,7 +8,7 @@ import { readModelPage } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { RepoDetailHeader } from "@/components/repos/repo-detail-header";
 import { RepoTabs } from "@/components/repos/repo-tabs";
-import { RepoAdoptionPanel } from "@/components/repos/repo-adoption-panel";
+import { RepoMigrationsPanel } from "@/components/repos/repo-migrations-panel";
 import { ComponentsExplorer } from "@/components/repos/components-explorer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
@@ -75,7 +75,7 @@ export default async function RepoDetailPage({
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
       <RepoTabs
         componentCount={rows.length}
-        adoptionCount={tracking?.length ?? null}
+        migrationCount={tracking?.length ?? null}
         components={
           <div className="pt-4">
             {rows.length === 0 ? (
@@ -87,8 +87,8 @@ export default async function RepoDetailPage({
             ) : <ComponentsExplorer repoId={repoId} scanId={detail.scanId} rows={rows} notInLatest={notInLatest} deprecatedTotal={detail.deprecatedCount} diff={detail.diff} packages={detail.scope?.packages ?? []} source={{ remote: parseGitRemote(detail.gitRemote), commit: detail.commit }} canEdit={canEdit} tracking={tracking} olderScanAt={olderScan ? scanOrderTime(detail) : null} />}
           </div>
         }
-        adoption={
-          <RepoAdoptionPanel repoId={repoId} tracking={tracking} canEdit={canEdit}
+        migrations={
+          <RepoMigrationsPanel repoId={repoId} tracking={tracking} canEdit={canEdit}
             notice={governance.length > 0 ? (await chartResultsNotice(getPool(), tracking !== null))?.unavailable ?? null : null} />
         }
       />
