@@ -3,90 +3,58 @@
     <source media="(prefers-color-scheme: dark)" srcset="./branding/banner/scout-banner-dark.svg">
     <img alt="Scout: see how your design system is used across every repo" src="./branding/banner/scout-banner-light.svg" width="640">
   </picture>
-
-### Open source usage analytics for design systems
-
-Scout scans your React, Vue, and Angular repos for every component, use, and prop value. Its dashboard, which you host yourself, charts adoption across all of them, tracks legacy components until they're gone, and shows what a change reaches before you make it.
-
-**[Try the live demo](https://demo.scoutui.dev)** • [Scan your first repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) • [Documentation](https://scoutui.dev/docs/overview) • [Discussions](https://github.com/scoutui/scout/discussions)
-
-[![npm](https://img.shields.io/npm/v/@scoutui/cli)](https://www.npmjs.com/package/@scoutui/cli)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/scoutui/scout/badge)](https://scorecard.dev/viewer/?uri=github.com/scoutui/scout)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-
+  <h3>What your code says about your components</h3>
+  <p>
+    Open source usage analytics for design-system teams. Scout scans React, Vue, and Angular repos<br>
+    for every component, use, and prop value, and charts it all in a dashboard you host yourself.
+  </p>
+  <p>
+    <a href="https://www.npmjs.com/package/@scoutui/cli"><img alt="npm" src="https://img.shields.io/npm/v/@scoutui/cli"></a>
+    <a href="https://github.com/scoutui/scout/commits/main"><img alt="Commit activity" src="https://img.shields.io/github/commit-activity/m/scoutui/scout"></a>
+    <a href="https://scorecard.dev/viewer/?uri=github.com/scoutui/scout"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/scoutui/scout/badge"></a>
+    <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  </p>
+  <p>
+    <a href="https://demo.scoutui.dev"><b>Live demo</b></a> ·
+    <a href="https://scoutui.dev/docs/overview">Docs</a> ·
+    <a href="https://scoutui.dev/docs/tutorials/scan-your-first-repo">Quickstart</a> ·
+    <a href="https://scoutui.dev/docs/guides/deploy-the-dashboard">Deploy</a> ·
+    <a href="https://github.com/scoutui/scout/discussions">Discussions</a>
+  </p>
 </div>
 
 <p align="center">
-  <img alt="The Scout dashboard listing every use of Payload's Button component, the values passed to each prop, and the file and line of each use" src="./apps/docs/static/img/dashboard/component-usage-tab.png" width="860">
+  <img width="90%" alt="The Scout dashboard listing every use of Payload's Button component, the values passed to each prop, and the file and line of each use" src="./apps/docs/static/img/dashboard/component-usage-tab.png">
 </p>
 
-## Why Scout?
+Your design system's docs say how its components should be used. Scout shows how they're used: in which repos, on which version, with which props, and rendered by what. It's tested on real code, too: every night it scans 10 open source apps, including Payload, cal.diy, Elk, and ng-alain.
 
-Across every repo you scan, Scout answers questions such as:
+## What you can do with it
 
-- Is your design system gaining ground on the libraries it replaces, and in which repos?
-- Which legacy components are still in use, and where?
-- Which components does `Card` render, and which render it?
-- If you change `Card`, what does that reach?
-- Which `variant` values do teams pass in practice, and which props does no one set?
-- Which repos are behind on your package's version?
+- **Show what your design system is worth.** Chart the adoption of any component, package, or library across every repo, scan by scan, and compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
+- **Find legacy components and clear them out.** Mark a package or component as replaced or retired, and every scan counts the uses left in each repo until there are none. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
+- **See how components are composed.** Each component lists the components it renders and the components that render it. See [Composition](https://scoutui.dev/docs/explanation/composition-and-ownership).
+- **Know what a change reaches before you make it.** See every component that renders it, at any depth, and every file and line that uses it.
+- **See which props teams pass.** Every value of every prop, the props no use sets, and a filter that lists exactly the uses passing a value. See [Find where a component is used](https://scoutui.dev/docs/guides/dashboard/find-where-a-component-is-used).
+- **Know which version each repo is on,** and where a deprecated component is still in use.
+- **Start with history.** `scout backfill` scans one commit a week from a repo's past, so its charts show six months on day one. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
+- **Keep it current from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
 
-The CLI reads your source files as they are: no build, no runtime tracking, and no code added to your app's bundle. The dashboard runs on your own infrastructure, so your code never leaves it.
+<p align="center">
+  <img width="90%" alt="The chart builder comparing uses of Button from two UI packages over two months" src="./apps/docs/static/img/dashboard/chart-builder.png">
+</p>
 
-## Features
+## Why Scout
 
-### Show the value of your design system
+Counting imports tells you a package is installed. Scout tells you how it's used.
 
-Chart the adoption of any mix of components, packages, or libraries, across all your repos or one, scan by scan. Group packages into libraries with tags, then compare your design system's share of uses with the libraries it replaces. Save a chart to share with your team and your leadership.
+- **It finds the package behind every component.** The scan follows imports through path aliases, workspace packages, and a package's own re-exports, so `Button` from `@acme/ui` and a `Button` your repo defines stay two components. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
+- **It reads each framework the way it compiles.** JSX through `lazy()`, `memo()`, and `forwardRef()`. Vue templates, with Nuxt and `unplugin-vue-components` auto-imports. Angular 19 and later templates, read with your repo's own `@angular/compiler`. Web components count in all three. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
+- **It tells you what it couldn't read.** A use it can't match to a definition stays in the results with the reason, and the scan reports what it couldn't follow, such as a component passed as a prop, instead of dropping it. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
+- **Nothing to add to your app.** The CLI reads source files without building or running them: no runtime tracking, and no code in your bundle.
+- **Your code stays with you.** The dashboard is one Docker image or a Helm chart with Postgres, and signs people in through your own OpenID Connect (OIDC) provider, such as Keycloak, Okta, or Google.
 
-<img alt="The chart builder comparing uses of Button from cal.com's UI package and from Payload's UI package over two months" src="./apps/docs/static/img/dashboard/chart-builder.png" width="860">
-
-### Find legacy components and clear them out
-
-Mark a package or a single component as replaced by another, or as retired. Every scan then flags the uses that remain, shows how far each repo has moved, and follows the work until none remain. A package's page also lists its components that no repo uses, and a repo's own components list the props no use sets.
-
-<img alt="A repo's Adoption tab: one retired package with 32 uses left, and two migrations at 51.3% and 96.9%" src="./apps/docs/static/img/dashboard/repo-adoption-tab.png" width="860">
-
-### See how components are composed
-
-The **Composition** tab shows the components a component renders and the components that render it.
-
-### Know the impact of a change before you make it
-
-Before you change a component, see every component that renders it, at any depth, and each file and line that uses it, with the values each use passes. Filter by a value, such as `buttonStyle = secondary`, to list exactly the uses a change touches.
-
-### See which version each repo is on
-
-See every repo that uses a component, the version of its package each one installs, and whether the component is deprecated there.
-
-<img alt="A component's page: used in two repos, one on version 5.8.0 and one on 5.9.0, and deprecated in both" src="./apps/docs/static/img/dashboard/component-across-repos.png" width="860">
-
-### Six months of history on day one
-
-`scout backfill` scans one commit a week from a repo's history, so its charts show a trend the day you set it up instead of a single point.
-
-### Built to run in CI
-
-Upload a scan from GitHub Actions or any other CI on every merge, with a per-repo upload token, so the dashboard stays current without anyone running a command.
-
-### Self-hosted
-
-One Docker image or a Helm chart, a Postgres database, and sign-in through any OpenID Connect (OIDC) provider, such as Keycloak, authentik, Zitadel, Okta, or Google. Viewer, Editor, and Admin roles control who can look, change, and manage the dashboard.
-
-## Framework support
-
-| | What Scout reads |
-| --- | --- |
-| **React** | JSX in `.tsx`, `.jsx`, `.ts`, and `.js` files, including components behind `lazy()`, `memo()`, and `forwardRef()` |
-| **Vue** | Single-file components, including auto-imported components from Nuxt and `unplugin-vue-components` |
-| **Angular** | Angular 19 and later: standalone and `NgModule` components, signal and decorator inputs, and directives |
-| **Web components** | Custom elements such as `<acme-button>` in all three |
-
-[Framework support](https://scoutui.dev/docs/reference/framework-support) lists what a scan reads in each, and the known gaps.
-
-## Get started
-
-### Scan a repo
+## Quickstart
 
 Install the CLI in the repo you want to scan. It needs Node 24 or later:
 
@@ -96,28 +64,38 @@ npx scout init
 npx scout scan --dry-run
 ```
 
-The dry run writes `scout-scan.json` next to the config without uploading it. [Scan your first repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) walks through the result.
+The dry run scans without uploading and writes the result to `scout-scan.json`:
 
-### Explore the dashboard
+```console
+scout 0.7.1 · acme/storefront at 8676019
 
-- **See it first**: browse the [live demo](https://demo.scoutui.dev).
-- **Try it on your machine**: [run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally) with Postgres and a built-in dev sign-in.
-- **Share it with your team**: [deploy the dashboard](https://scoutui.dev/docs/guides/deploy-the-dashboard) on Kubernetes with the [Helm chart](charts/scout), then [upload scans from CI](https://scoutui.dev/docs/guides/run-in-ci).
+Path aliases: tsconfig.json
 
-## How it works
+Scanned 3 files in 0.1s: 6 components, 5 uses.
 
-1. **Scan**: the CLI reads a repo's source files, follows imports into `node_modules` to find which package each component comes from, and writes one JSON file with every component, use, and prop value.
-2. **Upload**: `scout scan` sends that file to your dashboard. Run it in CI or on a laptop.
-3. **Compare**: the dashboard keeps a scan for each commit, so you can compare repos and follow adoption over time.
+Most used:
+  Button        @acme/ui                        2
+  ProductCard   src/components/ProductCard.tsx  1
+  Card          @acme/ui                        1
+  LegacyButton  @acme/ui-legacy                 1
 
-[How the CLI and the dashboard fit together](https://scoutui.dev/docs/explanation/cli-and-dashboard) explains each step.
+✓ Wrote scout-scan.json (not uploaded).
+```
+
+[Scan your first repo](https://scoutui.dev/docs/tutorials/scan-your-first-repo) walks through the result.
+
+## Run the dashboard
+
+- **See it first** in the [live demo](https://demo.scoutui.dev).
+- **Try it on your machine:** [run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally) with Postgres and a built-in dev sign-in.
+- **Run it for your team:** [deploy the dashboard](https://scoutui.dev/docs/guides/deploy-the-dashboard) with the [Helm chart](charts/scout), then [upload scans from CI](https://scoutui.dev/docs/guides/run-in-ci).
 
 ## Contributing
 
 Bug reports, ideas, and fixes are welcome in [GitHub Issues](https://github.com/scoutui/scout/issues), and questions in [GitHub Discussions](https://github.com/scoutui/scout/discussions). The [contributing guide](CONTRIBUTING.md) explains how to set up the repository. To report a security issue, follow [SECURITY.md](SECURITY.md).
 
-If Scout is useful to your team, a star on GitHub helps other design-system teams find it.
+If Scout is useful to your team, a star helps other design-system teams find it.
 
 ## License
 
-Scout is open source software under the [MIT License](LICENSE).
+[MIT](LICENSE).
