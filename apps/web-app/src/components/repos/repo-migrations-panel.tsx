@@ -6,7 +6,7 @@ import type { ReadModelUnavailable } from "@/lib/read-model-state";
 import { EmptyState } from "@/components/ui/empty-state";
 import { TrackingList } from "@/components/dashboards/tracking-list";
 
-export function RepoAdoptionPanel({ repoId, tracking, notice, canEdit }: {
+export function RepoMigrationsPanel({ repoId, tracking, notice, canEdit }: {
   repoId: string;
   tracking: GovernanceTracking[] | null;
   notice: ReadModelUnavailable | null;

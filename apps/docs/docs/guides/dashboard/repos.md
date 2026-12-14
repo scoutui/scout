@@ -100,15 +100,15 @@ Different parameters must all match. Repeating `kind`, `package`, or `tag` match
 /repos/acme-web?package=@acme/ui-legacy&deprecated=true&uses=gte:10
 ```
 
-## Follow adoption in a repo
+## Follow migrations in a repo
 
-The **Adoption** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. **Migrations and retirements in this repo** lists them as the **charts** page does: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
+The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. **Migrations and retirements in this repo** lists them as the **charts** page does: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
 
 Select a package to list every migration and retirement in it. A migration also reads how much is **Migrated**. Records that name the same replacement share one row, and a record that covers a whole package is that package's row. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, use the search box at the top of the list to find a component or package.
 
 Select a migration or retirement to open its chart for this repo alone: uses over time, scan by scan. The chart's page names the repo beside the chart type.
 
-![The Adoption tab of an example repo, with three migrations and retirements in progress and one complete](/img/dashboard/repo-adoption-tab.png)
+![The Migrations tab of an example repo, with two migrations in progress](/img/dashboard/repo-migrations-tab.png)
 
 If the tab reads **No migrations or retirements tracked yet.**, no [lifecycle record](/docs/reference/glossary#lifecycle-record) covers anything this repo has used. **Open Governance** takes you to the page where you add one, and [Track a migration](/docs/guides/dashboard/track-a-migration) walks through it. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains how the dashboard counts progress.
 
@@ -116,7 +116,7 @@ If the tab reads **No migrations or retirements tracked yet.**, no [lifecycle re
 
 Press **‹** and **›** beside the scan button to step to the previous or next scan. To jump further, press the scan button and pick a scan from the list. The list names each scan by the day of its commit, with the time when two scans' commits share a day. **All N scans** opens the repo's **Scan history**, where **View scan** opens the repo page on any scan. The dashboard can't show a scan marked **couldn't be prepared** or **can't be read**. For **couldn't be prepared**, ask your dashboard administrator to retry it. For **can't be read**, scan that commit again to replace it.
 
-On an older scan, the scan button names it, for example **Committed 1 Dec**, and **Back to latest** appears beside it. The header, status line, and **Components** tab describe the older scan, and what changed is relative to the scan before it. A component's page opened from the table still shows the latest scan. A component the latest scan doesn't have has no page, so its row has no link. The **Adoption** tab doesn't change with the scan you pick. Press **Back to latest** to go back.
+On an older scan, the scan button names it, for example **Committed 1 Dec**, and **Back to latest** appears beside it. The header, status line, and **Components** tab describe the older scan, and what changed is relative to the scan before it. A component's page opened from the table still shows the latest scan. A component the latest scan doesn't have has no page, so its row has no link. The **Migrations** tab doesn't change with the scan you pick. Press **Back to latest** to go back.
 
 A link copied while you look at an older scan opens the same scan.
 

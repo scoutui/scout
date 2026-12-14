@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useQuerySyncedState } from "@/lib/use-query-synced-state";
 
-export type RepoTab = "components" | "adoption";
+export type RepoTab = "components" | "migrations";
 
-const parseTab = (q: string): RepoTab => (q === "adoption" ? "adoption" : "components");
+// `adoption` was the Migrations tab's earlier name; links that use it still open it.
+const parseTab = (q: string): RepoTab => (q === "migrations" || q === "adoption" ? "migrations" : "components");
 const serializeTab = (tab: RepoTab) => (tab === "components" ? "" : tab);
 
 function Count({ n }: { n: number | null | undefined }) {
@@ -15,14 +16,14 @@ function Count({ n }: { n: number | null | undefined }) {
 
 export function RepoTabs({
   components,
-  adoption,
+  migrations,
   componentCount,
-  adoptionCount,
+  migrationCount,
 }: {
   components: ReactNode;
-  adoption: ReactNode;
+  migrations: ReactNode;
   componentCount?: number | null;
-  adoptionCount?: number | null;
+  migrationCount?: number | null;
 }) {
   const [tab, setTab] = useQuerySyncedState(parseTab, serializeTab, "tab");
 
@@ -30,11 +31,11 @@ export function RepoTabs({
     <Tabs value={tab} onValueChange={(v) => setTab(v as RepoTab)}>
       <TabsList variant="line">
         <TabsTrigger value="components">Components<Count n={componentCount} /></TabsTrigger>
-        <TabsTrigger value="adoption">Adoption<Count n={adoptionCount} /></TabsTrigger>
+        <TabsTrigger value="migrations">Migrations<Count n={migrationCount} /></TabsTrigger>
       </TabsList>
       {/* Panels are not Tab stops: their focusable content (search, links) handles focus. */}
       <TabsContent value="components" tabIndex={-1}>{components}</TabsContent>
-      <TabsContent value="adoption" tabIndex={-1}>{adoption}</TabsContent>
+      <TabsContent value="migrations" tabIndex={-1}>{migrations}</TabsContent>
     </Tabs>
   );
 }
