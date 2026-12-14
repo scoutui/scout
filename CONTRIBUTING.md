@@ -98,7 +98,7 @@ If a check fails, even one that looks unrelated, find the cause before you move 
 
 ## Documentation
 
-User docs live in `apps/docs/docs/` and appear at [scoutui.dev/docs](https://scoutui.dev/docs). [`apps/docs/CONTRIBUTING.md`](apps/docs/CONTRIBUTING.md) explains how to write a page. Preview the site with `yarn workspace @scoutui/docs dev`.
+User docs live in `apps/docs/docs/` and appear at [scoutui.dev/docs](https://scoutui.dev/docs). [`apps/docs/CONTRIBUTING.md`](apps/docs/CONTRIBUTING.md) explains how to write a page, and the voice the README and the landing page share with the docs. Preview the site with `yarn workspace @scoutui/docs dev`.
 
 ## Code review
 
