@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { PostgresDriver, type MigrationStatus } from "@scoutui/web-shared";
+import { PostgresDriver, ReadModelUnavailableError, type MigrationStatus } from "@scoutui/web-shared";
 import { deltaOf } from "@/lib/scan-diff-view";
 
 /** A deprecated component with more uses than in the scan before. `rise` is how many more. */
@@ -27,17 +27,21 @@ type ScanRow = { scan_id: string; repo_id: string; commit_sha: string; scanner: 
 
 /**
  * The deprecated uses the scan `scanId` added, as its repo's page counts them. Null when it added none, when it has
- * gone or is the repo's first scan, and when the scan before it came from another scanner or scanner version.
+ * gone or is the repo's first scan, and when the scan before it came from another scanner or scanner version. Throws
+ * `ReadModelUnavailableError` while either scan is waiting to be rebuilt.
  */
 export async function readNewDeprecatedUses(pool: Pool, scanId: string): Promise<NewDeprecatedUses | null> {
   const readScan = async (id: string) =>
     (await pool.query<ScanRow>("SELECT scan_id, repo_id, commit_sha, scanner, scanner_version FROM scans WHERE scan_id = $1", [id])).rows[0];
   const scan = await readScan(scanId);
   if (!scan) return null;
-  const { detail, rows } = await new PostgresDriver(pool).withReadSnapshot(async snapshot => ({
+  const { scans, detail, rows } = await new PostgresDriver(pool).withReadSnapshot(async snapshot => ({
+    scans: await snapshot.listScans(scan.repo_id),
     detail: await snapshot.getRepo(scan.repo_id, scanId),
     rows: await snapshot.listComponentsForRepo(scan.repo_id, "", scanId),
   }));
+  const previous = scans[scans.findIndex(({ scanId: id }) => id === scanId) + 1];
+  if (previous && !previous.ready) throw new ReadModelUnavailableError([previous.scanId], "preparing", true);
   const diff = detail?.diff;
   if (!diff) return null;
   const baseline = await readScan(diff.baselineScanId);

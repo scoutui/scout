@@ -135,8 +135,7 @@ auth:
   url: ""
   # Required. The web pods load every key of this Secret as an environment
   # variable, so the session signing key must be stored under AUTH_SECRET.
-  # The worker loads only that key. If you change it, remove each Slack channel
-  # in Settings and add it again.
+  # The worker loads only that key.
   sessionSecretRef:
     name: ""
     key: AUTH_SECRET

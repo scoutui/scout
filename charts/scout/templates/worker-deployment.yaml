@@ -57,6 +57,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "scout.sessionSecretName" . }}
                   key: AUTH_SECRET
+                  optional: true
             - name: MIGRATE_ON_START
               value: {{ .Values.database.migrateOnStart | quote }}
             - name: WORKER_DATABASE_POOL_MAX

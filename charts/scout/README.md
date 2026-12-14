@@ -81,7 +81,7 @@ To change a limit, set it on both Deployments with `extraEnv` and `worker.extraE
 ## Database
 
 - With the bundled Postgres, the password comes from the Secret named by `postgresql.auth.existingSecret`, or one the chart generates, under the key `postgresql.auth.passwordKey`. With your own database, it comes from `database.passwordSecretRef`.
-- The worker gets the database settings, `auth.url` and the `AUTH_SECRET` key of `auth.sessionSecretRef`, which encrypts the webhook URLs of Slack channels. It doesn't get the sign-in client secret or any other key in those Secrets.
+- The worker gets the database settings, `auth.url` and the `AUTH_SECRET` key of `auth.sessionSecretRef`. It doesn't get the sign-in client secret or any other key in those Secrets.
 
 To see the upload queue, run this against the database:
 

@@ -68,7 +68,7 @@ tests:
           content:
             name: AUTH_SECRET
             valueFrom:
-              secretKeyRef: { name: session-secret, key: AUTH_SECRET }
+              secretKeyRef: { name: session-secret, key: AUTH_SECRET, optional: true }
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: AUTH_URL, value: "https://scout.example.com" }

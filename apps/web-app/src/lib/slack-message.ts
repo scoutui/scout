@@ -32,13 +32,9 @@ function useInstead({ status, packageName }: DeprecatedRise): string {
   return successor.packageName === null || successor.packageName === packageName ? successor.name : `${successor.name} (${successor.packageName})`;
 }
 
-function listed(parts: string[]): string {
-  return parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
-}
-
 function summary(components: DeprecatedRise[]): string {
   const named = components.map(({ displayName, rise }) => `${displayName} ${signedCount(rise)}`);
-  return listed(named.length > MAX_NAMED ? [...named.slice(0, MAX_NAMED), `${named.length - MAX_NAMED} more`] : named);
+  return new Intl.ListFormat("en-GB").format(named.length > MAX_NAMED ? [...named.slice(0, MAX_NAMED), `${named.length - MAX_NAMED} more`] : named);
 }
 
 function changesUrl(dashboardUrl: string, { repoId, scanId }: NewDeprecatedUses): string {
@@ -56,7 +52,7 @@ export function newDeprecatedUsesMessage(event: NewDeprecatedUses, dashboardUrl:
   return {
     text: escapeMrkdwn(`New deprecated uses in ${repoId}: ${summary(components)}`),
     blocks: [
-      { type: "section", text: { type: "mrkdwn", text: `*New deprecated uses in ${escapeMrkdwn(repoId)}*` } },
+      { type: "section", text: { type: "mrkdwn", text: `*New deprecated uses in ${escapeMrkdwn(repoId)}*`, verbatim: true } },
       {
         type: "table",
         column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],

@@ -150,7 +150,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         message: {
           text: "New deprecated uses in acme/web: LegacyButton +3, LegacyMenu +1, LegacyModal +1 and 1 more",
           blocks: [
-            { type: "section", text: { type: "mrkdwn", text: "*New deprecated uses in acme/web*" } },
+            { type: "section", text: { type: "mrkdwn", text: "*New deprecated uses in acme/web*", verbatim: true } },
             {
               type: "table",
               column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
@@ -245,6 +245,26 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         removal.release();
       }
       expect(await queued(pool)).toEqual([{ channel: "#web-platform", scan: "latest", attempts: 0 }]);
+    });
+  });
+
+  it("waits until the scan before can be read again, rather than comparing with an older one", async () => {
+    await withReadModelDatabase(async pool => {
+      await addChannel(pool);
+      await deprecate(pool, "LegacyButton", { kind: "retired", reason: "Unused" });
+      for (const [scanId, day, uses] of [["oldest", 1, 1], ["before", 2, 5], ["after", 3, 6]] as const) {
+        await publish(pool, scan(scanId, day, { LegacyButton: uses }));
+      }
+      await pool.query("DELETE FROM notifications WHERE scan_id <> 'after'");
+      await pool.query("UPDATE scan_read_models SET format_version = 0 WHERE scan_id = 'before'");
+      await runUntilIdle(pool);
+      expect(slack.requests).toEqual([]);
+      expect(await queued(pool)).toEqual([{ channel: "#design-system", scan: "after", attempts: 1 }]);
+
+      await republishScan(pool, "before", {});
+      await makeDue(pool);
+      await runUntilIdle(pool);
+      expect(slack.requests.map(({ message }) => message.text)).toEqual(["New deprecated uses in acme/web: LegacyButton +1"]);
     });
   });
 
