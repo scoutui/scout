@@ -52,9 +52,9 @@ The web server needs:
 | `SCOUTUI_ADMINS`, `SCOUTUI_ADMIN_GROUP` | At least one: your admins' email addresses separated by commas, or a group in your sign-in provider whose members are Admins. See [Name the first admins](/docs/guides/manage-people-and-roles#name-the-first-admins). |
 | `NODE_OPTIONS` | `--max-old-space-size=<megabytes>`, as in [step 5](#5-size-memory-and-the-database) |
 
-The worker needs `DATABASE_URL`, `AUTH_URL` and `AUTH_SECRET`, each with the same value, and `NODE_OPTIONS`. It doesn't read the OIDC settings, so leave the client secret off it.
+The worker needs `DATABASE_URL`, `AUTH_URL`, and `AUTH_SECRET`, each with the same value, and `NODE_OPTIONS`. It doesn't read the OIDC settings, so leave the client secret off it.
 
-`AUTH_SECRET` also encrypts the webhook URLs of your Slack channels, which the worker reads to send messages. If you change it, the saved URLs can't be read any more, so an Admin has to remove each channel and add it again.
+`AUTH_SECRET` also encrypts the webhook URLs of your Slack channels, which the worker reads to send messages. If you change it, the worker can no longer read the saved URLs, so an Admin has to remove each channel and add it again.
 
 The password in `DATABASE_URL` must not contain `@`, `:`, `/`, `?`, `#`, or `%`. `openssl rand -hex 24` makes one that doesn't. In Kubernetes, you can keep the password in a Secret and build the URL from it:
 
