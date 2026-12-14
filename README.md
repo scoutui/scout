@@ -32,13 +32,13 @@
 
 Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how it's used: which repos still import the old `Button`, which props teams pass, and whether adoption went up this quarter. Scout reads the code in every repo, at every scan, and shows you.
 
-Every screenshot here comes from a real scan. [cal.diy](https://github.com/calcom/cal.diy), the open source community edition of Cal.com, is partway through a move from its own `@calcom/ui` library to `@coss/ui`, and it's one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
+The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal.diy), one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
 
 ## What Scout shows you
 
 ### Whether adoption is growing
 
-Chart any component, package, or library across your repos, and compare your design system's share of uses with the libraries it replaces. In cal.diy, `@coss/ui` went from no uses in January to 17.1% of the two libraries' uses by April. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
+Chart any component, package, or library across your repos, and compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
 
 <p align="center">
   <picture>
@@ -49,7 +49,7 @@ Chart any component, package, or library across your repos, and compare your des
 
 ### What's left to migrate
 
-Mark a package or component as replaced or retired, and every scan counts the uses left in each repo. Filter by a prop value to plan the work: 57 of cal.diy's 370 old `Button` uses pass `color="minimal"`, across 45 files. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
+Mark a package or component as replaced or retired, and every scan counts the uses left in each repo. Filter by a prop value to plan the work, down to the file. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
 
 <p align="center">
   <picture>
@@ -60,7 +60,7 @@ Mark a package or component as replaced or retired, and every scan counts the us
 
 ### What a change reaches
 
-Before you change a component, see everything that renders it, at any depth, and every file and line that uses it. 200 components render cal.diy's `Button` directly, and 399 do in total. See [Composition](https://scoutui.dev/docs/explanation/composition-and-ownership).
+Before you change a component, see everything that renders it, at any depth, and every file and line that uses it. See [Composition](https://scoutui.dev/docs/explanation/composition-and-ownership).
 
 <p align="center">
   <picture>
