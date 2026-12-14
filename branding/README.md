@@ -4,7 +4,7 @@ The Scout logo, wordmark and colours, for README badges, slides, posts and anyth
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="banner/scout-banner-dark.svg">
-  <img alt="Scout: see how your design system is used across every repo" src="banner/scout-banner-light.svg" width="640">
+  <img alt="Scout: see how your components are used across every repo" src="banner/scout-banner-light.svg" width="640">
 </picture>
 
 ## The icon
@@ -38,7 +38,7 @@ The dashboard and docs site set "Scout" in Geologica SemiBold next to the icon. 
 ```html
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="branding/banner/scout-banner-dark.svg">
-  <img alt="Scout: see how your design system is used across every repo" src="branding/banner/scout-banner-light.svg">
+  <img alt="Scout: see how your components are used across every repo" src="branding/banner/scout-banner-light.svg">
 </picture>
 ```
 
