@@ -107,8 +107,6 @@ The dry run scans without uploading, prints a summary of what it found, and writ
 
 Bug reports, ideas, and fixes are welcome in [GitHub Issues](https://github.com/scoutui/scout/issues), and questions in [GitHub Discussions](https://github.com/scoutui/scout/discussions). The [contributing guide](CONTRIBUTING.md) explains how to set up the repository. To report a security issue, follow [SECURITY.md](SECURITY.md).
 
-If Scout is useful to your team, a star helps other design-system teams find it.
-
 ## License
 
 [MIT](LICENSE).
