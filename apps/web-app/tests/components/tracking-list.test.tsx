@@ -274,12 +274,11 @@ describe("TrackingList", () => {
   });
 
   it.each([
-    { scope: estate, headings: ["Migrations and retirements"], query: "" },
-    { scope: { kind: "repo", repoId: "example/web" } as const, headings: [], query: "?repo=example/web" },
-  ])("has a heading only across every repo, links each row and draws each package's trend for $scope.kind", ({ scope, headings, query }) => {
+    { scope: estate, query: "" },
+    { scope: { kind: "repo", repoId: "example/web" } as const, query: "?repo=example/web" },
+  ])("links each row and draws each package's trend for $scope.kind", ({ scope, query }) => {
     const whole: GovernanceRule = { grain: "package", targetPackage: "@example/icons-v1", targetExport: null };
     render(<TrackingList scope={scope} entries={[entry("icons", [whole]), entry("b", [component("@example/legacy", "Button")]), entry("c", [component("@example/legacy", "Card")])]} />);
-    expect(screen.queryAllByRole("heading").map((h) => h.textContent)).toEqual(headings);
     expect(screen.getByRole("link", { name: /@example\/icons-v1/ })).toHaveAttribute("href", `/charts/migration%3Aicons${query}`);
     expect(sparklines.find((props) => props.uid === "package-@example/legacy")?.config.scope).toEqual(scope);
   });

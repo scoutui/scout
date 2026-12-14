@@ -3,23 +3,22 @@ import { getStorage } from "@/lib/storage";
 import { chartResultsNotice } from "@/lib/read-model-progress";
 import { progressLabel } from "@/lib/governance-map";
 import { ChartResultsState } from "@/components/read-model-state";
-import { TagsPanel } from "@/components/tags/tags-panel";
 import { GovernanceManager } from "@/components/governance/governance-manager";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Governance" };
+export const metadata = { title: "Migrations" };
 
-export default async function GovernancePage() {
+export default async function MigrationsPage() {
   const canEdit = can(await identify({ browser: true }), "edit");
-  const { records, authors, tags, registry } = await getStorage().withReadSnapshot(async snapshot => ({
+  const { records, authors, registry, tracking } = await getStorage().withReadSnapshot(async snapshot => ({
     records: await snapshot.listGovernance(),
     authors: canEdit ? await snapshot.listGovernanceAuthors() : {},
-    tags: await snapshot.listTags(),
     registry: await snapshot.getStoredRegistry(),
+    tracking: await snapshot.getStoredTracking({ kind: "all" }),
   }));
-  const { sources, repoCount } = registry ?? { sources: [], repoCount: 0 };
+  const sources = registry?.sources ?? [];
   const editedSinceResults = new Set(
     registry ? records.filter((r) => new Date(r.updatedAt) > new Date(registry.snapshotAt)).map((r) => r.id) : [],
   );
@@ -31,27 +30,18 @@ export default async function GovernancePage() {
   const active = countOf("active");
   const complete = countOf("complete");
   const unseen = countOf("unseen");
-  const packageNames = registry
-    ? [...new Set(sources.map((s) => s.packageName))].sort((a, b) => a.localeCompare(b))
-    : null;
 
   return (
-    <div className="space-y-10">
-      <GovernanceManager
-        canEdit={canEdit}
-        records={records}
-        sources={sources}
-        stats={stats}
-        repoCount={repoCount}
-        summary={registry ? progressLabel({ inProgress: active, complete, unseen }) : null}
-        authors={authors}
-        notice={notice ? <ChartResultsState notice={notice} besideNumbers={registry !== null} /> : null}
-        sourcesUnavailable={registry ? null : (notice?.unavailable?.state ?? "preparing")}
-      />
-
-      <section id="tags" aria-labelledby="tags-title" className="scroll-mt-24">
-        <TagsPanel canEdit={canEdit} allTags={tags} packageNames={packageNames} />
-      </section>
-    </div>
+    <GovernanceManager
+      canEdit={canEdit}
+      records={records}
+      sources={sources}
+      stats={stats}
+      tracking={tracking ?? []}
+      summary={registry ? progressLabel({ inProgress: active, complete, unseen }) : null}
+      authors={authors}
+      notice={notice ? <ChartResultsState notice={notice} besideNumbers={registry !== null} /> : null}
+      sourcesUnavailable={registry ? null : (notice?.unavailable?.state ?? "preparing")}
+    />
   );
 }

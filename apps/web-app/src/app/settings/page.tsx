@@ -19,8 +19,8 @@ const ARTICLE: Record<Role, string> = { viewer: "a", editor: "an", admin: "an" }
 const HISTORY_LENGTH = 20;
 
 const ROLE_SUMMARY: ReadonlyArray<readonly [Role, string]> = [
-  ["viewer", "Repos, packages, governance and shared charts"],
-  ["editor", "Also uploads scans, makes charts, edits governance and tags"],
+  ["viewer", "Repos, packages, migrations and shared charts"],
+  ["editor", "Also uploads scans, makes charts, edits migrations and tags"],
   ["admin", "Also manages people, every chart, scans and repos"],
 ];
 

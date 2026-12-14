@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Pool } from "pg";
 import type { DashboardInput, GovernanceInput, TagInput } from "@scoutui/web-shared";
 import { deleteDashboard, saveDashboard, setDashboardVisibility } from "@/app/charts/dashboard-actions";
-import { deleteGovernance, saveGovernance } from "@/app/governance/governance-actions";
+import { deleteGovernance, saveGovernance } from "@/app/migrations/governance-actions";
 import { deleteTag, quickTagPackage, saveTag } from "@/app/packages/tag-actions";
 import { createToken, regenerateToken, revokeToken } from "@/app/repos/repo-actions";
 import { removeFromPeople } from "@/app/settings/people-actions";

@@ -155,19 +155,19 @@ describe.each(PAGES)("the filter bar on the $page", ({ renderTags, oneValueFacet
     expect(screen.queryByText(/No library tags/)).toBeNull();
   });
 
-  it("points an estate with no tags at the Tags section of Governance instead of saying No matches", async () => {
+  it("points an estate with no tags at the Tags tab of Packages instead of saying No matches", async () => {
     renderTags([]);
     await openFacet(/^tag/i);
     expect(await screen.findByText(/No library tags yet/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /add one in Governance/i })).toHaveAttribute("href", "/governance#tags");
+    expect(screen.getByRole("link", { name: "Add a tag" })).toHaveAttribute("href", "/packages?tab=tags");
     expect(screen.queryByText("No matches.")).toBeNull();
   });
 
-  it("says only that there are no tags, without the Governance link, to someone who can't edit", async () => {
+  it("says only that there are no tags, without the link to add one, to someone who can't edit", async () => {
     renderTags([], [], false);
     await openFacet(/^tag/i);
     expect(await screen.findByText("No library tags yet.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: /add one in Governance/i })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Add a tag" })).toBeNull();
   });
 
   it("sets tag names in mono in the Tag list", async () => {

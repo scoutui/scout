@@ -78,7 +78,7 @@ describe("ComponentDetailsPanel", () => {
       expect(replacement.closest("p")).toHaveClass("text-sm");
       expect(replacement.closest("p")?.firstChild).toHaveTextContent(/^Replaced by$/);
       expect(replacement).toHaveClass("font-mono", "text-foreground");
-      expect(document.querySelector("a[href^='/governance']")).toBeNull();
+      expect(document.querySelector("a[href^='/migrations']")).toBeNull();
     }],
     ["a retired component with a three-sentence reason", {
       row: { ...row, deprecated: true, migration: { status: { status: "retired", reason: "Use Tag instead. Badge duplicated Tag. Migrate before Q3." }, recordId: null } },

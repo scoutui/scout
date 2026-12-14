@@ -330,7 +330,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
     });
   });
 
-  it("keeps governance settings and health available when scan preparation fails", async () => {
+  it("keeps records, tags and health available when scan preparation fails", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       await pool.query("DELETE FROM scan_read_models WHERE scan_id = 'scan-current'");
@@ -341,29 +341,34 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       await failScanJob(pool, rebuild, { code: "projection_failed", message: "Projection failed" });
       await driver.upsertTag({ id: "editable", value: "editable", category: null, color: "teal", rule: { glob: [], exact: [] } });
       await driver.createGovernance({ grain: "package", targetPackage: "@sample/core", targetExport: null, disposition: { kind: "retired", reason: "Retired" } });
-      const { default: page } = await import("@/app/governance/page");
+      const { default: page } = await import("@/app/migrations/page");
       const { GET } = await import("@/app/api/health/route");
       const tree = await page();
       expect(propsFor(tree, "ChartResultsState")?.notice).toMatchObject({ unavailable: { state: "failed", scans: [expect.objectContaining({ scanId: "scan-current" })] } });
-      expect(propsFor(tree, "TagsPanel")?.allTags).toEqual([expect.objectContaining({ id: "editable" })]);
+      await pool.query("DELETE FROM scan_read_models");
+      const { default: packages } = await import("@/app/packages/page");
+      const packagesTree = await packages();
+      expect(propsFor(packagesTree, "ReadModelState")).toMatchObject({ embedded: true });
+      expect(propsFor(packagesTree, "TagsPanel")).toMatchObject({ canEdit: true, allTags: [expect.objectContaining({ id: "editable" })] });
       expect(propsFor(tree, "GovernanceManager")?.records).toEqual([expect.objectContaining({ targetPackage: "@sample/core" })]);
       expect(propsFor(tree, "GovernanceManager")?.stats).toEqual({});
       expect(await GET().json()).toEqual({ status: "ok" });
     });
   });
 
-  it("shows Governance to Viewers and guests without its edit controls or record authors, and to an Editor with them", async () => {
+  it("shows Migrations and tags to Viewers and guests without its edit controls or record authors, and to an Editor with them", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       await driver.createGovernance({ grain: "package", targetPackage: "@sample/core", targetExport: null, disposition: { kind: "retired", reason: "Retired" } });
-      const { default: page } = await import("@/app/governance/page");
+      const { default: page } = await import("@/app/migrations/page");
+      const { default: packages } = await import("@/app/packages/page");
       for (const [who, canEdit] of [[{ ...editor, role: "viewer" }, false], [{ kind: "guest" }, false], [editor, true]] as const) {
         reader = who;
         const tree = await page();
         const manager = propsFor(tree, "GovernanceManager");
         expect(manager).toMatchObject({ canEdit, records: [expect.objectContaining({ targetPackage: "@sample/core" })] });
         expect(Object.keys(manager?.authors ?? {}).length > 0).toBe(canEdit);
-        expect(propsFor(tree, "TagsPanel")).toMatchObject({ canEdit });
+        expect(propsFor(await packages(), "TagsPanel")).toMatchObject({ canEdit });
       }
     });
   });

@@ -18,21 +18,28 @@ import {
 } from "lucide-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import type {
+  CohortSeries,
   Disposition,
   GovernanceInput,
   GovernanceRecord,
   GovernanceTarget,
+  GovernanceTracking,
   RecordAuthors,
   RecordStat,
 } from "@scoutui/web-shared";
 import { type GovernanceField, invalidGovernanceFields } from "@scoutui/web-shared/client";
-import { deleteGovernance, saveGovernance } from "@/app/governance/governance-actions";
+import { deleteGovernance, saveGovernance } from "@/app/migrations/governance-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { GroupedSearch, type RowSlot } from "@/components/grouped-search";
+import { DashboardSparkline } from "@/components/dashboards/dashboard-sparkline";
+import { SlashBreaks } from "@/components/dashboards/cohort-label";
+import { Delta } from "@/components/dashboards/tracking-list";
 import { RecordSearch } from "@/components/governance/record-search";
 import { actionErrorMessage } from "@/lib/action-error";
+import { formatPct, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
+import { derivedChartHref } from "@/lib/derived-dashboards";
 import { componentCounts, type GroupedResult, type IdentityPick, searchTargets } from "@/lib/identity-search";
 import { readModelTitle, type SkippedState } from "@/lib/read-model-state";
 import {
@@ -48,10 +55,10 @@ import {
   recordCountLabel,
   recordHref,
   rowName,
-  type Successor,
   successorLabel,
   wholePackageLabel,
 } from "@/lib/governance-map";
+import { type RowChange, SEARCH_PAST } from "@/lib/tracking-rows";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -196,8 +203,8 @@ interface GovernanceManagerProps {
   records: GovernanceRecord[];
   sources: GovernanceTarget[];
   stats: Record<string, RecordStat>;
-  /** Distinct scanned repos. With one repo, rows don't show a repo count. */
-  repoCount: number;
+  /** The migrations and retirements the records make, across every repo. */
+  tracking: GovernanceTracking[];
   summary: string | null;
   authors: Record<string, RecordAuthors>;
   notice: React.ReactNode;
@@ -205,7 +212,7 @@ interface GovernanceManagerProps {
   sourcesUnavailable?: SkippedState | null | undefined;
 }
 
-export function GovernanceManager({ canEdit, records, sources, stats, repoCount, summary, authors, notice, sourcesUnavailable }: GovernanceManagerProps) {
+export function GovernanceManager({ canEdit, records, sources, stats, tracking, summary, authors, notice, sourcesUnavailable }: GovernanceManagerProps) {
   /** The record dialog: whether it's open, the record it edits (none for a new record), and a key that starts each opening afresh. */
   const [dialog, setDialog] = useState<{ open: boolean; record: GovernanceRecord | undefined; key: number }>({
     open: false,
@@ -231,7 +238,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
 
   const searching = query.trim() !== "";
   const matches = records.filter((r) => matchesRecordQuery(r, query));
-  const map = groupRecords({ visible: matches, all: records, stats, sources });
+  const map = groupRecords({ visible: matches, all: records, stats, tracking, sources });
 
   // Opens what hides the highlighted or revealed record, its package or the complete section, once it's in the list.
   useEffect(() => {
@@ -324,11 +331,11 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <PageHeader
-        title="Governance"
+        title="Migrations"
         className="space-y-3"
-        meta={summary ? <p>{summary}</p> : null}
+        meta={records.length > 0 ? <p>{[recordCountLabel(records.length), summary].filter(Boolean).join(" · ")}</p> : null}
         actions={canEdit ? (
           <Button ref={addRecordRef} size="sm" onClick={() => openDialog()}>
             <Plus />
@@ -341,19 +348,12 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
             <Eye aria-hidden className="mt-px size-3.5 shrink-0 text-muted-foreground" />
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <p className="font-medium text-foreground">View only</p>
-              <p className="text-muted-foreground">Only Editors can add or change records and tags.</p>
+              <p className="text-muted-foreground">Only Editors can add or change records.</p>
             </div>
           </div>
         )}
         {notice}
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Replaced and retired packages and components. Their uses show as deprecated in every repo.
-        </p>
       </PageHeader>
-
-      {records.length > 1 || query !== "" ? (
-        <RecordSearch value={query} onChange={search} count={matches.length} />
-      ) : null}
 
       {records.length === 0 ? (
         <div className="space-y-1 py-4">
@@ -362,7 +362,11 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="@container space-y-3">
+          {records.length > SEARCH_PAST || query !== "" ? (
+            <RecordSearch value={query} onChange={search} count={matches.length} />
+          ) : null}
+
           {searching && matches.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               No records match “{query.trim()}”.
@@ -372,8 +376,6 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
           {map.groups.length > 0 || map.complete.length > 0 ? (
             <RecordTable
               map={map}
-              recordCount={records.length}
-              repoCount={repoCount}
               highlightId={highlightId}
               searching={searching}
               opened={opened}
@@ -411,22 +413,24 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
 // Records table
 // ---------------------------------------------------------------------------
 
-// Below md the header hides and each row stacks: name and edit, then the decision, then the count.
-const ROW =
-  "grid grid-cols-[minmax(0,1fr)_3rem] items-center md:grid-cols-[11rem_minmax(0,1fr)_11rem_3rem] lg:grid-cols-[16rem_6.5rem_minmax(0,1fr)_11rem_3rem]";
-const OCC_CELL = "flex min-w-0 items-center pl-3";
-const EDIT_CELL = "flex min-w-0 justify-end pr-3";
-const LINK =
-  "rounded-sm underline-offset-4 hover:underline focus-visible:underline";
+// Where the table is narrow the header hides and each row wraps into lines: the name, where it's going, then the figures.
+const COLUMNS =
+  "@3xl:grid @3xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_4.5rem_4.5rem_7.5rem_1.5rem] @3xl:gap-x-4 @3xl:pr-4 @3xl:pl-8 @6xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_4.5rem_4.5rem_7.5rem_112px_1.5rem] @6xl:gap-x-6";
+const ROW = cn(COLUMNS, "relative flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 @max-3xl:pr-14");
+const FULL_LINE = "min-w-0 @max-3xl:basis-full";
+const FIGURE = "text-sm tabular-nums @3xl:text-right";
+const SECOND_LINE = "mt-0.5 text-xs text-muted-foreground @max-3xl:hidden";
+/** Covers its row, so a click anywhere on the row is a click on it and the focus ring goes round the row. */
+const COVERS_ROW =
+  "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-[calc(var(--radius)-1px)] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
 const CHEVRON = "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none";
+const PHONE_MARK = "absolute top-5 right-5 size-4 text-muted-foreground @3xl:hidden";
 
-const rowsOf = (group: PackageGroup) => (group.kind === "whole" ? [group.row] : group.rows);
+const rowsOf = (group: PackageGroup) => (group.kind === "one" ? [group.row] : group.rows);
 const editButtonId = (recordId: string) => `edit-record-${recordId}`;
 
 function RecordTable({
   map,
-  recordCount,
-  repoCount,
   highlightId,
   searching,
   opened,
@@ -436,8 +440,6 @@ function RecordTable({
   onEdit,
 }: {
   map: RecordMap;
-  recordCount: number;
-  repoCount: number;
   highlightId: string | null;
   /** While a search runs, every group shows open and nothing folds. */
   searching: boolean;
@@ -447,15 +449,13 @@ function RecordTable({
   onToggleComplete: () => void;
   onEdit: ((record: GovernanceRecord) => void) | null;
 }) {
-  const titleId = useId();
   const completeShown = searching || completeOpen;
 
-  const recordRow = (row: MapRow, standalone: boolean) => (
+  const recordRow = (row: MapRow, group: SeveralRecords | null) => (
     <RecordRow
       key={row.record.id}
       row={row}
-      standalone={standalone}
-      repoCount={repoCount}
+      group={group}
       highlighted={row.record.id === highlightId}
       onEdit={onEdit ? () => onEdit(row.record) : null}
     />
@@ -463,23 +463,22 @@ function RecordTable({
 
   /** A complete package starts open. */
   const groupBody = (group: PackageGroup, complete = false) => {
-    if (group.kind === "whole") {
+    if (group.kind === "one") {
       return (
         <tbody key={group.packageName} className="block">
-          {recordRow(group.row, true)}
+          {recordRow(group.row, null)}
         </tbody>
       );
     }
     const open = searching || (opened.get(group.packageName) ?? complete);
     return (
-      <tbody key={group.packageName} className="block pt-1 pb-1.5">
-        <GroupHeader
+      <tbody key={group.packageName} className={cn("block", open && "@3xl:pb-2")}>
+        <PackageRow
           group={group}
           open={open}
-          repoCount={repoCount}
           onFold={searching ? null : () => onFold(group.packageName, !open)}
         />
-        {open ? group.rows.map((row) => recordRow(row, false)) : null}
+        {open ? group.rows.map((row) => recordRow(row, group)) : null}
       </tbody>
     );
   };
@@ -498,151 +497,124 @@ function RecordTable({
       </span>
     </>
   );
+  const headClass = "text-label text-muted-foreground";
 
   return (
-    <section>
-      <div className="mb-3 flex items-baseline gap-2">
-        <h2 id={titleId} className="text-base font-medium">
-          Records
-        </h2>
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {recordCountLabel(recordCount)}
-        </span>
-      </div>
-      <table aria-labelledby={titleId} className="panel block overflow-hidden [&>tbody+tbody]:border-t">
-        <thead className="block max-md:sr-only">
-          <tr className={cn(ROW, "h-9 border-b border-border bg-muted")}>
-            <th scope="col" className="min-w-0 pr-3 pl-8 text-left text-label text-muted-foreground">
-              Name
-            </th>
-            <td className="max-lg:sr-only" />
-            <th scope="col" className="min-w-0 px-3 text-left text-label text-muted-foreground">
-              Replacement or reason
-            </th>
-            <th scope="col" className={cn(OCC_CELL, "text-left text-label text-muted-foreground")}>
-              Uses left
-            </th>
-            <th scope="col" className={EDIT_CELL}>
-              {onEdit ? <span className="sr-only">Edit</span> : null}
+    <table aria-label="Records" className="panel block overflow-clip [&>tbody+tbody]:border-t">
+      <thead className="pin-under-top-bar z-20 block @max-3xl:hidden">
+        <tr className={cn(COLUMNS, "h-9 items-center border-b border-border bg-muted")}>
+          <th scope="col" className={cn(headClass, "text-left")}>Name</th>
+          <th scope="col" className={cn(headClass, "text-left")}>Replacement</th>
+          <th scope="col" className={cn(headClass, "text-right")}>Migrated</th>
+          <th scope="col" className={cn(headClass, "text-right")}>Uses left</th>
+          <th scope="col" className={cn(headClass, "text-right")}>Change</th>
+          <td className="@max-6xl:hidden" />
+          <th scope="col">{onEdit ? <span className="sr-only">Edit</span> : null}</th>
+        </tr>
+      </thead>
+      {map.groups.map((group) => groupBody(group))}
+      {map.complete.length > 0 ? (
+        <tbody className="block">
+          <tr className="flex min-h-11">
+            <th scope="row" className="flex-1 text-left font-normal">
+              {searching ? (
+                <div className="flex min-h-11 items-center gap-1.5 px-3">{completeLabel}</div>
+              ) : (
+                <button
+                  type="button"
+                  aria-expanded={completeShown}
+                  onClick={onToggleComplete}
+                  className="group/toggle focus-panel-row flex size-full min-h-11 cursor-pointer items-center gap-1.5 px-3 text-left"
+                >
+                  {completeLabel}
+                </button>
+              )}
             </th>
           </tr>
-        </thead>
-        {map.groups.map((group) => groupBody(group))}
-        {map.complete.length > 0 ? (
-          <tbody className="block pt-1 pb-1.5">
-            <tr className={cn(ROW, "min-h-10")}>
-              <th scope="row" className="col-span-full self-stretch text-left font-normal">
-                {searching ? (
-                  <div className="flex min-h-10 items-center gap-1.5 px-3">{completeLabel}</div>
-                ) : (
-                  <button
-                    type="button"
-                    aria-expanded={completeShown}
-                    onClick={onToggleComplete}
-                    className="group/toggle focus-panel-row flex size-full min-h-10 cursor-pointer items-center gap-1.5 px-3 text-left"
-                  >
-                    {completeLabel}
-                  </button>
-                )}
-              </th>
-            </tr>
-          </tbody>
-        ) : null}
-        {completeShown ? map.complete.map((group) => groupBody(group, true)) : null}
-      </table>
-    </section>
+        </tbody>
+      ) : null}
+      {completeShown ? map.complete.map((group) => groupBody(group, true)) : null}
+    </table>
   );
 }
 
-function GroupHeader({
-  group,
-  open,
-  repoCount,
-  onFold,
-}: {
-  group: Extract<PackageGroup, { kind: "components" }>;
-  open: boolean;
-  repoCount: number;
-  onFold: (() => void) | null;
-}) {
-  const name = "min-w-0 font-mono text-xs font-medium wrap-anywhere md:truncate";
-  const gutter = "mr-px inline-flex size-6 shrink-0 items-center justify-center rounded-sm";
-  const chevron = (
-    <ChevronRight aria-hidden strokeWidth={1.5} className={cn(CHEVRON, "group-hover/fold:text-foreground", open && "rotate-90")} />
-  );
+type SeveralRecords = Extract<PackageGroup, { kind: "several" }>;
+
+function PackageRow({ group, open, onFold }: { group: SeveralRecords; open: boolean; onFold: (() => void) | null }) {
+  const { packageName, left, replacementPackage } = group;
+  const name = <span className="font-mono text-xs font-medium wrap-anywhere">{packageName}</span>;
+  const components = countLabel(group.recordCount);
+  const usedIn = <UsedIn left={left} href={group.href} name={packageName} />;
   return (
-    <tr className={cn(ROW, "min-h-10 max-md:py-1")}>
-      <th
-        scope="row"
-        colSpan={3}
-        className="min-w-0 self-stretch text-left font-normal max-md:col-span-full max-md:h-8 md:col-span-2 lg:col-span-3"
-      >
-        <div className="flex h-full min-w-0 items-center pl-[0.4375rem]">
-          {onFold ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-label={`Records in ${group.packageName}`}
-              onClick={onFold}
-              className={cn(
-                gutter,
-                "group/fold cursor-pointer",
-              )}
-            >
-              {chevron}
-            </button>
-          ) : (
-            <span className={gutter}>{chevron}</span>
-          )}
-          <span className="flex min-w-0 items-baseline">
-            {group.href ? (
-              <Link href={group.href} title={group.packageName} className={cn(name, LINK)}>
-                {group.packageName}
-              </Link>
-            ) : (
-              <span title={group.packageName} className={name}>
-                {group.packageName}
-              </span>
-            )}
-            <span className="shrink-0 text-xs whitespace-pre text-muted-foreground"> · {countLabel(group.recordCount)}</span>
-          </span>
+    <tr className={cn(ROW, "py-4 @3xl:py-3", onFold && "transition-colors hover:bg-secondary dark:hover:bg-accent")}>
+      <th scope="row" className={cn(FULL_LINE, "text-left font-normal")}>
+        {onFold ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-label={`Records in ${packageName}`}
+            onClick={onFold}
+            className={cn(COVERS_ROW, "cursor-pointer text-left")}
+          >
+            <ChevronRight
+              aria-hidden
+              strokeWidth={1.5}
+              className={cn(CHEVRON, "absolute top-4.5 left-3 @max-3xl:hidden", open && "rotate-90")}
+            />
+            {name}
+            <ChevronDown aria-hidden className={cn(PHONE_MARK, "transition-transform motion-reduce:transition-none", open && "rotate-180")} />
+          </button>
+        ) : (
+          name
+        )}
+        <div className={SECOND_LINE}>
+          {components} {usedIn}
         </div>
       </th>
-      <td className={cn(OCC_CELL, "max-md:col-span-full max-md:pr-3 max-md:pl-8")}>
-        <Occurrences left={group.left} repoCount={repoCount} trend={null} selected={false} />
+      <td className={cn(FULL_LINE, "text-sm @max-3xl:text-muted-foreground")}>
+        <span className="@3xl:hidden">{components} </span>
+        {replacementPackage ? (
+          <>
+            <span className="@3xl:hidden">to </span>
+            <span className="font-mono text-xs">{replacementPackage}</span>
+          </>
+        ) : group.retired ? (
+          <span className="@max-3xl:lowercase">Retired</span>
+        ) : null}
+        <span className="@3xl:hidden"> {usedIn}</span>
       </td>
-      <td className="max-md:hidden" />
+      <Migrated value={left.kind === "count" && left.n > 0 ? group.migrated : null} />
+      <UsesLeft left={left} selected={false} />
+      <ChangeCell change={left.kind === "count" && left.n > 0 ? group.change : null} since />
+      <TrendCell id={`package-${packageName}`} trend={group.trend} />
+      <td className="@max-3xl:hidden" />
     </tr>
   );
 }
 
 function RecordRow({
   row,
-  standalone,
-  repoCount,
+  group,
   highlighted,
   onEdit,
 }: {
   row: MapRow;
-  /** A whole-package record, alone in its group. */
-  standalone: boolean;
-  repoCount: number;
+  /** The package the row sits under, or null for a package's only record. */
+  group: SeveralRecords | null;
   highlighted: boolean;
   onEdit: (() => void) | null;
 }) {
-  const { record, stat, componentCount, nextHop } = row;
+  const { record, stat, componentCount, nextHop, progress } = row;
+  const { disposition } = record;
   const name = rowName(record);
-  const href = recordHref(record, stat);
-  const nameClass = "block w-fit max-w-full font-mono text-xs wrap-anywhere md:truncate";
-  const nameEl = href ? (
-    <Link href={href} title={name} className={cn(nameClass, LINK)}>
-      {name}
-    </Link>
-  ) : (
-    <span title={name} className={nameClass}>
-      {name}
-    </span>
-  );
+  const left = leftOf(stat);
+  const inUse = left.kind === "count" && left.n > 0;
+  const nameClass = cn("font-mono text-xs wrap-anywhere", !group && "font-medium");
+  const wholePackage = record.grain === "package" ? wholePackageLabel(componentCount) : null;
+  const under = wholePackage ?? (group ? null : record.targetPackage);
+  const usedIn = <UsedIn left={left} href={recordHref(record, stat)} name={name} />;
+  const successor = disposition.kind === "superseded" ? successorLabel(disposition.by) : null;
+  const successorPackage = group?.replacementPackage ? null : successor?.packageName;
   return (
     <tr
       id={`record-${record.id}`}
@@ -650,55 +622,68 @@ function RecordRow({
       aria-current={highlighted ? "true" : undefined}
       className={cn(
         ROW,
-        "group/row focus-panel-row min-h-9 scroll-mt-24 py-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none max-md:gap-y-1 max-md:py-2",
-        standalone && "py-[0.6875rem] max-md:py-3",
+        "group/row focus-panel-row scroll-mt-24 py-4 transition-colors duration-150 ease-out motion-reduce:transition-none",
+        group ? "@max-3xl:ml-4 @max-3xl:border-t @3xl:py-2" : "@3xl:py-3",
         highlighted
           ? "selected shadow-[inset_0_1px_0_var(--selected-edge),inset_0_-1px_0_var(--selected-edge)]"
-          : "hover:bg-secondary dark:hover:bg-accent",
+          : stat?.trackingId && "hover:bg-secondary dark:hover:bg-accent",
       )}
     >
-      <th scope="row" className="min-w-0 pr-3 pl-8 text-left font-normal max-md:col-start-1 max-md:row-start-1">
-        {record.grain === "package" ? (
-          <span className="flex min-w-0 flex-col items-start max-md:gap-y-1">
-            {nameEl}
-            <span className="text-xs text-muted-foreground">{wholePackageLabel(componentCount)}</span>
-          </span>
+      <th scope="row" className={cn(FULL_LINE, "text-left font-normal", group && "@3xl:pl-5")}>
+        {stat?.trackingId ? (
+          <Link href={derivedChartHref(stat.trackingId, ALL_REPOS)} className={cn(nameClass, COVERS_ROW)}>
+            {name}
+            <span className="sr-only">, trend</span>
+            <ChevronRight aria-hidden className={PHONE_MARK} />
+          </Link>
         ) : (
-          nameEl
+          <span className={nameClass}>{name}</span>
         )}
+        <div className={SECOND_LINE}>
+          {under} {usedIn}
+        </div>
       </th>
-      <td className="min-w-0 pl-3 text-xs whitespace-nowrap text-muted-foreground max-lg:sr-only">
-        {record.disposition.kind === "superseded" ? "Replaced by" : "Retired"}
-      </td>
-      <td className="min-w-0 px-3 max-md:col-span-full max-md:row-start-2 max-md:pl-8">
-        {record.disposition.kind === "superseded" ? (
-          <SuccessorCell
-            by={record.disposition.by}
-            deprecated={stat?.successorDeprecated === true}
-            nextHop={nextHop}
-            selected={highlighted}
-          />
-        ) : (
-          <span
-            title={record.disposition.reason}
-            className="block text-sm/normal wrap-anywhere md:line-clamp-2 md:group-focus-within/row:line-clamp-none md:group-hover/row:line-clamp-none"
-          >
-            <span aria-hidden className="text-xs text-muted-foreground lg:hidden">
-              Retired ·{" "}
+      <td className={cn(FULL_LINE, "text-sm @max-3xl:text-muted-foreground")}>
+        {successor ? (
+          <>
+            <span className="@3xl:hidden">
+              {wholePackage ? "Whole package " : under ? `from ${under} ` : null}to{" "}
             </span>
-            {record.disposition.reason}
-          </span>
+            <span className="font-mono text-xs wrap-anywhere">{successor.name}</span>
+            {successorPackage ? (
+              <span className="text-xs text-muted-foreground @3xl:mt-0.5 @3xl:block">
+                <span className="@3xl:hidden"> · </span>
+                {successorPackage}
+              </span>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {group?.retired ? <span className="@3xl:sr-only">Retired</span> : "Retired"}
+            {under ? <span className="@3xl:hidden">{wholePackage ? ", whole package" : ` from ${under}`}</span> : null}
+          </>
         )}
+        <span className="@3xl:hidden"> {usedIn}</span>
+        {disposition.kind === "retired" ? (
+          <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground wrap-anywhere group-focus-within/row:line-clamp-none group-hover/row:line-clamp-none [@media(hover:none)]:line-clamp-none">
+            {disposition.reason}
+          </span>
+        ) : null}
+        {stat?.successorDeprecated ? (
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
+            <span className={cn("flex items-center gap-1", highlighted ? WARN_TEXT_SELECTED : "text-status-warn-text")}>
+              <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3 shrink-0" />
+              Replacement deprecated
+            </span>
+            {nextHop ? <span className="font-mono text-muted-foreground wrap-anywhere">{`→ ${pickLabel(nextHop)}`}</span> : null}
+          </div>
+        ) : null}
       </td>
-      <td className={cn(OCC_CELL, "max-md:col-span-full max-md:row-start-3 max-md:pr-3 max-md:pl-8")}>
-        <Occurrences
-          left={leftOf(stat)}
-          repoCount={repoCount}
-          trend={stat?.trackingId ? { href: `/charts/${encodeURIComponent(stat.trackingId)}`, name } : null}
-          selected={highlighted}
-        />
-      </td>
-      <td className={cn(EDIT_CELL, "max-md:col-start-2 max-md:row-start-1 max-md:self-start")}>
+      <Migrated value={inUse ? (progress?.migrated ?? null) : null} />
+      <UsesLeft left={left} selected={highlighted} />
+      <ChangeCell change={inUse ? (progress?.change ?? null) : null} since={group === null || group.change === null} />
+      <TrendCell id={record.id} trend={group === null && progress ? progress.trend : []} />
+      <td className="@max-3xl:absolute @max-3xl:right-4 @max-3xl:bottom-3 @3xl:self-center @3xl:justify-self-end">
         {onEdit ? (
           <Button
             id={editButtonId(record.id)}
@@ -707,7 +692,7 @@ function RecordRow({
             onClick={onEdit}
             aria-label={`Edit ${name}`}
             title="Edit"
-            className="text-muted-foreground hover:text-foreground"
+            className="relative z-10 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground motion-reduce:transition-none [@media(hover:none)]:opacity-100"
           >
             <Pencil strokeWidth={1.5} className="size-3.5" />
           </Button>
@@ -717,127 +702,92 @@ function RecordRow({
   );
 }
 
-function SuccessorCell({
-  by,
-  deprecated,
-  nextHop,
-  selected,
-}: {
-  by: Successor;
-  deprecated: boolean;
-  nextHop: Successor | null;
-  /** On the selected fill, the warn words mix in some ink. */
-  selected: boolean;
-}) {
-  const successor = successorLabel(by);
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 md:flex-nowrap">
-      <span
-        className="min-w-0 font-mono text-xs wrap-anywhere md:truncate"
-        title={pickLabel(by)}
-      >
-        <span aria-hidden className="font-sans text-muted-foreground lg:hidden">
-          Replaced by{" "}
-        </span>
-        <span className="text-foreground">{successor.name}</span>
-        {successor.packageName ? <span className="text-muted-foreground"> · {successor.packageName}</span> : null}
-      </span>
-      {deprecated ? (
-        <span className={cn("flex shrink-0 items-center gap-1 text-xs", selected ? WARN_TEXT_SELECTED : "text-status-warn-text")}>
-          <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3 shrink-0" />
-          Replacement deprecated
-        </span>
-      ) : null}
-      {nextHop ? (
-        <span className="min-w-0 font-mono text-xs text-muted-foreground wrap-anywhere md:flex-1 md:truncate">
-          {`→ ${pickLabel(nextHop)}`}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
+const ALL_REPOS = { kind: "all" } as const;
 const WARN_TEXT_SELECTED = "text-[color-mix(in_oklab,var(--status-warn-text)_85%,var(--foreground))]";
 
-/** `owner/repo` in parts that each keep to one line where they fit, so a name that wraps breaks after a slash. */
-function repoName(id: string): React.ReactNode {
-  const parts = id.split("/");
-  return parts.map((part, i) => (
-    // Each part's path up to it is unique, so it keys the part.
-    <span key={parts.slice(0, i + 1).join("/")} className="inline-block">
-      {part}
-      {i < parts.length - 1 ? "/" : null}
-    </span>
-  ));
+function Migrated({ value }: { value: number | null }) {
+  return (
+    <td className={cn(FIGURE, "@max-3xl:order-2", value === null && "@max-3xl:hidden")}>
+      {value === null ? null : (
+        <>
+          {formatPct(value)}
+          <span className="text-muted-foreground @3xl:hidden"> migrated</span>
+        </>
+      )}
+    </td>
+  );
 }
 
-/** The number right-aligned in its slot, then the words; a record's count links to its trend. */
-function Occurrences({
-  left,
-  repoCount,
-  trend,
-  selected,
-}: {
-  left: Left;
-  repoCount: number;
-  trend: { href: string; name: string } | null;
-  /** On the selected fill, None left and the warn words mix in some ink. */
-  selected: boolean;
-}) {
-  const t = leftText(left, repoCount);
-  const ok = selected ? "text-[color-mix(in_oklab,var(--status-ok)_85%,var(--foreground))]" : "text-status-ok";
-  const repo = t.kind === "count" && t.where !== null && left.kind === "count" && left.repos.length === 1;
-  const linked = trend !== null && (t.kind === "count" || t.kind === "none");
-  let glyph: React.ReactNode = null;
-  let words: React.ReactNode = t.text;
-  let wordsClass = "";
-  if (t.kind === "count") {
-    glyph = t.n;
-    // A repo's name wraps after its owner rather than being cut short.
-    wordsClass = repo ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate";
-    words =
-      t.where === null ? (
-        <span className="md:hidden">left</span>
-      ) : (
-        <>
-          <span className="md:hidden">left </span>
-          in {repo ? <span className="font-mono text-xs">{repoName(t.where)}</span> : t.where}
-        </>
-      );
-  } else if (t.kind === "none") {
-    glyph = <CircleCheck aria-hidden strokeWidth={1.5} className={cn("size-3.5", ok)} />;
-    wordsClass = ok;
-  } else if (t.kind === "unseen") {
-    glyph = <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 text-status-warn" />;
-    wordsClass = selected ? WARN_TEXT_SELECTED : "text-status-warn-text";
-  } else {
-    wordsClass = "text-muted-foreground";
-  }
-  const content = (
-    <>
-      <span className="flex justify-end max-md:justify-start max-md:empty:hidden">{glyph}</span>{" "}
-      <span className={cn("min-w-0", wordsClass)}>
-        {words}
-        {linked ? <span className="sr-only">, trend for {trend.name}</span> : null}
-      </span>
-    </>
-  );
-  const look = cn(
-    "inline-grid min-w-0 max-w-full grid-cols-[minmax(2.25rem,auto)_minmax(0,auto)] gap-x-1.5 text-sm whitespace-nowrap tabular-nums max-md:grid-cols-[auto_minmax(0,auto)] max-md:gap-x-1",
-    // The count sits on the first line of a wrapped repo name.
-    repo ? "items-baseline" : "items-center",
-  );
-  if (!linked) return <span className={look}>{content}</span>;
+function UsesLeft({ left, selected }: { left: Left; selected: boolean }) {
+  const text = leftText(left);
+  const tone = {
+    count: undefined,
+    none: selected ? "text-[color-mix(in_oklab,var(--status-ok)_85%,var(--foreground))]" : "text-status-ok",
+    unseen: selected ? WARN_TEXT_SELECTED : "text-status-warn-text",
+    "no-data": "text-muted-foreground",
+  }[text.kind];
   return (
-    <Link
-      href={trend.href}
-      className={cn(
-        look,
-        "rounded-sm [&:focus-visible>*]:underline [&:hover>*]:underline",
+    // Words wider than the column run back over the empty Migrated cell.
+    <td className={cn(FIGURE, "whitespace-nowrap @max-3xl:order-1 @3xl:flex @3xl:justify-end", tone)}>
+      {text.text}
+      {text.kind === "count" ? <span className="text-muted-foreground @3xl:hidden"> left</span> : null}
+    </td>
+  );
+}
+
+/** How the uses left have changed. In columns, `since` names the day the change counts from. */
+function ChangeCell({ change, since }: { change: RowChange; since: boolean }) {
+  const read = change !== null && change.delta !== null ? change : null;
+  const reposAdded = read ? formatReposAdded(read.reposAdded) : null;
+  return (
+    <td className={cn(FIGURE, "@max-3xl:order-3", read === null && "@max-3xl:hidden")}>
+      {read ? (
+        <>
+          <Delta delta={read.delta} />
+          {since ? <div className={SECOND_LINE}>since {formatShortDay(read.since)}</div> : null}
+          {reposAdded ? <div className={SECOND_LINE}>{reposAdded}</div> : null}
+        </>
+      ) : null}
+    </td>
+  );
+}
+
+function TrendCell({ id, trend }: { id: string; trend: CohortSeries[] }) {
+  return (
+    <td className="self-center @max-6xl:hidden">
+      {trend.length > 0 ? (
+        <DashboardSparkline
+          uid={id}
+          config={{ scope: ALL_REPOS, cohorts: [], chartType: "trend", metric: "count" }}
+          view={{ kind: "series", series: trend, coverage: { total: 0, repoIds: [], points: [] } }}
+        />
+      ) : null}
+    </td>
+  );
+}
+
+/** "in acme/web" or "in 2 repos", the repos linked to where it's used. Nothing when no repo has any left. */
+function UsedIn({ left, href, name }: { left: Left; href: string | null; name: string }) {
+  if (left.kind !== "count" || left.repos.length === 0) return null;
+  const [repo] = left.repos;
+  const where =
+    left.repos.length === 1 && repo ? (
+      <span className="font-mono text-xs wrap-anywhere"><SlashBreaks text={repo} /></span>
+    ) : (
+      `${left.repos.length.toLocaleString()} repos`
+    );
+  return (
+    <>
+      in{" "}
+      {href ? (
+        <Link href={href} className="relative z-10 rounded-sm underline-offset-4 hover:text-foreground hover:underline focus-visible:underline">
+          {where}
+          <span className="sr-only">, where {name} is used</span>
+        </Link>
+      ) : (
+        where
       )}
-    >
-      {content}
-    </Link>
+    </>
   );
 }
 

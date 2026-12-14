@@ -5,13 +5,13 @@ sidebar_label: "Migrations and retirements"
 
 # Migrations and retirements
 
-When your design system replaces or removes a component, record it once on the **governance** page and the dashboard follows it across every repo. For example, record that `Button` from `@acme/ui` replaces `LegacyButton` from `@acme/ui-legacy`. The dashboard then marks every use of `LegacyButton` [deprecated](/docs/reference/glossary#deprecated), and a chart shows repos moving to `Button` scan by scan.
+When your design system replaces or removes a component, record it once on the **migrations** page and the dashboard follows it across every repo. For example, record that `Button` from `@acme/ui` replaces `LegacyButton` from `@acme/ui-legacy`. The dashboard then marks every use of `LegacyButton` [deprecated](/docs/reference/glossary#deprecated), and a chart shows repos moving to `Button` scan by scan.
 
 What you add is a [lifecycle record](/docs/reference/glossary#lifecycle-record). A **Replaced** record tracks a [migration](/docs/reference/glossary#migration). A **Retired** one tracks a [retirement](/docs/reference/glossary#retirement), for a component that goes with no replacement.
 
 ## Record a migration
 
-1. Select **governance** in the top navigation and press **Add record**.
+1. Select **migrations** in the top navigation and press **Add record**.
 2. Under **Package or component**, the dialog lists your scanned packages, the most used first. Type a few words, such as `legacy button`, to list the components that match under their packages. Every word must match the package name or the component name.
 3. Pick what the record covers:
    - `LegacyButton` under `@acme/ui-legacy`, for that component, or
@@ -38,7 +38,7 @@ Each package or component can have one record, and a package has either one whol
 
 Retire a component when you're removing it with no replacement, for example `Modal` from `@acme/ui-legacy`.
 
-1. On the **governance** page, press **Add record**.
+1. On the **migrations** page, press **Add record**.
 2. In **Package or component**, pick `Modal` under `@acme/ui-legacy`, or `@acme/ui-legacy` itself for the whole package.
 3. Under **What should teams do instead?**, choose **Retire it**.
 4. In **Reason**, say why it's going, for example `Removed in @acme/ui-legacy 4.0; no replacement.`
@@ -48,26 +48,32 @@ Retire a component when you're removing it with no replacement, for example `Mod
 
 As soon as you save, every component the record covers shows as deprecated in every repo: warning icons, **deprecated** chips, and the **Deprecated** columns. That includes scans already uploaded, so you don't need to rescan. A record on `Card` covers it from every import path, such as `@acme/ui` and `@acme/ui/card`, and its parts, such as `Card.Header`.
 
-The **governance** page then shows how much of each record's package or component is still in use, and where. The page lists records by package. Press the arrow beside a package's name to see its records.
+The **migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package with several records starts folded to one row. Select the row to see its records. A package with one record shows it as its own row.
 
 Each record's **Uses left** reads one of these:
 
-- A count of [uses](/docs/reference/glossary#use) across every repo's latest scan, such as `17 in acme/storefront`, or `20 in 2 repos` when several repos use it. With only one repo scanned, it's just the number.
+- A count of [uses](/docs/reference/glossary#use) across every repo's latest scan, such as `17`. The line under the record's name says which repo they're in, or how many repos.
 - **None left**: earlier scans used it, and no repo's latest scan uses it now.
 - **Not in any scan**: see [Not in any scan](#not-in-any-scan).
-- **No data**: the dashboard hasn't counted it yet, usually because you've just added or changed the record. Reload the page after a moment to see its count.
+- **No data**: the dashboard hasn't counted it yet, usually because you've just added or changed the record. The page updates on its own when the count is ready.
 
-![The governance page listing records by package, each with its replacement or reason and its uses left](/img/dashboard/governance-records.png)
+![The migrations page, listing records by package, each with its replacement or reason, how much is migrated, its uses left, and how they changed](/img/dashboard/governance-records.png)
 
 ## Follow progress
 
-On the **governance** page, select a record's count to open its chart: uses over time of `LegacyButton` and `Button`, added up across the repos that have used `LegacyButton`. Each side counts its component from every import path, together with its parts. Until one of those repos uses `Button`, the `Button` line stays at 0. A retirement's chart shows the retired component alone.
+Each row on the **migrations** page reads how much is **Migrated** and how many uses are left. A package's row covers all its records together. A row has no percentage when it only retires something, or when it has no uses left.
 
-To see where a record's component or package is still used, select the record's name.
+**Change** reads how the uses left have changed since the first day on the record's chart, such as **6 fewer** in green or **2 more** in red, with that day under it. Inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
 
-The same charts are on the **charts** page, under **Migrations and retirements**, grouped by the package each record moves away from. Select `@acme/ui-legacy` to see its rows. A package with only one migration or retirement shows it as its own row instead, such as `LegacyButton · @acme/ui-legacy`. A migration reads how much is **Migrated** and its **Uses left**, and a retirement its **Uses left**, the uses still in the code. Each row also shows how the uses left changed since the first day on its chart, such as **6 fewer since 31 Jul**. When records name the same replacement, such as one for each part of a compound component, they share one row and one chart. That chart draws each old component as its own line beside the replacement's, and the table under it lists each line's uses and how much they changed over the period you picked. See [Charts](/docs/guides/dashboard/charts).
+With more than 10 records, search at the top of the list for a component or package.
 
-To follow one repo, open it from **repos** and go to its **Migrations** tab. The tab counts that repo alone, so its numbers can differ from the charts page. A repo that never used `LegacyButton` has no row for it. A migration or retirement opens its chart for that repo, and in the table under that chart, **Open usage** shows where a deprecated component is used. See [Follow migrations in a repo](/docs/guides/dashboard/repos#follow-migrations-in-a-repo).
+Select a record to open its chart. A migration's chart shows uses over time of `LegacyButton` and `Button`, added up across the repos that have used `LegacyButton`. Each side counts its component from every import path, together with its parts. Until one of those repos uses `Button`, the `Button` line stays at 0. A retirement's chart shows the retired component alone.
+
+To see where a record's component or package is still used, select the repos under its name, such as **in 2 repos**.
+
+When records name the same replacement, such as one for each part of a compound component, they share one chart and one **Migrated** figure. That chart draws each old component as its own line beside the replacement's, and the table under it lists each line's uses and how much they changed over the period you picked. To save or share a picture of a chart, see [Export a chart](/docs/guides/dashboard/charts#export-a-chart).
+
+To follow one repo, open it from **repos** and go to its **Migrations** tab. The tab counts that repo alone, so its numbers can differ from the **migrations** page. A repo that never used `LegacyButton` has no row for it. A migration or retirement opens its chart for that repo, and in the table under that chart, **Open usage** shows where a deprecated component is used. See [Follow migrations in a repo](/docs/guides/dashboard/repos#follow-migrations-in-a-repo).
 
 [How a migration's progress is counted](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the percentage.
 
@@ -78,7 +84,7 @@ No button marks a record complete. It reads **None left** once no repo's latest 
 1. Remove the last uses of `LegacyButton` from each repo. To find them, open `LegacyButton` from its package page and see [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used).
 2. Scan each of those repos and upload the scan. Every repo counts with its latest scan, however old, so a repo not scanned since it last used `LegacyButton` still counts its old uses. [Run in CI](/docs/guides/run-in-ci) keeps scans coming.
 
-Once every record in a package reads **None left**, the **governance** page moves them behind **Show N complete**. On the **charts** page, each complete record moves to **Complete**. If a later scan uses `LegacyButton` again, the record counts it again. Keep the record once it's complete: it still marks any new use as deprecated.
+Once every record in a package reads **None left**, the package moves behind **Show N complete** at the bottom of the list. If a later scan uses `LegacyButton` again, the record counts it again. Keep the record once it's complete: it still marks any new use as deprecated.
 
 ## Not in any scan
 
@@ -86,12 +92,12 @@ A record reads **Not in any scan**, and has no chart, when none of the scans in 
 
 ## Edit or delete a record
 
-To change a record, press its **Edit** button, make your changes, and press **Save**.
+To change a record, hover over its row and press the pencil at the end, make your changes, and press **Save**.
 
 To delete a record, press **Delete** in the same dialog, then **Delete** again to confirm.
 
 :::warning
-Deleting a record removes its deprecated mark straight away, so a new use of `LegacyButton` shows as an ordinary component. Its chart and its rows on the **charts** page and on each repo's **Migrations** tab go too, once the dashboard has recalculated.
+Deleting a record removes its deprecated mark straight away, so a new use of `LegacyButton` shows as an ordinary component. Its chart and its row on each repo's **Migrations** tab go too, once the dashboard has recalculated.
 :::
 
 ## Next step

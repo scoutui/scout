@@ -2,15 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import type { CohortSeries, DashboardScope, GovernanceTracking, TrackingChange } from "@scoutui/web-shared";
+import type { CohortSeries, DashboardScope, GovernanceTracking } from "@scoutui/web-shared";
 import { SearchInput } from "@/components/ui/search-input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DashboardSparkline } from "@/components/dashboards/dashboard-sparkline";
 import { deltaDirection, formatChange, formatPct, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
 import { derivedChartHref } from "@/lib/derived-dashboards";
+import { oldLines, packageChange, packageTrend, rowChange, type RowChange, SEARCH_PAST } from "@/lib/tracking-rows";
 import { cn } from "@/lib/utils";
 
-const SEARCH_PAST = 10;
 const GRID =
   "sm:grid sm:grid-cols-[minmax(0,1fr)_5rem_5rem_7.5rem] sm:items-center sm:gap-x-4 xl:grid-cols-[minmax(0,1fr)_5rem_5rem_7.5rem_112px]";
 const ROW = "focus-panel-row block px-4 py-2.5 transition-colors hover:bg-secondary dark:hover:bg-accent";
@@ -24,16 +24,13 @@ type Group = {
   change: RowChange;
   trend: CohortSeries[];
 };
-/** A row's change in uses left since `since`, or null when it has no single day to count from. */
-type RowChange = { delta: number | null; since: string; reposAdded: number } | null;
 
 /**
  * Every migration and retirement in `scope`, grouped by the package it moves away from, each row opening its chart
  * in that scope. A package with several entries starts folded, and opening it lists every one. In progress and Complete switch between unfinished and finished entries, past 10
  * entries a search finds a component or package on the side showing, and while the page scrolls the column headings
  * and an open package's row stay under the top bar. Each row's change counts from the first day on its sparkline: the
- * heading names that day when every row shown with a change shares it, and otherwise each row names its own. In one
- * repo the list has no heading: the tab it's on names it.
+ * heading names that day when every row shown with a change shares it, and otherwise each row names its own.
  */
 export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]; scope: DashboardScope }) {
   const inProgress = entries.filter((entry) => entry.active);
@@ -73,8 +70,7 @@ export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]
   const since = days.size === 1 && sharedDay !== undefined ? sharedDay : null;
 
   return (
-    <section className="mb-6">
-      {scope.kind === "all" ? <h2 className="mb-2 text-sm text-muted-foreground">Migrations and retirements</h2> : null}
+    <section>
       <div className="panel overflow-clip">
         {complete.length > 0 || entries.length > SEARCH_PAST ? (
           <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
@@ -291,24 +287,29 @@ function EntryRow({
   );
 }
 
-/**
- * A row's change in uses left, in colour, then the day it counts from, when `since` or `inline`, and the repos added.
- * In a cell each follows on its own line; `inline` runs them into the line under a row's name: "10 fewer since 31 Jul".
- */
-function Change({ change, since = false, inline = false }: { change: NonNullable<RowChange>; since?: boolean; inline?: boolean }) {
-  const direction = deltaDirection(change.delta);
-  const reading = change.delta !== null;
-  const reposAdded = reading ? formatReposAdded(change.reposAdded) : null;
-  const delta = (
+/** A change in uses left, in colour. */
+export function Delta({ delta }: { delta: number | null }) {
+  const direction = deltaDirection(delta);
+  return (
     <span
       className={cn(
         "tabular-nums",
         direction === "backward" ? "font-medium text-status-err" : direction === "forward" ? "font-medium text-status-ok" : "text-muted-foreground",
       )}
     >
-      {formatChange(change.delta)}
+      {formatChange(delta)}
     </span>
   );
+}
+
+/**
+ * A row's change in uses left, in colour, then the day it counts from, when `since` or `inline`, and the repos added.
+ * In a cell each follows on its own line; `inline` runs them into the line under a row's name: "10 fewer since 31 Jul".
+ */
+function Change({ change, since = false, inline = false }: { change: NonNullable<RowChange>; since?: boolean; inline?: boolean }) {
+  const reading = change.delta !== null;
+  const reposAdded = reading ? formatReposAdded(change.reposAdded) : null;
+  const delta = <Delta delta={change.delta} />;
   if (inline) {
     return (
       <>
@@ -327,12 +328,6 @@ function Change({ change, since = false, inline = false }: { change: NonNullable
       {reposAdded ? <span className="block text-muted-foreground">{reposAdded}</span> : null}
     </>
   );
-}
-
-/** An entry's change at the range its sparkline draws. */
-function rowChange(entry: GovernanceTracking): RowChange {
-  const change: TrackingChange | undefined = entry.change[entry.config.range ?? "all"];
-  return change ?? null;
 }
 
 /** The components an entry covers, without their package when they share one. */
@@ -368,35 +363,10 @@ function groupByPackage(all: GovernanceTracking[], shown: GovernanceTracking[], 
       whole: members.length === 1 && only ? only : null,
       left: members.reduce((n, entry) => n + entry.remaining, 0),
       change: packageChange(members.map(rowChange)),
-      trend: packageTrend(packageName, members),
+      trend: packageTrend(packageName, members.flatMap(oldLines)),
     });
   }
   return groups.sort(
     side === "progress" ? (a, b) => b.left - a.left || a.packageName.localeCompare(b.packageName) : (a, b) => a.packageName.localeCompare(b.packageName),
   );
-}
-
-/** The entries' changes added up, when every one with a reading counts from the same day; null when two don't. */
-function packageChange(changes: RowChange[]): RowChange {
-  const read = changes.flatMap((change) => (change !== null && change.delta !== null ? [{ ...change, delta: change.delta }] : []));
-  const [first] = read;
-  if (!first) return { delta: null, since: "", reposAdded: 0 };
-  if (read.some((change) => change.since.slice(0, 10) !== first.since.slice(0, 10))) return null;
-  return { delta: read.reduce((n, change) => n + change.delta, 0), since: first.since, reposAdded: 0 };
-}
-
-/** The entries' uses left added up at every point any of them has, each holding its last value until its next. */
-function packageTrend(packageName: string, entries: GovernanceTracking[]): CohortSeries[] {
-  const lines = entries.flatMap((entry) => entry.series.filter((series) => series.role === "deprecated"));
-  const times = [...new Set(lines.flatMap((series) => series.points.map((point) => point.t)))].sort();
-  const valueAt = (series: CohortSeries, t: string) => series.points.reduce((value, point) => (point.t <= t ? point.value : value), 0);
-  return [
-    {
-      cohortKey: `package:${packageName}`,
-      label: packageName,
-      color: "",
-      role: "deprecated",
-      points: times.map((t) => ({ t, value: lines.reduce((n, series) => n + valueAt(series, t), 0) })),
-    },
-  ];
 }

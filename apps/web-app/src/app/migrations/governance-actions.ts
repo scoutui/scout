@@ -12,9 +12,9 @@ import {
 import { requireEditor } from "@/lib/identity";
 import { getStorage } from "@/lib/storage";
 
-// Governance changes the derived `deprecated` everywhere, so revalidate the same surfaces tags do, plus /governance.
+// Governance changes the derived `deprecated` everywhere, so revalidate the same surfaces tags do, plus /migrations.
 function revalidateAll() {
-  revalidatePath("/governance");
+  revalidatePath("/migrations");
   revalidatePath("/packages");
   // Layout scope covers the dynamic per-component detail pages, which render
   // migration status.

@@ -1,6 +1,6 @@
 import { TableSkeleton } from "@/components/ui/table-skeleton";
 
-export default function GovernanceLoading() {
+export default function MigrationsLoading() {
   return (
     <div className="space-y-6">
       <div className="space-y-1">

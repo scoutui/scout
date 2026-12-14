@@ -61,7 +61,7 @@ A record names a package, so it covers that package wherever a scan finds it: co
 
 A component defined in the repo outside every workspace package belongs to the repo's [root package](/docs/reference/artifact#root-package): the name in the root `package.json`, or the repo id when it has none. A record on that name covers it. In a repo that isn't a monorepo, that's every component the repo defines.
 
-Deprecation is recorded once, on the **governance** page, not reported by each scan:
+Deprecation is recorded once, on the **migrations** page, not reported by each scan:
 
 - A record applies to every repo at once, and to every scan already uploaded. You don't need to rescan, and a migration chart can show the full history from the first scan that used the deprecated component.
 - Nothing in your code or your packages marks a component deprecated, not even a `@deprecated` comment.
@@ -80,7 +80,7 @@ If `checkout` has 30 uses of `LegacyButton` and 90 of its replacement `Button`, 
 
 The denominator is the pair, not every use in the repo, so the other libraries a repo uses don't change its progress.
 
-The replacement side counts only in repos that have used the deprecated side in any of their scans, so a repo that never needed to migrate doesn't raise the figure. If `storefront` uses `Button` 400 times and never used `LegacyButton`, the **charts** page still reads **75% migrated**, the same as `checkout`'s **Migrations** tab.
+The replacement side counts only in repos that have used the deprecated side in any of their scans, so a repo that never needed to migrate doesn't raise the figure. If `storefront` uses `Button` 400 times and never used `LegacyButton`, the **migrations** page still reads **75% migrated**, the same as `checkout`'s **Migrations** tab.
 
 A repo that has finished still counts its uses of `Button`, because an earlier scan of it used `LegacyButton`. A repo first scanned after it finished has no uses of `LegacyButton` on record, so it isn't counted until you [fill in its history](/docs/guides/fill-in-a-repos-history) back to a commit that used it.
 
@@ -88,19 +88,21 @@ The replacement side counts only the component or package the record names. Unti
 
 A retirement has no replacement, so there's nothing to divide. It reads **N left**, the uses still in the code.
 
-Records that name the same replacement, such as one record for each part of a compound component, are one migration: one row and one chart that count the uses of all their components together. The **governance** page still lists each record with its own uses left.
+Records that name the same replacement, such as one record for each part of a compound component, are one migration, with one chart that draws a line for each component, and one percentage worked out from all their uses together. The **migrations** page still lists each record with its own uses left, and each one with uses left reads the whole migration's percentage.
+
+A package's row on that page puts its migrations together: the uses of all their replacements, out of those uses plus every use left on their deprecated sides. A replacement that several records share counts once, and retirements are left out.
 
 ### How the change is counted
 
-Each migration and retirement row shows **N left**, the deprecated side's uses in each repo's latest scan, and how that number changed: **6 fewer**, **2 more**, or **no change**. Fewer is progress on every row. Uses of the replacement don't move it, so deleting code that uses the new component never reads as a step back.
+Each migration and retirement shows its uses left, the deprecated side's uses in each repo's latest scan, and how that number changed: **6 fewer**, **2 more**, or **no change**. Fewer is progress on every row. Uses of the replacement don't move it, so deleting code that uses the new component never reads as a step back.
 
-The change counts from the first day on the row's chart, which starts at the first scan that used the deprecated side, and the row names that day: **6 fewer since 31 Jul**. On a migration's or retirement's own chart, it counts from the first day of the period you pick. The dashboard compares each repo with itself. A repo first scanned after that day counts from that first scan, so joining isn't a change, and the row says it joined, for example **3 fewer since 31 Jul · 1 repo added**.
+The change counts from the first day on the row's chart, which starts at the first scan that used the deprecated side, and the page names that day: **6 fewer since 31 Jul**. On a migration's or retirement's own chart, it counts from the first day of the period you pick. The dashboard compares each repo with itself. A repo first scanned after that day counts from that first scan, so joining isn't a change, and the row says it joined, for example **3 fewer since 31 Jul · 1 repo added**.
 
-A package's row adds up the changes of the migrations and retirements in it when their charts start on the same day. When they start on different days, the row has no change of its own, and each row inside it gives its own.
+A package's row adds up the changes inside it when they count from the same day. When they start on different days, the row has no change of its own, and each row inside it gives its own.
 
 A table chart's **Change** column counts the same way over the last 30 days, whether the chart covers all repos or one. With **% of uses**, the change compares the same repos at both ends, so a repo joining doesn't move it.
 
-A record is complete when the deprecated side has no uses in any latest scan: on a repo's **Migrations** tab, that repo's; on the **charts** page, every repo's. So a migration can be complete on one repo's **Migrations** tab and still in progress on the **charts** page. A repo that never used `LegacyButton` has no row for it on its **Migrations** tab.
+A record is complete when the deprecated side has no uses in any latest scan: on a repo's **Migrations** tab, that repo's; on the **migrations** page, every repo's. So a migration can be complete on one repo's **Migrations** tab and still in progress on the **migrations** page. A repo that never used `LegacyButton` has no row for it on its **Migrations** tab.
 
 ## Why shares can overlap
 
