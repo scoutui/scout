@@ -26,23 +26,15 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/hero-dark.png">
-    <img width="90%" alt="The cal.diy web app in Scout: its components by number of uses, with the deprecated Button selected, its replacement, migration progress, and top props" src="./.github/assets/readme/hero-light.png">
+    <img width="90%" alt="The cal.diy web app in Scout: its 1,191 components ranked by uses, with the deprecated Button, Badge, and Tooltip flagged" src="./.github/assets/readme/hero-light.png">
   </picture>
 </p>
 
-Your design system's docs say how its components should be used. Scout shows how they're used: in which repos, on which version, with which props, and rendered by what. It's tested on real code, too: every night it scans 10 open source apps, including cal.diy, Payload, Elk, and ng-alain. Every screenshot here comes from those scans, in the [live demo](https://demo.scoutui.dev).
+Your design system's docs say how its components should be used. Scout shows how they're used: in which repos, on which version, with which props, and rendered by what. It's tested on real code, too: every night it scans 10 open source apps, including cal.diy, Payload, Elk, and ng-alain. The screenshots here all follow one of them, [cal.diy](https://github.com/calcom/cal.diy), the open source community edition of Cal.com, partway through a move from its own `@calcom/ui` library to `@coss/ui`. Explore it in the [live demo](https://demo.scoutui.dev).
 
 ## What you can do with it
 
 - **Show what your design system is worth.** Chart the adoption of any component, package, or library across every repo, scan by scan, and compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/adoption-dark.png">
-    <img width="90%" alt="A stacked chart of a Next.js app's component uses: the PIE design system's share rising from about 75% to 86.5% over a year, local components falling" src="./.github/assets/readme/adoption-light.png">
-  </picture>
-</p>
-
 - **Find legacy components and clear them out.** Mark a package or component as replaced or retired, and every scan counts the uses left in each repo until there are none. See [Migrations and retirements](https://scoutui.dev/docs/guides/dashboard/track-a-migration).
 
 <p align="center">
