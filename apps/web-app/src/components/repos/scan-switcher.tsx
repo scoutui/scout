@@ -27,9 +27,9 @@ export type ScanSwitcherDetail = Pick<
   "repoId" | "scanId" | "gitRemote" | "committedAt" | "arrivedAt" | "scanCount" | "packageCount" | "frameworkCounts" | "scannerVersion"
 >;
 
-/** When a scan's commit was made and when the dashboard received it, for its tooltip. */
+/** When a scan's commit was made and when it was scanned, for its tooltip. */
 function scanTimes(scan: { committedAt: string; arrivedAt: string }): string {
-  return `Committed ${formatAbsoluteUtc(scan.committedAt)}\nUploaded ${formatAbsoluteUtc(scan.arrivedAt)}`;
+  return `Committed ${formatAbsoluteUtc(scan.committedAt)}\nScanned ${formatAbsoluteUtc(scan.arrivedAt)}`;
 }
 
 /** The shown scan by the day its commit was made, then the scans to step to or pick, newest first, labelled the same way. */

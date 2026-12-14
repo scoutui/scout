@@ -71,8 +71,8 @@ describe("chart builder read availability", () => {
       await act(async () => { vi.advanceTimersByTime(5_000); });
     }
     await screen.findByRole("searchbox", { name: "Add a series" });
-    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/scoped/ })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: /^@sample\s*\/estate/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/\s*scoped/ })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /^@sample\s*\/\s*estate/ })).toBeNull();
     expect(screen.queryByText(/Scan data|Preparing/)).toBeNull();
   });
 
@@ -111,7 +111,7 @@ describe("chart builder read availability", () => {
     selectRepo("");
     await act(async () => { finish?.({ state: "failed", scans: [{ scanId: "obsolete", repoId: "obsolete", commit: "0123456789" }], retryable: false }); });
     expect(screen.queryByText("obsolete · 0123456")).toBeNull();
-    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/estate/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/\s*estate/ })).toBeInTheDocument();
   });
 
   it("ignores a pending preview after every series is removed", async () => {

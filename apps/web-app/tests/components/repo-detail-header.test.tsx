@@ -115,13 +115,13 @@ describe("RepoDetailHeader scan control", () => {
     );
     const trigger = screen.getByRole("button", { name: /^Committed/ });
     expect(trigger).toHaveTextContent("Committed 14 Dec 2025");
-    expect(trigger).toHaveAttribute("title", "Committed 2025-12-14 09:05 UTC\nUploaded 2026-03-01 10:00 UTC");
+    expect(trigger).toHaveAttribute("title", "Committed 2025-12-14 09:05 UTC\nScanned 2026-03-01 10:00 UTC");
     expect(screen.getByRole("link", { name: "Previous scan" })).toHaveAttribute("title", "Previous scan, committed 1 Dec 2025");
     expect(screen.getByRole("link", { name: "Next scan" })).toHaveAttribute("title", "Next scan, committed 2 Jan");
     const menu = await openScanMenu();
     const days = within(menu).getAllByRole("listitem").slice(0, 3).map((row) => row.querySelector("[title^=Committed]"));
     expect(days.map((day) => day?.textContent)).toEqual(["2 Jan", "14 Dec 2025", "1 Dec 2025"]);
-    expect(days[2]).toHaveAttribute("title", "Committed 2025-12-01 16:30 UTC\nUploaded 2026-03-01 10:00 UTC");
+    expect(days[2]).toHaveAttribute("title", "Committed 2025-12-01 16:30 UTC\nScanned 2026-03-01 10:00 UTC");
   });
 
   it("adds the time to scans of commits made the same day", async () => {

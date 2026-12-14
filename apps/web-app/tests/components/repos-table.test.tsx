@@ -63,16 +63,23 @@ const rows: RepoSummary[] = [
 ];
 
 describe("ReposTable", () => {
-  it("renders all rows, most recently scanned first, with the scan time in the Last scan column", () => {
+  it("renders all rows, newest commit first, with the commit time before the scan time", () => {
     render(<ReposTable rows={rows} />);
     const rendered = screen.getAllByRole("row").slice(1);
     expect(rendered.map(r => r.textContent ?? "")).toEqual([
-      expect.stringContaining("gamma-tool"), // scanned last, though committed first
       expect.stringContaining("beta-app"),
       expect.stringContaining("acme-web"),
+      expect.stringContaining("gamma-tool"), // scanned last, but its commit is the oldest
     ]);
-    const lastScan = within(rendered[0] as HTMLElement).getAllByRole("cell")[1]!;
-    expect(lastScan.querySelector("span")).toHaveAttribute("title", formatAbsoluteUtc("2026-07-20T10:00:00.000Z"));
+    const [, committed, scanned] = within(rendered[0] as HTMLElement).getAllByRole("cell");
+    expect(committed?.querySelector("span")).toHaveAttribute("title", formatAbsoluteUtc("2026-07-19T10:00:00.000Z"));
+    expect(scanned?.querySelector("span")).toHaveAttribute("title", formatAbsoluteUtc("2026-07-19T10:05:00.000Z"));
+  });
+
+  it("opens the stacked tier with the commit time", () => {
+    render(<ReposTable rows={rows.slice(2)} />);
+    const times = screen.getAllByTitle(formatAbsoluteUtc("2026-07-01T10:00:00.000Z"));
+    expect(times.map((t) => t.textContent)).toContainEqual(expect.stringMatching(/^Committed /));
   });
 
   it("shows the component count as a plain size cue, no origin split", () => {
@@ -94,10 +101,10 @@ describe("ReposTable", () => {
 
   it("puts aria-sort on the active column header, not the button", () => {
     render(<ReposTable rows={rows} />);
-    const lastScan = screen.getByRole("columnheader", { name: /last scan/i });
-    expect(lastScan).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getByRole("columnheader", { name: /committed/i })).not.toHaveAttribute("aria-sort");
-    expect(screen.getByRole("button", { name: /last scan/i })).not.toHaveAttribute("aria-sort");
+    const committed = screen.getByRole("columnheader", { name: /committed/i });
+    expect(committed).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getByRole("columnheader", { name: /scanned/i })).not.toHaveAttribute("aria-sort");
+    expect(screen.getByRole("button", { name: /committed/i })).not.toHaveAttribute("aria-sort");
   });
 
   it("flags deprecated rows with warn styling and mutes zero to a dash", () => {

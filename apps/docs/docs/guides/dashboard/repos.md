@@ -9,7 +9,7 @@ The repos area shows every repo the dashboard has a [scan](/docs/reference/gloss
 
 ## Find a repo
 
-Select **repos** in the top navigation. The dashboard opens here. Each row is one repo, most recently scanned first. Under the repo's name are the branch and commit its latest scan ran on. The columns give **Last scan** (when the dashboard received that scan), **Committed** (the date of the commit its numbers come from), how many **Components** it found, how many are **Deprecated**, and **Changes**: what was added, removed, or changed since its previous scan.
+Select **repos** in the top navigation. The dashboard opens here. Each row is one repo, newest commit first. Under the repo's name are the branch and commit its latest scan ran on. The columns give **Committed** (the date of the commit its numbers come from), **Scanned** (when the dashboard received that scan), how many **Components** it found, how many are **Deprecated**, and **Changes**: what was added, removed, or changed since its previous scan.
 
 ![The repos list with four repos, the search box, and the Changed since previous scan button](/img/dashboard/repos-list.png)
 
