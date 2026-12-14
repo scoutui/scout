@@ -38,7 +38,7 @@ The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal
 
 ### Whether adoption is growing
 
-Chart any component, package, or library across your repos, and compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
+Chart any component or package across your repos, or [tag](https://scoutui.dev/docs/guides/dashboard/tag-your-libraries) a library's packages to chart the whole library as one. Then compare your design system's share of uses with the libraries it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
 
 <p align="center">
   <picture>
