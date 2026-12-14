@@ -29,10 +29,11 @@ type RowChange = { delta: number | null; since: string; reposAdded: number } | n
 
 /**
  * Every migration and retirement in `scope`, grouped by the package it moves away from, each row opening its chart
- * in that scope. Each package starts folded, and opening it lists every entry in it. In progress and Complete switch between unfinished and finished entries, past 10
+ * in that scope. A package with several entries starts folded, and opening it lists every one. In progress and Complete switch between unfinished and finished entries, past 10
  * entries a search finds a component or package on the side showing, and while the page scrolls the column headings
  * and an open package's row stay under the top bar. Each row's change counts from the first day on its sparkline: the
- * heading names that day when every row shown with a change shares it, and otherwise each row names its own.
+ * heading names that day when every row shown with a change shares it, and otherwise each row names its own. In one
+ * repo the list has no heading: the tab it's on names it.
  */
 export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]; scope: DashboardScope }) {
   const inProgress = entries.filter((entry) => entry.active);
@@ -73,7 +74,7 @@ export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]
 
   return (
     <section className="mb-6">
-      <h2 className="mb-2 text-sm text-muted-foreground">Migrations and retirements{scope.kind === "repo" ? " in this repo" : null}</h2>
+      {scope.kind === "all" ? <h2 className="mb-2 text-sm text-muted-foreground">Migrations and retirements</h2> : null}
       <div className="panel overflow-clip">
         {complete.length > 0 || entries.length > SEARCH_PAST ? (
           <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
@@ -190,7 +191,7 @@ function PackageGroup({
             <div className="flex min-w-0 items-start gap-1.5">{name}</div>
           )}
           {side === "progress" ? (
-            <div className="mt-1 flex flex-wrap gap-x-3 ps-5 text-xs tabular-nums text-muted-foreground sm:hidden">
+            <div className="mt-1 flex flex-wrap gap-x-3 ps-5 text-xs tabular-nums text-muted-foreground sm:sr-only">
               <span>
                 <span className="font-medium text-foreground">{group.left.toLocaleString()}</span> left
               </span>
@@ -201,8 +202,8 @@ function PackageGroup({
         {side === "progress" ? (
           <>
             <span className="hidden sm:block" />
-            <span className="hidden text-end text-sm font-medium tabular-nums sm:block">{group.left.toLocaleString()}</span>
-            <span data-slot="change" className="hidden text-end text-xs sm:block">
+            <span aria-hidden className="hidden text-end text-sm font-medium tabular-nums sm:block">{group.left.toLocaleString()}</span>
+            <span aria-hidden data-slot="change" className="hidden text-end text-xs sm:block">
               {group.change ? <Change change={group.change} since={!sinceInHeading} /> : null}
             </span>
             <span className="hidden xl:block">
@@ -242,7 +243,7 @@ function EntryRow({
   const href = derivedChartHref(entry.id, scope);
   const names = (
     <div className={cn("min-w-0", whole ? "ps-5" : "ps-6")}>
-      <div className={cn("font-mono text-sm wrap-anywhere", whole && "font-medium")}>{rowName(entry)}</div>
+      <div className={cn("font-mono text-sm wrap-anywhere", whole && "font-medium")}>{whole ? entry.fromLabel : rowName(entry)}</div>
       <div className="mt-0.5 text-xs text-muted-foreground wrap-anywhere">
         {entry.toLabel ? (
           <>
@@ -270,7 +271,7 @@ function EntryRow({
     <Link href={href} className={cn(ROW, GRID)}>
       <div className="min-w-0">
         {names}
-        <div className={cn("mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground sm:hidden", whole ? "ps-5" : "ps-6")}>
+        <div className={cn("mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-muted-foreground sm:sr-only", whole ? "ps-5" : "ps-6")}>
           {migrated ? (
             <span>
               <span className={cn("font-medium text-foreground", tone)}>{migrated}</span> migrated
@@ -282,9 +283,9 @@ function EntryRow({
           {change ? <Change change={change} inline /> : null}
         </div>
       </div>
-      <span className={cn("hidden text-end text-sm tabular-nums sm:block", tone)}>{migrated}</span>
-      <span className="hidden text-end text-sm tabular-nums sm:block">{entry.remaining.toLocaleString()}</span>
-      <span data-slot="change" className="hidden text-end text-xs sm:block">{change ? <Change change={change} since={!sinceInHeading} /> : null}</span>
+      <span aria-hidden className={cn("hidden text-end text-sm tabular-nums sm:block", tone)}>{migrated}</span>
+      <span aria-hidden className="hidden text-end text-sm tabular-nums sm:block">{entry.remaining.toLocaleString()}</span>
+      <span aria-hidden data-slot="change" className="hidden text-end text-xs sm:block">{change ? <Change change={change} since={!sinceInHeading} /> : null}</span>
       <span className="hidden xl:block">{sparkline}</span>
     </Link>
   );
@@ -348,8 +349,8 @@ function matches(entry: GovernanceTracking, q: string): boolean {
 
 /**
  * The packages with an entry in `shown`, each with those entries. A package's uses left, change and trend add up
- * every entry in it, finished ones too, and it has a change only when theirs count from the same day. A package one
- * entry covers whole is that entry.
+ * every entry in it, finished ones too, and it has a change only when theirs count from the same day. A package with
+ * one entry is that entry.
  */
 function groupByPackage(all: GovernanceTracking[], shown: GovernanceTracking[], side: Side): Group[] {
   const byPackage = new Map<string, GovernanceTracking[]>();
@@ -364,7 +365,7 @@ function groupByPackage(all: GovernanceTracking[], shown: GovernanceTracking[], 
     groups.push({
       packageName,
       entries,
-      whole: members.length === 1 && only && rowName(only) === packageName ? only : null,
+      whole: members.length === 1 && only ? only : null,
       left: members.reduce((n, entry) => n + entry.remaining, 0),
       change: packageChange(members.map(rowChange)),
       trend: packageTrend(packageName, members),

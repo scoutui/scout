@@ -13,7 +13,7 @@ For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved ch
 
 Select **charts** in the top navigation. The page has these parts:
 
-- **Migrations and retirements**: a row for each package your migrations and retirements move away from, such as `@acme/ui-legacy`, with its **Uses left**, the [uses](/docs/reference/glossary#use) of its deprecated components still in the code. Select a package to list every migration and retirement in it. A migration, such as `LegacyButton` to `Button · @acme/ui`, also reads how much is **Migrated**. Records that name the same replacement share one row, and a record that covers a whole package is that package's row.
+- **Migrations and retirements**: a row for each package your migrations and retirements move away from, such as `@acme/ui-legacy`, with its **Uses left**, the [uses](/docs/reference/glossary#use) of its deprecated components still in the code. Select a package to list every migration and retirement in it. A migration, such as `LegacyButton` to `Button · @acme/ui`, also reads how much is **Migrated**. Records that name the same replacement share one row, and a package with only one migration or retirement shows it as its own row, such as `LegacyButton · @acme/ui-legacy`.
 - **Shared charts**: one row per chart [shared with everyone](#share-a-chart), with its name, chart type, scope, and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
 - **Private**: your own charts that aren't shared.
 - **Other people's charts**: for Admins only, everyone else's private charts and who created them.

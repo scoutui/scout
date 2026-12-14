@@ -95,14 +95,17 @@ const ROW_PX = 36;
  * One horizontal bar per cohort at the latest scan, with the value at the bar's tip.
  * Rows sort by value; colour follows the cohort. Bars
  * are at most 20px thick, rounded 4px at the tip, and grow in on load when motion is
- * allowed. Every value is labelled, so the numeric axis and gridlines are off.
+ * allowed. Every value is labelled, so the numeric axis and gridlines are off. `title` names the chart for assistive
+ * tech.
  */
 export function CohortBarChart({
+  title,
   points,
   colors,
   deprecatedOnly = NO_KEYS,
   metric,
 }: {
+  title: string;
   points: CohortPoint[];
   colors: ReadonlyMap<string, string>;
   deprecatedOnly?: ReadonlySet<string>;
@@ -132,7 +135,7 @@ export function CohortBarChart({
 
   return (
     <ChartContainer config={config} className="w-full" style={{ height }}>
-      <BarChart data={rows} layout="vertical" margin={{ left: 0, right: valueWidth, top: 4, bottom: 4 }}>
+      <BarChart title={title} data={rows} layout="vertical" margin={{ left: 0, right: valueWidth, top: 4, bottom: 4 }}>
         <XAxis type="number" hide domain={[0, "dataMax"]} />
         <YAxis
           type="category"

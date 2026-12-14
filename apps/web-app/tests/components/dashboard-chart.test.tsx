@@ -36,7 +36,7 @@ describe("DashboardChart deprecated series", () => {
       chartType,
       metric: "count",
     };
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const triangles = container.querySelectorAll("svg.lucide-triangle-alert");
     expect(triangles).toHaveLength(1);
     expect(screen.getAllByText("deprecated")).toHaveLength(1);
@@ -44,6 +44,14 @@ describe("DashboardChart deprecated series", () => {
     while (labelled && !labelled.textContent?.includes("Button")) labelled = labelled.parentElement;
     expect(labelled?.textContent).toContain("OldButton");
     expect(labelled?.textContent).not.toContain("NewButton");
+  });
+});
+
+describe("DashboardChart name", () => {
+  it.each(charts.filter(([chartType]) => chartType !== "table"))("names the %s chart's plot with its title", (chartType, view) => {
+    const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "component", componentId: "old" }], chartType, metric: "count" };
+    const { container } = render(<DashboardChart title="Migration: OldButton → NewButton" config={config} view={view} />);
+    expect(container.querySelector(".recharts-surface > title")?.textContent).toBe("Migration: OldButton → NewButton");
   });
 });
 
@@ -69,7 +77,7 @@ describe("DashboardChart deprecated-only series", () => {
       chartType,
       metric: "count",
     };
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const marks = screen.getAllByText("deprecated only");
     expect(marks.length).toBeGreaterThan(0);
     for (const mark of marks) {
@@ -93,7 +101,7 @@ describe("DashboardChart deprecated-only series", () => {
       { ...kits, points: [{ t: "2026-09-01T00:00:00Z", value: 12 }, { t: "2026-09-02T00:00:00Z", value: 0 }] },
       { ...wide, points: [{ t: "2026-09-01T00:00:00Z", value: 32 }, { t: "2026-09-02T00:00:00Z", value: 32 }] },
     ];
-    const { container } = render(<DashboardChart config={config} view={{ kind: "series", series, coverage }} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={{ kind: "series", series, coverage }} />);
     const mark = screen.getByText("deprecated only", { selector: "tspan" }).closest("text");
     expect(screen.getByRole("button", { name: "vue-ui-kits deprecated only" }).querySelectorAll("text")).toHaveLength(2);
     const dateTops = [...container.querySelectorAll(".recharts-xAxis-tick-labels text")].map((t) => Number(t.getAttribute("y")));
@@ -106,7 +114,7 @@ describe("DashboardChart bar labels", () => {
   it("leaves room in the label column for a package under a bar's name", () => {
     const button = { cohortKey: "component:btn", label: "Button · @example-ds/pie-button-group", color: "" };
     const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "component", componentId: "btn" }], chartType: "bars", metric: "count" };
-    const { container } = render(<DashboardChart config={config} view={{ kind: "snapshot", points: [{ ...button, value: 90, componentCount: 1 }] }} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={{ kind: "snapshot", points: [{ ...button, value: 90, componentCount: 1 }] }} />);
     const tick = container.querySelector(".recharts-yAxis-tick-labels text") as SVGTextElement;
     expect([...tick.children].map((line) => line.textContent)).toEqual(["Button", "@example-ds/pie-button-group"]);
     expect(Number(tick.getAttribute("x"))).toBeGreaterThanOrEqual("@example-ds/pie-button-group".length * 6.6);
@@ -122,7 +130,7 @@ describe("DashboardChart bar labels", () => {
       metric: "count",
     };
     const view: DashboardView = { kind: "snapshot", points: [{ ...long, value: 90, componentCount: 1 }, { ...short, value: 22, componentCount: 1 }] };
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const ticks = [...container.querySelectorAll(".recharts-yAxis-tick-labels text")].map((t) => [...t.children].map((line) => line.textContent));
     expect(ticks).toEqual([
       ["PieButton", "@example-design-system/", "pie-button-group-extended"],
@@ -162,29 +170,29 @@ const tableRow = (name: string) => within(screen.getByRole("table")).getAllByRol
 describe("DashboardChart date range", () => {
   it("offers 3 months, 6 months, 1 year and All once the scans span more than 3 months", () => {
     const [config, view] = trendOf([oldUi, newUi]);
-    render(<DashboardChart config={config} view={view} range="all" onRangeChange={() => {}} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={() => {}} />);
     const group = screen.getByRole("group", { name: "Date range" });
     expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["3 months", "6 months", "1 year", "All"]);
   });
 
   it("offers no range while the scans span 3 months or less", () => {
     const [config] = trendOf([oldUi, newUi]);
-    render(<DashboardChart config={config} view={{ kind: "series", series, coverage }} range="all" onRangeChange={() => {}} />);
+    render(<DashboardChart title="Uses over time" config={config} view={{ kind: "series", series, coverage }} range="all" onRangeChange={() => {}} />);
     expect(screen.queryByRole("group", { name: "Date range" })).toBeNull();
   });
 
   it("rescales the y-axis to the scans inside the range", () => {
     const [config, view] = trendOf([oldUi, newUi]);
-    const { container, rerender } = render(<DashboardChart config={config} view={view} range="all" onRangeChange={() => {}} />);
+    const { container, rerender } = render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={() => {}} />);
     expect(yTop(container)).toBeGreaterThanOrEqual(600);
-    rerender(<DashboardChart config={config} view={view} range="3m" onRangeChange={() => {}} />);
+    rerender(<DashboardChart title="Uses over time" config={config} view={view} range="3m" onRangeChange={() => {}} />);
     expect(yTop(container)).toBeLessThan(100);
   });
 
   it("reports the picked preset", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     const onRangeChange = vi.fn();
-    render(<DashboardChart config={config} view={view} range="all" onRangeChange={onRangeChange} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={onRangeChange} />);
     fireEvent.click(screen.getByRole("button", { name: "6 months" }));
     expect(onRangeChange).toHaveBeenCalledWith("6m");
   });
@@ -192,7 +200,7 @@ describe("DashboardChart date range", () => {
   it("opens a saved chart at its saved range and keeps a picked range in the link, beside the metric", () => {
     window.history.replaceState(null, "", "http://localhost:3000/charts/c1?metric=count");
     const [config, view] = trendOf([oldUi, newUi], "3m");
-    const { container } = render(<LinkedDashboardChart config={config} view={view} range="3m" />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" config={config} view={view} range="3m" />);
     expect(screen.getByRole("button", { name: "3 months" })).toHaveAttribute("aria-pressed", "true");
     expect(yTop(container)).toBeLessThan(100);
     fireEvent.click(screen.getByRole("button", { name: "1 year" }));
@@ -213,7 +221,7 @@ describe("DashboardChart date range", () => {
     const daily = (name: string, offset: number): CohortSeries => ({ cohortKey: `package:${name}`, label: name, color: "", points: days.map((t, i) => ({ t, value: i + offset })) });
     const [config] = trendOf([oldUi, newUi]);
     const view: DashboardView = { kind: "series", series: [daily("old-ui", 0), daily("new-ui", 5)], coverage: { total: 1, repoIds: ["checkout"], points: days.map((t) => ({ t, repos: 1 })) } };
-    const { container } = render(<DashboardChart config={{ ...config, chartType }} view={view} range={range} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={{ ...config, chartType }} view={view} range={range} />);
     const labels = [...container.querySelectorAll(".recharts-xAxis-tick-labels text")].map((t) => {
       const words = [...t.querySelectorAll("tspan")].map((s) => s.textContent);
       return words.length > 0 ? words.join(" ") : t.textContent;
@@ -230,7 +238,7 @@ describe("DashboardChart legend", () => {
     ["Space", (entry: HTMLElement) => fireEvent.keyDown(entry, { key: " " })],
   ])("shows only the line whose name at its end takes %s, and every line again on a second", (_, press) => {
     const [config, view] = trendOf([oldUi, newUi]);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const entry = screen.getByRole("button", { name: "new-ui" });
     expect(entry.closest("svg")).not.toBeNull();
     press(entry);
@@ -249,7 +257,7 @@ describe("DashboardChart legend", () => {
 
   it("lists five lines in a table, as one chart, and names none at its end", () => {
     const [config, view] = trendOf(many.slice(0, 5));
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(container.querySelectorAll(".recharts-wrapper")).toHaveLength(1);
     expect(rowNames(screen.getByRole("table"))).toHaveLength(5);
     expect(container.querySelector(".recharts-surface [role=button]")).toBeNull();
@@ -263,7 +271,7 @@ describe("DashboardChart legend", () => {
     const long = { ...monthly("long", () => 3), cohortKey: "component:long", label };
     const card = { ...monthly("card", () => 1), cohortKey: "component:card", label: "Card · @example/ui-kit" };
     const [config, view] = trendOf([long, card]);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(screen.getAllByRole("button", { name: /^Card/ }).map((b) => b.closest("svg") === null)).toEqual([under]);
   });
 
@@ -272,7 +280,7 @@ describe("DashboardChart legend", () => {
     const long = { ...monthly("long", () => 3), cohortKey: "component:long", label: "SkeletonContainerHeader · @example/ui" };
     const card = { ...monthly("card", () => 1), cohortKey: "component:card", label: "Card · @example/ui-kit" };
     const [config, view] = trendOf([long, card]);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const label = screen.getByRole("button", { name: "SkeletonContainerHeader @example/ui" });
     expect(within(label).getByText("SkeletonContainerHeader")).toBeInTheDocument();
     expect(label.querySelectorAll("text")).toHaveLength(1);
@@ -284,7 +292,7 @@ describe("DashboardChart legend", () => {
     const wide = { ...monthly("wide", () => 3), cohortKey: "component:wide", label: "Button · @example/a-package-too-long-here" };
     const card = { ...monthly("card", () => 1), cohortKey: "component:card", label: "Card · @example/ui" };
     const [config, view] = trendOf([wide, card]);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const labelLines = (name: string) => [...screen.getByRole("button", { name }).querySelectorAll("text")].map((t) => t.textContent);
     expect(labelLines("Button @example/a-package-too-long-here")).toEqual(["Button", "@example/a-package-too-long-here"]);
     expect(labelLines("Card @example/ui")).toEqual(["Card", "@example/ui"]);
@@ -292,7 +300,7 @@ describe("DashboardChart legend", () => {
 
   it("moves a name clear of the one above it, and joins only that name to its line's end, in the line's colour", () => {
     const [config, view] = trendOf([monthly("upper", () => 50), monthly("lower", () => 50)]);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(screen.getByRole("button", { name: "upper" }).querySelector("polyline")).toBeNull();
     expect(strokeOf(container, "package:lower")).toMatch(/^var\(--viz-/);
     expect(screen.getByRole("button", { name: "lower" }).querySelector("polyline")?.getAttribute("stroke")).toBe(strokeOf(container, "package:lower"));
@@ -300,7 +308,7 @@ describe("DashboardChart legend", () => {
 
   it("lights a line while its name at its end has keyboard focus, and opens no tooltip", async () => {
     const [config, view] = trendOf([oldUi, newUi]);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     fireEvent.focus(screen.getByRole("button", { name: "new-ui" }));
     await waitFor(() => expect(curve(container, "package:old-ui")?.getAttribute("stroke-opacity")).toBe("0.25"));
     expect(curve(container, "package:new-ui")?.getAttribute("stroke-opacity")).toBe("1");
@@ -313,13 +321,13 @@ describe("DashboardChart legend", () => {
   ] as const)("at %ipx wide, names two lines %s", (width, _, under) => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, width, 320));
     const [config, view] = trendOf([oldUi, newUi]);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(screen.getAllByRole("button", { name: "new-ui" }).map((b) => b.closest("svg") === null)).toEqual([under]);
   });
 
   it("names a line at its end while its table row is hovered, when the chart draws more than four", async () => {
     const [config, view] = trendOf(many);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const surface = container.querySelector(".recharts-surface") as HTMLElement;
     expect(within(surface).queryByText("charlie")).toBeNull();
     fireEvent.mouseEnter(tableRow("charlie"));
@@ -328,7 +336,7 @@ describe("DashboardChart legend", () => {
 
   it("lists six lines in a table, most uses first, as one chart", () => {
     const [config, view] = trendOf(many);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(container.querySelectorAll(".recharts-wrapper")).toHaveLength(1);
     const table = screen.getByRole("table");
     expect(rowNames(table)).toEqual(["bravo", "foxtrot", "delta", "alpha", "echo", "charlie"]);
@@ -337,7 +345,7 @@ describe("DashboardChart legend", () => {
 
   it("sorts the table by name", () => {
     const [config, view] = trendOf(many);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const table = screen.getByRole("table");
     fireEvent.click(within(table).getByRole("button", { name: "Name" }));
     expect(rowNames(table)).toEqual(names);
@@ -345,7 +353,7 @@ describe("DashboardChart legend", () => {
 
   it("lists two lines in a table with each one's change when the chart has it, in its own column and under its uses for a narrow table", () => {
     const [config, view] = trendOf([oldUi, newUi]);
-    render(<DashboardChart config={config} view={view} change={{ all: { "package:old-ui": 72, "package:new-ui": 0 } }} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} change={{ all: { "package:old-ui": 72, "package:new-ui": 0 } }} />);
     const rows = within(within(screen.getByRole("table")).getAllByRole("rowgroup")[1] as HTMLElement).getAllByRole("row");
     expect(rows.map((r) => [...r.querySelectorAll("td")].map((td) => [...td.childNodes].map((node) => node.textContent)))).toEqual([
       [["old-ui"], ["40", "+72"], ["+72"]],
@@ -366,7 +374,7 @@ describe("DashboardChart legend", () => {
   ] as const)("shows %s in the Change column", (_, migration, role, metric, delta, text, tone) => {
     const line = { ...monthly("line", () => 10), ...(role ? { role } : {}) };
     const [config, view] = trendOf([line, monthly("other", () => 1)]);
-    render(<DashboardChart config={{ ...config, metric }} view={view} change={{ all: { "package:line": delta } }} migration={migration} />);
+    render(<DashboardChart title="Uses over time" config={{ ...config, metric }} view={view} change={{ all: { "package:line": delta } }} migration={migration} />);
     const cell = within(screen.getByRole("table")).getByRole("button", { name: /line/ }).closest("tr")?.querySelectorAll("td")[2];
     expect(cell).toHaveTextContent(text);
     expect(["text-status-ok", "text-status-err", "text-muted-foreground"].filter((c) => cell?.classList.contains(c))).toEqual([tone]);
@@ -377,13 +385,13 @@ describe("DashboardChart legend", () => {
   it.each([
     ["3 months", trendOf([oldUi, newUi])[1], "3m", "Change since 1 Jun", "+3"],
     ["6 months", trendOf([oldUi, newUi])[1], "6m", "Change since 1 Mar", "+6"],
-    ["1 year, which reaches back past the first scan", trendOf([oldUi, newUi])[1], "1y", "Change since 1 Oct", "+9"],
-    ["All", trendOf([oldUi, newUi])[1], "all", "Change since 1 Oct", "+11"],
+    ["1 year, which reaches back past the first scan", trendOf([oldUi, newUi])[1], "1y", "Change since 1 Oct 2025", "+9"],
+    ["All", trendOf([oldUi, newUi])[1], "all", "Change since 1 Oct 2025", "+11"],
     ["a saved 3 months over scans that span less, which offers no range", shortSpan, "3m", "Change since 1 Sep", "+3"],
-  ] as const)("at %s, heads Change with the day the chart starts, just Change under Uses for a narrow table, and shows the change since then", (_, view, range, heading, delta) => {
+  ] as const)("at %s, heads Change with the day the chart starts, and its year when the chart spans more than one, just Change under Uses for a narrow table, and shows the change since then", (_, view, range, heading, delta) => {
     const [config] = trendOf([oldUi, newUi]);
     const change = { "3m": { "package:new-ui": 3 }, "6m": { "package:new-ui": 6 }, "1y": { "package:new-ui": 9 }, all: { "package:new-ui": 11 } };
-    render(<DashboardChart config={config} view={view} range={range} onRangeChange={() => {}} change={change} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} range={range} onRangeChange={() => {}} change={change} />);
     const table = screen.getByRole("table");
     const headings = within(table).getAllByRole("button", { name: heading });
     expect(headings.map((button) => button.textContent?.replace(/\s/g, " "))).toEqual([heading, "Change"]);
@@ -394,9 +402,9 @@ describe("DashboardChart legend", () => {
 
   it("sorts by change from its own heading or the one under Uses for a narrow table, marks both sorted, and lists lines with nothing to compare last", () => {
     const [config, view] = trendOf([oldUi, newUi, monthly("mid-ui", () => 20)]);
-    render(<DashboardChart config={config} view={view} change={{ all: { "package:old-ui": 72, "package:new-ui": -5, "package:mid-ui": null } }} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} change={{ all: { "package:old-ui": 72, "package:new-ui": -5, "package:mid-ui": null } }} />);
     const table = screen.getByRole("table");
-    const [own, stacked] = within(table).getAllByRole("button", { name: "Change since 1 Oct" }) as [HTMLElement, HTMLElement];
+    const [own, stacked] = within(table).getAllByRole("button", { name: "Change since 1 Oct 2025" }) as [HTMLElement, HTMLElement];
     const sorted = () => within(table).getAllByRole("columnheader").flatMap((head) => (head.contains(own) || head.contains(stacked) ? [head.getAttribute("aria-sort")] : []));
     fireEvent.click(own);
     expect(rowNames(table)).toEqual(["old-ui", "new-ui", "mid-ui"]);
@@ -417,7 +425,7 @@ describe("DashboardChart legend", () => {
     const same = paths.map((_, i) => named(`same-${i}`, "Card · @acme/ui"));
     const [config, view] = trendOf([...same, named("popup", "Popup · @acme/ui")]);
     const pathOf = Object.fromEntries([...paths.map((path, i) => [`component:same-${i}`, path]), ["component:popup", "ui/overlays/Popup.tsx"]]);
-    render(<DashboardChart config={config} view={view} change={{ all: {} }} paths={pathOf} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} change={{ all: {} }} paths={pathOf} />);
     const table = screen.getByRole("table");
     expect(paths.map((path) => within(table).getByTitle(path).textContent)).toEqual(shown);
     expect(within(table).queryByTitle("ui/overlays/Popup.tsx")).toBeNull();
@@ -431,7 +439,7 @@ describe("DashboardChart legend", () => {
 
   it("lists ten lines with no search box and no Show all", () => {
     const [config, view] = trendOf(twelve.slice(0, 10));
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(rowNames(screen.getByRole("table"))).toHaveLength(10);
     expect(screen.queryByRole("searchbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
@@ -439,7 +447,7 @@ describe("DashboardChart legend", () => {
 
   it("lists the first 10 of 12 lines in the table's sort, every line after Show all, and 10 again after Show fewer", () => {
     const [config, view] = trendOf(twelve);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const table = screen.getByRole("table");
     expect(rowNames(table)).toEqual(["bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo"].map((n) => `@acme/${n}`));
     fireEvent.click(screen.getByRole("button", { name: "Show all 12" }));
@@ -452,7 +460,7 @@ describe("DashboardChart legend", () => {
 
   it("finds every line whose component or package name matches the search, past the tenth too, and says when none does", () => {
     const [config, view] = trendOf(twelve);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const table = screen.getByRole("table");
     const search = screen.getByRole("searchbox", { name: "Search series by component or package name" });
     fireEvent.change(search, { target: { value: "TOOLBAR" } });
@@ -471,7 +479,7 @@ describe("DashboardChart legend", () => {
   it("finds a line by the package its name leaves out", () => {
     const menu = { ...monthly("menu", () => 3), cohortKey: "record:menu", label: "Menu", packageName: "@other/kit" };
     const [config, view] = trendOf([...twelve, menu]);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "@other/kit" } });
     expect(rowNames(screen.getByRole("table"))).toEqual(["Toolbar@other/kit", "Menu"]);
   });
@@ -480,7 +488,7 @@ describe("DashboardChart legend", () => {
 
   it("draws only the lines that match the search, with the y-axis fitted to them, and every line once it's cleared", () => {
     const [config, view] = trendOf(twelve);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(lines(container)).toBe(12);
     expect(yTop(container)).toBeGreaterThanOrEqual(120);
     search("toolbar");
@@ -492,7 +500,7 @@ describe("DashboardChart legend", () => {
 
   it("leaves the chart as it is when no line matches the search", () => {
     const [config, view] = trendOf(twelve);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     search("zzz");
     expect(lines(container)).toBe(12);
     expect(yTop(container)).toBeGreaterThanOrEqual(120);
@@ -500,7 +508,7 @@ describe("DashboardChart legend", () => {
 
   it("draws a line pressed inside a search on its own, and the matching lines again on a second press", () => {
     const [config, view] = trendOf(twelve);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     search("@acme");
     expect(lines(container)).toBe(11);
     const row = within(screen.getByRole("table")).getByRole("button", { name: /delta$/ });
@@ -517,7 +525,7 @@ describe("DashboardChart legend", () => {
     ["a line is shown on its own", () => fireEvent.click(within(screen.getByRole("table")).getByRole("button", { name: /hotel$/ }))],
   ])("keeps each drawn line's colour while %s", (_, narrow) => {
     const [config, view] = trendOf(twelve);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const before = strokes(container);
     narrow();
     const drawn = strokes(container);
@@ -527,7 +535,7 @@ describe("DashboardChart legend", () => {
 
   it("keeps the row of a line shown on its own past the tenth, through a search it doesn't match and once the search is cleared", () => {
     const [config, view] = trendOf(twelve);
-    render(<DashboardChart config={config} view={view} />);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const table = screen.getByRole("table");
     search("toolbar");
     fireEvent.click(within(table).getByRole("button", { name: /^Toolbar/ }));
@@ -546,7 +554,7 @@ describe("DashboardChart legend", () => {
     ["its Uses cell, outside the name", (row: HTMLElement) => row.querySelectorAll("td")[1] as HTMLElement],
   ])("shows only the line whose table row is clicked on %s, and every line again on a second click", (_, target) => {
     const [config, view] = trendOf(many);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(screen.queryByRole("checkbox")).toBeNull();
     fireEvent.click(target(tableRow("delta")));
     expect(within(tableRow("delta")).getByRole("button")).toHaveAttribute("aria-pressed", "true");
@@ -558,7 +566,7 @@ describe("DashboardChart legend", () => {
 
   it("leaves every line shown when a drag that selects text in a table row ends, and shows only that line on a click while the text stays selected", () => {
     const [config, view] = trendOf(many);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const uses = tableRow("delta").querySelectorAll("td")[1] as HTMLElement;
     const range = document.createRange();
     range.selectNodeContents(uses);
@@ -573,11 +581,68 @@ describe("DashboardChart legend", () => {
   });
 });
 
+describe("DashboardChart components in use", () => {
+  const usedIn = (componentId: string, displayName: string, occurrenceCount: number, fileCount: number, disambiguator: string | null = null) => ({ componentId, displayName, occurrenceCount, fileCount, disambiguator });
+  const card = [usedIn("card", "Card", 30, 12), usedIn("footer", "Card.Footer", 7, 1), usedIn("body", "Card.Body", 3, 2)];
+  const cells = () => within(within(screen.getByRole("table")).getAllByRole("rowgroup")[1] as HTMLElement).getAllByRole("row").map((r) => [...r.querySelectorAll("td")].map((td) => td.textContent));
+
+  it("counts each line's files and links to its component's usage, and lists a line's several components under it in the table's sort", () => {
+    const [config, view] = trendOf([oldUi, newUi, monthly("Menu", () => 20)]);
+    const used = { repoId: "acme/web", byKey: { "package:old-ui": card, "package:Menu": [usedIn("menu", "Menu", 20, 9)] } };
+    render(<DashboardChart title="Uses over time" config={config} view={view} used={used} />);
+    expect(cells()).toEqual([["old-ui", "40", "", ""], ["Card", "30", "12", "Open usage of Card"], ["Card.Footer", "7", "1", "Open usage of Card.Footer"], ["Card.Body", "3", "2", "Open usage of Card.Body"], ["Menu", "20", "9", "Open usage of Menu"], ["new-ui", "16", "", ""]]);
+    expect(screen.getByRole("link", { name: "Open usage of Menu" })).toHaveAttribute("href", "/repos/acme%2Fweb/components/menu");
+    expect(screen.getByRole("link", { name: "Open usage of Card.Footer" })).toHaveAttribute("href", "/repos/acme%2Fweb/components/footer");
+    fireEvent.click(screen.getByRole("button", { name: "Name" }));
+    expect(cells().map(([name]) => name)).toEqual(["Menu", "new-ui", "old-ui", "Card", "Card.Body", "Card.Footer"]);
+  });
+
+  it("shows only a line whose row is clicked, and leaves every line on a click on Open usage", () => {
+    const [config, view] = trendOf([monthly("Card", () => 40), newUi]);
+    const used = { repoId: "acme/web", byKey: { "package:Card": [usedIn("card", "Card", 40, 12)] } };
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} used={used} />);
+    const usage = screen.getByRole("link", { name: "Open usage of Card" });
+    usage.addEventListener("click", (event) => event.preventDefault());
+    fireEvent.click(usage);
+    expect(lines(container)).toBe(2);
+    fireEvent.click(tableRow("Card"));
+    expect(lines(container)).toBe(1);
+  });
+
+  it("names a line's one component in a row of its own when the line's name doesn't", () => {
+    const [config, view] = trendOf([oldUi]);
+    render(<DashboardChart title="Uses over time" config={config} view={view} used={{ repoId: "acme/web", byKey: { "package:old-ui": [usedIn("card", "Card", 40, 12)] } }} />);
+    expect(cells()).toEqual([["old-ui", "40", "", ""], ["Card", "40", "12", "Open usage of Card"]]);
+  });
+
+  it("lists one line's component in the table, with nothing to show on its own", () => {
+    const [config, view] = trendOf([monthly("Tooltip", () => 14)]);
+    render(<DashboardChart title="Uses over time" config={config} view={view} used={{ repoId: "acme/web", byKey: { "package:Tooltip": [usedIn("tooltip", "Tooltip", 14, 9)] } }} />);
+    expect(cells()).toEqual([["Tooltip", "14", "9", "Open usage of Tooltip"]]);
+    expect(within(screen.getByRole("table")).queryByRole("button", { name: /Tooltip/ })).toBeNull();
+  });
+
+  it("tells same-named components apart by their paths", () => {
+    const [config, view] = trendOf([oldUi]);
+    const used = { repoId: "acme/web", byKey: { "package:old-ui": [usedIn("a", "Card", 30, 2, "src/fixed/Card.tsx"), usedIn("b", "Card", 10, 1, "src/inline/Card.tsx")] } };
+    render(<DashboardChart title="Uses over time" config={config} view={view} used={used} />);
+    expect(cells().map(([name]) => name)).toEqual(["old-ui", "Cardfixed", "Cardinline"]);
+  });
+
+  it("lists them before a second scan draws the chart", () => {
+    const [config] = trendOf([oldUi]);
+    const first = { ...oldUi, points: oldUi.points.slice(-1) };
+    render(<DashboardChart title="Uses over time" config={config} view={{ kind: "series", series: [first], coverage: yearCoverage }} used={{ repoId: "acme/web", byKey: { "package:old-ui": card } }} />);
+    expect(screen.getByText("Trends appear once these repos have been scanned more than once.")).toBeInTheDocument();
+    expect(cells().map(([name]) => name)).toEqual(["old-ui", "Card", "Card.Footer", "Card.Body"]);
+  });
+});
+
 describe("DashboardChart line colours", () => {
   it("colours lines in turn in saved order, whatever their uses, and keys each table row in its line's colour", () => {
     const kits = [30, 70, 10, 50, 20, 60, 40, 80].map((value, n) => monthly(`kit-${"abcdefgh"[n]}`, (i) => (i === 11 ? value : 1)));
     const [config, view] = trendOf(kits);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const turn = ["primary", "cat-2", "cat-3", "cat-4", "cat-5", "primary", "cat-2", "cat-3"].map((token) => `var(--viz-${token})`);
     expect(kits.map((kit) => strokeOf(container, kit.cohortKey))).toEqual(turn);
     expect(kits.map((kit) => swatchOf(tableRow(kit.label))?.includes(strokeOf(container, kit.cohortKey) ?? "-"))).toEqual(kits.map(() => true));
@@ -604,7 +669,7 @@ describe("DashboardChart lit line", () => {
     ["its name in the table has keyboard focus", (row: HTMLElement) => fireEvent.focus(within(row).getByRole("button")), (row: HTMLElement) => fireEvent.blur(within(row).getByRole("button"))],
   ])("lights a line in its own colour and dims every other line while %s, and the next line once the next row's is", (_, enter, leave) => {
     const [config, view] = trendOf(flat);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const colour = strokeOf(container, "package:level-0");
     enter(tableRow("level-0"));
     expect(strokeOf(container, "package:level-0")).toBe(colour);
@@ -617,7 +682,7 @@ describe("DashboardChart lit line", () => {
 
   it("lights the line under the pointer on the plot, and none where the pointer is clear of every line", async () => {
     const [config, view] = trendOf(flat);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const plot = container.querySelector(".recharts-wrapper") as HTMLElement;
     fireEvent.mouseMove(plot, { clientX: 320, clientY: lineY(container, "package:level-0") });
     await waitFor(() => expect(opacities(container)).toEqual(litOnly("package:level-0")));
@@ -634,7 +699,7 @@ describe("DashboardChart lit line", () => {
   ])("lights the line later in the chart's order where two lines share a value, as the tooltip marks it%s", async (_, before) => {
     const twins = [...flat, monthly("twin", () => 5)];
     const [config, view] = trendOf(twins);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     before();
     const plot = container.querySelector(".recharts-wrapper") as HTMLElement;
     fireEvent.mouseMove(plot, { clientX: 320, clientY: lineY(container, "package:level-0") });
@@ -645,7 +710,7 @@ describe("DashboardChart lit line", () => {
   it("lights nothing on the plot, and the tooltip marks no row, where only one line has a value", async () => {
     const late = monthly("late", (i) => 50 + i);
     const [config, view] = trendOf([monthly("early", () => 5), { ...late, points: late.points.slice(8) }]);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const plot = container.querySelector(".recharts-wrapper") as HTMLElement;
     const early = lineY(container, "package:early");
     fireEvent.mouseMove(plot, { clientX: 120, clientY: early });
@@ -656,7 +721,7 @@ describe("DashboardChart lit line", () => {
 
   it("pins the tooltip on a click on the plot, and not on a click on a line's name at its end", async () => {
     const [config, view] = trendOf([oldUi, newUi]);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const plot = container.querySelector(".recharts-wrapper") as HTMLElement;
     const pinned = () => (container.querySelector(".recharts-tooltip-wrapper") as HTMLElement).style.pointerEvents === "auto";
     fireEvent.mouseMove(plot, { clientX: 320, clientY: 100 });
@@ -670,7 +735,7 @@ describe("DashboardChart lit line", () => {
 
   it("lights nothing while the pointer is beside the plot", async () => {
     const [config, view] = trendOf(flat);
-    const { container } = render(<DashboardChart config={config} view={view} />);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const plot = container.querySelector(".recharts-wrapper") as HTMLElement;
     const y = lineY(container, "package:level-0");
     fireEvent.mouseMove(plot, { clientX: 320, clientY: y });

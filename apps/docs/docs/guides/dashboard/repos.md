@@ -102,11 +102,11 @@ Different parameters must all match. Repeating `kind`, `package`, or `tag` match
 
 ## Follow migrations in a repo
 
-The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. **Migrations and retirements in this repo** lists them as the **charts** page does: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
+The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. It lists them as the **charts** page does: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
 
-Select a package to list every migration and retirement in it. A migration also reads how much is **Migrated**. Records that name the same replacement share one row, and a record that covers a whole package is that package's row. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, use the search box at the top of the list to find a component or package.
+Select a package to list every migration and retirement in it. A migration also reads how much is **Migrated**. Records that name the same replacement share one row, and a package with only one migration or retirement shows it as its own row, such as `LegacyButton · @acme/ui-legacy`. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, use the search box at the top of the list to find a component or package.
 
-Select a migration or retirement to open its chart for this repo alone: uses over time, scan by scan. The chart's page names the repo beside the chart type.
+Select a migration or retirement to open its chart for this repo alone: uses over time, scan by scan. The chart's page names the repo beside the chart type, and the repo's name at the top of the page leads back to this tab. The table under the chart lists each deprecated component this repo still uses, with its uses and how many files they're in. **Open usage** shows where a component is used.
 
 ![The Migrations tab of an example repo, with two migrations in progress](/img/dashboard/repo-migrations-tab.png)
 

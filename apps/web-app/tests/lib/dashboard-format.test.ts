@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   barRowLabel,
+  dayTickFormatter,
   deltaDirection,
   distinctPaths,
   formatChange,
@@ -101,6 +102,14 @@ describe("distinctPaths", () => {
 describe("time-axis labels", () => {
   it("formatDayTick renders the day grammar from epoch ms", () => {
     expect(formatDayTick(Date.parse("2026-07-13T09:00:00.000Z"))).toBe("13 Jul");
+  });
+
+  it.each([
+    ["no year on ticks in one year", ["2026-02-01", "2026-06-04", "2026-11-13"], ["1 Feb", "4 Jun", "13 Nov"]],
+    ["the year on the first tick and the first of each later year", ["2024-11-09", "2024-12-09", "2025-02-01", "2025-11-09", "2026-11-13"], ["9 Nov 2024", "9 Dec", "1 Feb 2025", "9 Nov", "13 Nov 2026"]],
+  ])("dayTickFormatter puts %s", (_, days, labels) => {
+    const ticks = days.map((day) => Date.parse(`${day}T09:00:00.000Z`));
+    expect(ticks.map(dayTickFormatter(ticks))).toEqual(labels);
   });
 
   it("formatScanStamp renders a deterministic UTC stamp", () => {

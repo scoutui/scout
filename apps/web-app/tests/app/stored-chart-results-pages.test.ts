@@ -26,7 +26,7 @@ vi.mock("next/navigation", async () => ({
   useRouter: () => ({ refresh: () => {} }),
 }));
 
-type Props = { children?: ReactNode; text?: string; entries?: { id: string; kind: string }[]; tracking?: { id: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode };
+type Props = { children?: ReactNode; text?: string; entries?: { id: string; kind: string }[]; tracking?: { id: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode; used?: unknown };
 
 /** The text the page renders itself, joined; child components are not rendered. */
 /** The text in a tree, including text passed to a component through an element-valued prop, such as PageHeader's `meta`. */
@@ -327,7 +327,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
 
   it("opens a migration chart for one repo, and keeps the repo when a record's link leads to the shared chart", async () => {
     await withReadModelDatabase(async pool => {
-      await seed(pool);
+      const { retired } = await seed(pool);
       const by = { packageName: "@sample/new", exportName: "Button" };
       const first = await driver.createGovernance({ grain: "component", targetPackage: "@sample/core", targetExport: "Button", disposition: { kind: "superseded", by } });
       const second = await driver.createGovernance({ grain: "component", targetPackage: "@sample/mixed", targetExport: "Field", disposition: { kind: "superseded", by } });
@@ -341,9 +341,28 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const tree = await page(trackingParams(merged, "repo-a"));
       expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: inRepo, range: "all" }]);
       expect(allPropsFor(tree, "DashboardScopeBadge")).toEqual([expect.objectContaining({ scope: { kind: "repo", repoId: "repo-a" } })]);
+      expect(allPropsFor(tree, "BackLink")).toEqual([{ href: "/repos/repo-a?tab=migrations", code: true, children: "repo-a" }]);
+      const lineOf = (recordId: string) => inRepo?.lines?.series.find(line => line.cohortKey.endsWith(`:${recordId}`) && line.role === "deprecated")?.cohortKey ?? "no line";
+      const used = (displayName: string) => expect.objectContaining({ displayName, occurrenceCount: 1, fileCount: 1 });
+      expect(allPropsFor(tree, "LinkedDashboardChart")[0]?.used).toEqual({
+        repoId: "repo-a",
+        byKey: { [lineOf(first.id)]: [used("Button"), used("Button.Icon")], [lineOf(second.id)]: [used("Field")] },
+      });
+      const { generateMetadata } = await import("@/app/charts/[dashboardId]/page");
+      expect(await generateMetadata(trackingParams(merged, "repo-a"))).toEqual({ title: "Migration: Button · @sample/core, Field · @sample/mixed → Button · @sample/new" });
+      const shared = await page(trackingParams(merged));
+      expect(allPropsFor(shared, "BackLink")).toEqual([{ href: "/charts", children: "Charts" }]);
+      expect(allPropsFor(shared, "LinkedDashboardChart")[0]?.used).toBeUndefined();
+      const retirement = await page(trackingParams(`retirement:${retired.id}`, "repo-a"));
+      expect(allPropsFor(retirement, "LinkedDashboardChart")[0]?.used).toEqual({ repoId: "repo-a", byKey: { [`deprecated:${retired.id}`]: [used("sample-button")] } });
+      await expect(page(trackingParams(merged, "missing"))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
       await expect(page(trackingParams(`migration:${second.id}`, "repo-a"))).rejects.toMatchObject({
         digest: expect.stringContaining(`;/charts/${encodeURIComponent(merged)}?repo=repo-a;`),
       });
+      await pool.query("UPDATE scan_read_models SET format_version = format_version + 1 WHERE scan_id IN (SELECT scan_id FROM scans WHERE repo_id = 'repo-a')");
+      const unready = await page(trackingParams(merged, "repo-a"));
+      expect(allPropsFor(unready, "LinkedDashboardChart")).toEqual([expect.objectContaining({ view: expect.objectContaining({ series: inRepo?.lines?.series ?? inRepo?.series }) })]);
+      expect(allPropsFor(unready, "LinkedDashboardChart")[0]?.used).toBeUndefined();
     });
   });
 
@@ -394,7 +413,8 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
         description: "To count a repo that used it before its first scan, upload scans of that repo's older commits.",
       })]);
       expect(allPropsFor(tree, "LinkedDashboardChart")).toEqual([]);
-      expect(allPropsFor(await page(trackingParams(`migration:${record.id}`, "repo-c")), "EmptyState")).toEqual([expect.objectContaining({
+      const inRepo = await page(trackingParams(`migration:${record.id}`, "repo-c"));
+      expect(allPropsFor(inRepo, "EmptyState")).toEqual([expect.objectContaining({
         title: "No scan of repo-c has found a use of Badge · @sample/legacy, so there's nothing to migrate.",
         description: "To count uses from before this repo's first scan, upload scans of its older commits.",
       })]);

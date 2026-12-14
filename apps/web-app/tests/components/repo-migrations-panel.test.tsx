@@ -80,7 +80,6 @@ describe("RepoMigrationsPanel governance tracking", () => {
     const tracking = deriveGovernanceTracking([record("g-live", "Button"), done], digests, { kind: "repo", repoId: "r1" });
     render(<RepoMigrationsPanel repoId="r1" tracking={tracking} notice={null} canEdit />);
 
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Migrations and retirements in this repo");
     expect(screen.getByRole("button", { name: "Complete 1" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "legacy-ds" }));
     expect(screen.getByRole("link", { name: /Button/ })).toHaveAttribute("href", "/charts/migration%3Ag-live?repo=r1");
@@ -100,13 +99,13 @@ describe("RepoMigrationsPanel governance tracking", () => {
     render(<RepoMigrationsPanel repoId="r2" tracking={tracking} notice={null} canEdit />);
 
     expect(screen.getByText(message)).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
+    expect(screen.queryByText("Uses left")).toBeNull();
   });
 
   it("renders the preparing state in place of the tracking sections when no stored tracking exists", () => {
     render(<RepoMigrationsPanel repoId="r1" tracking={null} notice={{ state: "preparing", scans: [], retryable: true }} canEdit />);
     expect(screen.getByRole("status").textContent).toContain("This loads on its own when it's ready.");
-    expect(screen.queryByText(/Migrations and retirements/)).toBeNull();
+    expect(screen.queryByText("Uses left")).toBeNull();
   });
 
   it("renders the failed state above the stored tracking sections", () => {
@@ -114,6 +113,6 @@ describe("RepoMigrationsPanel governance tracking", () => {
     const tracking = deriveGovernanceTracking(governance, digests, { kind: "repo", repoId: "r1" });
     render(<RepoMigrationsPanel repoId="r1" tracking={tracking} notice={{ state: "failed", scans: [{ scanId: "s2", repoId: "r1", commit: "0123456789" }], retryable: false }} canEdit />);
     expect(screen.getByText("Numbers may be out of date")).toBeDefined();
-    expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Migrations and retirements in this repo");
+    expect(screen.getByText("Uses left")).toBeInTheDocument();
   });
 });

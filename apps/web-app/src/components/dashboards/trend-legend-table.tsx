@@ -1,12 +1,16 @@
 "use client";
-import { type ReactNode, useRef, useState } from "react";
-import { ChevronDown, } from "lucide-react";
+import { Fragment, type ReactNode, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, ChevronDown, } from "lucide-react";
 import type { CohortSeries } from "@scoutui/web-shared";
+import { buttonVariants } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { searchedSeries } from "@/lib/dashboard-chart-data";
-import { distinctPaths, formatDayTick, formatDelta, formatMetric, seriesChangeDirection } from "@/lib/dashboard-format";
+import { dayTickFormatter, distinctPaths, formatDelta, formatMetric, seriesChangeDirection, splitCohortLabel } from "@/lib/dashboard-format";
+import type { UsedComponent } from "@/lib/derived-dashboards";
+import { componentHref } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
 import { CohortLabelText, SlashBreaks } from "@/components/dashboards/cohort-label";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";
@@ -23,6 +27,9 @@ const CHANGE_HEAD = "text-right @max-2xl:h-auto @max-2xl:py-1.5 @max-2xl:whitesp
 
 /** Each series' change by `cohortKey`, since `since` in epoch ms. With `byRole`, each is coloured by the way its series' role should move. */
 export type SeriesChange = { since: number; byKey: Readonly<Record<string, number | null>>; byRole?: boolean | undefined };
+
+/** The components `repoId` still uses behind each series, by `cohortKey`. */
+export type SeriesComponents = { repoId: string; byKey: Readonly<Record<string, UsedComponent[]>> };
 
 /**
  * The chart builder's part of each row, by `cohortKey`: whether its name reads muted, a `note` under its name and the
@@ -47,6 +54,8 @@ export const ADDED_SCROLL = "max-h-104 overflow-y-auto scroll-pt-9";
  * Without `onToggle`, rows show nothing on a click. While the page scrolls, the column headings stay under the top bar.
  * With `added`, the rows start in the order given with no column sorted, a row with no points shows nothing on a click,
  * each row ends with the actions `added` gives it, and the table scrolls on its own as ADDED_SCROLL says.
+ * With `used`, a Files column counts the files a series' component is used in, and its row ends with Open usage. A
+ * series of several components, or of one its name doesn't say, lists each in a row under its own, in the same sort.
  */
 export function TrendLegendTable({
   series,
@@ -61,6 +70,7 @@ export function TrendLegendTable({
   onToggle,
   onHover,
   added,
+  used,
 }: {
   series: CohortSeries[];
   colors: ReadonlyMap<string, string>;
@@ -74,6 +84,7 @@ export function TrendLegendTable({
   onToggle?: ((cohortKey: string) => void) | undefined;
   onHover?: ((cohortKey: string | null) => void) | undefined;
   added?: AddedRows | undefined;
+  used?: SeriesComponents | undefined;
 }) {
   const { sortKey, sortDir, toggleSort } = useSort<SortKey, SortKey | null>(added ? null : "value", "desc", NUMERIC);
   const [expanded, setExpanded] = useState(false);
@@ -81,9 +92,11 @@ export function TrendLegendTable({
   const latest = series.map((s) => ({ ...s, value: s.points[s.points.length - 1]?.value ?? null, delta: change?.byKey[s.cohortKey] ?? null }));
   const sorted = sortKey === null ? latest : sortRows(latest, sortKey, sortDir, (s, k) => (k === "label" ? s.label : k === "delta" ? s.delta : s.value));
   const hasDelta = latest.some((s) => s.delta !== null);
-  const changeHeading = change ? `Change since ${formatDayTick(change.since)}` : "";
-  // A no-break space keeps the day and its month on one line when the heading wraps.
-  const changeLabel = changeHeading.replace(/ (\S+)$/, "\u00a0$1");
+  const last = Math.max(...series.flatMap((s) => s.points.map((p) => Date.parse(p.t))));
+  const since = change ? dayTickFormatter([change.since, last])(change.since) : "";
+  const changeHeading = `Change since ${since}`;
+  // No-break spaces keep the date on one line when the heading wraps.
+  const changeLabel = `Change since ${since.replaceAll(" ", "\u00a0")}`;
   const changeSort = (label: string) => (
     <SortButton label={label} title={changeHeading} sortKey="delta" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
   );
@@ -128,6 +141,14 @@ export function TrendLegendTable({
                 {changeSort(changeLabel)}
               </TableHead>
             ) : null}
+            {used ? (
+              <>
+                <TableHead rowSpan={hasDelta ? 2 : undefined} className="text-right">Files</TableHead>
+                <TableHead rowSpan={hasDelta ? 2 : undefined}>
+                  <span className="sr-only">Usage</span>
+                </TableHead>
+              </>
+            ) : null}
             {added ? (
               <TableHead rowSpan={hasDelta ? 2 : undefined}>
                 <span className="sr-only">Actions</span>
@@ -148,6 +169,8 @@ export function TrendLegendTable({
             const direction = change?.byRole ? seriesChangeDirection(s.delta, s.role, metric) : "none";
             const tone = direction === "backward" ? "font-medium text-status-err" : direction === "forward" ? "font-medium text-status-ok" : "text-muted-foreground";
             const extra = added?.(s.cohortKey);
+            const components = used?.byKey[s.cohortKey] ?? [];
+            const named = components.length === 1 && components[0]?.displayName === splitCohortLabel(s.label).name ? components[0] : null;
             const toggle = onToggle && !(added && s.points.length === 0) ? onToggle : undefined;
             const name = (
               <>
@@ -158,70 +181,76 @@ export function TrendLegendTable({
                     deprecatedOnly={deprecatedOnly.has(s.cohortKey)}
                     className={cn("text-xs @max-2xl:flex-col @max-2xl:items-stretch @max-2xl:gap-0 @max-2xl:*:whitespace-normal @max-2xl:*:first:wrap-anywhere", extra?.muted && "font-sans text-muted-foreground")}
                   />
-                  {path !== undefined ? (
-                    <span className="font-mono text-xs whitespace-normal text-muted-foreground wrap-anywhere" title={paths[s.cohortKey]}>
-                      <SlashBreaks text={path} />
-                    </span>
-                  ) : null}
+                  <PathNote path={path} title={paths[s.cohortKey]} />
                   {extra?.note}
                 </span>
               </>
             );
             return (
-              <TableRow
-                key={s.cohortKey}
-                onMouseDown={(event) => {
-                  pressedAt.current = { x: event.clientX, y: event.clientY };
-                }}
-                onClick={
-                  toggle
-                    ? (event) => {
-                        const dragged = event.detail > 0 && Math.hypot(event.clientX - pressedAt.current.x, event.clientY - pressedAt.current.y) > DRAG;
-                        if (dragged && window.getSelection()?.isCollapsed === false) return;
-                        toggle(s.cohortKey);
-                      }
-                    : undefined
-                }
-                onMouseEnter={() => onHover?.(s.cohortKey)}
-                onMouseLeave={() => onHover?.(null)}
-                onFocus={() => onHover?.(s.cohortKey)}
-                onBlur={() => onHover?.(null)}
-                className={cn(
-                  "transition-opacity duration-200 pointer-coarse:h-11",
-                  toggle && "cursor-pointer",
-                  shown !== null && shown !== s.cohortKey && "opacity-40",
-                )}
-              >
-                <TableCell className="max-w-0 w-full">
-                  {toggle ? (
-                    <button
-                      type="button"
-                      aria-pressed={shown === s.cohortKey}
-                      className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left"
-                    >
-                      {name}
-                    </button>
-                  ) : (
-                    <span className="flex w-full min-w-0 items-center gap-2">{name}</span>
+              <Fragment key={s.cohortKey}>
+                <TableRow
+                  onMouseDown={(event) => {
+                    pressedAt.current = { x: event.clientX, y: event.clientY };
+                  }}
+                  onClick={
+                    toggle
+                      ? (event) => {
+                          const dragged = event.detail > 0 && Math.hypot(event.clientX - pressedAt.current.x, event.clientY - pressedAt.current.y) > DRAG;
+                          if (dragged && window.getSelection()?.isCollapsed === false) return;
+                          toggle(s.cohortKey);
+                        }
+                      : undefined
+                  }
+                  onMouseEnter={() => onHover?.(s.cohortKey)}
+                  onMouseLeave={() => onHover?.(null)}
+                  onFocus={() => onHover?.(s.cohortKey)}
+                  onBlur={() => onHover?.(null)}
+                  className={cn(
+                    "transition-opacity duration-200 pointer-coarse:h-11",
+                    toggle && "cursor-pointer",
+                    shown !== null && shown !== s.cohortKey && "opacity-40",
                   )}
-                </TableCell>
-                <TableCell className="text-right tabular-nums">
-                  {s.value === null ? "—" : formatMetric(s.value, metric)}
-                  {hasDelta ? <div className={cn("hidden text-xs @max-md:block", tone)}>{formatDelta(s.delta, metric)}</div> : null}
-                </TableCell>
-                {hasDelta ? <TableCell className={cn("text-right tabular-nums @max-md:hidden", tone)}>{formatDelta(s.delta, metric)}</TableCell> : null}
-                {extra ? (
-                  // Clicks here, including in a menu it opens, never reach the row's own click.
-                  <TableCell className="w-px py-0 whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
-                    {extra.actions}
+                >
+                  <TableCell className="max-w-0 w-full">
+                    {toggle ? (
+                      <button
+                        type="button"
+                        aria-pressed={shown === s.cohortKey}
+                        className="flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left"
+                      >
+                        {name}
+                      </button>
+                    ) : (
+                      <span className="flex w-full min-w-0 items-center gap-2">{name}</span>
+                    )}
                   </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {s.value === null ? "—" : formatMetric(s.value, metric)}
+                    {hasDelta ? <div className={cn("hidden text-xs @max-md:block", tone)}>{formatDelta(s.delta, metric)}</div> : null}
+                  </TableCell>
+                  {hasDelta ? <TableCell className={cn("text-right tabular-nums @max-md:hidden", tone)}>{formatDelta(s.delta, metric)}</TableCell> : null}
+                  {used ? <UsageCells repoId={used.repoId} component={named} /> : null}
+                  {extra ? (
+                    // Clicks here, including in a menu it opens, never reach the row's own click.
+                    <TableCell className="w-px py-0 whitespace-nowrap" onClick={(event) => event.stopPropagation()}>
+                      {extra.actions}
+                    </TableCell>
+                  ) : null}
+                </TableRow>
+                {used && !named ? (
+                  <ComponentRows
+                    repoId={used.repoId}
+                    components={sortRows(components, sortKey ?? "value", sortDir, (c, k) => (k === "label" ? c.displayName : k === "value" ? c.occurrenceCount : null))}
+                    hasDelta={hasDelta}
+                    dimmed={shown !== null && shown !== s.cohortKey}
+                  />
                 ) : null}
-              </TableRow>
+              </Fragment>
             );
           })}
           {searching && matched.size === 0 ? (
             <TableRow>
-              <TableCell colSpan={hasDelta ? 3 : 2} className="py-6 text-center text-muted-foreground">
+              <TableCell colSpan={2 + (hasDelta ? 1 : 0) + (used ? 2 : 0)} className="py-6 text-center text-muted-foreground">
                 No series match <span className="font-mono">{query.trim()}</span>.
               </TableCell>
             </TableRow>
@@ -241,4 +270,57 @@ export function TrendLegendTable({
       ) : null}
     </div>
   );
+}
+
+/** The part of a row's path that tells it from a same-named row's, under its name. */
+function PathNote({ path, title }: { path: string | undefined; title: string | null | undefined }) {
+  if (path === undefined) return null;
+  return (
+    <span className="font-mono text-xs whitespace-normal text-muted-foreground wrap-anywhere" title={title ?? undefined}>
+      <SlashBreaks text={path} />
+    </span>
+  );
+}
+
+/** How many files a component is used in, and a link to its usage that leaves the lines shown as they are; both empty with no component. */
+function UsageCells({ repoId, component }: { repoId: string; component: UsedComponent | null | undefined }) {
+  return (
+    <>
+      <TableCell className="text-right tabular-nums">{component?.fileCount.toLocaleString()}</TableCell>
+      <TableCell className="w-px py-0 text-right">
+        {component ? (
+          <Link
+            href={componentHref(repoId, component.componentId)}
+            onClick={(event) => event.stopPropagation()}
+            className={cn(buttonVariants({ variant: "ghost", size: "xs" }), "relative pointer-coarse:min-h-11 pointer-coarse:min-w-11")}
+          >
+            <span className="@max-md:sr-only">Open usage</span>
+            <span className="sr-only"> of {component.displayName}</span>
+            <ArrowRight aria-hidden />
+          </Link>
+        ) : null}
+      </TableCell>
+    </>
+  );
+}
+
+/** A row for each component a series counts, under the series' own row. */
+function ComponentRows({ repoId, components, hasDelta, dimmed }: { repoId: string; components: UsedComponent[]; hasDelta: boolean; dimmed: boolean }) {
+  const paths = distinctPaths(
+    components.map((c) => ({ cohortKey: c.componentId, label: c.displayName })),
+    Object.fromEntries(components.flatMap((c) => (c.disambiguator === null ? [] : [[c.componentId, c.disambiguator]]))),
+  );
+  return components.map((c) => (
+    <TableRow key={c.componentId} className={cn("transition-opacity duration-200", dimmed && "opacity-40")}>
+      <TableCell className="w-full max-w-0">
+        <span className="flex min-w-0 flex-col pl-6 font-mono text-xs whitespace-normal wrap-anywhere">
+          {c.displayName}
+          <PathNote path={paths.get(c.componentId)} title={c.disambiguator} />
+        </span>
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{c.occurrenceCount.toLocaleString()}</TableCell>
+      {hasDelta ? <TableCell className="text-right text-muted-foreground @max-md:hidden">—</TableCell> : null}
+      <UsageCells repoId={repoId} component={c} />
+    </TableRow>
+  ));
 }

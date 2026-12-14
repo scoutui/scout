@@ -8,11 +8,12 @@ import {
   drawnChartCohorts,
   expandRowShares,
   isEmptyView,
+  labelledDays,
   lineColors,
   savedChartCohorts,
   seriesToRows,
 } from "@/lib/dashboard-chart-data";
-import { type EndLabelLines, endLabelLines, formatAxisCount, formatDay, formatDayTick, formatMetric, formatPct, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
+import { type EndLabelLines, dayTickFormatter, endLabelLines, formatAxisCount, formatDay, formatMetric, formatPct, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 
 const FIGURE_WIDTH = 1280;
 const FIGURE_HEIGHT = 720;
@@ -276,16 +277,9 @@ function seriesAxes(series: CohortSeries[], ticks: number[], metric: "count" | "
   const xOf = (ts: number) => plot.x + ((ts - first) / spanMs) * plot.width;
   const yOf = (v: number) => plot.y + plot.height * (1 - v / yMax);
   const yTicks = ticks.map((v) => text(metric === "share" ? `${Math.round(v * 100)}%` : formatAxisCount(v), plot.x - 12, yOf(v), "right", Y_LABELS - 12));
-  const days = dayTicks(rows);
-  const firstDay = days[0];
-  const lastDay = days.at(-1);
-  const labelled: number[] = firstDay === undefined ? [] : [firstDay];
-  for (const ts of days.slice(1, -1)) {
-    const previous = labelled.at(-1) ?? ts;
-    if (xOf(ts) - xOf(previous) >= X_LABEL_GAP && xOf(lastDay ?? ts) - xOf(ts) >= X_LABEL_GAP) labelled.push(ts);
-  }
-  if (firstDay !== undefined && lastDay !== undefined && xOf(lastDay) - xOf(firstDay) >= X_LABEL_GAP) labelled.push(lastDay);
-  const xLabels = labelled.map((ts) => text(formatDayTick(ts), xOf(ts), plot.y + plot.height + X_LABELS / 2, "center", X_LABEL_GAP));
+  const labelled = labelledDays(dayTicks(rows), xOf, X_LABEL_GAP);
+  const dayLabel = dayTickFormatter(labelled);
+  const xLabels = labelled.map((ts) => text(dayLabel(ts), xOf(ts), plot.y + plot.height + X_LABELS / 2, "center", X_LABEL_GAP));
   return { plot, yTicks, xLabels, times, xOf, yOf };
 }
 
