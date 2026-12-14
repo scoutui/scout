@@ -31,7 +31,7 @@
   </picture>
 </p>
 
-Your design system has docs, a Figma library, and a changelog. What it rarely has is a clear picture of how its components are used: which repos still import the old `Button`, which props teams pass, and whether adoption is growing. Scout reads the code in every repo, at every scan, and shows you.
+Your design system has docs, a Figma library, and a changelog, but they can't tell you which repos still import the old `Button`, which props teams pass, or whether adoption is growing. Scout reads the code in your repos and shows you.
 
 The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal.diy), one of 10 open source apps Scout scans every night. Explore it in the [live demo](https://demo.scoutui.dev).
 
@@ -39,7 +39,7 @@ The screenshots come from a real scan of [cal.diy](https://github.com/calcom/cal
 
 ### Whether adoption is growing
 
-Chart any component or package across your repos, or [tag](https://scoutui.dev/docs/guides/dashboard/tag-your-libraries) a library's packages to chart the whole library as one. Then compare your own library's share of uses with the ones it replaces. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
+Chart any component or package across your repos, and compare a new package's share of uses with the old one's. See [Charts](https://scoutui.dev/docs/guides/dashboard/charts).
 
 <p align="center">
   <picture>
@@ -74,21 +74,19 @@ Before you change a component, see everything that renders it, at any depth, and
 
 - **History from day one.** `scout backfill` scans one commit a week from a repo's past, so its charts start with a trend. See [Fill in a repo's history](https://scoutui.dev/docs/guides/fill-in-a-repos-history).
 - **Versions.** See which version of each package every repo is on.
-- **Uploads from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
+- **Scans from CI.** Upload a scan on every merge with the repo's upload token. See [Run in CI](https://scoutui.dev/docs/guides/run-in-ci).
 
 ## Why the numbers hold up
 
-Counting imports tells you a package is installed. Scout tells you how it's used.
+Searching for imports tells you a package is used somewhere. Scout tells you where, how often, and with which props.
 
 - **It counts every use against the right package,** even when the import goes through a path alias, a workspace package, or a re-export. See [How a scan finds components](https://scoutui.dev/docs/explanation/mental-model).
-- **It reads React, Vue, and Angular 19 or later the way each compiles,** auto-imports and web components included. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
-- **It says what it couldn't read,** instead of dropping it, so a gap in the results shows up as a gap. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
-- **There's nothing to add to your app.** The CLI reads source files without building or running them.
-- **Your code stays with you.** Host the dashboard yourself, as one Docker image or a Helm chart with Postgres, and sign people in through your own OpenID Connect provider.
+- **It reads React, Vue, and Angular 19 or later,** in JSX and templates alike, with auto-imports and web components included. See [Framework support](https://scoutui.dev/docs/reference/framework-support).
+- **It says what it couldn't read,** instead of skipping it, so a gap never looks like zero uses. See [Diagnostics](https://scoutui.dev/docs/reference/diagnostics).
 
 ## Quickstart
 
-Install the CLI in the repo you want to scan. It needs Node 24 or later:
+Install the CLI in the repo you want to scan. It reads source files without building or running them, and needs Node 24 or later:
 
 ```bash
 npm i -D @scoutui/cli
@@ -100,9 +98,9 @@ The dry run scans without uploading, prints a summary of what it found, and writ
 
 ## Run the dashboard
 
-- **See it first** in the [live demo](https://demo.scoutui.dev).
+- **See it first:** explore the [live demo](https://demo.scoutui.dev).
 - **Try it on your machine:** [run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally) with Postgres and a built-in dev sign-in.
-- **Run it for your team:** [deploy the dashboard](https://scoutui.dev/docs/guides/deploy-the-dashboard) with the [Helm chart](charts/scout), then [upload scans from CI](https://scoutui.dev/docs/guides/run-in-ci).
+- **Run it for your team:** [deploy the dashboard](https://scoutui.dev/docs/guides/deploy-the-dashboard) as one Docker image or with the [Helm chart](charts/scout), and sign people in through your own OpenID Connect provider.
 
 ## Contributing
 
