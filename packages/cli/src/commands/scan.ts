@@ -43,6 +43,7 @@ import { checkGitState, uncommittedRefusal, type TrackedBranch } from "../upload
 import { installedVersionReader } from "../scan/stamp-version.js";
 import { buildCemIndex } from "../scan/cem-index.js";
 import { packageApiReader } from "../scan/package-api.js";
+import { packageFrameworkReader } from "../scan/package-framework.js";
 import { packageTypesReader } from "../scan/package-typings.js";
 import { buildTagMapIndex } from "../scan/tag-map.js";
 import { buildScanScope } from "../scan/scope.js";
@@ -935,6 +936,7 @@ export async function scanRepository(input: {
     // outputRoot, not cfg.configDir.
     root: outputRoot,
     readVersion: installedVersionReader(outputRoot),
+    readPackageFramework: packageFrameworkReader({ root: outputRoot, declaredIn }),
     readPackageApi: packageApiReader({ cemIndex, root: outputRoot, reactMajor: packageReactMajor }),
     readPackageTypes: packageTypesReader({ configDir: cfg.configDir, root: outputRoot, reactMajor: packageReactMajor }),
     ...(scope.packages.length > 1

@@ -71,7 +71,7 @@
         "publicEntry": "",
         "exportName": "Button"
       },
-      "framework": "react",
+      "framework": "vue",
       "stats": {
         "occurrenceCount": 2,
         "fileCount": 2

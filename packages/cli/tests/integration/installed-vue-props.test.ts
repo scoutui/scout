@@ -4,10 +4,10 @@ import { scanFixture } from "../helpers/stage-fixture.js";
 
 // installed-vue-props renders each component of `@example/vue-props-ui`, a
 // Vue package whose ES module build declares its components' `props` option
-// in the shapes published builds write it. `Button` is rendered through `h()`
-// in a script file before the page's template uses it, so its row is React's.
-// `Icon` comes from a factory and declares no props, and `Modal`'s props come
-// from a helper given two arguments.
+// in the shapes published builds write it, and whose package.json names `vue`
+// as a peer dependency. `Button` is rendered through `h()` in a script file
+// before the page's template uses it. `Icon` comes from a factory and declares
+// no props, and `Modal`'s props come from a helper given two arguments.
 
 describe("integration: installed-vue-props fixture", () => {
   let scan: ScanArtifact;
@@ -52,7 +52,7 @@ describe("integration: installed-vue-props fixture", () => {
       },
     ],
     [
-      "Button: props built by a call around the object, on a React row",
+      "Button: props built by a call around the object",
       "Button",
       {
         props: {
@@ -85,10 +85,17 @@ describe("integration: installed-vue-props fixture", () => {
     expect(componentOf(exportName)?.declared).toEqual(declared);
   });
 
-  it("records a template's kebab-case attribute and listener under the props they set on a React row read from a props option", () => {
+  it("labels every component of the package Vue, as its package.json names, including one a script file renders through `h()` first", () => {
+    const frameworks = scan.components.flatMap((c) =>
+      c.identity.kind === "package-export" && c.identity.packageName === "@example/vue-props-ui" ? [[c.identity.exportName, c.framework]] : [],
+    );
+    expect(frameworks.sort()).toEqual(["Badge", "Button", "Card", "Icon", "Modal", "Select", "Space", "Tabs"].map((name) => [name, "vue"]));
+  });
+
+  it("records a template's kebab-case attribute and listener under the props they set, read from a props option", () => {
     const button = componentOf("Button");
     const use = scan.occurrences.find((o) => o.resolution.status === "resolved" && o.resolution.componentId === button?.id && o.filePath === "src/page.vue");
-    expect([button?.framework, Object.keys(use?.props ?? {}).sort()]).toEqual(["react", ["loading", "nativeType", "onUpdate:modelValue"]]);
+    expect(Object.keys(use?.props ?? {}).sort()).toEqual(["loading", "nativeType", "onUpdate:modelValue"]);
   });
 
   it("reads nothing for a component without a `props` option, or whose props a helper builds from more than one argument", () => {

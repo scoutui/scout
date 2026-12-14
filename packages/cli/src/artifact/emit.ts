@@ -24,6 +24,7 @@ import { packagesNotInstalled } from "./not-installed.js";
 import { withDeclaredPropNames } from "./declared-prop-names.js";
 import { firstUseFiles, type PackageVersionReader, withInstalledVersions } from "../scan/stamp-version.js";
 import { type PackageApiReader, withPackageApis } from "../scan/package-api.js";
+import { type PackageFrameworkReader, withPackageFrameworks } from "../scan/package-framework.js";
 import { type PackageTypesReader, withPackageTypes } from "../scan/package-typings.js";
 
 export type EmitInput = {
@@ -42,6 +43,8 @@ export type EmitInput = {
   root: string;
   /** Reads a package's installed version (`installedVersionReader`). */
   readVersion: PackageVersionReader;
+  /** Reads what the manifests say about a package's framework (`packageFrameworkReader`); without it, each package component keeps the framework its use gave it. */
+  readPackageFramework?: PackageFrameworkReader;
   /** Reads a package component's declared API from the same install (`packageApiReader`). */
   readPackageApi: PackageApiReader;
   /** Reads the package components `readPackageApi` gives none from their packages' typings (`packageTypesReader`). */
@@ -54,7 +57,8 @@ export type EmitInput = {
  * Builds the scan file. Occurrence and owner ids are the scan-file ids of the
  * engine's components (`scanIdOf`). An unresolved engine occurrence becomes an unresolved
  * occurrence, its id keyed on `unresolved:` + its written reference. Each
- * component from a package carries its package's installed version and the
+ * component from a package carries the framework the manifests name for it
+ * (`withPackageFrameworks`), its package's installed version and the
  * declared API that install ships, and each declared package that isn't
  * installed adds a `dependency-not-installed` diagnostic after the engine's.
  * Occurrences record props by the names the declared API gives them
@@ -90,7 +94,8 @@ export async function emitArtifact(input: EmitInput): Promise<ScanArtifact<Diagn
     };
   });
   const fromFiles = firstUseFiles(seeded, written, input.root);
-  const withApis = await withPackageApis(seeded, fromFiles, input.readPackageApi);
+  const framed = input.readPackageFramework === undefined ? seeded : withPackageFrameworks(seeded, fromFiles, input.readPackageFramework);
+  const withApis = await withPackageApis(framed, fromFiles, input.readPackageApi);
   const typed = input.readPackageTypes === undefined ? { rows: withApis, diagnostics: [] } : await withPackageTypes(withApis, fromFiles, input.readPackageTypes);
   const rows = typed.rows;
   const occurrences = withDeclaredPropNames(written, rows);

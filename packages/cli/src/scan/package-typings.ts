@@ -1,12 +1,13 @@
 /**
- * Declared props for React components from installed packages, read from the
- * TypeScript declarations each package ships, with the `typescript` the
- * scanned repo installs.
+ * Declared props for React and Vue components from installed packages, read
+ * from the TypeScript declarations each package ships, with the `typescript`
+ * the scanned repo installs.
  */
 import { realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import type * as TS from "typescript";
+import { camelize } from "@scoutui/parser-vue";
 import { parseCompoundExport, type DeclaredProp, type DeclaredPropApi } from "@scoutui/scan-format";
 import type { Diagnostic } from "../diagnostic.js";
 import type { ComponentRow } from "../rollup.js";
@@ -43,6 +44,14 @@ const SUPPORTED = "TypeScript 5.0 to 6.x";
 
 /** React's attributes for every element, which aren't a component's props. */
 const RESERVED = new Set(["key", "ref"]);
+
+/**
+ * The types Vue's `PublicProps` joins, which give every Vue component the
+ * same props (`key`, `ref`, `class`, `style` and the `onVnode…` hooks), and
+ * whichever props an app or library adds to every component by augmenting
+ * `ComponentCustomProps`.
+ */
+const VUE_PUBLIC_PROPS = new Set(["VNodeProps", "AllowedComponentProps", "ComponentCustomProps"]);
 
 /**
  * The rows, with the declared API each package component still without one
@@ -97,26 +106,39 @@ const isSupported = (ts: TypeScript): boolean => typeof ts.createProgram === "fu
 
 /**
  * The reader for a scan whose file paths are relative to `root`, writing
- * `source: "types"`. Each request is a React package export, not a member of
- * one (`Dialog.Popup`); its typings are the declaration file its package's
- * entry gives for the export's entry, read from the install found from the
- * component's first use. All of them are read in one TypeScript program, with
- * the `typescript` installed from `configDir` (see `loadTypeScript`).
+ * `source: "types"`. Each request is a React or Vue package export, not a
+ * member of one (`Dialog.Popup`); its typings are the declaration file its
+ * package's entry gives for the export's entry, read from the install found
+ * from the component's first use. All of them are read in one TypeScript
+ * program, with the `typescript` installed from `configDir` (see
+ * `loadTypeScript`).
  *
- * - **Names and `required`** come from the type of the export's first
- *   parameter (a function or its call signatures, else a class's constructor),
- *   through every member of a union. A default export written `export =` is
- *   the value it names. A prop is declared when it's declared in the
- *   component's own package or in a package of the same npm scope, or for a
- *   prop a mapped type gives, when that type is. `required` unless it's
- *   optional, or missing, in some member.
+ * - **The props type** of a React component is the type of the export's first
+ *   parameter: a function's or its call signatures', else a class's
+ *   constructor's. A Vue component's is the `$props` of the instance its
+ *   constructors build, as `defineComponent` and `DefineSetupFnComponent`
+ *   type it, else the first parameter of its call signatures, as a functional
+ *   or generic component is typed (see `vuePropsTypes`).
+ * - **Names and `required`** come from the props type, through every member
+ *   of a union. A default export written `export =` is the value it names. A
+ *   prop is declared when it's declared in the component's own package or in a
+ *   package of the same npm scope, or for a prop a mapped type gives, when that
+ *   type is. `required` unless it's optional, or missing, in some member. A Vue
+ *   prop is named in camelCase, as Vue names it, so typings that declare both
+ *   `strokeWidth` and `stroke-width` give one prop, `required` only when both
+ *   are.
  * - **`hasRest`** is set by a prop declared anywhere else, such as
  *   `@types/react` or TypeScript's DOM library, and by an index signature.
- *   `key` and `ref` are neither listed nor set it.
- * - **Defaults** come from the destructure that declares the prop in the
- *   package's shipped JavaScript (see `extractReactDeclaredProps`, with
- *   `bodyDestructure`), followed as for `propTypes`. A prop it doesn't name
- *   has its default unread.
+ *   `key` and `ref` are neither listed nor set it. Nor, for a Vue component,
+ *   are the props Vue gives every component (`VUE_PUBLIC_PROPS`), even when
+ *   its own package augments them, unless the component's props type also
+ *   declares them, or the listener props of the events it emits (`onClick` for
+ *   `click`): an event isn't a prop, as with a `props` option.
+ * - **Defaults** of a React component's props come from the destructure that
+ *   declares the prop in the package's shipped JavaScript (see
+ *   `extractReactDeclaredProps`, with `bodyDestructure`), followed as for
+ *   `propTypes`. A prop it doesn't name has its default unread, as every prop
+ *   of a Vue component does.
  *
  * A component with no declared prop gets none. Without `typescript`
  * installed, no component gets any. When its version isn't supported, or it
@@ -145,7 +167,7 @@ export function packageTypesReader(input: { configDir: string; root: string; rea
     for (const target of targets) {
       const props = typed.get(target.row.id);
       if (props === undefined) continue;
-      const pkgDir = installedPackageDir(target.fromDir, target.packageName);
+      const pkgDir = target.row.framework !== "react" ? null : installedPackageDir(target.fromDir, target.packageName);
       const code = pkgDir === null ? null : resolvePackageCode(pkgDir, target.publicEntry);
       const binding = code === null ? null : modules.exportedBinding(code, target.exportName);
       let shipped: DeclaredPropApi | undefined;
@@ -182,9 +204,9 @@ function typingsNotRead(count: number, why: string): Diagnostic {
   };
 }
 
-/** A React package export's typings, from the install found from `fromFile`; null when it has none or is a member of an export. */
+/** A React or Vue package export's typings, from the install found from `fromFile`; null when it has none or is a member of an export. */
 function targetOf(row: ComponentRow, fromFile: string | undefined, root: string): Target | null {
-  if (row.identity.kind !== "package-export" || row.framework !== "react") return null;
+  if (row.identity.kind !== "package-export" || (row.framework !== "react" && row.framework !== "vue")) return null;
   const { packageName, publicEntry, exportName } = row.identity;
   if (parseCompoundExport(exportName).isCompound) return null;
   const fromDir = fromFile !== undefined ? dirname(resolve(root, fromFile)) : root;
@@ -241,6 +263,62 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
   /** The files that declare the types among `parts` that have a property `name`: where a mapped type's property, which has no declaration of its own, comes from. */
   const typeFilesOf = (parts: readonly TS.Type[], name: string): string[] =>
     parts.filter((part) => checker.getPropertyOfType(part, name) !== undefined).flatMap((part) => ((part.aliasSymbol ?? part.symbol)?.declarations ?? []).map(fileOf));
+  /** Whether `declaration` is a member of one of the types Vue's `PublicProps` joins (`VUE_PUBLIC_PROPS`). */
+  const isVuePublicProp = (declaration: TS.Declaration): boolean => {
+    const owner = ts.isTypeLiteralNode(declaration.parent) ? declaration.parent.parent : declaration.parent;
+    return (ts.isInterfaceDeclaration(owner) || ts.isTypeAliasDeclaration(owner)) && VUE_PUBLIC_PROPS.has(owner.name.text);
+  };
+
+  /** A React component's props types: the first parameter of each of its call signatures, else of its constructors. */
+  const reactPropsTypes = (type: TS.Type, at: TS.Node): Set<TS.Type> => {
+    const calls = type.getCallSignatures();
+    const propsTypes = new Set<TS.Type>();
+    for (const signature of calls.length > 0 ? calls : type.getConstructSignatures()) {
+      const first = signature.getParameters()[0];
+      if (first !== undefined) propsTypes.add(checker.getTypeOfSymbolAtLocation(first, at));
+    }
+    return propsTypes;
+  };
+
+  /**
+   * A Vue component's props types, and the listener props of the events it
+   * emits. With constructors, the props types are the `$props` of the
+   * instances they build, and the events are what the instances' `$emit`
+   * takes. Otherwise they're the first parameter of each call signature, and
+   * the events are what the `emit` of its second parameter, the setup
+   * context, takes. An event's listener prop is `on` and its name capitalized,
+   * as Vue's `EmitsToProps` writes it (`onUpdate:open` for `update:open`).
+   */
+  const vuePropsTypes = (type: TS.Type, at: TS.Node): { propsTypes: Set<TS.Type>; listeners: Set<string> } => {
+    const propsTypes = new Set<TS.Type>();
+    const listeners = new Set<string>();
+    const addListeners = (emit: TS.Symbol | undefined) => {
+      if (emit === undefined) return;
+      for (const signature of checker.getApparentType(checker.getTypeOfSymbolAtLocation(emit, at)).getCallSignatures()) {
+        const event = signature.getParameters()[0];
+        if (event === undefined) continue;
+        const names = checker.getTypeOfSymbolAtLocation(event, at);
+        for (const name of names.isUnion() ? names.types : [names]) {
+          if (name.isStringLiteral()) listeners.add(`on${name.value.charAt(0).toUpperCase()}${name.value.slice(1)}`);
+        }
+      }
+    };
+    for (const signature of type.getConstructSignatures()) {
+      const instance = signature.getReturnType();
+      const $props = checker.getPropertyOfType(instance, "$props");
+      if ($props === undefined) continue;
+      propsTypes.add(checker.getTypeOfSymbolAtLocation($props, at));
+      addListeners(checker.getPropertyOfType(instance, "$emit"));
+    }
+    if (propsTypes.size > 0) return { propsTypes, listeners };
+    for (const signature of type.getCallSignatures()) {
+      const [props, context] = signature.getParameters();
+      if (props === undefined) continue;
+      propsTypes.add(checker.getTypeOfSymbolAtLocation(props, at));
+      if (context !== undefined) addListeners(checker.getPropertyOfType(checker.getNonNullableType(checker.getTypeOfSymbolAtLocation(context, at)), "emit"));
+    }
+    return { propsTypes, listeners };
+  };
 
   const typedProps = (target: Target): TypedProps | null => {
     const sourceFile = program.getSourceFile(target.typesEntry);
@@ -253,13 +331,8 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
     if (exported === undefined) return null;
     const symbol = exported.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(exported) : exported;
     const type = checker.getTypeOfSymbolAtLocation(symbol, sourceFile);
-    const calls = type.getCallSignatures();
-    const signatures = calls.length > 0 ? calls : type.getConstructSignatures();
-    const propsTypes = new Set<TS.Type>();
-    for (const signature of signatures) {
-      const first = signature.getParameters()[0];
-      if (first !== undefined) propsTypes.add(checker.getTypeOfSymbolAtLocation(first, sourceFile));
-    }
+    const vue = target.row.framework === "vue";
+    const { propsTypes, listeners } = vue ? vuePropsTypes(type, sourceFile) : { propsTypes: reactPropsTypes(type, sourceFile), listeners: new Set<string>() };
     const members = [...propsTypes].flatMap((t) => (t.isUnion() ? t.types : [t]));
     const isOwn = (file: string): boolean => {
       const name = packageOfFile(file);
@@ -271,17 +344,23 @@ function readTypedProps(ts: TypeScript, targets: readonly Target[], root: string
       const apparent = checker.getApparentType(member);
       if (checker.getIndexInfosOfType(apparent).length > 0) hasRest = true;
       const parts = member.isIntersection() ? member.types : [member];
+      const inMember = new Map<string, boolean>();
       for (const prop of checker.getPropertiesOfType(apparent)) {
-        if (RESERVED.has(prop.name)) continue;
-        const files = (prop.declarations ?? []).map(fileOf);
+        if (RESERVED.has(prop.name) || listeners.has(prop.name)) continue;
+        const declarations = prop.declarations ?? [];
+        if (vue && declarations.length > 0 && declarations.every(isVuePublicProp)) continue;
+        const files = declarations.map(fileOf);
         const own = (files.length > 0 ? files : typeFilesOf(parts, prop.name)).some(isOwn);
         if (!own) {
           hasRest = true;
           continue;
         }
-        const required = (prop.flags & ts.SymbolFlags.Optional) === 0;
-        const seen = props.get(prop.name);
-        props.set(prop.name, { required: (seen?.required ?? true) && required, count: (seen?.count ?? 0) + 1 });
+        const name = vue ? camelize(prop.name) : prop.name;
+        inMember.set(name, (inMember.get(name) ?? true) && (prop.flags & ts.SymbolFlags.Optional) === 0);
+      }
+      for (const [name, required] of inMember) {
+        const seen = props.get(name);
+        props.set(name, { required: (seen?.required ?? true) && required, count: (seen?.count ?? 0) + 1 });
       }
     }
     if (props.size === 0) return null;

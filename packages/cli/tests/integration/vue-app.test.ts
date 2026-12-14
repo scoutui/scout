@@ -98,6 +98,21 @@ describe("integration: vue-app fixture", () => {
     });
   });
 
+  // `status-cell.ts` renders `VChip` through `h()`, and no template renders
+  // it. `@example/vue-ds` names no framework in its package.json; the
+  // fixture's own package.json names `vue`.
+  describe("render-helper", () => {
+    it("labels a package component that only a script file renders with the framework the app's package.json names", () => {
+      const vChip = { kind: "package-export", packageName: "@example/vue-ds", publicEntry: "", exportName: "VChip" };
+      expect(rendersIn("render-helper")).toEqual([
+        row("status-cell.ts:7:18", vChip, undefined, [imported("@example/vue-ds", "VChip")], {
+          tone: { tier: "written", value: "success" },
+        }),
+      ]);
+      expect(componentOf(vChip)?.framework).toBe("vue");
+    });
+  });
+
   // `pages/index.vue` imports `{ Card }` from `../components`, a `.ts` barrel
   // that re-exports the default export of `./Card.vue`.
   describe("ts-barrel", () => {
@@ -157,19 +172,19 @@ describe("integration: vue-app fixture", () => {
   });
 
   // `<Toggle :onLabel="'On'" :onClick="flip">` binds a written value and a
-  // handler to props named `on` plus a capital letter.
+  // handler to props named `on` plus a capital letter. `Toggle` declares
+  // `onLabel` and not `onClick`.
   describe("on-props", () => {
-    it("keeps a bound on* prop's written value as a prop, and counts a bound handler among the component's events", () => {
+    it("keeps a declared on* prop's written value as a prop, and records a handler the component doesn't declare as its event", () => {
       const S = "on-props";
       const toggle = local(S, "components/Toggle.vue", "Toggle");
       expect(rendersIn(S)).toEqual([
         row("pages/index.vue:2:3", toggle, local(S, "pages/index.vue", "Index"), [imported("../components/Toggle.vue", "default")], {
           onLabel: { tier: "written", value: "On" },
-          onClick: { tier: "dynamic" },
         }),
       ]);
       expect(componentOf(toggle)?.props.onLabel).toEqual({ values: [{ provenance: "written", value: "On", count: 1 }], dynamic: 0, omitted: 0 });
-      expect(componentOf(toggle)?.events).toEqual({ onClick: { boundCount: 1 } });
+      expect(componentOf(toggle)?.events).toEqual({ click: { boundCount: 1 } });
     });
   });
 
