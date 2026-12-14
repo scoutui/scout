@@ -9,7 +9,7 @@ import { scanFixture } from "../helpers/stage-fixture.js";
 // `vue` is a stand-in for the Vue types those typings use. The package also
 // adds `trackId` to every component by augmenting Vue's
 // `ComponentCustomProps`. The fixture's `typescript` loads the compiler from
-// SCOUT_TEST_TYPESCRIPT.
+// SCOUT_TEST_TYPESCRIPT. `src/toolbar.ts` renders the components with `h()`.
 
 describe("integration: installed-vue-typings fixture", () => {
   let scan: ScanArtifact;
@@ -59,21 +59,33 @@ describe("integration: installed-vue-typings fixture", () => {
     expect([divider !== undefined, divider?.declared]).toEqual([true, undefined]);
   });
 
-  it("records a template's kebab-case attributes under the props they set, and a listener as a prop only when the component declares it as one", () => {
-    const uses = Object.fromEntries(
-      ["Button", "Card", "Tabs", "Table", "Icon", "Divider"].map((name) => {
+  const usesIn = (file: string) =>
+    Object.fromEntries(
+      ["Button", "Card", "Tabs", "Table", "Icon", "Divider"].flatMap((name) => {
         const id = componentOf(name)?.id;
-        const use = scan.occurrences.find((o) => o.resolution.status === "resolved" && o.resolution.componentId === id);
-        return [name, [Object.keys(use?.props ?? {}).sort(), use?.events]];
+        const use = scan.occurrences.find((o) => o.filePath === file && o.resolution.status === "resolved" && o.resolution.componentId === id);
+        return use === undefined ? [] : [[name, [Object.keys(use.props).sort(), use.events]]];
       }),
     );
-    expect(uses).toEqual({
+
+  it("records a template's kebab-case attributes under the props they set, a listener as a prop only when the component declares it as one, and an undeclared listener prop as its event, once", () => {
+    expect(usesIn("src/page.vue")).toEqual({
       Button: [["htmlType", "label"], ["click"]],
       Card: [["headerExtraClass", "onClose", "title"], ["expand"]],
       Tabs: [["activeKey"], ["tab-change"]],
       Table: [["data", "rowKey"], ["row-click"]],
-      Icon: [["size", "strokeWidth"], undefined],
+      Icon: [["size", "strokeWidth"], ["load"]],
       Divider: [[], undefined],
+    });
+  });
+
+  it("records an h() call's undeclared listener props as events, a declared one as a prop, and every listener prop of a component with no declared props as written", () => {
+    expect(usesIn("src/toolbar.ts")).toEqual({
+      Table: [["data"], ["row-click"]],
+      Tabs: [["activeKey"], ["update:activeKey"]],
+      Button: [["label"], ["click.once"]],
+      Card: [["onClose", "title"], undefined],
+      Divider: [["onToggle"], undefined],
     });
   });
 });

@@ -33,6 +33,32 @@ export function listenerPropOf(event: string): string {
   return `on${capitalized.join("")}`;
 }
 
+/** Vue's `isOn`: a prop Vue passes as a listener, `on` and then anything but a lowercase letter. */
+const LISTENER_PROP_RE = /^on[^a-z]/;
+const NAMED_MODIFIER_SUFFIX_RE = /(Once|Capture|Passive)$/;
+
+/**
+ * The event a listener prop binds, spelled as `readAttrs` records the event a template writes, or `undefined` when
+ * Vue doesn't pass the prop as a listener. It reverses `listenerPropOf`: `onClose` → `close`, `onRowClick` and
+ * `on-row-click` → `row-click`, `onUpdate:open` → `update:open`, with the argument after the colon kept as written
+ * (`onUpdate:modelValue` → `update:modelValue`), and a trailing `Once`, `Capture` or `Passive` read as the modifier
+ * it adds (`onClickOnce` → `click.once`).
+ */
+export function eventOfListenerProp(prop: string): string | undefined {
+  const camel = camelize(prop);
+  if (!LISTENER_PROP_RE.test(camel)) return undefined;
+  const colon = camel.indexOf(":");
+  let name = colon === -1 ? camel.slice(2) : camel.slice(2, colon);
+  const arg = colon === -1 ? "" : camel.slice(colon);
+  const modifiers: string[] = [];
+  for (let suffix = NAMED_MODIFIER_SUFFIX_RE.exec(name); suffix !== null && suffix.index > 0; suffix = NAMED_MODIFIER_SUFFIX_RE.exec(name)) {
+    modifiers.unshift(suffix[1]!.toLowerCase());
+    name = name.slice(0, suffix.index);
+  }
+  const event = name.charAt(0).toLowerCase() + name.slice(1).replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+  return [event + arg, ...modifiers].join(".");
+}
+
 /** `v-model`, `v-model:title` and either with modifiers (`v-model.trim`); a dynamic argument (`v-model:[name]`) doesn't match. */
 const V_MODEL_RE = /^v-model(?::([^.[\]]+))?(?:\..*)?$/;
 
