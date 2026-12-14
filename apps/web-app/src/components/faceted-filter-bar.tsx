@@ -148,8 +148,8 @@ export function tagFacet(
     empty: canEdit ? (
       <>
         No library tags yet.{" "}
-        <Link href="/governance#tags" className="text-foreground underline-offset-4 hover:underline">
-          Add one in Governance
+        <Link href="/packages?tab=tags" className="text-foreground underline-offset-4 hover:underline">
+          Add a tag
         </Link>
       </>
     ) : (

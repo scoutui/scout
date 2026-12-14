@@ -102,7 +102,7 @@ Different parameters must all match. Repeating `kind`, `package`, or `tag` match
 
 ## Follow migrations in a repo
 
-The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. It lists them as the **charts** page does: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
+The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. It has a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
 
 Select a package to list every migration and retirement in it. A migration also reads how much is **Migrated**. Records that name the same replacement share one row, and a package with only one migration or retirement shows it as its own row, such as `LegacyButton · @acme/ui-legacy`. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, use the search box at the top of the list to find a component or package.
 
@@ -110,7 +110,7 @@ Select a migration or retirement to open its chart for this repo alone: uses ove
 
 ![The Migrations tab of an example repo, with two migrations in progress](/img/dashboard/repo-migrations-tab.png)
 
-If the tab reads **No migrations or retirements tracked yet.**, no [lifecycle record](/docs/reference/glossary#lifecycle-record) covers anything this repo has used. **Open Governance** takes you to the page where you add one, and [Track a migration](/docs/guides/dashboard/track-a-migration) walks through it. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains how the dashboard counts progress.
+If the tab reads **No migrations or retirements tracked yet.**, no [lifecycle record](/docs/reference/glossary#lifecycle-record) covers anything this repo has used. **Open Migrations** takes you to the page where you add one, and [Track a migration](/docs/guides/dashboard/track-a-migration) walks through it. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains how the dashboard counts progress.
 
 ## Look at an older scan
 

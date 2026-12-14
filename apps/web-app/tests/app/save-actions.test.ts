@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveDashboard } from "@/app/charts/dashboard-actions";
-import { saveGovernance } from "@/app/governance/governance-actions";
+import { saveGovernance } from "@/app/migrations/governance-actions";
 import { quickTagPackage, saveTag } from "@/app/packages/tag-actions";
 import type { identify, requireEditor } from "@/lib/identity";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GovernanceRecord, RecordStat } from "@scoutui/web-shared";
+import type { CohortSeries, GovernanceRecord, GovernanceTracking, RecordStat } from "@scoutui/web-shared";
 import {
   authorLine,
   countLabel,
@@ -64,15 +64,16 @@ const tabs = rec("x", "old-kit", "Tabs", by("@acme/new", "Tabs"));
 const complete = stat("complete", { left: 0, leftIn: [] });
 const unseen = stat("unseen", { left: 0, leftIn: [] });
 
-const rowsOf = (g: PackageGroup | undefined): MapRow[] => (g === undefined ? [] : g.kind === "whole" ? [g.row] : g.rows);
+const rowsOf = (g: PackageGroup | undefined): MapRow[] => (g === undefined ? [] : g.kind === "one" ? [g.row] : g.rows);
 
 describe("groupRecords", () => {
-  it("makes a whole-package record its package's only row and groups component records by source package", () => {
-    const records = [button, toast, icons];
-    const { groups } = groupRecords({ visible: records, all: records, stats: {}, sources });
+  it("makes a package's only record its row, whatever it covers, and groups several by source package", () => {
+    const records = [button, toast, icons, card];
+    const { groups } = groupRecords({ visible: records, all: records, stats: {}, tracking: [], sources });
     expect(groups.map((g) => [g.kind, g.packageName, rowsOf(g).map((r) => r.record.id)])).toEqual([
-      ["components", "@acme/old", ["b", "t"]],
-      ["whole", "old-icons", ["p"]],
+      ["several", "@acme/old", ["b", "t"]],
+      ["one", "old-icons", ["p"]],
+      ["one", "old-kit", ["c"]],
     ]);
   });
 
@@ -84,7 +85,7 @@ describe("groupRecords", () => {
       c: stat("active", { left: 4 }),
       x: stat("active", { left: 5 }),
     };
-    const { groups } = groupRecords({ visible: records, all: records, stats, sources });
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
     expect(groups.map((g) => [g.packageName, g.left.kind === "count" ? g.left.n : g.left.kind])).toEqual([
       ["old-kit", 9],
       ["@acme/old", 5],
@@ -100,27 +101,27 @@ describe("groupRecords", () => {
       b: stat("active", { left: 2 }),
       i: stat("active", { left: 7 }),
     };
-    const { groups } = groupRecords({ visible: records, all: records, stats, sources });
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
     expect(rowsOf(groups[0]).map((r) => r.record.targetExport)).toEqual(["Input", "Badge", "Button", "TextField"]);
   });
 
   it("sorts unseen records as none left and records with no stat last", () => {
     const records = [badge, button, field, input];
     const stats = { b: unseen, f: complete, i: stat("active", { left: 2 }) };
-    const { groups } = groupRecords({ visible: records, all: records, stats, sources });
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
     expect(rowsOf(groups[0]).map((r) => r.record.targetExport)).toEqual(["Input", "Button", "TextField", "Badge"]);
   });
 
   it("totals a package as the sum of its records, in the union of their repos", () => {
     const records = [button, badge];
     const stats = { b: stat("active", { left: 3, leftIn: ["b"] }), g: stat("active", { left: 2, leftIn: ["a", "b"] }) };
-    const { groups } = groupRecords({ visible: records, all: records, stats, sources });
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
     expect(groups[0]?.left).toEqual({ kind: "count", n: 5, repos: ["a", "b"] });
   });
 
   it("totals a package with any record lacking a stat as no data", () => {
     const records = [button, badge];
-    const { groups } = groupRecords({ visible: records, all: records, stats: { b: stat("active", { left: 3 }) }, sources });
+    const { groups } = groupRecords({ visible: records, all: records, stats: { b: stat("active", { left: 3 }) }, tracking: [], sources });
     expect(groups[0]?.left).toEqual({ kind: "no-data" });
     expect(rowsOf(groups[0]).map((r) => leftOf(r.stat))).toEqual([
       { kind: "count", n: 3, repos: ["repo-a"] },
@@ -131,7 +132,7 @@ describe("groupRecords", () => {
   it("totals a package whose records are all unseen as unseen", () => {
     const records = [button, badge, card, tabs];
     const stats = { b: unseen, g: unseen, c: unseen, x: complete };
-    const { groups } = groupRecords({ visible: records, all: records, stats, sources });
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
     expect(groups.map((g) => [g.packageName, g.left])).toEqual([
       ["@acme/old", { kind: "unseen" }],
       ["old-kit", { kind: "count", n: 0, repos: [] }],
@@ -145,9 +146,9 @@ describe("groupRecords", () => {
       g: stat("active", { left: 2, leftIn: ["b"] }),
       p: stat("active", { left: 4 }),
     };
-    const { groups } = groupRecords({ visible: [button], all: records, stats, sources });
+    const { groups } = groupRecords({ visible: [button], all: records, stats, tracking: [], sources });
     expect(groups).toMatchObject([
-      { kind: "components", packageName: "@acme/old", recordCount: 2, left: { kind: "count", n: 5, repos: ["a", "b"] } },
+      { kind: "several", packageName: "@acme/old", recordCount: 2, left: { kind: "count", n: 5, repos: ["a", "b"] } },
     ]);
     expect(rowsOf(groups[0]).map((r) => r.record.id)).toEqual(["b"]);
   });
@@ -155,7 +156,7 @@ describe("groupRecords", () => {
   it("splits packages whose records are all complete into the complete list and counts their records", () => {
     const records = [button, badge, select, card, tabs, icons];
     const stats = { b: complete, g: stat("active", { left: 2 }), s: complete, c: complete, x: complete, p: unseen };
-    const map = groupRecords({ visible: records, all: records, stats, sources });
+    const map = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
     expect({
       groups: map.groups.map((g) => g.packageName),
       complete: map.complete.map((g) => g.packageName),
@@ -166,12 +167,12 @@ describe("groupRecords", () => {
   it("counts only the complete records a search shows", () => {
     const records = [select, card, tabs];
     const stats = { s: complete, c: complete, x: complete };
-    const map = groupRecords({ visible: [card], all: records, stats, sources });
+    const map = groupRecords({ visible: [card], all: records, stats, tracking: [], sources });
     expect([map.complete.map((g) => g.packageName), map.completeRecords]).toEqual([["old-kit"], 1]);
   });
 
   it("counts a package record's scanned components, or null when no scan has any", () => {
-    const { groups } = groupRecords({ visible: [icons, select], all, stats: {}, sources });
+    const { groups } = groupRecords({ visible: [icons, select], all, stats: {}, tracking: [], sources });
     expect(groups.map((g) => [g.packageName, rowsOf(g)[0]?.componentCount])).toEqual([
       ["old-icons", 2],
       ["old-select", null],
@@ -181,8 +182,8 @@ describe("groupRecords", () => {
   it("links a component group's package name when any record covers a component in the latest scans", () => {
     const records = [button, badge, card, tabs];
     const stats = { b: stat("active", { componentIds: ["c1"] }), g: stat("active"), c: stat("active"), x: stat("active") };
-    const { groups } = groupRecords({ visible: records, all: records, stats, sources });
-    expect(groups.map((g) => [g.packageName, g.kind === "components" ? g.href : g.kind])).toEqual([
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
+    expect(groups.map((g) => [g.packageName, g.kind === "several" ? g.href : g.kind])).toEqual([
       ["@acme/old", "/packages/%40acme%2Fold"],
       ["old-kit", null],
     ]);
@@ -196,22 +197,115 @@ describe("groupRecords", () => {
     ["the successor package is itself superseded", icons, [icons, rec("n", "new-icons", null, by("newer-icons"))], flagged("p"), { packageName: "newer-icons" }],
     ["the successor package is retired", icons, [icons, rec("n", "new-icons", null, retired("Gone."))], flagged("p"), null],
   ])("nextHop when %s", (_, record, records, stats, expected) => {
-    const row = rowsOf(groupRecords({ visible: [record], all: records, stats, sources }).groups[0])[0];
+    const row = rowsOf(groupRecords({ visible: [record], all: records, stats, tracking: [], sources }).groups[0])[0];
     expect(row?.nextHop).toEqual(expected);
   });
 });
 
+describe("progress", () => {
+  const at = (month: number, value: number) => ({ t: `2026-0${month}-01T00:00:00.000Z`, value });
+  const line = (cohortKey: string, role: CohortSeries["role"], ...values: number[]): CohortSeries => ({
+    cohortKey,
+    label: cohortKey,
+    color: "",
+    role,
+    points: values.map((value, i) => at(i + 1, value)),
+  });
+  /** The migration or retirement that charts `records`, the first its oldest, with each one's uses left over time and its change. */
+  function entry(id: string, records: GovernanceRecord[], lines: number[][], moved: number, since = 1): GovernanceTracking {
+    const months = Math.max(...lines.map((values) => values.length));
+    const totals = Array.from({ length: months }, (_, i) => lines.reduce((n, values) => n + (values[i] ?? 0), 0));
+    const remaining = totals.at(-1) ?? 0;
+    const delta = (values: number[]) => (values.at(-1) ?? 0) - (values[0] ?? 0);
+    const [oldest] = records as [GovernanceRecord];
+    const migration = oldest.disposition.kind === "superseded";
+    return {
+      id,
+      kind: migration ? "migration" : "retirement",
+      record: oldest,
+      recordIds: records.map((r) => r.id),
+      config: { scope: { kind: "all" }, cohorts: [], chartType: "trend", metric: "count" },
+      series: [line(`deprecated:${oldest.id}`, "deprecated", ...totals), ...(migration ? [line(`successor:${oldest.id}`, "successor", moved)] : [])],
+      lines:
+        records.length === 1
+          ? null
+          : {
+              series: records.map((r, i) => line(`record:${r.id}`, "deprecated", ...(lines[i] as number[]))),
+              change: { all: Object.fromEntries(records.map((r, i) => [`record:${r.id}`, delta(lines[i] as number[])])) },
+            },
+      remaining,
+      progress: migration ? moved / (moved + remaining) : null,
+      change: { all: { since: at(since, 0).t, delta: delta(totals), reposAdded: 0 } },
+    } as Partial<GovernanceTracking> as GovernanceTracking;
+  }
+  const charted = (left: number, trackingId: string) => stat("active", { left, trackingId });
+  const newButton = by("@acme/new", "Button");
+  const pill = rec("pill", "@acme/old", "Pill", newButton);
+  const kitButton = rec("kit", "old-kit", "Button", newButton);
+  const group = (records: GovernanceRecord[], stats: Record<string, RecordStat>, tracking: GovernanceTracking[], packageName = "@acme/old") => {
+    const found = groupRecords({ visible: records, all: records, stats, tracking, sources }).groups.find((g) => g.packageName === packageName);
+    if (found?.kind !== "several") throw new Error(`Expected ${packageName} to have several records`);
+    return found;
+  };
+
+  it("gives each record its own change and trend from a migration it shares, and the whole migration's share", () => {
+    const shared = entry("migration:b", [button, pill, kitButton], [[9, 6], [4, 2], [5, 12]], 30);
+    const old = group([button, pill, kitButton], { b: charted(6, shared.id), pill: charted(2, shared.id), kit: charted(12, shared.id) }, [shared]);
+    expect(old.rows.map(({ record, progress }) => [record.id, progress?.change?.delta, progress?.trend.map((s) => s.points.map((p) => p.value)), progress?.migrated])).toEqual([
+      ["b", -3, [[9, 6]], 0.6],
+      ["pill", -2, [[4, 2]], 0.6],
+    ]);
+    expect([old.change?.delta, old.trend[0]?.points.map((p) => p.value), old.migrated]).toEqual([-5, [13, 8], 0.6]);
+  });
+
+  it("works out a package's share from every migration it has, counting a shared one once and leaving out retirements", () => {
+    const tracking = [
+      entry("migration:b", [button, pill], [[10], [10]], 30),
+      entry("migration:g", [badge], [[20]], 20),
+      entry("retirement:t", [toast], [[100]], 0),
+    ];
+    const stats = { b: charted(10, "migration:b"), pill: charted(10, "migration:b"), g: charted(20, "migration:g"), t: charted(100, "retirement:t") };
+    expect(group([button, pill, badge, toast], stats, tracking).migrated).toBe(50 / 90);
+    const gone = rec("gone", "@acme/old", "Gone", retired("Gone."));
+    const retirements = [entry("retirement:t", [toast], [[100]], 0), entry("retirement:gone", [gone], [[1]], 0)];
+    expect(group([toast, gone], { t: charted(100, "retirement:t"), gone: charted(1, "retirement:gone") }, retirements)).toMatchObject({ migrated: null, retired: true });
+  });
+
+  it("counts a replacement component once when its whole package is a replacement too", () => {
+    const layout = rec("layout", "@acme/old", "Layout", by("@acme/new"));
+    const tracking = [entry("migration:b", [button], [[10]], 30), entry("migration:layout", [layout], [[10]], 60)];
+    expect(group([button, layout], { b: charted(10, "migration:b"), layout: charted(10, "migration:layout") }, tracking).migrated).toBe(60 / 80);
+  });
+
+  it("gives a package no share, change or trend while one of its records has no data", () => {
+    const tracking = [entry("migration:b", [button], [[12, 10]], 30), entry("migration:g", [badge], [[22, 20]], 20)];
+    const old = group([button, badge], { b: charted(10, "migration:b") }, tracking);
+    expect([old.migrated, old.change, old.trend]).toEqual([null, null, []]);
+    expect(old.rows.map(({ progress }) => progress?.change?.delta)).toEqual([-2, undefined]);
+  });
+
+  it("gives a package no change when its records' changes count from different days", () => {
+    const tracking = [entry("migration:b", [button], [[12, 10]], 30), entry("migration:g", [badge], [[22, 20]], 20, 2)];
+    expect(group([button, badge], { b: charted(10, "migration:b"), g: charted(20, "migration:g") }, tracking).change).toBeNull();
+  });
+
+  it.each([
+    ["every replacement is in it", [button, badge], "@acme/new"],
+    ["replacements are in different packages", [button, field], null],
+    ["a record is retired", [button, toast], null],
+  ] as const)("names a replacement package when %s", (_, records, expected) => {
+    expect(group([...records], {}, []).replacementPackage).toBe(expected);
+  });
+});
+
 describe("leftText", () => {
-  it.each<[Left, number, LeftText]>([
-    [{ kind: "count", n: 17, repos: ["vue-app"] }, 3, { kind: "count", n: "17", where: "vue-app", text: "17 in vue-app" }],
-    [{ kind: "count", n: 17, repos: ["vue-app"] }, 2, { kind: "count", n: "17", where: "vue-app", text: "17 in vue-app" }],
-    [{ kind: "count", n: 20, repos: ["a", "b"] }, 3, { kind: "count", n: "20", where: "2 repos", text: "20 in 2 repos" }],
-    [{ kind: "count", n: 1200, repos: ["a"] }, 1, { kind: "count", n: "1,200", where: null, text: "1,200" }],
-    [{ kind: "count", n: 0, repos: [] }, 3, { kind: "none", text: "None left" }],
-    [{ kind: "unseen" }, 3, { kind: "unseen", text: "Not in any scan" }],
-    [{ kind: "no-data" }, 3, { kind: "no-data", text: "No data" }],
-  ])("reads %o with %i repos scanned", (left, repoCount, expected) => {
-    expect(leftText(left, repoCount)).toEqual(expected);
+  it.each<[Left, LeftText]>([
+    [{ kind: "count", n: 1200, repos: ["a"] }, { kind: "count", text: "1,200" }],
+    [{ kind: "count", n: 0, repos: [] }, { kind: "none", text: "None left" }],
+    [{ kind: "unseen" }, { kind: "unseen", text: "Not in any scan" }],
+    [{ kind: "no-data" }, { kind: "no-data", text: "No data" }],
+  ])("reads %o", (left, expected) => {
+    expect(leftText(left)).toEqual(expected);
   });
 });
 

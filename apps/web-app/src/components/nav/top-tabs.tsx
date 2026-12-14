@@ -3,23 +3,27 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu } from "lucide-react";
+import { isDerivedId } from "@/lib/derived-dashboards";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand-mark";
 
 const TABS = [
   { href: "/repos", label: "repos" },
   { href: "/packages", label: "packages" },
+  { href: "/migrations", label: "migrations" },
   { href: "/charts", label: "charts" },
-  { href: "/governance", label: "governance" },
 ] as const;
 
 type Tab = (typeof TABS)[number];
 
 export const isUnder = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-/** The tab a page sits under. A component page sits under packages. */
+const CHART = "/charts/";
+
+/** The tab a page sits under. A component page sits under packages, and a migration's or retirement's chart under migrations. */
 function tabOf(pathname: string): Tab | undefined {
-  const path = isUnder(pathname, "/components") ? "/packages" : pathname;
+  const derived = pathname.startsWith(CHART) && isDerivedId(decodeURIComponent(pathname.slice(CHART.length)));
+  const path = derived ? "/migrations" : isUnder(pathname, "/components") ? "/packages" : pathname;
   return TABS.find((t) => isUnder(path, t.href));
 }
 
@@ -27,12 +31,12 @@ function tabOf(pathname: string): Tab | undefined {
 export const CURRENT_PAGE =
   "font-medium before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-foreground";
 
-export function TopTabs({ showGovernance, rightSlot }: { showGovernance: boolean; rightSlot?: React.ReactNode }) {
+export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean; rightSlot?: React.ReactNode }) {
   const pathname = usePathname();
   // Every other route needs sign-in, so on /login the tabs would only lead
   // back to /login.
   if (pathname === "/login") return null;
-  const tabs = TABS.filter((t) => showGovernance || t.href !== "/governance");
+  const tabs = TABS.filter((t) => showMigrations || t.href !== "/migrations");
   const current = tabOf(pathname);
   return (
     <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-background">

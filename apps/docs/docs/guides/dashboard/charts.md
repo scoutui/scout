@@ -1,11 +1,11 @@
 ---
-description: "Follow every migration and retirement across your repos, and build saved charts that compare libraries, packages, or components scan by scan."
+description: "Build saved charts that compare libraries, packages, or components across your repos, scan by scan."
 sidebar_label: "Charts"
 ---
 
 # Charts
 
-The charts area shows how usage changes across your repos over time. It holds the running status of every [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement), and the charts you save to compare libraries, packages, or components across [scans](/docs/reference/glossary#scan).
+The charts area shows how usage changes across your repos over time. It holds the charts you save to compare libraries, packages, or components across [scans](/docs/reference/glossary#scan).
 
 For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved chart shows the new library's usage rising while the old one falls, scan by scan, across every repo.
 
@@ -13,16 +13,13 @@ For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved ch
 
 Select **charts** in the top navigation. The page has these parts:
 
-- **Migrations and retirements**: a row for each package your migrations and retirements move away from, such as `@acme/ui-legacy`, with its **Uses left**, the [uses](/docs/reference/glossary#use) of its deprecated components still in the code. Select a package to list every migration and retirement in it. A migration, such as `LegacyButton` to `Button · @acme/ui`, also reads how much is **Migrated**. Records that name the same replacement share one row, and a package with only one migration or retirement shows it as its own row, such as `LegacyButton · @acme/ui-legacy`.
 - **Shared charts**: one row per chart [shared with everyone](#share-a-chart), with its name, chart type, scope, and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
 - **Private**: your own charts that aren't shared.
 - **Other people's charts**: for Admins only, everyone else's private charts and who created them.
 
-Beside each row is the change in uses left since the first day on its chart, such as **6 fewer** in green or **2 more** in red. The column's heading names that day, such as **Since 31 Jul**, or each row names its own when they start on different days. A package's change includes migrations and retirements that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares. **In progress** and **Complete** switch between migrations and retirements with uses left and those with none. With more than 10, search at the top of the list for a component or package.
+![The charts list with four shared charts and their previews](/img/dashboard/charts-list.png)
 
-![The charts list with six migrations and retirements in progress, one complete, and four shared charts with their previews](/img/dashboard/charts-list.png)
-
-Select a migration, retirement, or chart to open it.
+Select a chart to open it.
 
 ## Chart types
 
@@ -43,7 +40,7 @@ To compare libraries you need a [tag](/docs/reference/glossary#tag) for each. [T
 2. Type a name into **Name**, for example `acme-ui vs acme-ui-legacy`. You can also add a **Description**, which shows under the chart's name on its page.
 3. Under **Repos**, keep **All repos**, or pick one repo such as `storefront`.
 4. Under **Chart type**, pick **Trend**.
-5. Under **Metric**, keep **Uses** to chart uses, or pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, so **Metric** stays on **% of uses** when you pick it.
+5. Under **Metric**, keep **Uses** to chart [uses](/docs/reference/glossary#use), or pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, so **Metric** stays on **% of uses** when you pick it.
 6. Under **Visibility**, keep **Private** so only you and Admins can open the chart, or pick **Shared** so everyone signed in can.
 7. In the **Series** column beside the preview, check `acme-ui` and `acme-ui-legacy` under **Tags**.
 8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears under **Private** or **Shared charts** on the charts page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
@@ -86,7 +83,7 @@ To start from a chart someone else made, open it, press **⋯**, then **Duplicat
 
 ## Look at a shorter period or one line
 
-On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **3 months**, **6 months**, **1 year**, or **All** at the top of the chart. The period ends at the chart's latest scan. On a migration's or retirement's chart, the line under the heading gives the change since the period's first day, such as **6 fewer since 14 Sep**. The link keeps your pick, so whoever you send it to sees the same period.
+On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **3 months**, **6 months**, **1 year**, or **All** at the top of the chart. The period ends at the chart's latest scan. On the chart of a [migration](/docs/reference/glossary#migration) or [retirement](/docs/reference/glossary#retirement), the line under the heading gives the change since the period's first day, such as **6 fewer since 14 Sep**. The link keeps your pick, so whoever you send it to sees the same period.
 
 To see one line of a **Trend** chart on its own, press its name at the end of the line or under the chart. Press it again to see every line. On a saved chart's page, a chart with two or more lines lists them in a table under the chart, with each line's latest uses or share and how much it changed over the period you picked. To find a line, search for a component or package name at the top of the table. While you search, the chart draws only the matching lines, and an export takes only those lines.
 
@@ -123,14 +120,14 @@ A chart leaves off any series it has no data for, and its row on the charts list
 
 ## Migration and retirement charts
 
-You don't build these. Each comes from a lifecycle record on the **governance** page. A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a row once a scan has used what it names.
+You don't build these, and they aren't in the charts list. Each comes from a lifecycle record, and you open it from the **migrations** page. A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a chart once a scan has used what it names.
 
 These charts have no **Edit** or **Delete**, but you can [export](#export-a-chart) them. One goes away when its record is deleted. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
 
 ## Good to know
 
 - With **% of uses** or **Stacked**, series can share components, for example a tag and a package under that tag, or **Local components** with a package. A component in two series counts in both. See [Why shares can overlap](/docs/explanation/dashboard/reading-the-numbers#why-shares-can-overlap).
-- The **Migrations and retirements** rows and the saved-chart previews on the charts list catch up a moment after a scan is uploaded or a record, tag, or chart is saved. A chart you've just saved shows a flat preview until then.
+- The previews on the charts list catch up a moment after a scan is uploaded or a record, tag, or chart is saved. A chart you've just saved shows a flat preview until then.
 - A chart over time leaves out scans that aren't ready and lists them at the top of the chart, for example **1 scan is left out**. A chart of the latest scans uses each repo's newest ready scan and says which repos it shows at an older scan.
 - If the new chart builder or a chart's page shows **Preparing scan data** instead of its content, the dashboard is still getting scan data ready, and the chart loads by itself when it's done. **Scan data can't be read** means the dashboard can't read a stored scan the chart needs. See [When a page shows Preparing scan data](/docs/explanation/cli-and-dashboard#scan-preparing).
 

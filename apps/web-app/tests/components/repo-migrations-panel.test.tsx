@@ -42,7 +42,7 @@ const record = (id: string, targetExport: string): GovernanceRecord => ({
 const { RepoMigrationsPanel } = await import("@/components/repos/repo-migrations-panel");
 
 describe("RepoMigrationsPanel governance tracking", () => {
-  it("shows the Governance empty state when no tracking applies to this repo", () => {
+  it("shows the empty state when no tracking applies to this repo", () => {
     render(
       <RepoMigrationsPanel
         repoId="r1"
@@ -53,26 +53,26 @@ describe("RepoMigrationsPanel governance tracking", () => {
     );
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
-    expect(screen.getByText("Mark a component as replaced or retired in Governance to track its progress here.")).toBeDefined();
-    expect(screen.getByRole("link", { name: "Open Governance" }).getAttribute("href")).toBe("/governance");
+    expect(screen.getByText("Mark a component as replaced or retired on the Migrations page to track its progress here.")).toBeDefined();
+    expect(screen.getByRole("link", { name: "Open Migrations" }).getAttribute("href")).toBe("/migrations");
     expect(screen.queryByText("Library mix, latest scan")).toBeNull();
     expect(screen.queryByText("Library usage over time")).toBeNull();
     expect(screen.queryByText("No library tags configured.")).toBeNull();
   });
 
-  it("shows someone who can't edit only the empty state's title, with no Open Governance link", () => {
+  it("shows someone who can't edit only the empty state's title, with no Open Migrations link", () => {
     render(<RepoMigrationsPanel repoId="r1" tracking={[]} notice={null} canEdit={false} />);
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
     expect(screen.queryByText(/Mark a component as replaced/)).toBeNull();
-    expect(screen.queryByRole("link", { name: "Open Governance" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open Migrations" })).toBeNull();
   });
 
-  it("shows the Governance empty state when tracking is absent without a preparation notice", () => {
+  it("shows the empty state when tracking is absent without a preparation notice", () => {
     render(<RepoMigrationsPanel repoId="r1" tracking={null} notice={null} canEdit />);
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
-    expect(screen.getByRole("link", { name: "Open Governance" }).getAttribute("href")).toBe("/governance");
+    expect(screen.getByRole("link", { name: "Open Migrations" }).getAttribute("href")).toBe("/migrations");
   });
 
   it("lists the repo's migrations in progress and complete, each opening its chart for this repo", () => {

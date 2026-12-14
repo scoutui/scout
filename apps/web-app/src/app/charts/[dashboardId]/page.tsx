@@ -193,6 +193,8 @@ export default async function DashboardViewPage({
       <div className="mb-2">
         {derivedEntry && trackingScope.kind === "repo" ? (
           <BackLink href={`/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`} code>{trackingScope.repoId}</BackLink>
+        ) : derived ? (
+          <BackLink href="/migrations">Migrations</BackLink>
         ) : (
           <BackLink href="/charts">Charts</BackLink>
         )}
@@ -329,18 +331,6 @@ export default async function DashboardViewPage({
           </div>
         )}
       </ChartExportProvider>
-
-      {derivedEntry && canEdit ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {derivedEntry.recordIds.length === 1
-            ? "Created from a Governance record."
-            : `Created from ${derivedEntry.recordIds.length.toLocaleString()} Governance records.`}{" "}
-          <Link href={`/governance#record-${derivedEntry.record.id}`} className="underline underline-offset-2 transition-colors hover:text-foreground">
-            Manage records
-          </Link>{" "}
-          in Governance.
-        </p>
-      ) : null}
     </div>
   );
 }

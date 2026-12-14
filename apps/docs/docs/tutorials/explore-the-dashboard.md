@@ -85,7 +85,7 @@ Beside the table, the details of the first row, `Button`, are open. Clicking any
 
 ![The storefront repo page on its Components tab, with the first scan status line, six components, and Button's details beside them](/img/tutorial/repo-page.png)
 
-We click the **Migrations** tab. It reads `No migrations or retirements tracked yet.`, with an **Open Governance** link. We'll give it a migration in step 6. [Repos](/docs/guides/dashboard/repos#read-a-repo-page) describes the rest of this page.
+We click the **Migrations** tab. It reads `No migrations or retirements tracked yet.`, with an **Open Migrations** link. We'll give it a migration in step 6. [Repos](/docs/guides/dashboard/repos#read-a-repo-page) describes the rest of this page.
 
 ## 4. Open a component and see where it's used
 
@@ -111,7 +111,7 @@ We press the × on the pill to remove the filter, and both files are back. A com
 
 A [tag](/docs/reference/glossary#tag) groups packages under one name, so the dashboard can count a library as one thing. We'll make two: `acme-ui` for the current library and `acme-ui-legacy` for the old one.
 
-We select **governance** in the top navigation and scroll down to the **Tags** section.
+We select **packages** in the top navigation and open the **Tags** tab.
 
 1. We press **Add tag**.
 2. We type `acme-ui` into **Name** and keep the colour it offers.
@@ -122,20 +122,20 @@ The tag list shows `acme-ui` with `1 package`. We repeat the steps for `acme-ui-
 
 We use exact names so each tag matches one package. A glob pattern such as `@acme/ui*` would match `@acme/ui-legacy` too, and the old library would count in both tags. [Tags](/docs/guides/dashboard/tag-your-libraries#match-packages-with-a-glob-pattern) covers glob patterns.
 
-To see the tags at work, we select **packages** in the top navigation. `@acme/ui` now has an `acme-ui` chip beside its name, and `@acme/ui-legacy` has an `acme-ui-legacy` chip. From here on we can filter by library and compare the two libraries in a chart.
+To see the tags at work, we go back to the **Packages** tab. `@acme/ui` now has an `acme-ui` chip beside its name, and `@acme/ui-legacy` has an `acme-ui-legacy` chip. From here on we can filter by library and compare the two libraries in a chart.
 
 ## 6. Record a migration
 
 We want everyone to move from `LegacyButton` to `Button`. We record that with a [lifecycle record](/docs/reference/glossary#lifecycle-record). The dashboard then marks `LegacyButton` [deprecated](/docs/reference/glossary#deprecated) in every repo, including scans already uploaded.
 
-We select **governance** again and press **Add record**. In the **New record** dialog:
+We select **migrations** in the top navigation and press **Add record**. In the **New record** dialog:
 
 1. We type `legacy button` in **Package or component**. The list under it shows `LegacyButton` under `@acme/ui-legacy`, and we pick it. It now shows in a card, with `@acme/ui-legacy · Component` under its name.
 2. Under **What should teams do instead?**, we leave **Move to a replacement** chosen.
 3. We type `button` in **Replacement** and pick `Button` under `@acme/ui`. It shows in a card too.
 4. We press **Create record**. The dialog stays open for another record, and its foot reads `1 added · last LegacyButton`, so we press **Done**.
 
-Under **Records**, `LegacyButton` now reads **Replaced by** `Button · @acme/ui`. Its count takes a moment, so we reload the page. The line under the **Governance** title now reads `1 in progress`. The page lists records by package, and each package starts folded to one line, so `LegacyButton` sits under `@acme/ui-legacy`. That line's **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once. If it reads **No data**, we wait a moment and reload again.
+The page now lists `LegacyButton`, with `Button` from `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading now reads `1 record · 1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once.
 
 We select **repos** and open `acme/storefront`:
 
@@ -145,9 +145,9 @@ We select **repos** and open `acme/storefront`:
 
 ## 7. See the migration's chart
 
-We select **charts** in the top navigation. Under **Migrations and retirements** is the same `LegacyButton · @acme/ui-legacy` row, reading `66.7%` under **Migrated** and `1` under **Uses left**. We didn't have to build this chart. The dashboard made it from our record.
+We select **migrations** in the top navigation. The `LegacyButton` row reads the same here: `66.7%` under **Migrated** and `1` under **Uses left**.
 
-We click the row. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
+We click the row. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. We didn't have to build this chart. The dashboard made it from our record. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
 
 ## 8. Scan again
 
@@ -164,7 +164,7 @@ When it prints `Uploaded the scan`, we refresh the chart page. It now draws two 
 
 ![The LegacyButton to Button migration chart after two scans, with Button flat at 2 and LegacyButton flat at 1](/img/tutorial/migration-chart.png)
 
-Back on the charts list, the row now reads `no change`. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
+Back on the **migrations** page, the row now reads `no change` since the day of our first scan. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
 
 ## What we've done
 

@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 
 // governance-manager.tsx imports the server actions, which pull in next-auth,
 // and next-auth does not resolve under vitest.
-vi.mock("@/app/governance/governance-actions", () => ({
+vi.mock("@/app/migrations/governance-actions", () => ({
   saveGovernance: vi.fn(async () => ({ ok: true })),
   deleteGovernance: vi.fn(async () => ({ ok: true })),
 }));

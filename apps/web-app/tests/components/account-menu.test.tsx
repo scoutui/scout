@@ -116,7 +116,7 @@ const PLACES = [
   { route: "/charts/[dashboardId]/edit", tab: "charts" },
   { route: "/charts/new", tab: "charts" },
   { route: "/components/[componentId]", tab: "packages" },
-  { route: "/governance", tab: "governance" },
+  { route: "/migrations", tab: "migrations" },
   { route: "/login/device", tab: null },
   { route: "/packages", tab: "packages" },
   { route: "/packages/[packageName]", tab: "packages" },
@@ -141,12 +141,12 @@ describe("TopTabs", () => {
     nav.pathname = "/repos";
   });
 
-  it("shows the governance tab only when showGovernance is set", () => {
-    const { rerender } = render(<TopTabs showGovernance={false} />);
+  it("shows the migrations tab only when showMigrations is set", () => {
+    const { rerender } = render(<TopTabs showMigrations={false} />);
     expect(screen.getByRole("link", { name: "charts" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "governance" })).toBeNull();
-    rerender(<TopTabs showGovernance />);
-    expect(screen.getByRole("link", { name: "governance" })).toHaveAttribute("href", "/governance");
+    expect(screen.queryByRole("link", { name: "migrations" })).toBeNull();
+    rerender(<TopTabs showMigrations />);
+    expect(screen.getByRole("link", { name: "migrations" })).toHaveAttribute("href", "/migrations");
   });
 
   it("has a place for every page that shows the header", () => {
@@ -159,14 +159,24 @@ describe("TopTabs", () => {
 
   it.each([...PLACES, { route: "/no-such-page", tab: null }].map(place => ({ ...place, marked: place.tab ?? "no page" })))("marks $marked as the current page on $route", ({ route, tab }) => {
     nav.pathname = route.replace(/\[\w+\]/g, "example");
-    const { container } = render(<TopTabs showGovernance />);
+    const { container } = render(<TopTabs showMigrations />);
     expect(currentLinks(container)).toEqual(tab ? [tab] : []);
     fireEvent.click(menuButton());
     expect(currentLinks(panelOf(menuButton()))).toEqual(tab ? [tab] : []);
   });
 
+  it.each([
+    { pathname: "/charts/migration%3Aexample", tab: "migrations" },
+    { pathname: "/charts/retirement%3Aexample", tab: "migrations" },
+    { pathname: "/charts/example", tab: "charts" },
+  ])("marks $tab as the current page on $pathname", ({ pathname, tab }) => {
+    nav.pathname = pathname;
+    const { container } = render(<TopTabs showMigrations />);
+    expect(currentLinks(container)).toEqual([tab]);
+  });
+
   it("opens the pages from a Menu button, as a list of links under the header, and closes them again", () => {
-    render(<TopTabs showGovernance />);
+    render(<TopTabs showMigrations />);
     const button = menuButton();
     const panel = panelOf(button);
     expect(button).toHaveAttribute("aria-expanded", "false");
@@ -186,11 +196,11 @@ describe("TopTabs", () => {
   });
 
   it.each([
-    { role: "a Viewer", showGovernance: false, pages: ["repos", "packages", "charts"] },
-    { role: "an Admin", showGovernance: true, pages: ["repos", "packages", "charts", "governance"] },
-  ])("lists every page $role can see, marking the current one", ({ showGovernance, pages }) => {
+    { role: "a Viewer", showMigrations: false, pages: ["repos", "packages", "charts"] },
+    { role: "an Admin", showMigrations: true, pages: ["repos", "packages", "migrations", "charts"] },
+  ])("lists every page $role can see, marking the current one", ({ showMigrations, pages }) => {
     nav.pathname = "/packages";
-    render(<TopTabs showGovernance={showGovernance} />);
+    render(<TopTabs showMigrations={showMigrations} />);
     fireEvent.click(menuButton());
     const links = within(panelOf(menuButton())).getAllByRole("link");
     expect(links.map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual(
@@ -199,19 +209,19 @@ describe("TopTabs", () => {
   });
 
   it("puts the links right after the Menu button in the tab order, before the logo", () => {
-    const { container } = render(<TopTabs showGovernance />);
+    const { container } = render(<TopTabs showMigrations />);
     fireEvent.click(menuButton());
     const order = [...container.querySelectorAll<HTMLElement>("a[href], button")]
       .filter(element => element.tabIndex >= 0 && !element.closest("[hidden]"))
       .map(element => element.getAttribute("aria-label") ?? element.textContent);
-    expect(order.slice(0, 6)).toEqual(["Menu", "repos", "packages", "charts", "governance", "Scout"]);
+    expect(order.slice(0, 6)).toEqual(["Menu", "repos", "packages", "migrations", "charts", "Scout"]);
   });
 
   it.each([
     { from: "a link", target: () => within(panelOf(menuButton())).getByRole("link", { name: "charts" }) },
     { from: "the Menu button", target: menuButton },
   ])("closes with Escape from $from and puts focus back on the Menu button", ({ target }) => {
-    render(<TopTabs showGovernance />);
+    render(<TopTabs showMigrations />);
     fireEvent.click(menuButton());
     const element = target();
     element.focus();
@@ -221,7 +231,7 @@ describe("TopTabs", () => {
   });
 
   it("closes when a link is chosen", () => {
-    render(<TopTabs showGovernance />);
+    render(<TopTabs showMigrations />);
     fireEvent.click(menuButton());
     const link = within(panelOf(menuButton())).getByRole("link", { name: "charts" });
     document.addEventListener("click", event => event.preventDefault(), { once: true });
@@ -230,17 +240,17 @@ describe("TopTabs", () => {
   });
 
   it.each([
-    { how: "focus moves past the last link", act: () => fireEvent.blur(within(panelOf(menuButton())).getByRole("link", { name: "governance" }), { relatedTarget: screen.getByRole("link", { name: "Scout" }) }) },
+    { how: "focus moves past the last link", act: () => fireEvent.blur(within(panelOf(menuButton())).getByRole("link", { name: "charts" }), { relatedTarget: screen.getByRole("link", { name: "Scout" }) }) },
     { how: "the page is tapped outside it", act: () => fireEvent.pointerDown(document.body) },
   ])("closes when $how", ({ act }) => {
-    render(<TopTabs showGovernance />);
+    render(<TopTabs showMigrations />);
     fireEvent.click(menuButton());
     act();
     expect(menuButton()).toHaveAttribute("aria-expanded", "false");
   });
 
   it("stays open while focus moves between its links", () => {
-    render(<TopTabs showGovernance />);
+    render(<TopTabs showMigrations />);
     fireEvent.click(menuButton());
     const panel = panelOf(menuButton());
     fireEvent.blur(within(panel).getByRole("link", { name: "repos" }), { relatedTarget: within(panel).getByRole("link", { name: "packages" }) });

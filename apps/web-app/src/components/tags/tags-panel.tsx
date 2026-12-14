@@ -55,15 +55,10 @@ export function TagsPanel({
 
   return (
     <>
-      <div className="flex items-baseline gap-2">
-        <h2 id="tags-title" className="text-base font-medium">
-          Tags
-        </h2>
-        {allTags.length > 0 ? (
-          <span className="text-xs tabular-nums text-muted-foreground">
-            {allTags.length.toLocaleString()} {allTags.length === 1 ? "tag" : "tags"}
-          </span>
-        ) : null}
+      <div className="mb-4 flex min-h-8 items-center gap-4">
+        <p className="max-w-prose text-sm text-muted-foreground">
+          Group packages by library for adoption charts and filtering.
+        </p>
         {canEdit ? (
           <Button
             ref={addTagRef}
@@ -71,22 +66,19 @@ export function TagsPanel({
             size="sm"
             onClick={openNew}
             disabled={creating || editingId !== null}
-            className="ml-auto self-center"
+            className="ml-auto"
           >
             <Plus />
             Add tag
           </Button>
         ) : null}
       </div>
-      <p className="mt-1 mb-4 max-w-prose text-sm text-muted-foreground">
-        Group packages by library for adoption charts and filtering.
-      </p>
 
       {allTags.length === 0 && !creating ? (
         <p className="text-sm text-muted-foreground">No tags yet.</p>
       ) : (
         <div className="panel overflow-hidden">
-          <table aria-labelledby="tags-title" className="w-full table-fixed text-sm max-md:block">
+          <table aria-label="Tags" className="w-full table-fixed text-sm max-md:block">
             <TagTableColumns />
             <thead className="max-md:sr-only">
               <tr className="border-b border-border">

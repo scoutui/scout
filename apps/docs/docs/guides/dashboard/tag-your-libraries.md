@@ -18,7 +18,7 @@ Tags apply to every scan already uploaded, including older ones, so you don't ne
 
 ## Create a tag
 
-1. Select **governance** in the top navigation and scroll to the **Tags** section at the bottom of the page.
+1. Select **packages** in the top navigation and open the **Tags** tab.
 2. Press **Add tag**.
 3. Type the tag's name, `acme-ui`, into **Name**.
 4. Pick a colour, or keep the one offered.
@@ -27,7 +27,7 @@ Tags apply to every scan already uploaded, including older ones, so you don't ne
 
 Repeat for `acme-ui-legacy` with the exact name `@acme/ui-legacy`.
 
-![The Tags section of the governance page, with the form for a new form-libs tag open and the three packages it matches](/img/dashboard/governance-tags.png)
+![The Tags tab of the packages page, with the form for a new form-libs tag open and the two packages it matches](/img/dashboard/governance-tags.png)
 
 To change a tag later, press its **Edit** button, then **Save**. **Delete** in the same form removes the tag, and every chart that uses it loses its line.
 
@@ -55,7 +55,7 @@ A package that matches two tags counts under both. See [Why shares can overlap](
 
 ## Add a package from its page
 
-To add one package to a tag without going to the **governance** page, open the package from the **packages** list and press the tag button beside its name. Tick a tag to add the package to that tag, or untick it to remove it. See [Tag a package from its page](/docs/guides/dashboard/packages#tag-a-package-from-its-page).
+To add one package to a tag without opening the **Tags** tab, open the package from the **packages** list and press the tag button beside its name. Tick a tag to add the package to that tag, or untick it to remove it. See [Tag a package from its page](/docs/guides/dashboard/packages#tag-a-package-from-its-page).
 
 ## Check it worked
 

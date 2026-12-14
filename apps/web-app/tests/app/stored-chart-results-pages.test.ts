@@ -26,7 +26,7 @@ vi.mock("next/navigation", async () => ({
   useRouter: () => ({ refresh: () => {} }),
 }));
 
-type Props = { children?: ReactNode; text?: string; entries?: { id: string; kind: string }[]; tracking?: { id: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode; used?: unknown };
+type Props = { children?: ReactNode; text?: string; tracking?: { id: string; kind: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode; used?: unknown };
 
 /** The text the page renders itself, joined; child components are not rendered. */
 /** The text in a tree, including text passed to a component through an element-valued prop, such as PageHeader's `meta`. */
@@ -107,9 +107,9 @@ afterEach(() => {
 });
 
 describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 30_000 }, () => {
-  it("renders /charts tracking rows and previews from stored results without reading digests or tags", async () => {
+  it("renders /charts previews from stored results without reading digests or tags, and no tracking rows", async () => {
     await withReadModelDatabase(async pool => {
-      const { retired, saved } = await seed(pool);
+      const { saved } = await seed(pool);
       const unfound = { kind: "component", componentId: "component-in-no-scan" } as const;
       const gone = await driver.upsertDashboard({ visibility: "everyone", name: "Gone repo", description: null, config: { scope: { kind: "repo", repoId: "repo-gone" }, cohorts: [unfound], chartType: "bars", metric: "count" } });
       await pool.query("INSERT INTO repos (repo_id) VALUES ('repo-unscanned')");
@@ -123,10 +123,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const tree = await page();
       expect(digests).not.toHaveBeenCalled();
       expect(tags).not.toHaveBeenCalled();
-      const stored = await driver.getStoredTracking({ kind: "all" });
-      const [list] = allPropsFor(tree, "TrackingList");
-      expect(list?.entries).toEqual(stored);
-      expect(list?.entries?.filter(entry => entry.kind === "retirement").map(entry => entry.id)).toEqual([`retirement:${retired.id}`]);
+      expect(allPropsFor(tree, "TrackingList")).toEqual([]);
       const previews = await driver.getStoredPreviews();
       expect([previews[gone.id]?.missing, previews[saved.id]?.missing]).toEqual([true, false]);
       expect(allPropsFor(tree, "DashboardSparkline")).toEqual([
@@ -180,18 +177,17 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     });
   });
 
-  it("renders the preparing state where /charts tracking goes and an empty sparkline slot before results are stored", async () => {
+  it("renders the preparing state and an empty sparkline slot on /charts before results are stored", async () => {
     await withReadModelDatabase(async pool => {
       const { saved } = await seed(pool);
       const { default: page } = await import("@/app/charts/page");
       const tree = await page();
       expect(allPropsFor(tree, "ChartResultsState")).toEqual([{ notice: { unavailable: preparing, fallbacks: [] }, besideNumbers: false }]);
-      expect(allPropsFor(tree, "TrackingList")).toEqual([]);
       expect(allPropsFor(tree, "DashboardSparkline")).toEqual([expect.objectContaining({ uid: saved.id, view: null })]);
     });
   });
 
-  it("shows an Editor New chart and the empty states' hints and links on /charts, and a Viewer only the titles", async () => {
+  it("shows an Editor New chart and the empty state's hint and link on /charts, and a Viewer only the title", async () => {
     await withReadModelDatabase(async pool => {
       for (const artifact of genericArtifacts()) await publishScan(pool, artifact, { uploadedByUserId: null });
       driver = new PostgresDriver(pool);
@@ -201,35 +197,34 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       reader = { ...editor, role: "viewer" };
       const viewerTree = await page();
       expect(hrefsIn(viewerTree)).not.toContain("/charts/new");
-      expect(allPropsFor(viewerTree, "EmptyState")).toEqual([
-        { className: "mb-6", icon: expect.anything(), title: "No migrations or retirements tracked yet." },
-        { title: "No charts yet." },
-      ]);
+      expect(allPropsFor(viewerTree, "EmptyState")).toEqual([{ title: "No charts yet." }]);
 
       reader = editor;
       const editorTree = await page();
       expect(hrefsIn(editorTree)).toContain("/charts/new");
-      const [governanceEmpty, chartsEmpty] = allPropsFor(editorTree, "EmptyState");
-      expect(governanceEmpty?.description).toBe("Mark a component as replaced or retired in Governance to track its progress here.");
-      expect(hrefsIn(governanceEmpty?.action)).toEqual(["/governance"]);
+      const [chartsEmpty] = allPropsFor(editorTree, "EmptyState");
       expect(chartsEmpty?.description).toBe("Compare libraries, packages or components across scans.");
       expect(hrefsIn(chartsEmpty?.action)).toEqual(["/charts/new"]);
     });
   });
 
-  it("serves /governance stats and sources from the stored registry without reading digests", async () => {
+  it("serves /migrations progress, stats and sources from stored results without reading digests", async () => {
     await withReadModelDatabase(async pool => {
-      const { unseen } = await seed(pool);
+      const { retired, unseen } = await seed(pool);
       await storeResults(pool);
       const digests = vi.spyOn(PostgresDriver.prototype, "listScanDigests");
-      const { default: page } = await import("@/app/governance/page");
+      const { default: page } = await import("@/app/migrations/page");
       const tree = await page();
       expect(digests).not.toHaveBeenCalled();
       const registry = await driver.getStoredRegistry();
       expect(registry?.stats[unseen.id]?.status).toBe("unseen");
-      expect(allPropsFor(tree, "GovernanceManager")).toEqual([expect.objectContaining({ stats: registry?.stats, sources: registry?.sources, repoCount: registry?.repoCount, sourcesUnavailable: null })]);
+      const tracking = await driver.getStoredTracking({ kind: "all" });
+      expect(tracking?.filter(entry => entry.kind === "retirement").map(entry => entry.id)).toEqual([`retirement:${retired.id}`]);
+      expect(allPropsFor(tree, "GovernanceManager")).toEqual([expect.objectContaining({ stats: registry?.stats, tracking, sources: registry?.sources, sourcesUnavailable: null })]);
       expect(allPropsFor(tree, "ChartResultsState")).toEqual([]);
-      const packageNames = allPropsFor(tree, "TagsPanel")[0]?.packageNames;
+      const { default: packages } = await import("@/app/packages/page");
+      const packageNames = allPropsFor(await packages(), "TagsPanel")[0]?.packageNames;
+      expect(digests).not.toHaveBeenCalled();
       expect(packageNames).toContain("@sample/core");
       expect(packageNames).toEqual([...new Set(packageNames)].sort((a, b) => a.localeCompare(b)));
     });
@@ -243,33 +238,34 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       database = pool;
       const button = { grain: "component", targetPackage: "@sample/core", targetExport: "Button", disposition: { kind: "retired", reason: "Retired" } } as const;
       const changed = await driver.createGovernance(button);
+      await driver.createGovernance({ ...button, targetExport: "InNoScan" });
       const kept = await driver.createGovernance({ ...button, targetPackage: "@sample/mixed", targetExport: "Field" });
       await storeResults(pool);
       await driver.updateGovernance(changed.id, { ...button, disposition: { kind: "retired", reason: "Use the new button" } });
-      const { default: page } = await import("@/app/governance/page");
+      const { default: page } = await import("@/app/migrations/page");
       const tree = await page();
       render(tree);
-      const header = (packageName: string) => screen.getByRole("button", { name: `Records in ${packageName}` });
-      for (const packageName of ["@sample/core", "@sample/mixed"]) fireEvent.click(header(packageName));
-      const count = (row: Element | null) => [...(row?.closest("tr")?.querySelectorAll("td") ?? [])].at(-2)?.textContent.trim();
+      const header = screen.getByRole("button", { name: "Records in @sample/core" });
+      fireEvent.click(header);
+      const count = (row: Element | null) => [...(row?.closest("tr")?.querySelectorAll("td") ?? [])].at(-4)?.textContent.trim();
       expect(count(document.getElementById(`record-${changed.id}`))).toBe("No data");
-      expect(count(header("@sample/core"))).toBe("No data");
-      expect(count(document.getElementById(`record-${kept.id}`))).toBe("2 left in 2 repos, trend for Field");
-      expect(count(header("@sample/mixed"))).toBe("2 left in 2 repos");
-      expect(allPropsFor(tree, "GovernanceManager")).toEqual([expect.objectContaining({ summary: "1 in progress" })]);
+      expect(count(header)).toBe("No data");
+      expect(count(document.getElementById(`record-${kept.id}`))).toMatch(/^2 left/);
+      expect(allPropsFor(tree, "GovernanceManager")).toEqual([expect.objectContaining({ summary: "1 in progress · 1 not in any scan" })]);
     });
   });
 
   it("keeps the governance manager and renders the preparing state before the registry is stored", async () => {
     await withReadModelDatabase(async pool => {
       const { retired } = await seed(pool);
-      const { default: page } = await import("@/app/governance/page");
+      const { default: page } = await import("@/app/migrations/page");
       const tree = await page();
       expect(allPropsFor(tree, "ChartResultsState")).toEqual([{ notice: { unavailable: preparing, fallbacks: [] }, besideNumbers: false }]);
       expect(allPropsFor(tree, "GovernanceManager")).toEqual([
-        expect.objectContaining({ records: expect.arrayContaining([expect.objectContaining({ id: retired.id })]), stats: {}, sources: [], repoCount: 0, sourcesUnavailable: "preparing" }),
+        expect.objectContaining({ records: expect.arrayContaining([expect.objectContaining({ id: retired.id })]), stats: {}, tracking: [], sources: [], sourcesUnavailable: "preparing" }),
       ]);
-      expect(allPropsFor(tree, "TagsPanel")).toEqual([expect.objectContaining({ packageNames: null })]);
+      const { default: packages } = await import("@/app/packages/page");
+      expect(allPropsFor(await packages(), "TagsPanel")).toEqual([expect.objectContaining({ packageNames: null })]);
     });
   });
 
@@ -288,13 +284,6 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       expect(allPropsFor(tree, "ChartExportProvider")).toEqual([{ title: "Retirement: @sample/core", children: expect.anything() }]);
       expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `retirement:${retired.id}`, canDuplicate: false, visibility: null }]);
       expect(allPropsFor(tree, "ChartVisibilityLabel")).toEqual([]);
-      expect(hrefsIn(tree)).toContain(`/governance#record-${retired.id}`);
-      expect(textOf(tree)).toContain("Created from a Governance record. Manage records in Governance.");
-      reader = { ...editor, role: "viewer" };
-      const viewerTree = await page(trackingParams(`retirement:${retired.id}`));
-      expect(hrefsIn(viewerTree)).not.toContain(`/governance#record-${retired.id}`);
-      expect(textOf(viewerTree)).not.toContain("Governance");
-      reader = editor;
       expect(allPropsFor(await page(trackingParams(`retirement:${added.id}`)), "ReadModelState")).toEqual([preparing]);
       expect(digests).not.toHaveBeenCalled();
       await expect(page(trackingParams(`retirement:${unseen.id}`))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
@@ -318,7 +307,6 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const lines = (await driver.getStoredTracking({ kind: "all" }))?.find(entry => entry.id === merged)?.lines;
       expect(lines?.series.map(s => s.label)).toEqual(expect.arrayContaining(["Button · @sample/core", "Field · @sample/mixed", "Button · @sample/new"]));
       expect(allPropsFor(tree, "LinkedDashboardChart")).toEqual([expect.objectContaining({ view: expect.objectContaining({ series: lines?.series }), change: lines?.change, migration: true })]);
-      expect(textOf(tree)).toContain("Created from 2 Governance records.");
       await expect(page(trackingParams(`migration:${second.id}`))).rejects.toMatchObject({
         digest: expect.stringContaining(`;/charts/${encodeURIComponent(merged)};`),
       });
@@ -351,7 +339,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const { generateMetadata } = await import("@/app/charts/[dashboardId]/page");
       expect(await generateMetadata(trackingParams(merged, "repo-a"))).toEqual({ title: "Migration: Button · @sample/core, Field · @sample/mixed → Button · @sample/new" });
       const shared = await page(trackingParams(merged));
-      expect(allPropsFor(shared, "BackLink")).toEqual([{ href: "/charts", children: "Charts" }]);
+      expect(allPropsFor(shared, "BackLink")).toEqual([{ href: "/migrations", children: "Migrations" }]);
       expect(allPropsFor(shared, "LinkedDashboardChart")[0]?.used).toBeUndefined();
       const retirement = await page(trackingParams(`retirement:${retired.id}`, "repo-a"));
       expect(allPropsFor(retirement, "LinkedDashboardChart")[0]?.used).toEqual({ repoId: "repo-a", byKey: { [`deprecated:${retired.id}`]: [used("sample-button")] } });
@@ -437,7 +425,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     await withReadModelDatabase(async pool => {
       const { retired } = await seed(pool);
       await storeResults(pool);
-      const { default: governance } = await import("@/app/governance/page");
+      const { default: governance } = await import("@/app/migrations/page");
       const { default: chart } = await import("@/app/charts/[dashboardId]/page");
       expect(allPropsFor(await governance(), "ChartResultsState")).toEqual([]);
       expect(allPropsFor(await chart(trackingParams(`retirement:${retired.id}`)), "ChartResultsState")).toEqual([]);
@@ -466,15 +454,15 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       if (results?.kind !== "results") throw new Error("Expected a queued results job");
       expect(await processChartResultsJob(pool, results, new AbortController().signal)).toBe("written");
       const failed = { unavailable: null, fallbacks: [expect.objectContaining({ repoId: "repo-a", state: "failed", latest: expect.objectContaining({ scanId: "scan-current" }), shown: expect.objectContaining({ committedAt: "2026-06-01T00:00:00.000Z" }) })] };
-      const governance = await import("@/app/governance/page");
+      const governance = await import("@/app/migrations/page");
       const governanceTree = await governance.default();
       expect(allPropsFor(governanceTree, "ChartResultsState")).toEqual([{ notice: failed, besideNumbers: true }]);
       expect(allPropsFor(governanceTree, "GovernanceManager")).toEqual([expect.objectContaining({ stats: { ...registry?.stats, [added.id]: expect.anything() } })]);
       const charts = await import("@/app/charts/page");
       const chartsTree = await charts.default();
       expect(allPropsFor(chartsTree, "ChartResultsState")).toEqual([{ notice: failed, besideNumbers: true }]);
-      const [list] = allPropsFor(chartsTree, "TrackingList");
-      expect(list?.entries?.filter(entry => entry.kind === "retirement").map(entry => entry.id).sort()).toEqual([`retirement:${retired.id}`, `retirement:${added.id}`].sort());
+      const [manager] = allPropsFor(governanceTree, "GovernanceManager");
+      expect(manager?.tracking?.filter(entry => entry.kind === "retirement").map(entry => entry.id).sort()).toEqual([`retirement:${retired.id}`, `retirement:${added.id}`].sort());
       const repo = await import("@/app/repos/[repoId]/page");
       const repoTree = await repo.default({ params: Promise.resolve({ repoId: "repo-b" }), searchParams: Promise.resolve({}) });
       expect(repoStored).not.toBeNull();
@@ -484,7 +472,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     });
   });
 
-  it("shows a failed latest scan's row beside /charts stored previews when there is no governance tracked", async () => {
+  it("shows a failed latest scan's row beside /charts stored previews", async () => {
     await withReadModelDatabase(async pool => {
       for (const artifact of genericArtifacts()) await publishScan(pool, artifact, { uploadedByUserId: null });
       await pool.query("UPDATE scans SET artifact = '{}'::json");

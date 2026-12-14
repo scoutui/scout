@@ -10,6 +10,9 @@ const nextConfig: NextConfig = {
   outputFileTracingExcludes: {
     "*": ["**/node_modules/sharp/**", "**/node_modules/@img/**"],
   },
+  async redirects() {
+    return [{ source: "/governance", destination: "/migrations", permanent: true }];
+  },
   eslint: {
     // Biome lints; skip Next.js build-time linting.
     ignoreDuringBuilds: true,

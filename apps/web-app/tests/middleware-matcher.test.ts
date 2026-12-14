@@ -27,7 +27,7 @@ describe("middleware matcher", () => {
   });
 
   it("gates ordinary application paths", () => {
-    for (const p of ["/", "/repos", "/repos/shop-web", "/charts", "/governance", "/packages", "/api/repos"]) {
+    for (const p of ["/", "/repos", "/repos/shop-web", "/charts", "/migrations", "/packages", "/api/repos"]) {
       expect(gated(p), p).toBe(true);
     }
   });
