@@ -565,7 +565,7 @@ describe("ComponentsExplorer details", () => {
       id, grain: "component", targetPackage: "@acme/old", targetExport,
       disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Button" } }, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
     });
-    const tracking = deriveGovernanceTracking([replaced("g-badge", "Badge"), replaced("g-button", "Button"), replaced("g-card", "Card")], scans, { kind: "repo", repoId: "r1" }, "2026-11-14T00:00:00.000Z");
+    const tracking = deriveGovernanceTracking([replaced("g-badge", "Badge"), replaced("g-button", "Button"), replaced("g-card", "Card")], scans, { kind: "repo", repoId: "r1" });
     const card: ComponentRow = {
       ...base, componentId: "card", packageName: "@acme/old", displayName: "Card", occurrenceCount: 27, deprecated: true,
       migration: { status: { status: "superseded", by: { packageName: "@acme/new", exportName: "Button" } }, recordId: "g-card" },

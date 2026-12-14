@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import type { CohortSeries, DashboardScope, GovernanceTracking } from "@scoutui/web-shared";
+import type { CohortSeries, DashboardScope, GovernanceTracking, TrackingChange } from "@scoutui/web-shared";
 import { SearchInput } from "@/components/ui/search-input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DashboardSparkline } from "@/components/dashboards/dashboard-sparkline";
-import { deltaDirection, formatChange, formatPct, formatReposAdded } from "@/lib/dashboard-format";
+import { deltaDirection, formatChange, formatPct, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
 import { derivedChartHref } from "@/lib/derived-dashboards";
 import { cn } from "@/lib/utils";
 
@@ -21,15 +21,18 @@ type Group = {
   entries: GovernanceTracking[];
   whole: GovernanceTracking | null;
   left: number;
-  delta: number | null;
+  change: RowChange;
   trend: CohortSeries[];
 };
+/** A row's change in uses left since `since`, or null when it has no single day to count from. */
+type RowChange = { delta: number | null; since: string; reposAdded: number } | null;
 
 /**
  * Every migration and retirement in `scope`, grouped by the package it moves away from, each row opening its chart
  * in that scope. Each package starts folded, and opening it lists every entry in it. In progress and Complete switch between unfinished and finished entries, past 10
  * entries a search finds a component or package on the side showing, and while the page scrolls the column headings
- * and an open package's row stay under the top bar.
+ * and an open package's row stay under the top bar. Each row's change counts from the first day on its sparkline: the
+ * heading names that day when every row shown with a change shares it, and otherwise each row names its own.
  */
 export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]; scope: DashboardScope }) {
   const inProgress = entries.filter((entry) => entry.active);
@@ -60,6 +63,13 @@ export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]
     });
   };
   const count = (n: number) => <span className="tabular-nums text-muted-foreground">{n.toLocaleString()}</span>;
+  const isOpen = (group: Group) => q !== "" || opened.has(`${side}:${group.packageName}`);
+  const shownChanges = groups.flatMap((group) =>
+    group.whole ? [rowChange(group.whole)] : [group.change, ...(isOpen(group) ? group.entries.map(rowChange) : [])],
+  );
+  const days = new Set(shownChanges.flatMap((change) => (change && change.delta !== null ? [change.since.slice(0, 10)] : [])));
+  const [sharedDay] = days;
+  const since = days.size === 1 && sharedDay !== undefined ? sharedDay : null;
 
   return (
     <section className="mb-6">
@@ -98,23 +108,22 @@ export function TrackingList({ entries, scope }: { entries: GovernanceTracking[]
             <span className="ps-6">Name</span>
             <span className="text-end">Migrated</span>
             <span className="text-end">Uses left</span>
-            <span className="text-end" title="Change over the last 30 days">
-              Change
-            </span>
+            <span className="text-end">{since === null ? "Change" : `Since ${formatShortDay(since)}`}</span>
             <span className="hidden xl:block" />
           </div>
         ) : null}
         <div className="divide-y">
           {groups.map((group) =>
             group.whole ? (
-              <EntryRow key={group.packageName} entry={group.whole} scope={scope} side={side} whole />
+              <EntryRow key={group.packageName} entry={group.whole} scope={scope} side={side} sinceInHeading={since !== null} whole />
             ) : (
               <PackageGroup
                 key={group.packageName}
                 group={group}
                 scope={scope}
                 side={side}
-                open={q !== "" || opened.has(`${side}:${group.packageName}`)}
+                sinceInHeading={since !== null}
+                open={isOpen(group)}
                 onFold={q === "" ? fold : null}
               />
             ),
@@ -134,12 +143,14 @@ function PackageGroup({
   group,
   scope,
   side,
+  sinceInHeading,
   open,
   onFold,
 }: {
   group: Group;
   scope: DashboardScope;
   side: Side;
+  sinceInHeading: boolean;
   open: boolean;
   onFold: ((packageName: string, row: HTMLElement | null, group: HTMLElement | null) => void) | null;
 }) {
@@ -183,7 +194,7 @@ function PackageGroup({
               <span>
                 <span className="font-medium text-foreground">{group.left.toLocaleString()}</span> left
               </span>
-              <Change delta={group.delta} />
+              {group.change ? <Change change={group.change} inline /> : null}
             </div>
           ) : null}
         </div>
@@ -191,8 +202,8 @@ function PackageGroup({
           <>
             <span className="hidden sm:block" />
             <span className="hidden text-end text-sm font-medium tabular-nums sm:block">{group.left.toLocaleString()}</span>
-            <span className="hidden text-end text-xs sm:block">
-              <Change delta={group.delta} />
+            <span data-slot="change" className="hidden text-end text-xs sm:block">
+              {group.change ? <Change change={group.change} since={!sinceInHeading} /> : null}
             </span>
             <span className="hidden xl:block">
               <DashboardSparkline
@@ -207,7 +218,7 @@ function PackageGroup({
       {open ? (
         <div className="divide-y">
           {group.entries.map((entry) => (
-            <EntryRow key={entry.id} entry={entry} scope={scope} side={side} />
+            <EntryRow key={entry.id} entry={entry} scope={scope} side={side} sinceInHeading={sinceInHeading} />
           ))}
         </div>
       ) : null}
@@ -215,7 +226,19 @@ function PackageGroup({
   );
 }
 
-function EntryRow({ entry, scope, side, whole = false }: { entry: GovernanceTracking; scope: DashboardScope; side: Side; whole?: boolean }) {
+function EntryRow({
+  entry,
+  scope,
+  side,
+  sinceInHeading,
+  whole = false,
+}: {
+  entry: GovernanceTracking;
+  scope: DashboardScope;
+  side: Side;
+  sinceInHeading: boolean;
+  whole?: boolean;
+}) {
   const href = derivedChartHref(entry.id, scope);
   const names = (
     <div className={cn("min-w-0", whole ? "ps-5" : "ps-6")}>
@@ -242,7 +265,7 @@ function EntryRow({ entry, scope, side, whole = false }: { entry: GovernanceTrac
   }
   const migrated = entry.kind === "migration" ? (entry.progress === null ? "—" : formatPct(entry.progress)) : null;
   const tone = entry.progress === null ? "text-muted-foreground" : entry.progress > 0 ? "text-status-ok" : undefined;
-  const reposAdded = formatReposAdded(entry.reposAdded);
+  const change = rowChange(entry);
   return (
     <Link href={href} className={cn(ROW, GRID)}>
       <div className="min-w-0">
@@ -256,33 +279,59 @@ function EntryRow({ entry, scope, side, whole = false }: { entry: GovernanceTrac
           <span>
             <span className="font-medium text-foreground">{entry.remaining.toLocaleString()}</span> left
           </span>
-          <Change delta={entry.delta} />
-          {reposAdded ? <span>{reposAdded}</span> : null}
+          {change ? <Change change={change} inline /> : null}
         </div>
       </div>
       <span className={cn("hidden text-end text-sm tabular-nums sm:block", tone)}>{migrated}</span>
       <span className="hidden text-end text-sm tabular-nums sm:block">{entry.remaining.toLocaleString()}</span>
-      <span className="hidden text-end text-xs sm:block">
-        <Change delta={entry.delta} />
-        {reposAdded ? <span className="block text-muted-foreground">{reposAdded}</span> : null}
-      </span>
+      <span data-slot="change" className="hidden text-end text-xs sm:block">{change ? <Change change={change} since={!sinceInHeading} /> : null}</span>
       <span className="hidden xl:block">{sparkline}</span>
     </Link>
   );
 }
 
-function Change({ delta }: { delta: number | null }) {
-  const direction = deltaDirection(delta);
-  return (
+/**
+ * A row's change in uses left, in colour, then the day it counts from, when `since` or `inline`, and the repos added.
+ * In a cell each follows on its own line; `inline` runs them into the line under a row's name: "10 fewer since 31 Jul".
+ */
+function Change({ change, since = false, inline = false }: { change: NonNullable<RowChange>; since?: boolean; inline?: boolean }) {
+  const direction = deltaDirection(change.delta);
+  const reading = change.delta !== null;
+  const reposAdded = reading ? formatReposAdded(change.reposAdded) : null;
+  const delta = (
     <span
       className={cn(
         "tabular-nums",
         direction === "backward" ? "font-medium text-status-err" : direction === "forward" ? "font-medium text-status-ok" : "text-muted-foreground",
       )}
     >
-      {formatChange(delta)}
+      {formatChange(change.delta)}
     </span>
   );
+  if (inline) {
+    return (
+      <>
+        <span>
+          {delta}
+          {reading ? ` since ${formatShortDay(change.since)}` : null}
+        </span>
+        {reposAdded ? <span>{reposAdded}</span> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      {delta}
+      {since && reading ? <span className="block text-muted-foreground">since {formatShortDay(change.since)}</span> : null}
+      {reposAdded ? <span className="block text-muted-foreground">{reposAdded}</span> : null}
+    </>
+  );
+}
+
+/** An entry's change at the range its sparkline draws. */
+function rowChange(entry: GovernanceTracking): RowChange {
+  const change: TrackingChange | undefined = entry.change[entry.config.range ?? "all"];
+  return change ?? null;
 }
 
 /** The components an entry covers, without their package when they share one. */
@@ -299,7 +348,8 @@ function matches(entry: GovernanceTracking, q: string): boolean {
 
 /**
  * The packages with an entry in `shown`, each with those entries. A package's uses left, change and trend add up
- * every entry in it, finished ones too. A package one entry covers whole is that entry.
+ * every entry in it, finished ones too, and it has a change only when theirs count from the same day. A package one
+ * entry covers whole is that entry.
  */
 function groupByPackage(all: GovernanceTracking[], shown: GovernanceTracking[], side: Side): Group[] {
   const byPackage = new Map<string, GovernanceTracking[]>();
@@ -311,19 +361,27 @@ function groupByPackage(all: GovernanceTracking[], shown: GovernanceTracking[], 
     if (entries.length === 0) continue;
     entries.sort(side === "progress" ? (a, b) => b.remaining - a.remaining || byName(a, b) : byName);
     const [only] = members;
-    const deltas = members.flatMap((entry) => (entry.delta === null ? [] : [entry.delta]));
     groups.push({
       packageName,
       entries,
       whole: members.length === 1 && only && rowName(only) === packageName ? only : null,
       left: members.reduce((n, entry) => n + entry.remaining, 0),
-      delta: deltas.length > 0 ? deltas.reduce((a, b) => a + b, 0) : null,
+      change: packageChange(members.map(rowChange)),
       trend: packageTrend(packageName, members),
     });
   }
   return groups.sort(
     side === "progress" ? (a, b) => b.left - a.left || a.packageName.localeCompare(b.packageName) : (a, b) => a.packageName.localeCompare(b.packageName),
   );
+}
+
+/** The entries' changes added up, when every one with a reading counts from the same day; null when two don't. */
+function packageChange(changes: RowChange[]): RowChange {
+  const read = changes.flatMap((change) => (change !== null && change.delta !== null ? [{ ...change, delta: change.delta }] : []));
+  const [first] = read;
+  if (!first) return { delta: null, since: "", reposAdded: 0 };
+  if (read.some((change) => change.since.slice(0, 10) !== first.since.slice(0, 10))) return null;
+  return { delta: read.reduce((n, change) => n + change.delta, 0), since: first.since, reposAdded: 0 };
 }
 
 /** The entries' uses left added up at every point any of them has, each holding its last value until its next. */

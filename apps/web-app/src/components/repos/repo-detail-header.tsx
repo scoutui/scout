@@ -4,9 +4,8 @@ import type { RepoDetail, ScanSummary } from "@scoutui/web-shared";
 import { BackLink } from "@/components/ui/back-link";
 import { buttonVariants } from "@/components/ui/button";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
-import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { commitUrl } from "@/lib/git-remote";
-import { relativeTime } from "@/lib/relative-time";
+import { commitDayLabels } from "@/lib/scan-switcher";
 import { deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { cn } from "@/lib/utils";
 import { ScanDiffLine } from "./scan-diff-line";
@@ -29,21 +28,21 @@ export function RepoDetailHeader({
   const remote = parseGitRemote(detail.gitRemote);
   const commitHref = commitUrl(detail.gitRemote, detail.commit);
   const shortCommit = detail.commit.slice(0, 7);
-  const { repoId, scanId, gitRemote, arrivedAt, scanCount, packageCount, frameworkCounts, scannerVersion } = detail;
+  const { repoId, scanId, gitRemote, committedAt, arrivedAt, scanCount, packageCount, frameworkCounts, scannerVersion } = detail;
 
   return (
     <header className="space-y-3">
       <BackLink href="/repos">Repos</BackLink>
       {olderScan ? (
         <aside aria-label="Older scan notice" className="sr-only">
-          Viewing the scan from <span title={formatAbsoluteUtc(arrivedAt)}>{relativeTime(arrivedAt)}</span>. Counts are from that scan.
+          Viewing an older scan, committed {commitDayLabels(detail, recentScans).get(scanId)}. Counts are from that scan.
         </aside>
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h1 className="min-w-0 font-mono text-2xl font-semibold [overflow-wrap:anywhere]">{detail.repoId}</h1>
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           {olderScan ? <BackToLatest repoId={repoId} className="max-sm:hidden" /> : null}
-          <ScanSwitcher detail={{ repoId, scanId, gitRemote, arrivedAt, scanCount, packageCount, frameworkCounts, scannerVersion }} recentScans={recentScans} />
+          <ScanSwitcher detail={{ repoId, scanId, gitRemote, committedAt, arrivedAt, scanCount, packageCount, frameworkCounts, scannerVersion }} recentScans={recentScans} />
           {canOpenSettings ? (
             <Link
               href={`/repos/${encodeURIComponent(detail.repoId)}/settings`}

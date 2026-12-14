@@ -22,7 +22,7 @@ const scan = (scanId: string, commit: string, ready = true): ScanSummary => ({
 const scans: ScanSummary[] = [scan("S1", "abcdef1234"), scan("S0", "0123456789")];
 
 async function openScanMenu() {
-  fireEvent.click(screen.getByRole("button", { name: /^Scanned/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Committed/ }));
   return screen.findByRole("dialog");
 }
 
@@ -62,7 +62,7 @@ describe("RepoDetailHeader scan control", () => {
     expect(screen.getByRole("link", { name: "Previous scan" })).toHaveAttribute("href", "/repos/elk-zone%2Felk?scan=S0");
     expect(screen.queryByRole("link", { name: "Next scan" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Next scan" })).toBeNull();
-    const trigger = screen.getByRole("button", { name: /^Scanned/ });
+    const trigger = screen.getByRole("button", { name: /^Committed/ });
     expect(trigger.nextElementSibling).toBeNull();
     emptySlot((trigger.closest("[role=group]") as Element).nextElementSibling);
   });
@@ -71,14 +71,14 @@ describe("RepoDetailHeader scan control", () => {
     render(<RepoDetailHeader detail={makeDetail({ scanId: "S0", scanCount: 2 })} recentScans={scans} olderScan />);
     expect(screen.getByRole("link", { name: "Next scan" })).toHaveAttribute("href", "/repos/elk-zone%2Felk");
     expect(screen.queryByRole("link", { name: "Previous scan" })).toBeNull();
-    const trigger = screen.getByRole("button", { name: /^Scanned/ });
+    const trigger = screen.getByRole("button", { name: /^Committed/ });
     expect(trigger.previousElementSibling).toBeNull();
     emptySlot((trigger.closest("[role=group]") as Element).previousElementSibling);
   });
 
   it("shows the trigger alone, with no steps or spacers, when there's no other ready scan", () => {
     render(<RepoDetailHeader detail={makeDetail()} recentScans={[scans[0] as ScanSummary, scan("S9", "999", false)]} />);
-    const group = screen.getByRole("button", { name: /^Scanned/ }).closest("[role=group]") as Element;
+    const group = screen.getByRole("button", { name: /^Committed/ }).closest("[role=group]") as Element;
     expect(group.children).toHaveLength(1);
     expect(group.previousElementSibling).toBeNull();
     expect(group.nextElementSibling).toBeNull();
@@ -104,6 +104,37 @@ describe("RepoDetailHeader scan control", () => {
     expect(facts).toEqual({ Scan: "S0", Packages: "70", Frameworks: "React 5Svelte 3", Scanner: "0.14.2" });
   });
 
+  it("names each scan by the day its commit was made, with both times in its tooltip and the year when it isn't the latest's", async () => {
+    const backfill: ScanSummary[] = [
+      { ...scan("S2", "2222222"), committedAt: "2026-01-02T09:00:00Z", arrivedAt: "2026-03-01T10:00:00Z" },
+      { ...scan("S1", "1111111"), committedAt: "2025-12-14T09:05:00Z", arrivedAt: "2026-03-01T10:00:00Z" },
+      { ...scan("S0", "0000000"), committedAt: "2025-12-01T16:30:00Z", arrivedAt: "2026-03-01T10:00:00Z" },
+    ];
+    render(
+      <RepoDetailHeader detail={makeDetail({ scanId: "S1", scanCount: 3, committedAt: "2025-12-14T09:05:00Z", arrivedAt: "2026-03-01T10:00:00Z" })} recentScans={backfill} olderScan />,
+    );
+    const trigger = screen.getByRole("button", { name: /^Committed/ });
+    expect(trigger).toHaveTextContent("Committed 14 Dec 2025");
+    expect(trigger).toHaveAttribute("title", "Committed 2025-12-14 09:05 UTC\nUploaded 2026-03-01 10:00 UTC");
+    expect(screen.getByRole("link", { name: "Previous scan" })).toHaveAttribute("title", "Previous scan, committed 1 Dec 2025");
+    expect(screen.getByRole("link", { name: "Next scan" })).toHaveAttribute("title", "Next scan, committed 2 Jan");
+    const menu = await openScanMenu();
+    const days = within(menu).getAllByRole("listitem").slice(0, 3).map((row) => row.querySelector("[title^=Committed]"));
+    expect(days.map((day) => day?.textContent)).toEqual(["2 Jan", "14 Dec 2025", "1 Dec 2025"]);
+    expect(days[2]).toHaveAttribute("title", "Committed 2025-12-01 16:30 UTC\nUploaded 2026-03-01 10:00 UTC");
+  });
+
+  it("adds the time to scans of commits made the same day", async () => {
+    const sameDay: ScanSummary[] = [
+      { ...scan("S1", "1111111"), committedAt: "2026-05-15T16:30:00Z" },
+      { ...scan("S0", "0000000"), committedAt: "2026-05-15T09:05:00Z" },
+    ];
+    render(<RepoDetailHeader detail={makeDetail({ scanId: "S1", scanCount: 2, committedAt: "2026-05-15T16:30:00Z" })} recentScans={sameDay} />);
+    expect(screen.getByRole("button", { name: /^Committed/ })).toHaveTextContent("Committed 15 May, 16:30");
+    const menu = await openScanMenu();
+    expect(within(menu).getAllByRole("listitem").slice(0, 2).map((row) => row.querySelector("[title^=Committed]")?.textContent)).toEqual(["15 May, 16:30", "15 May, 09:05"]);
+  });
+
   it("names frameworks only when the scan found more than one", async () => {
     render(<RepoDetailHeader detail={makeDetail({ frameworkCounts: [{ kind: "react-component", count: 5 }] })} recentScans={[]} />);
     const menu = await openScanMenu();
@@ -116,7 +147,7 @@ describe("RepoDetailHeader older scan", () => {
   it("tells screen readers which scan is shown, without a visible notice, only on an older scan", () => {
     const { rerender } = render(<RepoDetailHeader detail={makeDetail({ scanId: "S0" })} recentScans={scans} olderScan />);
     const notice = screen.getByRole("complementary", { name: "Older scan notice" });
-    expect(notice).toHaveTextContent(/^Viewing the scan from .+ ago\. Counts are from that scan\.$/);
+    expect(notice).toHaveTextContent(/^Viewing an older scan, committed 15 May, 12:00\. Counts are from that scan\.$/);
     expect(notice).toHaveClass("sr-only");
     rerender(<RepoDetailHeader detail={makeDetail()} recentScans={scans} />);
     expect(screen.queryByRole("complementary", { name: "Older scan notice" })).toBeNull();
@@ -127,11 +158,11 @@ describe("RepoDetailHeader older scan", () => {
     const [wide, narrow] = screen.getAllByRole("link", { name: "Back to latest" });
     for (const back of [wide, narrow]) expect(back).toHaveAttribute("href", "/repos/elk-zone%2Felk");
     expect(wide).toHaveClass("max-sm:hidden");
-    expect(wide?.nextElementSibling).toContainElement(screen.getByRole("button", { name: /^Scanned/ }));
+    expect(wide?.nextElementSibling).toContainElement(screen.getByRole("button", { name: /^Committed/ }));
     expect(narrow).toHaveClass("sm:hidden");
     expect(narrow?.previousElementSibling).toContainElement(screen.getByRole("heading", { level: 1 }));
     rerender(<RepoDetailHeader detail={makeDetail({ scanCount: 2 })} recentScans={scans} />);
-    expect(screen.getByRole("button", { name: /^Scanned/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Committed/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Back to latest" })).toBeNull();
   });
 });

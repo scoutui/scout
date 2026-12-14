@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import type { CohortSeries, DashboardConfig, DashboardScope, GovernanceRule, GovernanceTracking } from "@scoutui/web-shared";
+import type { CohortSeries, DashboardConfig, DashboardScope, GovernanceRule, GovernanceTracking, TrackingChange } from "@scoutui/web-shared";
 import { TrackingList } from "@/components/dashboards/tracking-list";
 
 type SparklineProps = { uid: string; config: DashboardConfig; view: { series: CohortSeries[] } };
@@ -22,6 +22,10 @@ afterEach(() => {
 });
 
 const component = (targetPackage: string, targetExport: string): GovernanceRule => ({ grain: "component", targetPackage, targetExport });
+const year = new Date().getUTCFullYear();
+const JUL_31 = `${year}-07-31T09:00:00.000Z`;
+/** An entry's change at All, since 31 Jul unless `since` says otherwise. */
+const all = (delta: number | null, over: Partial<TrackingChange> = {}): GovernanceTracking["change"] => ({ all: { since: JUL_31, delta, reposAdded: 0, ...over } });
 
 function entry(id: string, from: GovernanceRule[], over: Partial<GovernanceTracking> = {}): GovernanceTracking {
   return {
@@ -41,22 +45,26 @@ function entry(id: string, from: GovernanceRule[], over: Partial<GovernanceTrack
     active: true,
     remaining: 5,
     progress: 0.5,
-    delta: 0,
-    reposAdded: 0,
+    change: all(0),
     ...over,
   };
 }
 
 const done = { active: false, remaining: 0, progress: 1 } as const;
-const all: DashboardScope = { kind: "all" };
+const estate: DashboardScope = { kind: "all" };
 const fold = (packageName: string) => screen.getByRole("button", { name: packageName });
 const rowNames = () => screen.queryAllByRole("link").map((link) => link.querySelector(".font-mono")?.textContent);
+const packageRow = (packageName: string) => fold(packageName).closest("[data-slot=package-row]") as HTMLElement;
+/** The change column's cell in a row, as it reads. */
+const changeCell = (row: HTMLElement) => [...(row.querySelector("[data-slot=change]")?.children ?? [])].map((part) => part.textContent);
+/** The part of the line under a row's name on a phone that reads `text`. */
+const phonePart = (row: HTMLElement, text: string) => within(row).getByText((_, el) => el?.tagName === "SPAN" && el.parentElement?.tagName === "DIV" && el.textContent === text);
 
 describe("TrackingList", () => {
   it("groups entries under their old package, most uses left first, each folded", () => {
     render(
       <TrackingList
-        scope={all}
+        scope={estate}
         entries={[
           entry("a", [component("@example/forms", "Input")], { remaining: 30 }),
           entry("b", [component("@example/legacy", "Button")], { remaining: 20 }),
@@ -71,7 +79,7 @@ describe("TrackingList", () => {
   });
 
   it("starts a lone package folded too", () => {
-    render(<TrackingList scope={all} entries={[entry("a", [component("@example/legacy", "Button")])]} />);
+    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "Button")])]} />);
     expect(fold("@example/legacy")).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryAllByRole("link")).toEqual([]);
   });
@@ -80,7 +88,7 @@ describe("TrackingList", () => {
     const parts = ["Modal", "ModalBody", "ModalCloseButton", "ModalFooter", "ModalHeader", "ModalTitle"];
     render(
       <TrackingList
-        scope={all}
+        scope={estate}
         entries={[
           ...Array.from({ length: 11 }, (_, i) => entry(`e${i}`, [component("@example/legacy", `Part${i}`)], { remaining: i + 1 })),
           entry("modal", parts.map((name) => component("@example/legacy", name)), { remaining: 40, toLabel: "@example/ui-modal" }),
@@ -102,7 +110,7 @@ describe("TrackingList", () => {
     const whole: GovernanceRule = { grain: "package", targetPackage: "@example/icons-v1", targetExport: null };
     render(
       <TrackingList
-        scope={all}
+        scope={estate}
         entries={[
           entry("icons", [whole], { toLabel: "@example/icons-v2" }),
           entry("b", [component("@example/legacy", "Button")]),
@@ -117,7 +125,7 @@ describe("TrackingList", () => {
   it("lists an entry covering two packages under its oldest record's package, naming each package", () => {
     render(
       <TrackingList
-        scope={all}
+        scope={estate}
         entries={[entry("both", [component("@example/forms", "Button"), component("@example/legacy", "Button")], { record: { targetPackage: "@example/legacy" } as never })]}
       />,
     );
@@ -129,11 +137,11 @@ describe("TrackingList", () => {
   it("reads each row's change in uses left in colour, with the repos added", () => {
     render(
       <TrackingList
-        scope={all}
+        scope={estate}
         entries={[
-          entry("fewer", [component("@example/legacy", "A")], { delta: -3, reposAdded: 1 }),
-          entry("more", [component("@example/legacy", "B")], { delta: 2 }),
-          entry("still", [component("@example/legacy", "C")], { delta: 0 }),
+          entry("fewer", [component("@example/legacy", "A")], { change: all(-3, { reposAdded: 1 }) }),
+          entry("more", [component("@example/legacy", "B")], { change: all(2) }),
+          entry("still", [component("@example/legacy", "C")], { change: all(0) }),
         ]}
       />,
     );
@@ -149,10 +157,10 @@ describe("TrackingList", () => {
     const deprecated = (key: string, points: Array<{ t: string; value: number }>): CohortSeries => ({ cohortKey: key, label: key, color: "", role: "deprecated", points });
     render(
       <TrackingList
-        scope={all}
+        scope={estate}
         entries={[
-          entry("a", [component("@example/legacy", "A")], { delta: -3, remaining: 4, series: [deprecated("a", [at("2026-01-01", 7), at("2026-01-03", 4)])] }),
-          entry("b", [component("@example/legacy", "B")], { ...done, delta: -2, series: [deprecated("b", [at("2026-01-02", 2), at("2026-01-03", 0)])] }),
+          entry("a", [component("@example/legacy", "A")], { change: all(-3), remaining: 4, series: [deprecated("a", [at("2026-01-01", 7), at("2026-01-03", 4)])] }),
+          entry("b", [component("@example/legacy", "B")], { ...done, change: all(-2, { since: `${year}-07-31T15:00:00.000Z` }), series: [deprecated("b", [at("2026-01-02", 2), at("2026-01-03", 0)])] }),
         ]}
       />,
     );
@@ -163,23 +171,90 @@ describe("TrackingList", () => {
     expect(trend?.view.series.map((s) => s.points)).toEqual([[at("2026-01-01", 7), at("2026-01-02", 9), at("2026-01-03", 4)]]);
   });
 
+  it("names the day every row's change counts from in the heading when the rows shown share it", () => {
+    render(
+      <TrackingList
+        scope={estate}
+        entries={[
+          entry("a", [component("@example/legacy", "A")], { change: all(-10) }),
+          entry("b", [component("@example/forms", "B")], { change: all(2, { since: `${year}-07-31T18:00:00.000Z` }) }),
+          entry("c", [component("@example/forms", "C")], { change: all(null, { since: `${year}-02-01T00:00:00.000Z` }) }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Since 31 Jul")).toBeInTheDocument();
+    expect(screen.queryByText("Change")).toBeNull();
+    expect(changeCell(packageRow("@example/legacy"))).toEqual(["10 fewer"]);
+    expect(changeCell(packageRow("@example/forms"))).toEqual(["2 more"]);
+    expect(phonePart(packageRow("@example/legacy"), "10 fewer since 31 Jul")).toBeInTheDocument();
+  });
+
+  it("names each row's own day under its change when the rows shown start on different days, with the year when it isn't this one", () => {
+    render(
+      <TrackingList
+        scope={estate}
+        entries={[
+          entry("a", [component("@example/legacy", "A")], { change: all(-10) }),
+          entry("b", [component("@example/forms", "B")], { change: all(2, { since: `${year - 1}-11-03T00:00:00.000Z` }) }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Change")).toBeInTheDocument();
+    expect(screen.queryByText(/^Since /)).toBeNull();
+    expect(changeCell(packageRow("@example/legacy"))).toEqual(["10 fewer", "since 31 Jul"]);
+    expect(changeCell(packageRow("@example/forms"))).toEqual(["2 more", `since 3 Nov ${year - 1}`]);
+    expect(phonePart(packageRow("@example/forms"), `2 more since 3 Nov ${year - 1}`)).toBeInTheDocument();
+  });
+
+  it("reads each row's change at the range its sparkline draws", () => {
+    const at3m = { ...all(-10), "3m": { since: `${year}-09-14T00:00:00.000Z`, delta: -4, reposAdded: 0 } };
+    render(
+      <TrackingList
+        scope={estate}
+        entries={[entry("a", [component("@example/legacy", "A")], { change: at3m, config: { scope: estate, cohorts: [], chartType: "trend", metric: "count", range: "3m" } })]}
+      />,
+    );
+    expect(screen.getByText("Since 14 Sep")).toBeInTheDocument();
+    expect(screen.getAllByText("4 fewer").length).toBeGreaterThan(0);
+  });
+
+  it("gives a package no change when its entries' changes count from different days, and names each once it's open", () => {
+    render(
+      <TrackingList
+        scope={estate}
+        entries={[
+          entry("a", [component("@example/legacy", "A")], { change: all(-3) }),
+          entry("b", [component("@example/legacy", "B")], { change: all(-2, { since: `${year}-09-14T00:00:00.000Z` }) }),
+          entry("c", [component("@example/forms", "C")], { change: all(-1) }),
+        ]}
+      />,
+    );
+    expect(changeCell(packageRow("@example/legacy"))).toEqual([]);
+    expect(within(packageRow("@example/legacy")).queryByText(/fewer/)).toBeNull();
+    expect(screen.getByText("Since 31 Jul")).toBeInTheDocument();
+    fireEvent.click(fold("@example/legacy"));
+    expect(screen.getByText("Change")).toBeInTheDocument();
+    expect(changeCell(screen.getByRole("link", { name: /^B/ }))).toEqual(["2 fewer", "since 14 Sep"]);
+    expect(changeCell(packageRow("@example/forms"))).toEqual(["1 fewer", "since 31 Jul"]);
+  });
+
   it("switches between entries in progress and complete, and hides the switch when nothing is complete", () => {
     const entries = [
       entry("a", [component("@example/legacy", "Button")]),
       entry("b", [component("@example/legacy", "Card")], done),
     ];
-    render(<TrackingList scope={all} entries={entries} />);
+    render(<TrackingList scope={estate} entries={entries} />);
     expect(screen.getByRole("button", { name: "In progress 1" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(screen.getByRole("button", { name: "Complete 1" }));
     fireEvent.click(fold("@example/legacy"));
     expect(rowNames()).toEqual(["Card"]);
     cleanup();
-    render(<TrackingList scope={all} entries={[entries[0] as GovernanceTracking]} />);
+    render(<TrackingList scope={estate} entries={[entries[0] as GovernanceTracking]} />);
     expect(screen.queryByRole("button", { name: /Complete/ })).toBeNull();
   });
 
   it("starts on the complete side when nothing is in progress", () => {
-    render(<TrackingList scope={all} entries={[entry("b", [component("@example/legacy", "Card")], done)]} />);
+    render(<TrackingList scope={estate} entries={[entry("b", [component("@example/legacy", "Card")], done)]} />);
     expect(screen.getByRole("button", { name: "Complete 1" })).toHaveAttribute("aria-pressed", "true");
   });
 
@@ -189,10 +264,10 @@ describe("TrackingList", () => {
       entry("btn", [component("@example/legacy", "Button")]),
       entry("old-btn", [component("@example/forms", "IconButton")], done),
     ];
-    render(<TrackingList scope={all} entries={entries.slice(0, 10)} />);
+    render(<TrackingList scope={estate} entries={entries.slice(0, 10)} />);
     expect(screen.queryByRole("searchbox")).toBeNull();
     cleanup();
-    render(<TrackingList scope={all} entries={entries} />);
+    render(<TrackingList scope={estate} entries={entries} />);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search components and packages" }), { target: { value: "button" } });
     expect(rowNames()).toEqual(["Button"]);
     expect(screen.getByRole("button", { name: "In progress 1" })).toBeInTheDocument();
@@ -202,7 +277,7 @@ describe("TrackingList", () => {
   });
 
   it.each([
-    { scope: all, heading: "Migrations and retirements", query: "" },
+    { scope: estate, heading: "Migrations and retirements", query: "" },
     { scope: { kind: "repo", repoId: "example/web" } as const, heading: "Migrations and retirements in this repo", query: "?repo=example/web" },
   ])("names its heading, links each row and draws each package's trend for $scope.kind", ({ scope, heading, query }) => {
     const whole: GovernanceRule = { grain: "package", targetPackage: "@example/icons-v1", targetExport: null };
@@ -215,7 +290,7 @@ describe("TrackingList", () => {
   it("brings the page back to a package's row when it's folded from below", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
-    render(<TrackingList scope={all} entries={[entry("a", [component("@example/legacy", "A")])]} />);
+    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "A")])]} />);
     fireEvent.click(fold("@example/legacy"));
     const row = fold("@example/legacy").closest("[data-slot=package-row]") as HTMLElement;
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
@@ -229,7 +304,7 @@ describe("TrackingList", () => {
   it("leaves the page where it is when a package is folded from its own row", () => {
     const scrolled = vi.fn();
     Element.prototype.scrollIntoView = scrolled;
-    render(<TrackingList scope={all} entries={[entry("a", [component("@example/legacy", "A")])]} />);
+    render(<TrackingList scope={estate} entries={[entry("a", [component("@example/legacy", "A")])]} />);
     fireEvent.click(fold("@example/legacy"));
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({ top: 120 }) as DOMRect);
     fireEvent.click(fold("@example/legacy"));

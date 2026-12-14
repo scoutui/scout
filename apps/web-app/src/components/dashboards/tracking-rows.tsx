@@ -3,14 +3,22 @@ import { deltaDirection, formatChange, formatPct, formatReposAdded } from "@/lib
 import { cn } from "@/lib/utils";
 
 /**
- * A tracking entry's numbers on one line: "40% migrated · 24 left · 6 fewer in the last 30 days". `change` replaces
- * the stored 30-day change with one over another window, so the line matches a chart drawn over that window; it
- * leaves out the repos added, which only the stored change counts.
+ * A tracking entry's numbers on one line: "40% migrated · 24 left · 6 fewer since 14 Sep · 1 repo added". `change` is
+ * the change in uses left since `since`, the first day on the chart it describes; with no change, or one with no
+ * reading, the line ends at the uses left.
  */
-export function TrackingReadout({ entry, change }: { entry: GovernanceTracking; change?: { delta: number | null; window: string } | undefined }) {
-  const delta = change ? change.delta : entry.delta;
+export function TrackingReadout({
+  entry,
+  change,
+  since,
+}: {
+  entry: GovernanceTracking;
+  change: { delta: number | null; reposAdded?: number } | null;
+  since: string;
+}) {
+  const delta = change?.delta ?? null;
   const direction = deltaDirection(delta);
-  const reposAdded = change ? null : formatReposAdded(entry.reposAdded);
+  const reposAdded = delta === null ? null : formatReposAdded(change?.reposAdded ?? 0);
   return (
     <p className="text-sm tabular-nums text-muted-foreground">
       {entry.kind === "migration" ? (
@@ -25,7 +33,7 @@ export function TrackingReadout({ entry, change }: { entry: GovernanceTracking; 
           <span className={cn(direction === "backward" ? "font-medium text-status-err" : direction === "forward" ? "font-medium text-status-ok" : undefined)}>
             {formatChange(delta)}
           </span>{" "}
-          {change ? change.window : "in the last 30 days"}
+          since {since}
         </>
       )}
       {reposAdded ? ` · ${reposAdded}` : null}

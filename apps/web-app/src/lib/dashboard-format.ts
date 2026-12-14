@@ -165,6 +165,12 @@ export function formatDay(t: string): string {
   return month ? `${d} ${month}` : t.slice(0, 10);
 }
 
+/** A day as "31 Jul", with its year when it falls outside `year`, this year by default: "31 Jul 2025". In UTC. */
+export function formatShortDay(t: string, year: number = new Date().getUTCFullYear()): string {
+  const own = new Date(t).getUTCFullYear();
+  return own === year ? formatDay(t) : `${formatDay(t)} ${own}`;
+}
+
 /** Day label ("13 Jul") for a numeric epoch-ms axis tick, in UTC. */
 export function formatDayTick(ts: number): string {
   return formatDay(new Date(ts).toISOString());

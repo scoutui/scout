@@ -1,8 +1,10 @@
 import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, GovernanceRecord, Tag } from "./dto.js";
 import type { DigestScan } from "./digest.js";
 import { cohortKey, projectCohortSnapshot, projectCohortSeries, projectRepoCoverage, resolveCohort, type RepoCoverage } from "./cohorts.js";
-import { changeIn, thirtyDaysBefore } from "./governance-tracking.js";
+import { changeIn } from "./governance-tracking.js";
 import { latestScanPerRepo } from "./scan-order.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type DashboardView =
   | { kind: "snapshot"; points: CohortPoint[] }
@@ -20,7 +22,7 @@ export function isSeriesChart(config: DashboardConfig): boolean {
 /**
  * Pure: project a config against the given scan digests. `names` holds digests from
  * other scans that are used only to name a series and give it its role, never for values.
- * `asOf` ends the window a table's change across all repos is measured over.
+ * A table's change across all repos is measured over the 30 days up to `asOf`.
  */
 export function renderDashboard(
   config: DashboardConfig,
@@ -44,7 +46,7 @@ export function renderDashboard(
       points,
       series: projectCohortSeries(scans, tags, config.cohorts, config.metric, governance, names),
       coverage: projectRepoCoverage(scans),
-      change: cohortChange(config, points, scans, tags, governance)(thirtyDaysBefore(asOf)),
+      change: cohortChange(config, points, scans, tags, governance)(Date.parse(asOf) - 30 * DAY_MS),
     };
   }
   return { kind: "snapshot", points: projectCohortSnapshot(scans, tags, config.cohorts, config.metric, governance, names) };

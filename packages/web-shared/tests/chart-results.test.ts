@@ -31,27 +31,29 @@ const input = { digests, tags, governance, dashboards, asOf };
 
 const DAY1 = "2026-06-01T00:00:00Z";
 const DAY2 = "2026-06-02T00:00:00Z";
+const DAY1_ISO = "2026-06-01T00:00:00.000Z";
+const DAY2_ISO = "2026-06-02T00:00:00.000Z";
 const headline = (tracking: GovernanceTracking[] | undefined) =>
-  tracking?.map(({ id, remaining, progress, delta }) => ({ id, remaining, progress, delta }));
+  tracking?.map(({ id, remaining, progress, change }) => ({ id, remaining, progress, change: change.all }));
 
 describe("deriveChartResults", () => {
   it("covers migrations, retirements and a never-matched record in the fixture", () => {
-    const tracking = deriveGovernanceTracking(governance, digests, { kind: "all" }, asOf);
+    const tracking = deriveGovernanceTracking(governance, digests, { kind: "all" });
     expect(new Set(tracking.map((t) => t.kind))).toEqual(new Set(["migration", "retirement"]));
-    expect(deriveRecordStats(governance, digests, asOf).stats.absent?.status).toBe("unseen");
+    expect(deriveRecordStats(governance, digests).stats.absent?.status).toBe("unseen");
     expect(repoIds).toEqual(expect.arrayContaining(["repo-a", "repo-b", "repo-empty"]));
   });
 
   it("tracks each record across the estate and per repo", () => {
     const results = deriveChartResults(input);
     expect(results.tracking).toMatchObject([
-      { id: "retirement:package", remaining: 6, progress: null, delta: 0, series: [{ role: "deprecated", points: [{ t: DAY1, value: 3 }, { t: DAY2, value: 6 }] }] },
+      { id: "retirement:package", remaining: 6, progress: null, change: { all: { since: DAY1_ISO, delta: 0, reposAdded: 1 } }, series: [{ role: "deprecated", points: [{ t: DAY1, value: 3 }, { t: DAY2, value: 6 }] }] },
       {
-        id: "migration:exact", remaining: 3, progress: 0, delta: 0,
+        id: "migration:exact", remaining: 3, progress: 0, change: { all: { since: DAY1_ISO, delta: 0, reposAdded: 1 } },
         series: [{ role: "deprecated", points: [{ t: DAY1, value: 2 }, { t: DAY2, value: 3 }] }, { role: "successor", points: [{ t: DAY1, value: 0 }, { t: DAY2, value: 0 }] }],
       },
       {
-        id: "migration:field", remaining: 2, progress: 0.6, delta: 1,
+        id: "migration:field", remaining: 2, progress: 0.6, change: { all: { since: DAY2_ISO, delta: 0, reposAdded: 0 } },
         series: [{ role: "deprecated", points: [{ t: DAY2, value: 2 }] }, { role: "successor", points: [{ t: DAY2, value: 3 }] }],
       },
     ]);
@@ -60,14 +62,14 @@ describe("deriveChartResults", () => {
     expect(Object.keys(results.repoTracking).sort()).toEqual([...repoIds].sort());
     expect(results.repoTracking["repo-empty"]).toEqual([]);
     expect(headline(results.repoTracking["repo-a"])).toEqual([
-      { id: "retirement:package", remaining: 3, progress: null, delta: 0 },
-      { id: "migration:exact", remaining: 2, progress: 0, delta: 0 },
-      { id: "migration:field", remaining: 1, progress: expect.closeTo(2 / 3), delta: 1 },
+      { id: "retirement:package", remaining: 3, progress: null, change: { since: DAY1_ISO, delta: 0, reposAdded: 0 } },
+      { id: "migration:exact", remaining: 2, progress: 0, change: { since: DAY1_ISO, delta: 0, reposAdded: 0 } },
+      { id: "migration:field", remaining: 1, progress: expect.closeTo(2 / 3), change: { since: DAY2_ISO, delta: 0, reposAdded: 0 } },
     ]);
     expect(headline(results.repoTracking["repo-b"])).toEqual([
-      { id: "retirement:package", remaining: 3, progress: null, delta: null },
-      { id: "migration:exact", remaining: 1, progress: 0, delta: null },
-      { id: "migration:field", remaining: 1, progress: 0.5, delta: null },
+      { id: "retirement:package", remaining: 3, progress: null, change: { since: DAY2_ISO, delta: null, reposAdded: 0 } },
+      { id: "migration:exact", remaining: 1, progress: 0, change: { since: DAY2_ISO, delta: null, reposAdded: 0 } },
+      { id: "migration:field", remaining: 1, progress: 0.5, change: { since: DAY2_ISO, delta: null, reposAdded: 0 } },
     ]);
     expect(results.repoTracking["repo-a"]?.every((t) => t.config.scope.kind === "repo" && t.config.scope.repoId === "repo-a")).toBe(true);
   });

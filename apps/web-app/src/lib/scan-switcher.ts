@@ -1,4 +1,5 @@
 /** Display logic for the scan switcher and the older-scan notice. */
+import { formatShortDay } from "@/lib/dashboard-format";
 
 /**
  * Href for a scan row. The latest scan links to the bare repo URL (canonical,
@@ -71,4 +72,21 @@ export function adjacentScans<T extends { scanId: string; ready: boolean }>(
     older: scans.slice(i + 1).find((s) => s.ready),
     newer: scans.slice(0, i).reverse().find((s) => s.ready),
   };
+}
+
+type ScanDay = { scanId: string; committedAt: string };
+
+/**
+ * A label for the shown scan and each of `recentScans`, newest first, by the day its commit was made: "14 Dec", with
+ * the year when it isn't the latest scan's, and the time when another of them was committed that day: "14 Dec, 09:05".
+ * In UTC.
+ */
+export function commitDayLabels(shown: ScanDay, recentScans: readonly ScanDay[]): Map<string, string> {
+  const year = new Date(recentScans[0]?.committedAt ?? shown.committedAt).getUTCFullYear();
+  const days = new Map([shown, ...recentScans].map((scan) => [scan.scanId, { day: formatShortDay(scan.committedAt, year), at: scan.committedAt }]));
+  const onDay = new Map<string, number>();
+  for (const { day } of days.values()) onDay.set(day, (onDay.get(day) ?? 0) + 1);
+  return new Map(
+    [...days].map(([scanId, { day, at }]) => [scanId, (onDay.get(day) ?? 0) > 1 ? `${day}, ${new Date(at).toISOString().slice(11, 16)}` : day]),
+  );
 }

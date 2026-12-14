@@ -18,7 +18,7 @@ import { ChartMenu } from "@/components/dashboards/chart-menu";
 import { ChartVisibilityLabel } from "@/components/dashboards/chart-visibility";
 import { DeleteDashboardButton } from "@/components/dashboards/delete-dashboard-button";
 import { privateChart } from "@/components/dashboards/private-chart";
-import { TrackingReadout } from "@/components/dashboards/tracking-rows";
+import { ChartTrackingReadout } from "@/components/dashboards/chart-tracking-readout";
 import { LeftOutSeriesNotice } from "@/components/dashboards/left-out-series-notice";
 import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { derivedChartHref } from "@/lib/derived-dashboards";
@@ -149,6 +149,7 @@ export default async function DashboardViewPage({
   const notice = derivedEntry ? await chartResultsNotice(getPool(), true) : null;
   const config = dashboard.config;
   const metric = config.metric;
+  const range = rangeParam ?? config.range ?? "all";
   const skipped = page.value.kind === "saved" ? chartSkippedNotices(config, page) : { fallbacks: [], gaps: [] };
 
   const derived = governancePage;
@@ -202,7 +203,7 @@ export default async function DashboardViewPage({
             </h1>
             {derivedEntry ? (
               <div className="mt-1">
-                <TrackingReadout entry={derivedEntry} />
+                <ChartTrackingReadout entry={derivedEntry} range={range} />
               </div>
             ) : null}
             {dashboard.description ? (
@@ -293,7 +294,7 @@ export default async function DashboardViewPage({
         ) : (
           /* A table runs flush to the panel edge; plotted charts sit inset. */
           <div className={config.chartType === "table" ? "panel overflow-hidden" : "panel p-4"}>
-            <LinkedDashboardChart config={config} view={view} range={rangeParam ?? config.range ?? "all"} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} />
+            <LinkedDashboardChart config={config} view={view} range={range} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} />
           </div>
         )}
       </ChartExportProvider>
