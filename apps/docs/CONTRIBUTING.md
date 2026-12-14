@@ -1,7 +1,8 @@
 # Writing docs pages
 
 This guide is for anyone writing or editing a page in `apps/docs/docs/`. It
-lives outside that folder so it never becomes a page on the site.
+lives outside that folder so it never becomes a page on the site. Its
+[Voice](#voice) section also covers the README and the landing page.
 
 ## Who the pages are for
 
@@ -25,6 +26,43 @@ so leave out:
 Explaining *why the tool behaves a certain way* is fine on an explanation page
 when it helps readers understand what they observe. How it's built, and why it
 was built that way, don't belong on the site.
+
+## Voice
+
+Scout sounds the same wherever it speaks: the docs, the README, the landing
+page, the dashboard, and the release notes. Three traits make up that voice.
+They're adapted from the
+[Mailchimp content style guide](https://styleguide.mailchimp.com/voice-and-tone/),
+in our own words.
+
+- **Plain-spoken.** Design-system teams hear plenty of promises. Say what
+  Scout does, show it, and stop. Leave out hype and superlatives, and never
+  claim more than a scan or the dashboard can show.
+- **Genuine.** Write as a colleague who has counted component uses by hand
+  and knows the job: adoption is hard to prove, and a migration drags on.
+  Name the reader's problem in their words before you give Scout's answer.
+- **A translator.** The reader might be a designer, an engineer, or a lead
+  who reports upwards. Say what a number means and what they can do with it.
+  Skip the jargon, and don't talk down.
+
+The tone changes with the reader's situation, and the voice doesn't. A
+tutorial is patient, a troubleshooting page is calm and quick, and the
+README is confident. When clear and clever pull apart, choose clear.
+
+### The README and the landing page
+
+These introduce Scout to someone deciding whether to try it, so they can do
+what a docs page doesn't:
+
+- **Lead with the reader's problem,** then show what Scout tells them about
+  it.
+- **Back every claim with proof:** a screenshot or a number from a real scan
+  in the [live demo](https://demo.scoutui.dev), never made-up data.
+- **Leave the detail to the docs.** A feature gets a sentence or two and a
+  link to its page.
+
+Everything else in this guide still applies: plain words, British English,
+and nothing presented as a feature that Scout can't do.
 
 ## One page, one type
 
