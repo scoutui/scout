@@ -3,9 +3,10 @@
     <source media="(prefers-color-scheme: dark)" srcset="./branding/banner/scout-banner-dark.svg">
     <img alt="Scout: see how your design system is used across every repo" src="./branding/banner/scout-banner-light.svg" width="640">
   </picture>
+  <h3>Every use of every component in your repos, down to the prop value, file, and line</h3>
   <p>
     Open source usage analytics for design-system teams. Scout scans React, Vue, and Angular repos<br>
-    for every component, use, and prop value, and charts it all in a dashboard you host yourself.
+    and charts what it finds in a dashboard you host yourself.
   </p>
   <p>
     <a href="https://www.npmjs.com/package/@scoutui/cli"><img alt="npm" src="https://img.shields.io/npm/v/@scoutui/cli"></a>
