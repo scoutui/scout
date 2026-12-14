@@ -189,7 +189,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
             className: "font-mono",
             children: (
               <span title={name} className="grid min-w-0 flex-1 gap-px">
-                <PackageName name={name} />
+                <PackageName name={name} wrap />
                 {local ? <span className="truncate font-sans text-muted-foreground">{localLabel(local)}</span> : null}
               </span>
             ),

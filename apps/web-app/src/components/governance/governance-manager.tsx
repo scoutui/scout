@@ -759,6 +759,18 @@ function SuccessorCell({
 
 const WARN_TEXT_SELECTED = "text-[color-mix(in_oklab,var(--status-warn-text)_85%,var(--foreground))]";
 
+/** `owner/repo` in parts that each keep to one line where they fit, so a name that wraps breaks after a slash. */
+function repoName(id: string): React.ReactNode {
+  const parts = id.split("/");
+  return parts.map((part, i) => (
+    // Each part's path up to it is unique, so it keys the part.
+    <span key={parts.slice(0, i + 1).join("/")} className="inline-block">
+      {part}
+      {i < parts.length - 1 ? "/" : null}
+    </span>
+  ));
+}
+
 /** The number right-aligned in its slot, then the words; a record's count links to its trend. */
 function Occurrences({
   left,
@@ -781,14 +793,15 @@ function Occurrences({
   let wordsClass = "";
   if (t.kind === "count") {
     glyph = t.n;
-    wordsClass = "truncate";
+    // A repo's name wraps after its owner rather than being cut short.
+    wordsClass = repo ? "whitespace-normal [overflow-wrap:anywhere]" : "truncate";
     words =
       t.where === null ? (
         <span className="md:hidden">left</span>
       ) : (
         <>
           <span className="md:hidden">left </span>
-          in {repo ? <span className="font-mono text-xs">{t.where}</span> : t.where}
+          in {repo ? <span className="font-mono text-xs">{repoName(t.where)}</span> : t.where}
         </>
       );
   } else if (t.kind === "none") {
@@ -803,14 +816,17 @@ function Occurrences({
   const content = (
     <>
       <span className="flex justify-end max-md:justify-start max-md:empty:hidden">{glyph}</span>{" "}
-      <span title={repo ? t.text : undefined} className={cn("min-w-0", wordsClass)}>
+      <span className={cn("min-w-0", wordsClass)}>
         {words}
         {linked ? <span className="sr-only">, trend for {trend.name}</span> : null}
       </span>
     </>
   );
-  const look =
-    "inline-grid min-w-0 max-w-full grid-cols-[minmax(2.25rem,auto)_minmax(0,auto)] items-center gap-x-1.5 text-sm whitespace-nowrap tabular-nums max-md:grid-cols-[auto_minmax(0,auto)] max-md:gap-x-1";
+  const look = cn(
+    "inline-grid min-w-0 max-w-full grid-cols-[minmax(2.25rem,auto)_minmax(0,auto)] gap-x-1.5 text-sm whitespace-nowrap tabular-nums max-md:grid-cols-[auto_minmax(0,auto)] max-md:gap-x-1",
+    // The count sits on the first line of a wrapped repo name.
+    repo ? "items-baseline" : "items-center",
+  );
   if (!linked) return <span className={look}>{content}</span>;
   return (
     <Link

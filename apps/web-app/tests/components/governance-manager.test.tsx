@@ -65,7 +65,7 @@ function pick(field: string, query: string, name: RegExp) {
 
 /** Picks all of @acme/old as the source from its package row, listed before anything is typed. */
 function pickAcmeOldPackage() {
-  fireEvent.click(within(results("Package or component")).getByRole("button", { name: /^@acme\s*\/old$/ }));
+  fireEvent.click(within(results("Package or component")).getByRole("button", { name: /^@acme\s*\/\s*old$/ }));
 }
 
 const stats = {
@@ -147,6 +147,19 @@ describe("GovernanceManager", () => {
     expect(countText(row("r4"))).toBe("Not in any scan");
     expect(countCell(row("r4")).querySelector("svg")).not.toBeNull();
     expect(within(row("r4")).queryByRole("link", { name: /trend for/ })).toBeNull();
+  });
+
+  it("shows a repo's whole name, in parts that break after its owner, rather than cutting it short", () => {
+    const owned = { ...stats, r3: { ...stats.r3, leftIn: ["documenso/documenso"] } };
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={owned} repoCount={3} summary={null} authors={{}} notice={null} />);
+    openPackages();
+    // The name can read a space between the parts, as a browser may; the text has none.
+    const link = screen.getByRole("link", { name: /^17 left in documenso\/\s?documenso , trend for Field$/ });
+    expect(link).toHaveTextContent("17 left in documenso/documenso, trend for Field");
+    const parts = link.querySelectorAll(".inline-block");
+    expect([...parts].map((part) => part.textContent)).toEqual(["documenso/", "documenso"]);
+    const name = parts[0]?.parentElement;
+    expect(name?.parentElement?.className).not.toMatch(/truncate/);
   });
 
   it("drops the repo from counts when fewer than two repos are scanned", () => {

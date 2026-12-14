@@ -38,8 +38,9 @@ function movement(r: RepoSummary): number | null {
 }
 
 export function ReposTable({ rows }: { rows: RepoSummary[] }) {
-  // Default: most recently scanned first.
-  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("arrivedAt", "desc", DESC_KEYS);
+  // Default: newest commit first. A repo's history filled in later was all
+  // scanned at once, so the scan time alone can't order repos by their code.
+  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("committedAt", "desc", DESC_KEYS);
 
   const visible = useMemo(
     () => sortRows(rows, sortKey, sortDir, (r, k) => (k === "delta" ? movement(r) : r[k])),
@@ -54,11 +55,11 @@ export function ReposTable({ rows }: { rows: RepoSummary[] }) {
           <TableHead className="w-full min-w-48" aria-sort={ariaSort("repoId", sortKey, sortDir)}>
             <SortButton label="Repo" sortKey="repoId" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
-          <TableHead className="whitespace-nowrap" aria-sort={ariaSort("arrivedAt", sortKey, sortDir)}>
-            <SortButton label="Last scan" sortKey="arrivedAt" current={sortKey} dir={sortDir} onClick={toggleSort} />
-          </TableHead>
           <TableHead className="whitespace-nowrap" aria-sort={ariaSort("committedAt", sortKey, sortDir)}>
             <SortButton label="Committed" sortKey="committedAt" current={sortKey} dir={sortDir} onClick={toggleSort} />
+          </TableHead>
+          <TableHead className="whitespace-nowrap" aria-sort={ariaSort("arrivedAt", sortKey, sortDir)}>
+            <SortButton label="Scanned" sortKey="arrivedAt" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
           <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
             <SortButton label="Components" sortKey="componentCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
@@ -123,10 +124,10 @@ function RepoRow({ row: r }: { row: RepoSummary }) {
         </div>
       </TableCell>
       <TableCell className="hidden align-top lg:table-cell">
-        <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt)}</span>
+        <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt)}</span>
       </TableCell>
       <TableCell className="hidden align-top text-muted-foreground lg:table-cell">
-        <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt)}</span>
+        <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt)}</span>
       </TableCell>
       <TableCell className="hidden align-top text-right tabular-nums lg:table-cell">
         {r.componentCount.toLocaleString()}
@@ -219,13 +220,13 @@ function provenance(r: RepoSummary): string {
 
 /** The line under a repo's name: branch · short sha, on one line where a branch
  *  past its cap truncates and the sha never does. With
- *  `lead`, the scan time opens it (the mobile tier has no Last scan column). */
+ *  `lead`, the commit time opens it (the mobile tier has no Committed column). */
 function ScanMeta({ row: r, lead, className }: { row: RepoSummary; lead?: boolean; className?: string }) {
   const shortCommit = r.commit.slice(0, 7);
   const parts = [
     lead ? (
-      <span key="scanned" className="shrink-0 text-foreground">
-        Scanned {relativeTime(r.arrivedAt)}
+      <span key="committed" className="shrink-0 text-foreground" title={formatAbsoluteUtc(r.committedAt)}>
+        Committed {relativeTime(r.committedAt)}
       </span>
     ) : null,
     r.branch ? (
