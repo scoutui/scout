@@ -1,0 +1,13 @@
+{
+  "name": "installed-vue-typings",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@example/vue-typings-ui": "2.1.0",
+    "vue": "0.0.0-test"
+  },
+  "devDependencies": {
+    "typescript": "0.0.0-test"
+  }
+}

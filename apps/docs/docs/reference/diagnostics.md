@@ -78,7 +78,7 @@ A package listed only in `peerDependencies` or `optionalDependencies` doesn't st
 
 **Severity:** `warning`
 
-Some React components from installed packages ship TypeScript declarations, but the scan couldn't read their [declared props](/docs/reference/artifact#declared) from them, so they have none. The scan reads declarations with your repo's own `typescript`, from TypeScript 5.0 to 6.x, or with `@typescript/typescript6` installed beside TypeScript 7. It reports this when the installed `typescript` is another version, or fails on the declarations. Without `typescript` installed, the scan doesn't read the declarations and reports nothing. One diagnostic covers every component whose declarations weren't read.
+Some React or Vue components from installed packages ship TypeScript declarations, but the scan couldn't read their [declared props](/docs/reference/artifact#declared) from them, so they have none. The scan reads declarations with your repo's own `typescript`, from TypeScript 5.0 to 6.x, or with `@typescript/typescript6` installed beside TypeScript 7. It reports this when the installed `typescript` is another version, or fails on the declarations. Without `typescript` installed, the scan doesn't read the declarations and reports nothing. One diagnostic covers every component whose declarations weren't read.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
