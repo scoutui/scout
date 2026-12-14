@@ -3,7 +3,6 @@
     <source media="(prefers-color-scheme: dark)" srcset="./branding/banner/scout-banner-dark.svg">
     <img alt="Scout: see how your design system is used across every repo" src="./branding/banner/scout-banner-light.svg" width="640">
   </picture>
-  <h3>What your code says about your components</h3>
   <p>
     Open source usage analytics for design-system teams. Scout scans React, Vue, and Angular repos<br>
     for every component, use, and prop value, and charts it all in a dashboard you host yourself.
