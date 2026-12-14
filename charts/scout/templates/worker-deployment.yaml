@@ -50,6 +50,13 @@ spec:
                   key: {{ include "scout.databasePasswordSecretKey" . }}
             - name: DATABASE_URL
               value: {{ include "scout.databaseUrl" . | quote }}
+            - name: AUTH_URL
+              value: {{ include "scout.authUrl" . | quote }}
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "scout.sessionSecretName" . }}
+                  key: AUTH_SECRET
             - name: MIGRATE_ON_START
               value: {{ .Values.database.migrateOnStart | quote }}
             - name: WORKER_DATABASE_POOL_MAX

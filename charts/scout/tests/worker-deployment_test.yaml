@@ -48,11 +48,12 @@ tests:
       - equal:
           path: spec.template.spec.automountServiceAccountToken
           value: false
-  - it: reads only the database password key without importing auth secrets
+  - it: reads only the database password and session keys, without importing whole Secrets
     set:
       postgresql.enabled: false
       database.host: external-postgres
       database.passwordSecretRef: { name: database-secret, key: password }
+      auth.sessionSecretRef: { name: session-secret, key: session-key }
     asserts:
       - notExists:
           path: spec.template.spec.containers[0].envFrom
@@ -62,6 +63,15 @@ tests:
             name: POSTGRES_PASSWORD
             valueFrom:
               secretKeyRef: { name: database-secret, key: password }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: AUTH_SECRET
+            valueFrom:
+              secretKeyRef: { name: session-secret, key: AUTH_SECRET }
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: { name: AUTH_URL, value: "https://scout.example.com" }
       - contains:
           path: spec.template.spec.containers[0].env
           content: { name: WORKER_DATABASE_POOL_MAX, value: "3" }
