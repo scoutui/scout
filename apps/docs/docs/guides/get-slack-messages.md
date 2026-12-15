@@ -32,9 +32,11 @@ Scout sends a message when a new scan of a repo's latest commit uses a deprecate
 
 Scout posts through a Slack *incoming webhook*: a URL that posts messages to one channel.
 
+If your workspace already has an app with incoming webhooks, you can add a webhook to it: start at step 3. Scout's messages then show that app's name and icon.
+
 1. Open [your Slack apps](https://api.slack.com/apps), press **Create New App**, select **Pick features**, and press **Continue**. Enter an **App Name**, such as `Scout`, pick your workspace, and create the app.
 2. Open **Incoming Webhooks** and turn on **Activate Incoming Webhooks**.
-3. Press **Add New Webhook to Workspace**, pick the channel, such as `#design-system`, and press **Authorize**. To pick a private channel, you must be a member of it first.
+3. Press **Add New Webhook**, pick the channel, such as `#design-system`, and press **Authorize**. To pick a private channel, you must be a member of it first.
 4. Copy the URL under **Webhook URLs for Your Workspace**. It starts with `https://hooks.slack.com/services/`.
 
 If your workspace requires approval for apps, Slack sends the request to the workspace's admins first.
