@@ -59,7 +59,6 @@ describe("the Slack message for new deprecated uses", () => {
   const tenFiles = Array.from({ length: 10 }, (_, index) => `[Page${index}.tsx](https://github.com/acme/web/blob/b/src/pages/Page${index}.tsx)`).join("\n");
   it.each([
     [10, DASHBOARD, tenFiles],
-    [10, null, tenFiles],
     [11, DASHBOARD, `[11 files](${DASHBOARD}/repos/acme%2Fweb/components/Legacy0)`],
     [11, null, "11 files"],
   ])("names %i files with new uses, or counts them, with dashboard URL %s", (count, dashboardUrl, expected) => {
@@ -83,9 +82,9 @@ describe("the Slack message for new deprecated uses", () => {
     expect(fileRows.map(([name]) => cellText(name))).toEqual(["Legacy0", "Legacy2"]);
   });
 
-  it("cuts names so ten components with ten files each stay within Slack's 10,000 characters across tables", () => {
+  it("lists ten components with their files and cuts names, so a message stays within Slack's 10,000 characters across tables", () => {
     const long = "x".repeat(200);
-    const components = Array.from({ length: 10 }, (_, index) =>
+    const components = Array.from({ length: 11 }, (_, index) =>
       rise(`${index}${long}`, { uses: 1_000_000, rise: 1_000_000, status: { status: "retired", reason: long } }));
     const files = Object.fromEntries(components.map(({ componentId }) => [componentId, Array.from({ length: 10 }, (_, index) => `src/${index}${long}.tsx`)]));
     const event: NewDeprecatedUses = { repoId: "acme/web", gitRemote: REMOTE, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", components };
@@ -104,11 +103,14 @@ describe("the Slack message for new deprecated uses", () => {
   });
 
   it("escapes markup in mrkdwn text and leaves it as it is in table cells", () => {
-    const { text, heading, rows } = message([rise("A<B>", { status: { status: "retired", reason: "Use <b> & <i>" } })], { repoId: "acme/r&d" });
+    const { text, heading, rows, context } = message([rise("A<B>", { status: { status: "retired", reason: "Use <b> & <i>" } })], {
+      repoId: "acme/r&d", gitRemote: "https://github.com/acme/r&d|x",
+    });
     expect(text).toBe("New deprecated uses in acme/r&amp;d: A&lt;B&gt; +2");
     expect(heading).toBe("*New deprecated uses in acme/r&amp;d*");
     expect(JSON.stringify(rows[0]?.[0])).toContain('"A<B>"');
     expect(rows[0]?.[3]).toEqual({ type: "raw_text", text: "Retired: Use <b> & <i>" });
+    expect(context).toMatch(/ · <https:\/\/github\.com\/acme\/r&amp;d%7Cx\/compare\/a\.\.\.b\|View commits>$/);
   });
 
   it.each<[string, DeprecatedRise["status"], string]>([

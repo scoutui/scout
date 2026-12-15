@@ -77,7 +77,7 @@ async function readUsesByFile(pool: Pool, scanId: string, componentIds: Readonly
 
 /**
  * The files with more uses of each component than in the scan before, by component id and in path order. Empty when
- * either scan's stored file can't be read. It reads one scan at a time, so only one is ever in memory.
+ * either scan's stored file can't be read. It reads one scan's stored file at a time.
  */
 export async function readFilesWithNewUses(
   pool: Pool, { scanId, baselineScanId, components }: NewDeprecatedUses,

@@ -51,6 +51,11 @@ function summary(components: DeprecatedRise[]): string {
   return new Intl.ListFormat("en-GB").format(named.length > MAX_NAMED ? [...named.slice(0, MAX_NAMED), `${named.length - MAX_NAMED} more`] : named);
 }
 
+/** A mrkdwn link to `url` labelled `label`, with `url` written so it can't end the link early. */
+function mrkdwnLink(url: string, label: string): string {
+  return `<${escapeMrkdwn(url).replaceAll("|", "%7C")}|${label}>`;
+}
+
 function changesUrl(dashboardUrl: string, { repoId, scanId }: NewDeprecatedUses): string {
   return hrefWithQuery(`${dashboardUrl}${repoScanUrl(repoId)}`, [["scan", scanId], ["changed", "true"], ["deprecated", "true"]]);
 }
@@ -106,8 +111,8 @@ export function newDeprecatedUsesMessage(event: NewDeprecatedUses, files: Readon
   const left = components.length - MAX_ROWS;
   const context = [
     ...(left > 0 ? [`${left} more ${left === 1 ? "component" : "components"}`] : []),
-    ...(baseUrl ? [`<${escapeMrkdwn(changesUrl(baseUrl, event))}|View changes>`] : []),
-    ...(commitsUrl ? [`<${escapeMrkdwn(commitsUrl)}|View commits>`] : []),
+    ...(baseUrl ? [mrkdwnLink(changesUrl(baseUrl, event), "View changes")] : []),
+    ...(commitsUrl ? [mrkdwnLink(commitsUrl, "View commits")] : []),
   ];
   return {
     text: escapeMrkdwn(`New deprecated uses in ${repoId}: ${summary(components)}`),
