@@ -178,7 +178,7 @@ export class PostgresDriver implements StorageDriver {
     }));
   }
 
-  async listScanDigests(repoId?: string, opts?: { latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[] }) {
+  async listScanDigests(repoId?: string, opts?: { scanId?: string; latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[] }) {
     return this.read(async reader => reader.digests(await reader.select(repoId, { ...opts, record: !opts?.componentIds }), opts?.componentIds));
   }
 

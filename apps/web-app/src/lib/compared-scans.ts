@@ -1,7 +1,7 @@
 import type { Pool } from "pg";
 import {
-  type ComponentRow, type GovernanceRecord, type MigrationStatus, PostgresDriver, ReadModelUnavailableError, type ScanDiff,
-  type StorageDriver,
+  type DigestScan, type GovernanceRecord, governedComponentIds, type MigrationStatus, PostgresDriver, ReadModelUnavailableError,
+  type ScanDiff, statusFrom, type StorageDriver,
 } from "@scoutui/web-shared";
 
 /** A scan and the scan of its repo before it, which notifications compare it with. */
@@ -54,15 +54,18 @@ export type Deprecated = Exclude<MigrationStatus, { status: "active" }>;
 /** The uses in one scan of the components a governance record deprecates: in all and by component id, with the status it gives them. */
 export type RecordUses = { uses: number; components: Map<string, number>; status: Deprecated };
 
-/** The uses of the components each governance record deprecates in `rows`, by record id. */
-function usesByRecord(rows: ComponentRow[]): Map<string, RecordUses> {
+/**
+ * The uses in `scan` of the components each governance record deprecates, as `governedComponentIds` takes them, by
+ * record id. A record that deprecates none of the scan's components is left out.
+ */
+function usesByRecord(scan: DigestScan | undefined, records: GovernanceRecord[]): Map<string, RecordUses> {
   const uses = new Map<string, RecordUses>();
-  for (const { componentId, occurrenceCount, migration } of rows) {
-    if (!migration?.recordId || migration.status.status === "active") continue;
-    const record = uses.get(migration.recordId) ?? { uses: 0, components: new Map(), status: migration.status };
-    record.uses += occurrenceCount;
-    record.components.set(componentId, occurrenceCount);
-    uses.set(migration.recordId, record);
+  if (!scan) return uses;
+  for (const record of records) {
+    const ids = governedComponentIds(record, scan, records);
+    const components = new Map(scan.components.flatMap(({ id, stats }) => (ids.has(id) ? [[id, stats.occurrenceCount] as const] : [])));
+    if (components.size === 0) continue;
+    uses.set(record.id, { uses: [...components.values()].reduce((sum, count) => sum + count, 0), components, status: statusFrom(record) });
   }
   return uses;
 }
@@ -74,10 +77,11 @@ function usesByRecord(rows: ComponentRow[]): Map<string, RecordUses> {
 export async function readRecordUses(pool: Pool, scanId: string): Promise<{
   scans: ComparedScans; before: Map<string, RecordUses>; after: Map<string, RecordUses>; records: GovernanceRecord[];
 } | null> {
-  const compared = await readComparedScans(pool, scanId, async (snapshot, { repoId, diff }) => ({
-    before: usesByRecord(await snapshot.listComponentsForRepo(repoId, "", diff.baselineScanId)),
-    after: usesByRecord(await snapshot.listComponentsForRepo(repoId, "", scanId)),
-    records: await snapshot.listGovernance(),
-  }));
+  const compared = await readComparedScans(pool, scanId, async (snapshot, { repoId, diff }) => {
+    const records = await snapshot.listGovernance();
+    const [before] = await snapshot.listScanDigests(repoId, { scanId: diff.baselineScanId });
+    const [after] = await snapshot.listScanDigests(repoId, { scanId });
+    return { before: usesByRecord(before, records), after: usesByRecord(after, records), records };
+  });
   return compared && { scans: compared.scans, ...compared.read };
 }

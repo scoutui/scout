@@ -61,8 +61,10 @@ async function addChannel(
   }
 }
 
-async function deprecate(pool: Pool, name: string, disposition: object): Promise<void> {
-  await pool.query("INSERT INTO governance (id, grain, target_package, target_export, disposition) VALUES ($1, 'component', '@acme/ui', $1, $2)", [name, disposition]);
+/** Deprecates the component `name` of @acme/ui, or with grain `package`, the whole package under the record id `name`. */
+async function deprecate(pool: Pool, name: string, disposition: object, grain: "component" | "package" = "component"): Promise<void> {
+  await pool.query("INSERT INTO governance (id, grain, target_package, target_export, disposition) VALUES ($1, $3, '@acme/ui', $4, $2)",
+    [name, disposition, grain, grain === "component" ? name : null]);
 }
 
 async function channels(pool: Pool) {
@@ -285,6 +287,38 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         { child_blocks: [{ rows: [expect.anything(), [name("LegacyMenu"), richText([{ type: "text", text: "Home.tsx" }])]] }] },
         {},
       ]);
+    });
+  });
+
+  it("counts a component that its own record and its package's record both deprecate under each of them", async () => {
+    await withReadModelDatabase(async pool => {
+      await addChannel(pool, "#design-system", DESIGN_SYSTEM, { messages: ["new-deprecated-uses", "finished-migrations"] });
+      await deprecate(pool, "acme-ui", { kind: "retired", reason: "Use @acme/next" }, "package");
+      await deprecate(pool, "LegacyButton", { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } });
+      await deprecate(pool, "LegacyTooltip", { kind: "retired", reason: "Use the title attribute" });
+      await publish(pool, scan("before", 1, { LegacyButton: 3, LegacyCard: 1, LegacyTooltip: 1 }));
+      await publish(pool, scan("after", 2, { LegacyButton: 3 }));
+      await runUntilIdle(pool);
+      expect(slack.requests.map(({ message }) => message.blocks[1])).toEqual([expect.objectContaining({
+        rows: [expect.anything(), [name("LegacyTooltip"), cell("1"), cell("Retired: Use the title attribute")]],
+      })]);
+
+      slack.requests.length = 0;
+      await publish(pool, scan("latest", 3, { LegacyButton: 5 }));
+      await runUntilIdle(pool);
+      const files = richText([{ type: "text", text: "LegacyButton.tsx" }]);
+      expect(slack.requests.map(({ message }) => message.blocks)).toEqual([[
+        expect.anything(),
+        expect.objectContaining({
+          rows: [
+            expect.anything(),
+            [name("@acme/ui"), cell("+2"), cell("5"), cell("Retired: Use @acme/next")],
+            [name("LegacyButton"), cell("+2"), cell("5"), cell("Button (@acme/next)")],
+          ],
+        }),
+        expect.objectContaining({ child_blocks: [expect.objectContaining({ rows: [expect.anything(), [name("@acme/ui"), files], [name("LegacyButton"), files]] })] }),
+        expect.anything(),
+      ]]);
     });
   });
 
