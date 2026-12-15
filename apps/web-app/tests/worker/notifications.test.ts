@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScanArtifact } from "@scoutui/scan-format";
+import { decodedScanGate } from "@/lib/decoded-scan-gate";
 import { claimScanJob, getUploadStatus } from "@/lib/scan-jobs";
 import { publishScan, republishScan } from "@/lib/scan-projection";
 import { encryptSecret } from "@/lib/secret-encryption";
@@ -408,6 +409,27 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
       expect(slackLines()).toEqual([`[worker] Slack message to #design-system about scan after ${line}`]);
+    });
+  });
+
+  it("reads no stored scan file until the decoded scan gate is free, and holds no connection while it waits", async () => {
+    await withQueuedMessage(async pool => {
+      let release = () => {};
+      const held = decodedScanGate.hold(() => new Promise<void>(resolve => { release = resolve; }));
+      const hold = vi.spyOn(decodedScanGate, "hold");
+      const stop = new AbortController();
+      const loop = runNotifications(pool, { ...config, signal: stop.signal, idleMs: 5 });
+      try {
+        await vi.waitFor(() => expect(hold).toHaveBeenCalledOnce(), { timeout: 10_000 });
+        expect(slack.requests).toEqual([]);
+        expect(pool.idleCount).toBe(pool.totalCount);
+        release();
+        await vi.waitFor(() => expect(sentScans()).toEqual(["after"]), { timeout: 10_000 });
+      } finally {
+        release();
+        stop.abort();
+        await Promise.all([held, loop]);
+      }
     });
   });
 

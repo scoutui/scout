@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { resolvedOccurrences } from "@scoutui/scan-format";
 import { PostgresDriver, ReadModelUnavailableError, type MigrationStatus } from "@scoutui/web-shared";
+import { decodedScanGate } from "@/lib/decoded-scan-gate";
 import { deltaOf } from "@/lib/scan-diff-view";
 import { readStoredArtifact } from "@/lib/stored-artifact";
 
@@ -63,16 +64,18 @@ export async function readNewDeprecatedUses(pool: Pool, scanId: string): Promise
 }
 
 /** How many uses each of `componentIds` has in each file of a stored scan. Null when the scan's stored file is missing or unreadable. */
-async function readUsesByFile(pool: Pool, scanId: string, componentIds: ReadonlySet<string>): Promise<Map<string, Map<string, number>> | null> {
-  const client = await pool.connect();
-  const stored = await readStoredArtifact(client, scanId).finally(() => client.release());
-  if (!stored || "degraded" in stored) return null;
-  const uses = new Map([...componentIds].map(id => [id, new Map<string, number>()]));
-  for (const { filePath, resolution } of resolvedOccurrences(stored.artifact.occurrences)) {
-    const files = uses.get(resolution.componentId);
-    files?.set(filePath, (files.get(filePath) ?? 0) + 1);
-  }
-  return uses;
+function readUsesByFile(pool: Pool, scanId: string, componentIds: ReadonlySet<string>): Promise<Map<string, Map<string, number>> | null> {
+  return decodedScanGate.hold(async () => {
+    const client = await pool.connect();
+    const stored = await readStoredArtifact(client, scanId).finally(() => client.release());
+    if (!stored || "degraded" in stored) return null;
+    const uses = new Map([...componentIds].map(id => [id, new Map<string, number>()]));
+    for (const { filePath, resolution } of resolvedOccurrences(stored.artifact.occurrences)) {
+      const files = uses.get(resolution.componentId);
+      files?.set(filePath, (files.get(filePath) ?? 0) + 1);
+    }
+    return uses;
+  });
 }
 
 /**

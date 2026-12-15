@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import type { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PostgresDriver, PROJECTION_VERSION } from "@scoutui/web-shared";
+import { decodedScanGate } from "@/lib/decoded-scan-gate";
 import { claimScanJob, enqueueScanJob, getUploadStatus, SCAN_JOB_MAX_ATTEMPTS, SCAN_JOB_PRIORITY, ScanJobLeaseError, type ClaimedScanJob } from "@/lib/scan-jobs";
 import { publishScan } from "@/lib/scan-projection";
 import { reconcileScanJobs } from "@/lib/scan-reconciliation";
@@ -365,6 +366,33 @@ describe.skipIf(!databaseUrl)("scan job processing", { timeout: 30_000 }, () => 
       expect(await scanCount(pool)).toBe(0);
       expect(await jobOf(pool, uploadId)).toMatchObject({ state: "queued", lease_token: null, error_code: null, available: true });
       expect(await receiptOf(pool, uploadId)).toMatchObject({ state: "queued", scan_id: null, error_code: null });
+    });
+  });
+
+  it.each<[string, (pool: Pool) => Promise<unknown>, number[], number[]]>([
+    ["an upload", pool => receiveArtifact(pool, sampleArtifact()), [], [1]],
+    ["a rebuild", async pool => {
+      await receiveAndProcess(pool, sampleArtifact());
+      await pool.query("UPDATE scan_read_models SET projection_version = 0");
+      const client = await pool.connect();
+      try { await enqueueScanJob(client, "scan-a", PROJECTION_VERSION, SCAN_JOB_PRIORITY.latest); } finally { client.release(); }
+    }, [1], [2]],
+  ])("publishes %s only once the decoded scan gate is free", async (_, queue, before, after) => {
+    await withReadModelDatabase(async pool => {
+      await queue(pool);
+      const builds = async () => (await pool.query("SELECT build_revision FROM scan_read_models")).rows.map(row => row.build_revision);
+      let release = () => {};
+      const held = decodedScanGate.hold(() => new Promise<void>(resolve => { release = resolve; }));
+      const hold = vi.spyOn(decodedScanGate, "hold");
+      const processing = processScanJob(pool, await claim(pool), new AbortController().signal);
+      try {
+        await vi.waitFor(() => expect(hold).toHaveBeenCalledOnce(), { timeout: 10_000 });
+        expect(await builds()).toEqual(before);
+      } finally {
+        release();
+        await Promise.all([held, processing]);
+      }
+      expect(await builds()).toEqual(after);
     });
   });
 
