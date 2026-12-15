@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { can, NOTIFICATIONS_REFUSAL } from "@/lib/access";
 import { identify } from "@/lib/identity";
-import type { NotificationMessage } from "@/lib/notification-messages";
+import type { NotificationMessage } from "@/lib/notification-kinds";
 import {
   createSlackChannel, type CreateSlackChannelResult, deleteSlackChannel, type NewSlackChannel, type SlackChannelChange,
   type SlackChannelResult, testSlackChannel, testSlackWebhook, type TestSlackWebhookResult, updateSlackChannel,

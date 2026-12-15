@@ -1,7 +1,6 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
-import { NOTIFICATION_MESSAGES, type NotificationMessage } from "@/lib/notification-messages";
-import type { DestinationType } from "@/lib/notifications";
+import { NOTIFICATION_MESSAGES, type DestinationType, type NotificationMessage } from "@/lib/notification-kinds";
 
 const { notificationDestinations, notificationDestinationRepos, repos } = schema;
 

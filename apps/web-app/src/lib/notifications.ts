@@ -1,10 +1,7 @@
 import type { Pool, PoolClient } from "pg";
-import type { notificationDestinations } from "@/db/schema";
-import type { NotificationMessage } from "@/lib/notification-messages";
+import type { DestinationType, NotificationMessage } from "./notification-kinds.ts";
 
 export const NOTIFICATION_MAX_ATTEMPTS = 5;
-
-export type DestinationType = (typeof notificationDestinations.$inferSelect)["type"];
 
 /**
  * A notification claimed for one try. `retryInSeconds` is when it can be claimed again unless it's settled first.

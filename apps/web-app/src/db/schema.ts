@@ -1,6 +1,6 @@
 import { pgTable, text, timestamp, json, jsonb, index, unique, primaryKey, integer, boolean, bigint, check, customType, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import { NOTIFICATION_MESSAGES } from "../lib/notification-messages";
+import { DESTINATION_TYPES, NOTIFICATION_MESSAGES } from "../lib/notification-kinds";
 import type { DashboardConfig, Disposition, RepoViewRow, ComponentFactRow, PackageContributionRow, DetailRow, OccurrenceModelRow, GraphRow } from "@scoutui/web-shared";
 
 export const repos = pgTable("repos", {
@@ -388,7 +388,7 @@ const notificationMessageList = sql.raw(NOTIFICATION_MESSAGES.map((message) => `
  */
 export const notificationDestinations = pgTable("notification_destinations", {
   id: text("id").primaryKey(),
-  type: text("type", { enum: ["slack"] }).notNull(),
+  type: text("type", { enum: DESTINATION_TYPES }).notNull(),
   name: text("name").notNull().unique(),
   urlEncrypted: text("url_encrypted").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

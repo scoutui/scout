@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScanArtifact } from "@scoutui/scan-format";
 import { decodedScanGate } from "@/lib/decoded-scan-gate";
-import type { NotificationMessage } from "@/lib/notification-messages";
+import type { NotificationMessage } from "@/lib/notification-kinds";
 import { claimScanJob, getUploadStatus } from "@/lib/scan-jobs";
 import { publishScan, republishScan } from "@/lib/scan-projection";
 import { encryptSecret } from "@/lib/secret-encryption";

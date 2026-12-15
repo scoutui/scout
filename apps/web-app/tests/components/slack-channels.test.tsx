@@ -8,7 +8,7 @@ vi.mock("@/app/settings/slack-channel-actions", () => actions);
 import { SlackChannels } from "@/components/settings/slack-channels";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import type { Destination } from "@/lib/notification-destinations";
-import type { NotificationMessage } from "@/lib/notification-messages";
+import type { NotificationMessage } from "@/lib/notification-kinds";
 
 const WEBHOOK = "https://hooks.slack.com/services/T000/B000/token";
 const NAME_TAKEN = "Another channel has this name. Enter a different one.";

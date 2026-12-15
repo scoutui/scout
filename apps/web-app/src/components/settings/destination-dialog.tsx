@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { actionErrorMessage } from "@/lib/action-error";
 import { type RepoRow, searchRepos } from "@/lib/identity-search";
 import type { DestinationFieldErrors, DestinationSettings } from "@/lib/notification-destinations";
-import { NOTIFICATION_MESSAGE_NAMES, NOTIFICATION_MESSAGES, type NotificationMessage } from "@/lib/notification-messages";
+import { NOTIFICATION_MESSAGE_NAMES, NOTIFICATION_MESSAGES, type NotificationMessage } from "@/lib/notification-kinds";
 import { cn } from "@/lib/utils";
 import { SendTestButton, useTestResult } from "./send-test-button";
 

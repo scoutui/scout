@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { actionErrorMessage } from "@/lib/action-error";
 import { formatAbsoluteUtc, formatDayTimeUtc } from "@/lib/format-absolute";
 import type { Destination } from "@/lib/notification-destinations";
-import { NOTIFICATION_MESSAGE_NAMES } from "@/lib/notification-messages";
+import { NOTIFICATION_MESSAGE_NAMES } from "@/lib/notification-kinds";
 import { relativeTime } from "@/lib/relative-time";
 import { SendTestButton, useTestResult } from "./send-test-button";
 import { SettingsRow } from "./settings-row";

@@ -3,10 +3,11 @@ import type { Pool } from "pg";
 import { ReadModelUnavailableError } from "@scoutui/web-shared";
 import { readFinishedMigrations } from "../lib/finished-migrations";
 import { readFilesWithNewUses, readNewDeprecatedUses } from "../lib/new-deprecated-uses";
-import { NOTIFICATION_MESSAGE_NAMES, type NotificationReport } from "../lib/notification-messages";
+import { NOTIFICATION_MESSAGE_NAMES, type DestinationType } from "../lib/notification-kinds";
+import type { NotificationReport } from "../lib/notification-messages";
 import {
   claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS,
-  type ClaimedNotification, type DestinationType,
+  type ClaimedNotification,
 } from "../lib/notifications";
 import { errorClass } from "../lib/scan-jobs";
 import { decryptSecret } from "../lib/secret-encryption";

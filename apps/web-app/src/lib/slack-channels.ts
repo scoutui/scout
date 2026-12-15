@@ -4,7 +4,8 @@ import { getDb, schema } from "@/db/client";
 import {
   checkSettings, type DestinationFieldErrors, type DestinationSettings, insertDestination, NAME_TAKEN, updateDestination,
 } from "@/lib/notification-destinations";
-import { EXAMPLE_REPORTS, type NotificationMessage, testedMessage } from "@/lib/notification-messages";
+import type { NotificationMessage } from "@/lib/notification-kinds";
+import { EXAMPLE_REPORTS, testedMessage } from "@/lib/notification-messages";
 import { decryptSecret, encryptSecret } from "@/lib/secret-encryption";
 import { slackMessage } from "@/lib/slack-message";
 import { isSlackWebhookUrl, postToSlack } from "@/lib/slack-webhook";
