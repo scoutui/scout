@@ -52,7 +52,7 @@ The web server needs:
 | `SCOUTUI_ADMINS`, `SCOUTUI_ADMIN_GROUP` | At least one: your admins' email addresses separated by commas, or a group in your sign-in provider whose members are Admins. See [Name the first admins](/docs/guides/manage-people-and-roles#name-the-first-admins). |
 | `NODE_OPTIONS` | `--max-old-space-size=<megabytes>`, as in [step 5](#5-size-memory-and-the-database) |
 
-The worker needs only `DATABASE_URL`, with the same value, and `NODE_OPTIONS`. It doesn't read the sign-in settings, so leave the session key and the client secret off it.
+The worker needs `DATABASE_URL`, `AUTH_URL`, and `AUTH_SECRET`, with the same values as the web server, and its own `NODE_OPTIONS`. It doesn't read the OIDC settings, so leave the client secret off it.
 
 The password in `DATABASE_URL` must not contain `@`, `:`, `/`, `?`, `#`, or `%`. `openssl rand -hex 24` makes one that doesn't. In Kubernetes, you can keep the password in a Secret and build the URL from it:
 

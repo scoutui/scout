@@ -378,3 +378,26 @@ export const usagePing = pgTable("usage_ping", {
 }, t => ({
   oneRow: check("usage_ping_one_row", sql`${t.id}`),
 }));
+
+/** A Slack channel that notifications go to, with its webhook URL encrypted (`lib/secret-encryption.ts`). */
+export const notificationDestinations = pgTable("notification_destinations", {
+  id: text("id").primaryKey(),
+  type: text("type", { enum: ["slack"] }).notNull(),
+  name: text("name").notNull().unique(),
+  urlEncrypted: text("url_encrypted").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  failedAt: timestamp("failed_at", { withTimezone: true }),
+}, t => ({
+  type: check("notification_destinations_type", sql`${t.type} IN ('slack')`),
+}));
+
+/** A scan still to be reported to a destination. The row goes once its message is sent or given up. */
+export const notifications = pgTable("notifications", {
+  destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
+  scanId: text("scan_id").notNull().references(() => scans.scanId, { onDelete: "cascade" }),
+  attempts: integer("attempts").notNull().default(0),
+  availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+}, t => ({
+  pk: primaryKey({ columns: [t.destinationId, t.scanId] }),
+}));

@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.20.0
+
+- The worker now gets `AUTH_URL`, from `auth.url`, and the `AUTH_SECRET` key of the Secret in `auth.sessionSecretRef`. It uses them to send Slack messages, which a later web app version adds. No other key in that Secret reaches the worker.
+
 ## 0.19.0
 
 - New `telemetry.enabled`, on by default: once a day, starting a day after the upgraded worker first runs, the worker sends Scout an anonymous usage ping with counts such as how many repos and scans the dashboard stores. [The telemetry page](https://scoutui.dev/docs/reference/telemetry) lists every field. Set `telemetry.enabled: false` to turn it off. It takes effect from web app 0.14.0.

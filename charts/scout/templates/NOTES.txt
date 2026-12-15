@@ -37,7 +37,9 @@ Portable platform contract (including platforms using another chart):
   Independent replicas, resources and heap via worker.* values.
   Pod-only health port 3001: /live and /ready; no public worker Service.
   Database password: {{ include "scout.databasePasswordSecretName" . }} / {{ include "scout.databasePasswordSecretKey" . }}.
-  No session or OIDC secrets required by the worker.
+  AUTH_URL: {{ .Values.auth.url }}
+  AUTH_SECRET: {{ .Values.auth.sessionSecretRef.name }} / AUTH_SECRET.
+  No OIDC secret required by the worker.
   Keep /tmp at 64Mi and budget both pools plus migration/rollout connections.
 Verify the internal platform chart supports this second Deployment before rollout.
 See the chart README for local commands, probes, shutdown and queue inspection.

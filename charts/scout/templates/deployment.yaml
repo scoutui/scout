@@ -66,7 +66,7 @@ spec:
             - configMapRef:
                 name: {{ include "scout.fullname" . }}-config
             - secretRef:
-                name: {{ required "Set auth.sessionSecretRef.name to the Secret that holds AUTH_SECRET." .Values.auth.sessionSecretRef.name }}
+                name: {{ include "scout.sessionSecretName" . }}
             - secretRef:
                 name: {{ required "Set auth.oidc.clientSecretRef.name to the Secret that holds OIDC_CLIENT_SECRET." .Values.auth.oidc.clientSecretRef.name }}
             {{- with .Values.extraEnvFrom }}

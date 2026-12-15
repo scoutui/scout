@@ -163,6 +163,14 @@ app.kubernetes.io/component: postgresql
 {{- end -}}
 {{- end -}}
 
+{{- define "scout.authUrl" -}}
+{{- required "Set auth.url to the dashboard's full address, such as https://scout.example.com." .Values.auth.url -}}
+{{- end -}}
+
+{{- define "scout.sessionSecretName" -}}
+{{- required "Set auth.sessionSecretRef.name to the Secret that holds AUTH_SECRET." .Values.auth.sessionSecretRef.name -}}
+{{- end -}}
+
 {{- define "scout.databasePasswordSecretName" -}}
 {{- include "scout.validateDatabase" . -}}
 {{- if .Values.postgresql.enabled -}}
