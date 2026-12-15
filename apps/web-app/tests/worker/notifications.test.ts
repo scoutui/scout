@@ -126,7 +126,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
     });
   }
 
-  it("sends one message listing the deprecated components a scan uses more than the scan before", async () => {
+  it("sends one message listing the migrations whose components a scan uses more than the scan before", async () => {
     await withReadModelDatabase(async pool => {
       await addChannel(pool);
       const toButton = { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } };

@@ -11,11 +11,11 @@ Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) compone
 
 Scout has two messages. You choose which of them each channel gets and which repos they're about.
 
-Each row of a message is the migration or retirement of one [lifecycle record](/docs/reference/glossary#lifecycle-record). Scout counts a record's uses across every entry point and file, so importing a component from another entry point, or moving it to another file, adds no new uses and doesn't finish its migration.
+Each row of a message is the migration or retirement of one [lifecycle record](/docs/reference/glossary#lifecycle-record). Scout counts a record's uses across every entry point and file, so importing a component from another entry point, or moving it to another file, adds no new uses and doesn't finish its migration. A component that a record on its package and a record of its own both cover counts toward both, and shows under both rows.
 
 ### New deprecated uses
 
-Each message names the repo and lists the migrations and retirements whose components have more uses than in the scan before, most new uses first. Each row gives the component's name, or the package's for a record on a whole package, how many uses are new, how many there are now, and what to use instead or the reason for its retirement.
+Each message names the repo and lists the migrations and retirements whose components have more uses than in the scan before, most new uses first. Each row gives the component's name, or the package's for a record on a whole package, how many uses there are with how many are new in brackets, such as `18 (+2)`, and what to use instead or the reason for its retirement.
 
 Below the list, a collapsed section names each row's files with more uses than in the scan before. A file's name opens the file at the scan's commit. A row with more than 10 such files shows how many instead, linked to the page, in that repo, of the component with the most new uses. A file that moved counts as new.
 
@@ -91,7 +91,7 @@ Scout encrypts each saved webhook URL with the dashboard's `AUTH_SECRET`. If you
 3. To post through a different webhook, press **Replace** and paste the new URL into **Webhook URL**.
 4. Press **Save**.
 
-The dialog doesn't show the saved webhook URL. Until you press **Replace**, **Send test** and **Save** use the saved webhook. Scout uses the new settings from then on, including for messages waiting to be sent.
+The dialog doesn't show the saved webhook URL. Until you press **Replace**, **Send test** and **Save** use the saved webhook. Scout uses the new settings from then on, and doesn't send a waiting message that the channel no longer gets.
 
 When an Admin deletes a repo, it leaves the repos of every channel that chose it. A channel left with none shows **No repos** on its row and gets no messages until you edit it.
 

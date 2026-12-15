@@ -80,13 +80,13 @@ describe("the Slack message for new deprecated uses", () => {
     expect(context?.split(" · ").at(-1)).toEqual(last);
   });
 
-  it("lists only the components with files and counts a file two of them share once", () => {
+  it("lists only the migrations with files and counts a file two of them share once", () => {
     const { filesTitle, fileRows } = message(numbered(3), { files: { Legacy0: ["src/App.tsx"], Legacy1: [], Legacy2: ["src/App.tsx", "src/Menu.tsx"] } });
     expect(filesTitle).toBe("2 files with new uses");
     expect(fileRows.map(([name]) => cellText(name))).toEqual(["Legacy0", "Legacy2"]);
   });
 
-  it("lists ten components with their files and cuts names, so a message stays within Slack's 10,000 characters across tables", () => {
+  it("lists ten migrations with their files and cuts names, so a message stays within Slack's 10,000 characters across tables", () => {
     const long = "x".repeat(200);
     const migrations = Array.from({ length: 11 }, (_, index) =>
       rise(`${index}${long}`, { uses: 1_000_000, rise: 1_000_000, status: { status: "retired", reason: long } }));
