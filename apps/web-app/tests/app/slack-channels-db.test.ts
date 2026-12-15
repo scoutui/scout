@@ -200,10 +200,11 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect((await listDestinations()).map(({ name }) => name)).toEqual(["#design-system", "#foo"]);
   });
 
-  it("edits a channel's name, messages and repos, keeps its webhook unless it's replaced, and counts only other channels' names and webhooks as taken", async () => {
+  it("edits a channel's name, messages and repos, drops its queued messages it no longer gets, keeps its webhook unless it's replaced, and counts only other channels' names and webhooks as taken", async () => {
     await pool.query("INSERT INTO repos (repo_id) VALUES ('acme/web'), ('acme/api')");
     const id = await addDesignSystem();
     await addChannel({ url: `${WEBHOOK}-other`, name: "#web-team", ...SETTINGS });
+    await publishNewDeprecatedUses();
     const edit = (change: Partial<Parameters<typeof editChannel>[0]>) => editChannel({ id, url: null, name: "#design-system", ...SETTINGS, ...change });
     const before = await stored();
 
@@ -222,6 +223,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect(revalidatePath).toHaveBeenCalledTimes(5);
     const listed = await listDestinations();
     expect(listed[0]).toEqual({ id, name: "#platform", messages: ["finished-migrations"], allRepos: false, repoIds: ["acme/api", "acme/web"], lastSentAt: null, failedAt: null });
+    expect((await pool.query("SELECT message FROM notifications WHERE destination_id = $1", [id])).rows).toEqual([{ message: "finished-migrations" }]);
     expect(await sendTest(id)).toEqual({ ok: true });
     expect(slack.requests.map(({ path }) => path)).toEqual([`${PATH}-new`]);
 
