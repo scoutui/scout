@@ -116,7 +116,7 @@ Removing a channel in Scout leaves the webhook in Slack. If you remove the webho
 
 When Scout gives up on a message, the channel's row in **Settings** says when, such as **Couldn't send on 14 Dec, 09:12 UTC**. Scout doesn't send that message again. The line clears once Scout sends a later message to the channel.
 
-**Send test** doesn't clear the line, and it checks only that the web server can post to Slack. The worker sends the messages about scans, so a test can work while they fail.
+**Send test** and **Replace** don't clear the line. **Send test** checks only that the web server can post to Slack. The worker sends the messages about scans, so a test can work while they fail.
 
 The worker's log says why a message wasn't sent. With the Scout chart, this shows the lines:
 

@@ -226,8 +226,9 @@ describe("SlackChannels", () => {
     expect(reopened.name).toHaveValue("");
   });
 
-  it("opens Edit with the channel's settings and its webhook hidden, keeps the webhook until Replace, and gives focus back to Edit once saved", async () => {
+  it("opens Edit with the channel's settings and its webhook hidden, tests and keeps the webhook until Replace, and gives focus back to Edit once saved", async () => {
     actions.editChannel.mockResolvedValue({ ok: true });
+    actions.testWebhook.mockResolvedValue({ ok: true });
     render(<SlackChannels channels={[channel({ messages: ["finished-migrations"], allRepos: false, repoIds: ["acme/web"] })]} repoIds={REPOS} />);
     const edit = screen.getByRole("button", { name: "Edit" });
     expect(edit).toHaveAccessibleDescription("#design-system");
@@ -240,6 +241,9 @@ describe("SlackChannels", () => {
     expect(within(dialog).getByLabelText("Only selected repos")).toBeChecked();
     expect(within(dialog).getByLabelText("acme/web")).toBeChecked();
     expect(within(dialog).getByLabelText("acme/api")).not.toBeChecked();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send test" }));
+    await waitFor(() => expect(actions.testWebhook).toHaveBeenCalledExactlyOnceWith({ url: null, messages: ["finished-migrations"], channelId: "c1" }));
+    await waitFor(() => expect(save).toHaveAttribute("aria-disabled", "false"));
 
     fireEvent.click(save);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -281,7 +285,7 @@ describe("SlackChannels", () => {
     await waitFor(() => expect(actions.addChannel).toHaveBeenLastCalledWith({ ...ADDED, allRepos: false, repoIds: ["acme/web-admin"] }));
   });
 
-  it("shows each fieldset's error under its legend, focuses the first one's first control, and clears an error once its fieldset changes", async () => {
+  it("shows each fieldset's error under its legend, focuses where Tab enters the first fieldset with one, and clears an error once its fieldset changes", async () => {
     const errors = { url: null, name: null, messages: "Tick at least one message.", repos: "Tick at least one repo." };
     actions.addChannel.mockResolvedValueOnce({ ok: false, fieldErrors: errors }).mockResolvedValueOnce({ ok: false, fieldErrors: { ...errors, messages: null } });
     render(<SlackChannels channels={[]} repoIds={REPOS} />);
