@@ -1,5 +1,6 @@
 import { pgTable, text, timestamp, json, jsonb, index, unique, primaryKey, integer, boolean, bigint, check, customType, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { NOTIFICATION_MESSAGES } from "../lib/notification-messages";
 import type { DashboardConfig, Disposition, RepoViewRow, ComponentFactRow, PackageContributionRow, DetailRow, OccurrenceModelRow, GraphRow } from "@scoutui/web-shared";
 
 export const repos = pgTable("repos", {
@@ -379,7 +380,12 @@ export const usagePing = pgTable("usage_ping", {
   oneRow: check("usage_ping_one_row", sql`${t.id}`),
 }));
 
-/** A Slack channel that notifications go to, with its webhook URL encrypted (`lib/secret-encryption.ts`). */
+const notificationMessageList = sql.raw(NOTIFICATION_MESSAGES.map((message) => `'${message}'`).join(", "));
+
+/**
+ * A Slack channel that notifications go to, with its webhook URL encrypted (`lib/secret-encryption.ts`). It gets each
+ * of its `messages` about every repo, or with `allRepos` false only about the repos in `notificationDestinationRepos`.
+ */
 export const notificationDestinations = pgTable("notification_destinations", {
   id: text("id").primaryKey(),
   type: text("type", { enum: ["slack"] }).notNull(),
@@ -388,16 +394,29 @@ export const notificationDestinations = pgTable("notification_destinations", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
   failedAt: timestamp("failed_at", { withTimezone: true }),
+  messages: text("messages", { enum: NOTIFICATION_MESSAGES }).array().notNull().default(["new-deprecated-uses"]),
+  allRepos: boolean("all_repos").notNull().default(true),
 }, t => ({
   type: check("notification_destinations_type", sql`${t.type} IN ('slack')`),
+  messages: check("notification_destinations_messages", sql`cardinality(${t.messages}) > 0 AND ${t.messages} <@ ARRAY[${notificationMessageList}]`),
 }));
 
-/** A scan still to be reported to a destination. The row goes once its message is sent or given up. */
+/** A repo a destination gets messages about when it doesn't get them about every repo. */
+export const notificationDestinationRepos = pgTable("notification_destination_repos", {
+  destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
+  repoId: text("repo_id").notNull().references(() => repos.repoId, { onDelete: "cascade" }),
+}, t => ({
+  pk: primaryKey({ columns: [t.destinationId, t.repoId] }),
+}));
+
+/** A message about a scan still to be sent to a destination. The row goes once the message is sent or given up. */
 export const notifications = pgTable("notifications", {
   destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
   scanId: text("scan_id").notNull().references(() => scans.scanId, { onDelete: "cascade" }),
+  message: text("message", { enum: NOTIFICATION_MESSAGES }).notNull(),
   attempts: integer("attempts").notNull().default(0),
   availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
 }, t => ({
-  pk: primaryKey({ columns: [t.destinationId, t.scanId] }),
+  pk: primaryKey({ columns: [t.destinationId, t.scanId, t.message] }),
+  message: check("notifications_message", sql`${t.message} IN (${notificationMessageList})`),
 }));

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import type { FinishedMigration } from "@/lib/finished-migrations";
 import type { DeprecatedRise, NewDeprecatedUses } from "@/lib/new-deprecated-uses";
-import { newDeprecatedUsesMessage } from "@/lib/slack-message";
+import { finishedMigrationsMessage, newDeprecatedUsesMessage } from "@/lib/slack-message";
 
 const DASHBOARD = "https://scout.acme.example";
 const REMOTE = "git@github.com:acme/web.git";
@@ -119,5 +120,20 @@ describe("the Slack message for new deprecated uses", () => {
     ["a reason longer than 200 characters", { status: "retired", reason: "x".repeat(300) }, `Retired: ${"x".repeat(190)}…`],
   ])("says what to use instead for %s", (_name, status, expected) => {
     expect(message([rise("LegacyButton", { status })]).rows[0]?.[3]).toEqual({ type: "raw_text", text: expected });
+  });
+});
+
+describe("the Slack message for finished migrations", () => {
+  it.each([
+    [11, "1 more migration"],
+    [13, "3 more migrations"],
+  ])("lists at most ten of %i migrations and counts the rest", (count, more) => {
+    const migrations = Array.from({ length: count }, (_, index): FinishedMigration => ({
+      recordId: `legacy-${index}`, displayName: `Legacy${index}`, packageName: "@acme/ui", usesBefore: 1, status: { status: "retired", reason: "Unused" },
+    }));
+    const event = { repoId: "acme/web", gitRemote: null, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", migrations };
+    const { blocks }: { blocks: Block[] } = finishedMigrationsMessage(event, null);
+    expect(blocks[1]?.rows).toHaveLength(11);
+    expect(blocks.at(-1)?.elements?.[0]?.text).toBe(more);
   });
 });

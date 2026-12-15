@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import { resolvedOccurrences } from "@scoutui/scan-format";
-import { PostgresDriver, ReadModelUnavailableError, type MigrationStatus } from "@scoutui/web-shared";
+import type { MigrationStatus } from "@scoutui/web-shared";
+import { readComparedScans, type ComparedScans } from "@/lib/compared-scans";
 import { decodedScanGate } from "@/lib/decoded-scan-gate";
 import { deltaOf } from "@/lib/scan-diff-view";
 import { readStoredArtifact } from "@/lib/stored-artifact";
@@ -16,17 +17,7 @@ export type DeprecatedRise = {
 };
 
 /** The deprecated uses a scan added since the repo's scan before it, the largest rise first. */
-export type NewDeprecatedUses = {
-  repoId: string;
-  gitRemote: string | null;
-  scanId: string;
-  commit: string;
-  baselineScanId: string;
-  baselineCommit: string;
-  components: DeprecatedRise[];
-};
-
-type ScanRow = { scan_id: string; repo_id: string; commit_sha: string; scanner: string | null; scanner_version: string };
+export type NewDeprecatedUses = ComparedScans & { components: DeprecatedRise[] };
 
 /**
  * The deprecated uses the scan `scanId` added, as its repo's page counts them. Null when it added none, when it has
@@ -34,33 +25,19 @@ type ScanRow = { scan_id: string; repo_id: string; commit_sha: string; scanner: 
  * `ReadModelUnavailableError` while either scan is waiting to be rebuilt.
  */
 export async function readNewDeprecatedUses(pool: Pool, scanId: string): Promise<NewDeprecatedUses | null> {
-  const readScan = async (id: string) =>
-    (await pool.query<ScanRow>("SELECT scan_id, repo_id, commit_sha, scanner, scanner_version FROM scans WHERE scan_id = $1", [id])).rows[0];
-  const scan = await readScan(scanId);
-  if (!scan) return null;
-  const { scans, detail, rows } = await new PostgresDriver(pool).withReadSnapshot(async snapshot => ({
-    scans: await snapshot.listScans(scan.repo_id),
-    detail: await snapshot.getRepo(scan.repo_id, scanId),
-    rows: await snapshot.listComponentsForRepo(scan.repo_id, "", scanId),
+  const compared = await readComparedScans(pool, scanId, async (snapshot, { repoId, diff }) => ({
+    marks: diff.marks, rows: await snapshot.listComponentsForRepo(repoId, "", scanId),
   }));
-  const previous = scans[scans.findIndex(({ scanId: id }) => id === scanId) + 1];
-  if (previous && !previous.ready) throw new ReadModelUnavailableError([previous.scanId], "preparing", true);
-  const diff = detail?.diff;
-  if (!diff) return null;
-  const baseline = await readScan(diff.baselineScanId);
-  if (!baseline || baseline.scanner !== scan.scanner || baseline.scanner_version !== scan.scanner_version) return null;
-
+  if (!compared) return null;
+  const { scans, read: { marks, rows } } = compared;
   const components = rows.flatMap(({ componentId, displayName, packageName, occurrenceCount, migration }): DeprecatedRise[] => {
-    const rise = deltaOf(diff.marks[componentId], occurrenceCount);
+    const rise = deltaOf(marks[componentId], occurrenceCount);
     if (!migration || migration.status.status === "active" || rise <= 0) return [];
     return [{ componentId, displayName, packageName, uses: occurrenceCount, rise, status: migration.status }];
   });
   if (components.length === 0) return null;
   components.sort((a, b) => b.rise - a.rise || b.uses - a.uses || a.displayName.localeCompare(b.displayName));
-  return {
-    repoId: scan.repo_id, gitRemote: detail.gitRemote, scanId, commit: scan.commit_sha,
-    baselineScanId: baseline.scan_id, baselineCommit: baseline.commit_sha, components,
-  };
+  return { ...scans, components };
 }
 
 /** How many uses each of `componentIds` has in each file of a stored scan. Null when the scan's stored file is missing or unreadable. */
