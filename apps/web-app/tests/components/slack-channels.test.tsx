@@ -125,7 +125,7 @@ describe("SlackChannels", () => {
     expect(name).not.toHaveAttribute("aria-invalid");
   });
 
-  it("says Test sent once the URL's test goes through, until the URL is edited, and tells Add which URL was tested", async () => {
+  it("says whether the URL's test went through, until the URL is edited, and tells Add which URL was tested", async () => {
     actions.testWebhook.mockResolvedValueOnce({ ok: false, urlError: REFUSED }).mockResolvedValueOnce({ ok: true });
     actions.addChannel.mockResolvedValue({ ok: false, fieldErrors: { url: null, name: NAME_TAKEN } });
     render(<SlackChannels channels={[]} />);
@@ -137,16 +137,17 @@ describe("SlackChannels", () => {
     fireEvent.click(test);
     await waitFor(() => expect(url).toHaveAccessibleDescription(REFUSED));
     expect(document.activeElement).toBe(url);
-    expect(status).toBeEmptyDOMElement();
+    expect(status).toHaveTextContent("Test failed");
 
     fireEvent.click(test);
-    await waitFor(() => expect(status).toHaveTextContent("Test sent"));
+    await waitFor(() => expect(status).toHaveTextContent("Test successful"));
+    expect(test).toHaveAccessibleName("Send test");
     expect(url).toHaveAccessibleDescription("");
     expect(actions.testWebhook).toHaveBeenLastCalledWith(WEBHOOK);
     fireEvent.click(add);
     await waitFor(() => expect(name).toHaveAccessibleDescription(NAME_TAKEN));
     expect(actions.addChannel).toHaveBeenLastCalledWith({ url: WEBHOOK, name: "#design-system", testedUrl: WEBHOOK });
-    expect(status).toHaveTextContent("Test sent");
+    expect(status).toHaveTextContent("Test successful");
 
     fireEvent.change(url, { target: { value: `${WEBHOOK}-other` } });
     expect(status).toBeEmptyDOMElement();
@@ -169,10 +170,10 @@ describe("SlackChannels", () => {
     fireEvent.change(url, { target: { value: WEBHOOK } });
 
     fireEvent.click(test);
-    await waitFor(() => expect(status).toHaveTextContent("Test sent"));
+    await waitFor(() => expect(status).toHaveTextContent("Test successful"));
     fireEvent.click(test);
     await waitFor(() => expect(url).toHaveAccessibleDescription(REFUSED));
-    expect(status).toBeEmptyDOMElement();
+    expect(status).toHaveTextContent("Test failed");
     fireEvent.click(add);
     await waitFor(() => expect(actions.addChannel).toHaveBeenLastCalledWith({ url: WEBHOOK, name: "#design-system", testedUrl: undefined }));
 
@@ -182,6 +183,7 @@ describe("SlackChannels", () => {
     name.focus();
     await act(async () => answer({ ok: false, urlError: REFUSED }));
     expect(url).toHaveAccessibleDescription("");
+    expect(status).toBeEmptyDOMElement();
     expect(document.activeElement).toBe(name);
   });
 

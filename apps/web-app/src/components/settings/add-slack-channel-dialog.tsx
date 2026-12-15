@@ -1,11 +1,13 @@
 "use client";
-import { type FormEvent, type RefObject, useId, useRef, useState, useTransition } from "react";
+import { type FormEvent, type RefObject, useEffect, useId, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
+import { AlertTriangle, Check } from "lucide-react";
 import { addChannel, testWebhook } from "@/app/settings/slack-channel-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { actionErrorMessage } from "@/lib/action-error";
+import { cn } from "@/lib/utils";
 import type { SlackChannelFieldErrors } from "@/lib/slack-channels";
 
 const CREATE_WEBHOOK = "https://scoutui.dev/docs/guides/get-slack-messages#create-a-webhook-in-slack";
@@ -21,7 +23,9 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
 }) {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
-  const [testedUrl, setTestedUrl] = useState<string>();
+  const [testResult, setTestResult] = useState<{ url: string; ok: boolean }>();
+  const testedUrl = testResult?.ok ? testResult.url : undefined;
+  const [flash, setFlash] = useState<"ok" | "failed">();
   const [fieldErrors, setFieldErrors] = useState(NO_ERRORS);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -29,10 +33,17 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
   const nameRef = useRef<HTMLInputElement>(null);
   const ids = { url: useId(), urlError: useId(), name: useId(), nameError: useId() };
 
+  useEffect(() => {
+    if (!flash) return;
+    const timer = setTimeout(() => setFlash(undefined), 3000);
+    return () => clearTimeout(timer);
+  }, [flash]);
+
   const close = () => {
     setUrl("");
     setName("");
-    setTestedUrl(undefined);
+    setTestResult(undefined);
+    setFlash(undefined);
     setFieldErrors(NO_ERRORS);
     setError(null);
     onOpenChange(false);
@@ -41,17 +52,20 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
   const test = () => {
     if (pending) return;
     const sent = url;
-    setTestedUrl(undefined);
+    setTestResult(undefined);
+    setFlash(undefined);
     setFieldErrors((errors) => ({ ...errors, url: null }));
     setError(null);
     startTransition(async () => {
       const result = await testWebhook(sent);
       if ("error" in result) {
         setError(actionErrorMessage(result.error, "change notifications", "Couldn't reach Slack. Try again."));
+        setTestResult({ url: sent, ok: false });
+        setFlash("failed");
       } else if (urlRef.current?.value === sent) {
-        if (result.ok) {
-          setTestedUrl(sent);
-        } else {
+        setTestResult({ url: sent, ok: result.ok });
+        setFlash(result.ok ? "ok" : "failed");
+        if (!result.ok) {
           flushSync(() => setFieldErrors((errors) => ({ ...errors, url: result.urlError })));
           urlRef.current.focus();
         }
@@ -127,7 +141,8 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
               value={url}
               onChange={(event) => {
                 setUrl(event.target.value);
-                setTestedUrl(undefined);
+                setTestResult(undefined);
+                setFlash(undefined);
                 setFieldErrors((errors) => ({ ...errors, url: null }));
               }}
               placeholder="https://hooks.slack.com/services/…"
@@ -143,8 +158,15 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
           </div>
           {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
           <div className="flex items-center gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={pending} focusableWhenDisabled onClick={test}>Send test</Button>
-            <output className="min-w-0 text-xs text-muted-foreground">{testedUrl === url ? "Test sent" : ""}</output>
+            <Button type="button" variant="outline" size="sm" disabled={pending} focusableWhenDisabled onClick={test} className="relative">
+              <span className={cn("transition-opacity", flash && "opacity-0")}>Send test</span>
+              {flash ? (
+                <span aria-hidden className="absolute inset-0 grid place-items-center">
+                  {flash === "ok" ? <Check className="size-4 text-status-ok" /> : <AlertTriangle className="size-4 text-destructive" />}
+                </span>
+              ) : null}
+            </Button>
+            <output className="sr-only">{testResult?.url === url ? (testResult.ok ? "Test successful" : "Test failed") : ""}</output>
             <DialogClose disabled={pending} render={<Button type="button" variant="ghost" size="sm" className="ms-auto" />}>Cancel</DialogClose>
             <Button type="submit" size="sm" disabled={pending} focusableWhenDisabled>Add</Button>
           </div>
