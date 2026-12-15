@@ -1,5 +1,23 @@
 # @scoutui/cli
 
+## 0.8.0
+
+### Minor Changes
+
+- [#300](https://github.com/scoutui/scout/pull/300) [`4a03bff`](https://github.com/scoutui/scout/commit/4a03bff37b2e03f742346e6d17f5f7253703d903) Thanks [@siggerzz](https://github.com/siggerzz)! - A Vue component from an installed package now gets declared props from its package's TypeScript declarations when its `props` option can't be read, as for React components. Its `declared.source` is `"types"`. That covers libraries whose props option a helper builds, such as antdv-next's `mergeDefaults(…)` and ant-design-vue's `initDefaultProps(…)`, and components with no `props` option, such as icons a factory makes.
+
+  - **What's read:** names and `required`, from the component's type as Vue's `defineComponent`, `tsc` and `vue-tsc` write it: a setup-function component, an options-API component, a single-file component, including one wrapped by an install helper such as `withInstall(…)`, and a functional or generic component. Defaults stay unread, so a prop no use passes shows as possibly unused, never as unused.
+  - **What's left out:** the props Vue gives every component, such as `class` and `style`, unless the component's props declare them too, and the listener of each event it emits, such as `onClick` for `click`, as for a `props` option. A listener the component declares as a prop and doesn't emit, such as `onClose`, is listed.
+  - **Names:** a kebab-case prop is listed under the camelCase name Vue gives it, so typings that declare both `stroke-width` and `strokeWidth` give one prop.
+
+  As for other Vue components with declared props, a template's kebab-case attribute on one of these components is recorded under the prop it sets, so `html-type` is recorded as `htmlType`, and a use's `@close` as a declared `onClose` prop.
+
+### Patch Changes
+
+- [#298](https://github.com/scoutui/scout/pull/298) [`44780fb`](https://github.com/scoutui/scout/commit/44780fb0078182a37ad89d64a90dbf48773facb8) Thanks [@siggerzz](https://github.com/siggerzz)! - A component from a Vue library, such as Element Plus or Naive UI, is now labelled Vue in the scan file when a `.ts` or `.js` file renders it, for example through `h()`, rather than React. The scan reads a library component's framework from the library's `package.json`: the one of `react`, `vue`, or `@angular/core` it depends on. When the library's `package.json` names none of them, a component that a `.ts` or `.js` file uses first takes the framework the app's own `package.json` names.
+
+- [#301](https://github.com/scoutui/scout/pull/301) [`24ccd51`](https://github.com/scoutui/scout/commit/24ccd51837ce3e24a4137f3781caa7f7cce17ce7) Thanks [@siggerzz](https://github.com/siggerzz)! - On a Vue component with declared props, a listener passed as a prop that the component doesn't declare is now recorded as the event it binds, so the dashboard's Usage tab lists it under Events rather than Attributes. `h(Modal, { onOk })` in a script file and `:on-ok` in a template record the event `ok`, the same as `@ok`. `onRowClick` records `row-click`, `onUpdate:open` records `update:open`, and `onClickOnce` records `click.once`, as `@click.once` does. A use that writes both `@ok` and `onOk` records `ok` once. A listener the component declares as a prop, such as `onClose`, stays a prop, and a component with no declared props records every prop as written, as before.
+
 ## 0.7.1
 
 ### Patch Changes

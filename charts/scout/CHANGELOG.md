@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.21.0
+
+- Run web app 0.14.0 by default.
+
 ## 0.20.1
 
 - The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` makes saved Slack channels unreadable, so an Admin has to remove each channel and add it again.
