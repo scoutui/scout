@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import { revalidatePath } from "next/cache";
-import { addChannel, removeChannel, sendTest } from "@/app/settings/slack-channel-actions";
+import { addChannel, removeChannel, sendTest, testWebhook } from "@/app/settings/slack-channel-actions";
 import { getPool } from "@/db/client";
 import { NOTIFICATIONS_REFUSAL } from "@/lib/access";
 import { publishScan } from "@/lib/scan-projection";
@@ -25,6 +25,7 @@ const WEBHOOK = `https://hooks.slack.com${PATH}`;
 const TEST_TEXT = "Test message from Scout";
 const UNREACHABLE = "Couldn't reach Slack. Try again.";
 const NAME_TAKEN = "Another channel has this name. Enter a different one.";
+const REFUSED = "Slack refused the test message. Create a new webhook and paste its URL.";
 
 const legacyButton = component(packageExport("@acme/ui", "LegacyButton"));
 
@@ -183,7 +184,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     ["a name another channel has", { name: "#taken", result: errors(null, NAME_TAKEN), posted: 0 }],
     ["neither a URL nor a name", { url: "", name: " ", result: errors("Enter a webhook URL.", "Enter a name."), posted: 0 }],
     ["Slack refusing the test message", {
-      slack: answer(404), result: errors("Slack refused the test message. Create a new webhook and paste its URL.", null), posted: 1,
+      slack: answer(404), result: errors(REFUSED, null), posted: 1,
     }],
     ["Slack failing", { slack: answer(500), result: errors(UNREACHABLE, null), posted: 1 }],
     ["Slack limiting the rate", { slack: answer(429, { "retry-after": "30" }), result: errors(UNREACHABLE, null), posted: 1 }],
@@ -207,6 +208,29 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect((await listSlackChannels()).map(({ name }) => name)).toEqual(["#design-system", "#foo"]);
   });
 
+  it("tests a webhook that isn't added without storing anything, and refuses one that's taken or isn't a webhook without posting", async () => {
+    await addDesignSystem();
+    const before = await stored();
+    slack.answers.push(answer(200), answer(404));
+
+    expect(await testWebhook(` ${WEBHOOK}-other `)).toEqual({ ok: true });
+    expect(await testWebhook(`${WEBHOOK}-other`)).toEqual({ ok: false, urlError: REFUSED });
+    expect(await testWebhook(WEBHOOK)).toEqual({ ok: false, urlError: "This webhook is already added as #design-system." });
+    expect(await testWebhook("https://hooks.slack.com/workflows/T000/B000/token"))
+      .toEqual({ ok: false, urlError: "Enter a URL that starts with https://hooks.slack.com/services/" });
+    expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual([[PATH, TEST_TEXT], ...Array.from({ length: 2 }, () => [`${PATH}-other`, TEST_TEXT])]);
+    expect(await stored()).toEqual(before);
+    expect(revalidatePath).toHaveBeenCalledOnce();
+  });
+
+  it("adds a channel without posting again when its URL's test was just sent, and posts when the URL tested was another", async () => {
+    expect(await testWebhook(WEBHOOK)).toEqual({ ok: true });
+    expect(await addChannel({ url: `${WEBHOOK}-other`, name: "#foo", testedUrl: WEBHOOK })).toMatchObject({ ok: true });
+    expect(await addChannel({ url: ` ${WEBHOOK} `, name: "#design-system", testedUrl: WEBHOOK })).toMatchObject({ ok: true });
+    expect(slack.requests.map(({ path }) => path)).toEqual([PATH, `${PATH}-other`]);
+    expect((await listSlackChannels()).map(({ name }) => name)).toEqual(["#foo", "#design-system"]);
+  });
+
   it("doesn't add a channel whose name another Admin took while Slack was answering", async () => {
     slack.answers.push(async response => {
       await pool.query("INSERT INTO notification_destinations (id, type, name, url_encrypted) VALUES ('meanwhile', 'slack', '#design-system', 'theirs')");
@@ -216,13 +240,14 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect((await listSlackChannels()).map(({ id }) => id)).toEqual(["meanwhile"]);
   });
 
-  it("refuses an Editor all three actions, without posting or changing anything", async () => {
+  it("refuses an Editor all four actions, without posting or changing anything", async () => {
     const id = await addDesignSystem();
     const before = await stored();
     signInAs(await insertPerson(pool, { email: "bo@example.com", role: "editor" }));
     const refused = { ok: false, error: NOTIFICATIONS_REFUSAL };
 
     expect(await addChannel({ url: WEBHOOK, name: "#web-platform" })).toEqual(refused);
+    expect(await testWebhook(`${WEBHOOK}-other`)).toEqual(refused);
     expect(await sendTest(id)).toEqual(refused);
     expect(await removeChannel(id)).toEqual(refused);
     expect(slack.requests).toHaveLength(1);

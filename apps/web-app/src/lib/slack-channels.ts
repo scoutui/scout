@@ -24,6 +24,7 @@ export async function listSlackChannels(): Promise<SlackChannel[]> {
 /** The error to show under each field of a channel that wasn't added, or null for a field without one. */
 export type SlackChannelFieldErrors = { url: string | null; name: string | null };
 export type CreateSlackChannelResult = { ok: true; id: string } | { ok: false; fieldErrors: SlackChannelFieldErrors };
+export type TestSlackWebhookResult = { ok: true } | { ok: false; urlError: string };
 export type SlackChannelResult = { ok: true } | { ok: false; error: string };
 
 function authSecret(): string {
@@ -78,23 +79,35 @@ function testMessage() {
   return { ...message, text: "Test message from Scout", blocks: [heading, ...blocks] };
 }
 
+/** Posts the test message to the webhook `url`, and returns the error to show under the URL field if Slack doesn't take it. */
+async function postTest(url: string): Promise<string | null> {
+  const { result } = await postToSlack(url, testMessage());
+  if (result === "sent") return null;
+  return result === "refused" ? "Slack refused the test message. Create a new webhook and paste its URL." : SLACK_UNREACHABLE;
+}
+
+/** Checks the webhook `url` as adding a channel does, then posts the test message to it. Stores nothing. */
+export async function testSlackWebhook(input: string): Promise<TestSlackWebhookResult> {
+  const url = input.trim();
+  const error = urlError(url) ?? await urlTaken(url, authSecret()) ?? await postTest(url);
+  return error === null ? { ok: true } : { ok: false, urlError: error };
+}
+
 /**
  * Checks both fields, including that no other channel has the URL, posts the test message to the webhook `url` and
- * stores the channel once Slack has accepted it.
+ * stores the channel once Slack has accepted it. When the caller passes the same URL as `testedUrl`, it trusts that its
+ * test went through and stores the channel without posting.
  * Nothing is posted when a field has an error, and nothing is stored when Slack doesn't take the message.
  */
-export async function createSlackChannel(input: { url: string; name: string }): Promise<CreateSlackChannelResult> {
+export async function createSlackChannel(input: { url: string; name: string; testedUrl?: string | undefined }): Promise<CreateSlackChannelResult> {
   const url = input.url.trim();
   const name = input.name.trim();
   const secret = authSecret();
   const fieldErrors = { url: urlError(url) ?? await urlTaken(url, secret), name: await nameError(name) };
   if (fieldErrors.url !== null || fieldErrors.name !== null) return { ok: false, fieldErrors };
   const urlEncrypted = encryptSecret(url, secret);
-  const { result } = await postToSlack(url, testMessage());
-  if (result !== "sent") {
-    const error = result === "refused" ? "Slack refused the test message. Create a new webhook and paste its URL." : SLACK_UNREACHABLE;
-    return { ok: false, fieldErrors: { url: error, name: null } };
-  }
+  const testError = input.testedUrl?.trim() === url ? null : await postTest(url);
+  if (testError !== null) return { ok: false, fieldErrors: { url: testError, name: null } };
   const id = ulid();
   const { rowCount } = await getDb()
     .insert(notificationDestinations)

@@ -2,7 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ addChannel: vi.fn(), sendTest: vi.fn(), removeChannel: vi.fn() }));
+const actions = vi.hoisted(() => ({ addChannel: vi.fn(), testWebhook: vi.fn(), sendTest: vi.fn(), removeChannel: vi.fn() }));
 vi.mock("@/app/settings/slack-channel-actions", () => actions);
 
 import { SlackChannels } from "@/components/settings/slack-channels";
@@ -11,6 +11,7 @@ import type { SlackChannel } from "@/lib/slack-channels";
 
 const WEBHOOK = "https://hooks.slack.com/services/T000/B000/token";
 const NAME_TAKEN = "Another channel has this name. Enter a different one.";
+const REFUSED = "Slack refused the test message. Create a new webhook and paste its URL.";
 const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000 - 60_000).toISOString();
 
 const channel = (over: Partial<SlackChannel> = {}): SlackChannel => ({ id: "c1", name: "#design-system", lastSentAt: null, failedAt: null, ...over });
@@ -26,6 +27,8 @@ async function openDialog() {
     dialog,
     url: within(dialog).getByLabelText("Webhook URL"),
     name: within(dialog).getByLabelText("Name"),
+    test: within(dialog).getByRole("button", { name: "Send test" }),
+    status: within(dialog).getByRole("status"),
     add: within(dialog).getByRole("button", { name: "Add" }),
     cancel: within(dialog).getByRole("button", { name: "Cancel" }),
   };
@@ -98,14 +101,14 @@ describe("SlackChannels", () => {
     render(<SlackChannels channels={[]} />);
     expect(screen.getByText("No Slack channels")).toBeInTheDocument();
     const { url, name, add } = await openDialog();
-    await waitFor(() => expect(document.activeElement).toBe(url));
+    await waitFor(() => expect(document.activeElement).toBe(name));
 
-    name.focus();
+    url.focus();
     fireEvent.click(add);
     await waitFor(() => expect(url).toHaveAccessibleDescription("Enter a webhook URL."));
     expect(url).toHaveAttribute("aria-invalid", "true");
     expect(name).toHaveAccessibleDescription("Enter a name.");
-    expect(document.activeElement).toBe(url);
+    expect(document.activeElement).toBe(name);
 
     fireEvent.change(url, { target: { value: WEBHOOK } });
     expect(url).not.toHaveAttribute("aria-invalid");
@@ -120,6 +123,66 @@ describe("SlackChannels", () => {
     fireEvent.click(add);
     expect(await screen.findByText("Your session has ended. Sign in again to change notifications.")).toHaveAttribute("role", "alert");
     expect(name).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("says Test sent once the URL's test goes through, until the URL is edited, and tells Add which URL was tested", async () => {
+    actions.testWebhook.mockResolvedValueOnce({ ok: false, urlError: REFUSED }).mockResolvedValueOnce({ ok: true });
+    actions.addChannel.mockResolvedValue({ ok: false, fieldErrors: { url: null, name: NAME_TAKEN } });
+    render(<SlackChannels channels={[]} />);
+    const { url, name, test, status, add } = await openDialog();
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    fireEvent.change(name, { target: { value: "#design-system" } });
+    fireEvent.change(url, { target: { value: WEBHOOK } });
+
+    fireEvent.click(test);
+    await waitFor(() => expect(url).toHaveAccessibleDescription(REFUSED));
+    expect(document.activeElement).toBe(url);
+    expect(status).toBeEmptyDOMElement();
+
+    fireEvent.click(test);
+    await waitFor(() => expect(status).toHaveTextContent("Test sent"));
+    expect(url).toHaveAccessibleDescription("");
+    expect(actions.testWebhook).toHaveBeenLastCalledWith(WEBHOOK);
+    fireEvent.click(add);
+    await waitFor(() => expect(name).toHaveAccessibleDescription(NAME_TAKEN));
+    expect(actions.addChannel).toHaveBeenLastCalledWith({ url: WEBHOOK, name: "#design-system", testedUrl: WEBHOOK });
+    expect(status).toHaveTextContent("Test sent");
+
+    fireEvent.change(url, { target: { value: `${WEBHOOK}-other` } });
+    expect(status).toBeEmptyDOMElement();
+    fireEvent.click(add);
+    await waitFor(() => expect(actions.addChannel).toHaveBeenCalledTimes(2));
+    expect(actions.addChannel).toHaveBeenLastCalledWith({ url: `${WEBHOOK}-other`, name: "#design-system", testedUrl: undefined });
+  });
+
+  it("forgets a tested URL once a new test of it fails, and ignores a test's answer once the URL has changed", async () => {
+    let answer: (result: unknown) => void = () => {};
+    actions.testWebhook
+      .mockResolvedValueOnce({ ok: true })
+      .mockResolvedValueOnce({ ok: false, urlError: REFUSED })
+      .mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
+    actions.addChannel.mockResolvedValue({ ok: false, fieldErrors: { url: null, name: NAME_TAKEN } });
+    render(<SlackChannels channels={[]} />);
+    const { url, name, test, status, add } = await openDialog();
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    fireEvent.change(name, { target: { value: "#design-system" } });
+    fireEvent.change(url, { target: { value: WEBHOOK } });
+
+    fireEvent.click(test);
+    await waitFor(() => expect(status).toHaveTextContent("Test sent"));
+    fireEvent.click(test);
+    await waitFor(() => expect(url).toHaveAccessibleDescription(REFUSED));
+    expect(status).toBeEmptyDOMElement();
+    fireEvent.click(add);
+    await waitFor(() => expect(actions.addChannel).toHaveBeenLastCalledWith({ url: WEBHOOK, name: "#design-system", testedUrl: undefined }));
+
+    await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(test);
+    fireEvent.change(url, { target: { value: `${WEBHOOK}-other` } });
+    name.focus();
+    await act(async () => answer({ ok: false, urlError: REFUSED }));
+    expect(url).toHaveAccessibleDescription("");
+    expect(document.activeElement).toBe(name);
   });
 
   it("keeps saying a channel couldn't send after a test to it goes through", async () => {

@@ -1,7 +1,7 @@
 "use client";
 import { type FormEvent, type RefObject, useId, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
-import { addChannel } from "@/app/settings/slack-channel-actions";
+import { addChannel, testWebhook } from "@/app/settings/slack-channel-actions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,14 +12,16 @@ const CREATE_WEBHOOK = "https://scoutui.dev/docs/guides/get-slack-messages#creat
 const NO_ERRORS: SlackChannelFieldErrors = { url: null, name: null };
 
 /**
- * Asks for a Slack webhook URL and a name, then adds the channel once Slack accepts the test message. It can't be
- * closed while adding, and closing clears it. Focus goes back to `openerRef` when it closes.
+ * Asks for a name and a Slack webhook URL, then adds the channel once Slack accepts the test message. Send test posts
+ * the test message to the URL without adding it, and Add then doesn't post again unless the URL has changed. It can't
+ * be closed while adding or testing, and closing clears it. Focus goes back to `openerRef` when it closes.
  */
 export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }: {
   open: boolean; onOpenChange: (open: boolean) => void; onAdded: (channelId: string) => void; openerRef: RefObject<HTMLButtonElement | null>;
 }) {
   const [url, setUrl] = useState("");
   const [name, setName] = useState("");
+  const [testedUrl, setTestedUrl] = useState<string>();
   const [fieldErrors, setFieldErrors] = useState(NO_ERRORS);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -30,9 +32,31 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
   const close = () => {
     setUrl("");
     setName("");
+    setTestedUrl(undefined);
     setFieldErrors(NO_ERRORS);
     setError(null);
     onOpenChange(false);
+  };
+
+  const test = () => {
+    if (pending) return;
+    const sent = url;
+    setTestedUrl(undefined);
+    setFieldErrors((errors) => ({ ...errors, url: null }));
+    setError(null);
+    startTransition(async () => {
+      const result = await testWebhook(sent);
+      if ("error" in result) {
+        setError(actionErrorMessage(result.error, "change notifications", "Couldn't reach Slack. Try again."));
+      } else if (urlRef.current?.value === sent) {
+        if (result.ok) {
+          setTestedUrl(sent);
+        } else {
+          flushSync(() => setFieldErrors((errors) => ({ ...errors, url: result.urlError })));
+          urlRef.current.focus();
+        }
+      }
+    });
   };
 
   const submit = (event: FormEvent) => {
@@ -41,7 +65,7 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
     setFieldErrors(NO_ERRORS);
     setError(null);
     startTransition(async () => {
-      const result = await addChannel({ url, name });
+      const result = await addChannel({ url, name, testedUrl });
       if (result.ok) {
         onAdded(result.id);
         close();
@@ -49,7 +73,7 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
         setError(actionErrorMessage(result.error, "change notifications", "Couldn't add the channel. Try again."));
       } else {
         flushSync(() => setFieldErrors(result.fieldErrors));
-        (result.fieldErrors.url !== null ? urlRef : nameRef).current?.focus();
+        (result.fieldErrors.name !== null ? nameRef : urlRef).current?.focus();
       }
     });
   };
@@ -62,9 +86,27 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
         else if (!next) close();
       }}
     >
-      <DialogContent initialFocus={urlRef} finalFocus={openerRef}>
+      <DialogContent initialFocus={nameRef} finalFocus={openerRef}>
         <form onSubmit={submit} noValidate className="space-y-4">
           <DialogTitle>Add Slack channel</DialogTitle>
+          <div className="space-y-1.5">
+            <label htmlFor={ids.name} className="block text-xs font-medium">Name</label>
+            <Input
+              ref={nameRef}
+              id={ids.name}
+              required
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setFieldErrors((errors) => ({ ...errors, name: null }));
+              }}
+              placeholder="Design system team"
+              autoComplete="off"
+              aria-invalid={fieldErrors.name !== null || undefined}
+              aria-describedby={fieldErrors.name !== null ? ids.nameError : undefined}
+            />
+            {fieldErrors.name !== null ? <p id={ids.nameError} role="alert" className="text-xs text-destructive">{fieldErrors.name}</p> : null}
+          </div>
           <div className="space-y-1.5">
             <div className="flex items-baseline justify-between gap-3">
               <label htmlFor={ids.url} className="text-xs font-medium">Webhook URL</label>
@@ -85,6 +127,7 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
               value={url}
               onChange={(event) => {
                 setUrl(event.target.value);
+                setTestedUrl(undefined);
                 setFieldErrors((errors) => ({ ...errors, url: null }));
               }}
               placeholder="https://hooks.slack.com/services/…"
@@ -98,27 +141,11 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
             />
             {fieldErrors.url !== null ? <p id={ids.urlError} role="alert" className="text-xs text-destructive">{fieldErrors.url}</p> : null}
           </div>
-          <div className="space-y-1.5">
-            <label htmlFor={ids.name} className="block text-xs font-medium">Name</label>
-            <Input
-              ref={nameRef}
-              id={ids.name}
-              required
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value);
-                setFieldErrors((errors) => ({ ...errors, name: null }));
-              }}
-              placeholder="#design-system"
-              autoComplete="off"
-              aria-invalid={fieldErrors.name !== null || undefined}
-              aria-describedby={fieldErrors.name !== null ? ids.nameError : undefined}
-            />
-            {fieldErrors.name !== null ? <p id={ids.nameError} role="alert" className="text-xs text-destructive">{fieldErrors.name}</p> : null}
-          </div>
           {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
-          <div className="flex justify-end gap-2">
-            <DialogClose disabled={pending} render={<Button type="button" variant="ghost" size="sm" />}>Cancel</DialogClose>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled={pending} focusableWhenDisabled onClick={test}>Send test</Button>
+            <output className="min-w-0 text-xs text-muted-foreground">{testedUrl === url ? "Test sent" : ""}</output>
+            <DialogClose disabled={pending} render={<Button type="button" variant="ghost" size="sm" className="ms-auto" />}>Cancel</DialogClose>
             <Button type="submit" size="sm" disabled={pending} focusableWhenDisabled>Add</Button>
           </div>
         </form>

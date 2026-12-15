@@ -18,6 +18,7 @@ const CHECKED = [
   "settings/people-actions.ts#changeRole",
   "settings/people-actions.ts#removeFromPeople",
   "settings/slack-channel-actions.ts#addChannel",
+  "settings/slack-channel-actions.ts#testWebhook",
   "settings/slack-channel-actions.ts#sendTest",
   "settings/slack-channel-actions.ts#removeChannel",
   "repos/repo-actions.ts#removeScan",

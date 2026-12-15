@@ -53,10 +53,13 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
 2. Under **Notifications**, press **Add Slack channel**.
-3. Paste the URL into **Webhook URL**, and enter a **Name**, such as `#design-system`. The name is only how Scout lists the channel. The webhook decides where messages go.
-4. Press **Add**.
+3. Enter a **Name**, such as `Design system team`, and paste the URL into **Webhook URL**. The name is only how Scout lists the channel. The webhook decides where messages go.
+4. To check the webhook before you add it, press **Send test**. Scout posts a test message to the channel, and the dialog shows **Test sent**.
+5. Press **Add**.
 
-Scout first posts a test message to the channel and adds the channel only if Slack accepts it. The test message is an example of [what Scout sends](#what-scout-sends), with made-up components and files, and without links. If Scout can't add the channel, the dialog says why:
+Scout first posts a test message to the channel and adds the channel only if Slack accepts it. If the dialog shows **Test sent**, Slack has already accepted the test at that URL, so Scout adds the channel without posting the test again. The test message is an example of [what Scout sends](#what-scout-sends), with made-up components and files, and without links.
+
+If Scout can't send the test or add the channel, the dialog says why:
 
 - **Slack refused the test message. Create a new webhook and paste its URL.** Slack doesn't take messages through that URL, for example because someone removed the webhook. [Create a webhook](#create-a-webhook-in-slack) again and paste the new URL.
 - **Couldn't reach Slack. Try again.** If it happens again, check that the dashboard's web server can reach `https://hooks.slack.com`.
