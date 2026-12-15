@@ -141,13 +141,12 @@ export function newDeprecatedUsesMessage(event: NewDeprecatedUses, files: Readon
       heading(`New deprecated uses in ${repoId}`),
       {
         type: "table",
-        column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
+        column_settings: [{ align: "left" }, { align: "right" }, { align: "left", is_wrapped: true }],
         rows: [
-          ["Name", "New", "Uses", "Use instead"].map(rawText),
+          ["Name", "Uses", "Use instead"].map(rawText),
           ...migrations.slice(0, MAX_ROWS).map(migration => [
             nameCell(migration),
-            rawText(signedCount(migration.rise)),
-            rawText(migration.uses.toLocaleString()),
+            rawText(`${migration.uses.toLocaleString()} (${signedCount(migration.rise)})`),
             rawText(cut(useInstead(migration), MAX_USE_INSTEAD)),
           ]),
         ],

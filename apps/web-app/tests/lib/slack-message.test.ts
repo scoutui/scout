@@ -113,7 +113,7 @@ describe("the Slack message for new deprecated uses", () => {
     expect(text).toBe("New deprecated uses in acme/r&amp;d: A&lt;B&gt; +2");
     expect(heading).toBe("*New deprecated uses in acme/r&amp;d*");
     expect(JSON.stringify(rows[0]?.[0])).toContain('"A<B>"');
-    expect(rows[0]?.[3]).toEqual({ type: "raw_text", text: "Retired: Use <b> & <i>" });
+    expect(rows[0]?.[2]).toEqual({ type: "raw_text", text: "Retired: Use <b> & <i>" });
     expect(context).toMatch(/ · <https:\/\/github\.com\/acme\/r&amp;d%7Cx\/compare\/a\.\.\.b\|View commits>$/);
   });
 
@@ -122,7 +122,7 @@ describe("the Slack message for new deprecated uses", () => {
     ["a whole package", { status: "superseded", by: { packageName: "@acme/next" } }, "@acme/next"],
     ["a reason longer than 200 characters", { status: "retired", reason: "x".repeat(300) }, `Retired: ${"x".repeat(190)}…`],
   ])("says what to use instead for %s", (_name, status, expected) => {
-    expect(message([rise("LegacyButton", { status })]).rows[0]?.[3]).toEqual({ type: "raw_text", text: expected });
+    expect(message([rise("LegacyButton", { status })]).rows[0]?.[2]).toEqual({ type: "raw_text", text: expected });
   });
 });
 

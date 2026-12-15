@@ -162,13 +162,13 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
             { type: "section", text: { type: "mrkdwn", text: "*New deprecated uses in acme/web*", verbatim: true } },
             {
               type: "table",
-              column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
+              column_settings: [{ align: "left" }, { align: "right" }, { align: "left", is_wrapped: true }],
               rows: [
-                [cell("Name"), cell("New"), cell("Uses"), cell("Use instead")],
-                [name("LegacyButton"), cell("+3"), cell("7"), cell("Button (@acme/next)")],
-                [name("LegacyMenu"), cell("+1"), cell("4"), cell("Button (@acme/next)")],
-                [name("LegacyModal"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
-                [name("LegacyTooltip"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
+                [cell("Name"), cell("Uses"), cell("Use instead")],
+                [name("LegacyButton"), cell("7 (+3)"), cell("Button (@acme/next)")],
+                [name("LegacyMenu"), cell("4 (+1)"), cell("Button (@acme/next)")],
+                [name("LegacyModal"), cell("1 (+1)"), cell("Retired: Use the title attribute")],
+                [name("LegacyTooltip"), cell("1 (+1)"), cell("Retired: Use the title attribute")],
               ],
             },
             {
@@ -283,7 +283,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       ]);
       expect(slack.requests.find(({ path }) => path === WEB_PLATFORM)?.message.blocks).toMatchObject([
         {},
-        { rows: [expect.anything(), [name("LegacyMenu"), cell("+1"), cell("2"), cell("Retired: Unused")]] },
+        { rows: [expect.anything(), [name("LegacyMenu"), cell("2 (+1)"), cell("Retired: Unused")]] },
         { child_blocks: [{ rows: [expect.anything(), [name("LegacyMenu"), richText([{ type: "text", text: "Home.tsx" }])]] }] },
         {},
       ]);
@@ -312,8 +312,8 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         expect.objectContaining({
           rows: [
             expect.anything(),
-            [name("@acme/ui"), cell("+2"), cell("5"), cell("Retired: Use @acme/next")],
-            [name("LegacyButton"), cell("+2"), cell("5"), cell("Button (@acme/next)")],
+            [name("@acme/ui"), cell("5 (+2)"), cell("Retired: Use @acme/next")],
+            [name("LegacyButton"), cell("5 (+2)"), cell("Button (@acme/next)")],
           ],
         }),
         expect.objectContaining({ child_blocks: [expect.objectContaining({ rows: [expect.anything(), [name("@acme/ui"), files], [name("LegacyButton"), files]] })] }),
