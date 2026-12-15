@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { PeopleTable } from "@/components/settings/people-table";
+import { SlackChannels } from "@/components/settings/slack-channels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getPool } from "@/db/client";
 import { can, ROLE_NAMES, type Role } from "@/lib/access";
@@ -9,6 +10,7 @@ import { identify } from "@/lib/identity";
 import { listPeople, listRoleChanges, type RoleChange } from "@/lib/people";
 import { relativeTime } from "@/lib/relative-time";
 import { listRemovals, type Removal } from "@/lib/scan-removal";
+import { listSlackChannels } from "@/lib/slack-channels";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const dynamic = "force-dynamic";
@@ -40,8 +42,8 @@ export default async function SettingsPage() {
   if (identity?.kind !== "person" || !can(identity, "manage-people")) {
     return <EmptyState titleAs="h1" title="Only Admins can see settings. Ask an Admin for access." />;
   }
-  const [people, changes, removals] = await Promise.all([
-    listPeople(identity.userId), listRoleChanges(HISTORY_LENGTH), listRemovals(getPool(), HISTORY_LENGTH),
+  const [people, changes, removals, channels] = await Promise.all([
+    listPeople(identity.userId), listRoleChanges(HISTORY_LENGTH), listRemovals(getPool(), HISTORY_LENGTH), listSlackChannels(),
   ]);
   const history = [
     ...changes.map((change) => ({ id: change.id, at: change.changedAt, line: changeLine(change) })),
@@ -65,6 +67,8 @@ export default async function SettingsPage() {
         <PeopleTable people={people} />
         <p className="max-w-prose text-sm text-muted-foreground">Removing someone signs them out everywhere.</p>
       </section>
+
+      <SlackChannels channels={channels} />
 
       {history.length > 0 ? (
         <section aria-labelledby="history-title" className="space-y-3">

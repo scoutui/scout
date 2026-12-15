@@ -54,6 +54,8 @@ The web server needs:
 
 The worker needs `DATABASE_URL`, `AUTH_URL`, and `AUTH_SECRET`, with the same values as the web server, and its own `NODE_OPTIONS`. It doesn't read the OIDC settings, so leave the client secret off it.
 
+`AUTH_SECRET` also encrypts the webhook URLs of your [Slack channels](/docs/guides/get-slack-messages). If you change it, Scout can't read the saved URLs any more, so an Admin has to remove each channel and add it again.
+
 The password in `DATABASE_URL` must not contain `@`, `:`, `/`, `?`, `#`, or `%`. `openssl rand -hex 24` makes one that doesn't. In Kubernetes, you can keep the password in a Secret and build the URL from it:
 
 ```yaml title="Web server and worker containers"

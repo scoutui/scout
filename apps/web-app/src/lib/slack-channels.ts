@@ -1,0 +1,95 @@
+import { asc, eq } from "drizzle-orm";
+import { ulid } from "ulid";
+import { getDb, schema } from "@/db/client";
+import { decryptSecret, encryptSecret } from "@/lib/secret-encryption";
+import { isSlackWebhookUrl, postToSlack } from "@/lib/slack-webhook";
+
+const { notificationDestinations } = schema;
+
+const TEST_MESSAGE = { text: "Test message from Scout. New deprecated uses will be posted here." };
+const NAME_TAKEN = "Another channel has this name. Enter a different one.";
+const SLACK_UNREACHABLE = "Couldn't reach Slack. Try again.";
+const URL_UNREADABLE = "Couldn't read the webhook URL. Remove the channel and add it again.";
+
+/** A Slack channel Scout posts to. `failedAt` is when a message was given up, and null again once a later one is sent. */
+export type SlackChannel = { id: string; name: string; lastSentAt: string | null; failedAt: string | null };
+
+/** Every Slack channel, in the order they were added. */
+export async function listSlackChannels(): Promise<SlackChannel[]> {
+  const { id, name, lastSentAt, failedAt, createdAt } = notificationDestinations;
+  const rows = await getDb().select({ id, name, lastSentAt, failedAt }).from(notificationDestinations).orderBy(asc(createdAt), asc(id));
+  return rows.map((row) => ({ ...row, lastSentAt: row.lastSentAt?.toISOString() ?? null, failedAt: row.failedAt?.toISOString() ?? null }));
+}
+
+/** The error to show under each field of a channel that wasn't added, or null for a field without one. */
+export type SlackChannelFieldErrors = { url: string | null; name: string | null };
+export type CreateSlackChannelResult = { ok: true; id: string } | { ok: false; fieldErrors: SlackChannelFieldErrors };
+export type SlackChannelResult = { ok: true } | { ok: false; error: string };
+
+function authSecret(): string {
+  const { AUTH_SECRET: secret } = process.env;
+  if (!secret) throw new Error("AUTH_SECRET is not set");
+  return secret;
+}
+
+function urlError(url: string): string | null {
+  if (url === "") return "Enter a webhook URL.";
+  return isSlackWebhookUrl(url) ? null : "Enter a URL that starts with https://hooks.slack.com/services/";
+}
+
+async function nameError(name: string): Promise<string | null> {
+  if (name === "") return "Enter a name.";
+  const taken = await getDb().$count(notificationDestinations, eq(notificationDestinations.name, name));
+  return taken > 0 ? NAME_TAKEN : null;
+}
+
+/**
+ * Checks both fields, posts the test message to the webhook `url` and stores the channel once Slack has accepted it.
+ * Nothing is posted when a field has an error, and nothing is stored when Slack doesn't take the message.
+ */
+export async function createSlackChannel(input: { url: string; name: string }): Promise<CreateSlackChannelResult> {
+  const url = input.url.trim();
+  const name = input.name.trim();
+  const fieldErrors = { url: urlError(url), name: await nameError(name) };
+  if (fieldErrors.url !== null || fieldErrors.name !== null) return { ok: false, fieldErrors };
+  const urlEncrypted = encryptSecret(url, authSecret());
+  const { result } = await postToSlack(url, TEST_MESSAGE);
+  if (result !== "sent") {
+    const error = result === "refused" ? "Slack refused the test message. Create a new webhook and paste its URL." : SLACK_UNREACHABLE;
+    return { ok: false, fieldErrors: { url: error, name: null } };
+  }
+  const id = ulid();
+  const { rowCount } = await getDb()
+    .insert(notificationDestinations)
+    .values({ id, type: "slack", name, urlEncrypted })
+    .onConflictDoNothing({ target: notificationDestinations.name });
+  return rowCount === 1 ? { ok: true, id } : { ok: false, fieldErrors: { url: null, name: NAME_TAKEN } };
+}
+
+function decryptUrl(urlEncrypted: string, secret: string): string | null {
+  try {
+    return decryptSecret(urlEncrypted, secret);
+  } catch {
+    return null;
+  }
+}
+
+/** Posts the test message to the channel `id`. Stores nothing about how it went. */
+export async function testSlackChannel(id: string): Promise<SlackChannelResult> {
+  const secret = authSecret();
+  const [channel] = await getDb()
+    .select({ urlEncrypted: notificationDestinations.urlEncrypted })
+    .from(notificationDestinations)
+    .where(eq(notificationDestinations.id, id));
+  const url = channel ? decryptUrl(channel.urlEncrypted, secret) : null;
+  if (url === null) return { ok: false, error: URL_UNREADABLE };
+  const { result } = await postToSlack(url, TEST_MESSAGE);
+  if (result === "sent") return { ok: true };
+  if (result !== "refused") return { ok: false, error: SLACK_UNREACHABLE };
+  return { ok: false, error: "Slack refused the test message. Remove the channel and add it again with a new webhook." };
+}
+
+/** Removes the channel `id`, and with it the messages still waiting to be sent there. */
+export async function deleteSlackChannel(id: string): Promise<void> {
+  await getDb().delete(notificationDestinations).where(eq(notificationDestinations.id, id));
+}

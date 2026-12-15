@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.20.1
+
+- The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` makes saved Slack channels unreadable, so an Admin has to remove each channel and add it again.
+
 ## 0.20.0
 
 - The worker now gets `AUTH_URL`, from `auth.url`, and the `AUTH_SECRET` key of the Secret in `auth.sessionSecretRef`. It uses them to send Slack messages, which a later web app version adds. No other key in that Secret reaches the worker.
