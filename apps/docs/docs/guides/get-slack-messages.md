@@ -1,29 +1,48 @@
 ---
-description: "Have Scout post to a Slack channel when a scan adds uses of deprecated components: create a webhook in Slack, add the channel in Settings, and fix a channel that stops getting messages."
+description: "Have Scout post to a Slack channel when a scan adds uses of deprecated components or finishes a migration: create a webhook in Slack, add the channel in Settings with its messages and repos, edit it, and fix a channel that stops getting messages."
 sidebar_label: "Get Slack messages"
 ---
 
-# Get Slack messages about new deprecated uses
+# Get Slack messages about deprecated components
 
-Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) components when the scan arrives, without opening the dashboard. For example, when a scan of `acme/web` adds 3 uses of `LegacyButton` from `@acme/ui-legacy`, Scout posts a message to `#design-system`. Only Admins can add, test, and remove channels.
+Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) components, and about the migrations a repo finishes, when the scan arrives, without opening the dashboard. For example, when a scan of `acme/web` adds 3 uses of `LegacyButton` from `@acme/ui-legacy`, Scout posts a message to `#design-system`. When a later scan of `acme/web` no longer uses `LegacyButton`, Scout posts that `acme/web` finished the migration. Only Admins can add, test, edit, and remove channels.
 
 ## What Scout sends
+
+Scout has two messages. You choose which of them each channel gets and which repos they're about.
+
+### New deprecated uses
 
 Each message names the repo and lists the deprecated components with more uses than in the scan before, most new uses first. For each, it gives how many uses are new, how many there are now, and what to use instead or the reason for its retirement.
 
 Below the list, a collapsed section names the files with more uses of each component than in the scan before. A file's name opens the file at the scan's commit. A component with more than 10 such files shows how many instead, linked to the component's page in that repo. A file that moved counts as new.
 
-Then come two links:
+### Finished migrations
+
+Each message names the repo and lists the migrations and retirements the scan finished, the one with the most uses first. Each row is one [lifecycle record](/docs/reference/glossary#lifecycle-record) whose components the scan before used and the scan doesn't. It gives the component's name, or the package's for a record on a whole package, how many uses the scan before had, and what to use instead or the reason for its retirement.
+
+Scout counts a record's uses across every entry point and file, so moving a component to another entry point or file doesn't finish its migration.
+
+### Links
+
+Both messages end with two links:
 
 - **View changes** opens the repo's page on that scan, with the **deprecated** and **since previous scan** chips on.
 - **View commits** opens the repo's git host, comparing the commit of the scan before with the scan's commit.
 
-When the scan recorded no git remote, or one the dashboard can't read, the file names are plain text and the message has no **View commits**.
+When the scan recorded no git remote, or one the dashboard can't read, the file names in **New deprecated uses** are plain text, and neither message has **View commits**.
 
-Scout sends a message when a new scan of a repo's latest commit uses a deprecated component more than the scan before it did. A component the repo didn't use before counts with all its uses. Scout sends nothing for:
+### When Scout sends them
+
+Scout compares each new scan of a repo's latest commit with the scan before it:
+
+- **New deprecated uses** goes out when the scan uses a deprecated component more than the scan before did. A component the repo didn't use before counts with all its uses.
+- **Finished migrations** goes out when the scan no longer uses any component of a lifecycle record that the scan before used.
+
+Scout sends neither message for:
 
 - A repo's first scan.
-- The first scan after the repo moves to a different CLI version, so a change in how the CLI counts isn't reported as new uses.
+- The first scan after the repo moves to a different CLI version, so a change in how the CLI counts isn't reported as a change in uses.
 - A rescan of a commit the dashboard already has.
 - A scan of an older commit, such as one from [backfill](/docs/guides/fill-in-a-repos-history).
 - Scans the dashboard rebuilds after an upgrade.
@@ -54,24 +73,37 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
 2. Under **Notifications**, press **Add Slack channel**.
 3. Enter a **Name**, such as `Design system team`, and paste the URL into **Webhook URL**. The name is only how Scout lists the channel. The webhook decides where messages go.
-4. To check the webhook before you add it, press **Send test**. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears under the URL.
-5. Press **Add**.
+4. Under **Messages**, tick the messages the channel gets. Both start ticked.
+5. Under **Repos**, keep **All repos**, or select **Only selected repos** and tick the repos the channel gets messages about. To find a repo, type part of its name into **Search repos**. With **All repos**, the channel also gets messages about repos scanned for the first time later.
+6. To check the webhook before you add it, press **Send test**. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears under the URL.
+7. Press **Add**.
 
-Scout adds the channel without posting to it. To check the webhook later, [send a test message](#send-a-test-message) from the channel's row.
+Scout adds the channel without posting to it. To check the webhook later, [send a test message](#send-a-test-message) from the channel's row. The row lists the channel's messages, its repos when it doesn't get messages about all of them, and when Scout last sent it one.
 
 :::warning
-Scout encrypts each saved webhook URL with the dashboard's `AUTH_SECRET`. If you change `AUTH_SECRET`, Scout can't read the saved URLs any more, so an Admin has to remove each channel and add it again.
+Scout encrypts each saved webhook URL with the dashboard's `AUTH_SECRET`. If you change `AUTH_SECRET`, Scout can't read the saved URLs any more, so an Admin has to [edit each channel](#edit-a-channel) and replace its webhook.
 :::
+
+## Edit a channel
+
+1. Press **Edit** on the channel's row.
+2. Change the channel's **Name**, **Messages**, or **Repos**.
+3. To post through a different webhook, press **Replace** and paste the new URL into **Webhook URL**.
+4. Press **Save**.
+
+The dialog doesn't show the saved webhook URL: **Webhook URL** shows only how it starts. Until you press **Replace**, **Send test** and **Save** use the saved webhook. Scout uses the new settings for scans that arrive after you save.
+
+When an Admin deletes a repo, it leaves the repos of every channel that chose it. A channel left with none shows **No repos** on its row and gets no messages until you edit it.
 
 ## Send a test message
 
 Press **Send test** on the channel's row. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears under the row.
 
-The test message is an example of [what Scout sends](#what-scout-sends), with made-up components and files, and without links.
+The test message is an example of the first message the channel gets, as [Scout sends it](#what-scout-sends): **New deprecated uses** when the channel gets that message, otherwise **Finished migrations**. It has made-up components and files, and no links. In the dialog, the ticked messages decide which example Scout posts.
 
-When a test can't reach Slack or Slack refuses it, the row or the **Add Slack channel** dialog says why:
+When a test can't reach Slack or Slack refuses it, the row or the dialog says why:
 
-- **Slack refused the test message.** Slack doesn't take messages through that URL, for example because someone removed the webhook. [Create a webhook](#create-a-webhook-in-slack) again. In the dialog, paste the new URL. For a channel you've added, remove it and add it again with the new URL.
+- **Slack refused the test message.** Slack doesn't take messages through that URL, for example because someone removed the webhook. [Create a webhook](#create-a-webhook-in-slack) again. In the dialog, paste the new URL. For a channel you've added, [edit it](#edit-a-channel) and replace its webhook with the new URL.
 - **Couldn't reach Slack. Try again.** If it happens again, check that the dashboard's web server can reach `https://hooks.slack.com`.
 
 ## Remove a channel
@@ -89,14 +121,14 @@ When Scout gives up on a message, the channel's row in **Settings** says when, s
 The worker's log says why a message wasn't sent. With the Scout chart, this shows the lines:
 
 ```bash
-kubectl logs deploy/scout-worker | grep '\[worker\] Slack message'
+kubectl logs deploy/scout-worker | grep -E '\[worker\] (New deprecated uses|Finished migrations) message'
 ```
 
-Each line starts with `[worker] Slack message to <channel name> about scan <scan id>` and ends with what happened:
+Each line starts with the message's name, such as `[worker] New deprecated uses message to <channel name> about scan <scan id>`, and ends with what happened:
 
-- `not sent (HTTP <status>); Slack won't take it, so it won't be tried again` Slack refused the message, for example because someone removed the webhook or its app. [Create a new webhook](#create-a-webhook-in-slack), then remove the channel in Scout and add it again with the new URL.
+- `not sent (HTTP <status>); Slack won't take it, so it won't be tried again` Slack refused the message, for example because someone removed the webhook or its app. [Create a new webhook](#create-a-webhook-in-slack), then [edit the channel](#edit-a-channel) in Scout and replace its webhook with the new URL.
 - `not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's` The worker has no `AUTH_SECRET`. With the Scout chart, upgrade it to 0.20.0 or later. With your own chart, give the worker the web server's value, as in [Set the environment](/docs/guides/deploy-with-your-own-chart#3-set-the-environment).
-- `not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to remove the channel and add it again` The worker's `AUTH_SECRET` isn't the one the web server had when an Admin added the channel. If the worker's value differs from the web server's, give it the same value. If you changed `AUTH_SECRET` on purpose, remove each channel and add it again. Until you do, **Send test** shows **Couldn't read the webhook URL. Remove the channel and add it again.**
+- `not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to edit the channel and replace its webhook` The worker's `AUTH_SECRET` isn't the one the web server had when an Admin saved the channel's webhook. If the worker's value differs from the web server's, give it the same value. If you changed `AUTH_SECRET` on purpose, edit each channel and replace its webhook. Until you do, **Send test** shows **Couldn't read the webhook URL. Edit the channel and replace it.**
 - `not sent (<reason>); giving up after 5 tries`, where the reason is an HTTP status, such as `HTTP 503`, or an error, such as `TimeoutError`. The worker couldn't reach Slack, or Slack asked it to slow down, on every try. Check that the worker can reach `https://hooks.slack.com`.
 
 If messages arrive without **View changes**, the worker has no `AUTH_URL`. Give it the web server's value.

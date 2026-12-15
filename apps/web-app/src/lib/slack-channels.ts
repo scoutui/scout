@@ -1,29 +1,26 @@
-import { asc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { getDb, schema } from "@/db/client";
+import {
+  checkSettings, type DestinationFieldErrors, type DestinationSettings, insertDestination, NAME_TAKEN, updateDestination,
+} from "@/lib/notification-destinations";
+import { EXAMPLE_REPORTS, type NotificationMessage, testedMessage } from "@/lib/notification-messages";
 import { decryptSecret, encryptSecret } from "@/lib/secret-encryption";
-import { newDeprecatedUsesMessage } from "@/lib/slack-message";
+import { slackMessage } from "@/lib/slack-message";
 import { isSlackWebhookUrl, postToSlack } from "@/lib/slack-webhook";
 
 const { notificationDestinations } = schema;
 
-const NAME_TAKEN = "Another channel has this name. Enter a different one.";
 const SLACK_UNREACHABLE = "Couldn't reach Slack. Try again.";
-const URL_UNREADABLE = "Couldn't read the webhook URL. Remove the channel and add it again.";
+const URL_UNREADABLE = "Couldn't read the webhook URL. Edit the channel and replace it.";
 
-/** A Slack channel Scout posts to. `failedAt` is when a message was given up, and null again once a later one is sent. */
-export type SlackChannel = { id: string; name: string; lastSentAt: string | null; failedAt: string | null };
+/** A channel to add: its webhook URL and its settings. */
+export type NewSlackChannel = DestinationSettings & { url: string };
+/** A channel's new settings, and its new webhook URL, or null to keep the saved one. */
+export type SlackChannelChange = DestinationSettings & { id: string; url: string | null };
 
-/** Every Slack channel, in the order they were added. */
-export async function listSlackChannels(): Promise<SlackChannel[]> {
-  const { id, name, lastSentAt, failedAt, createdAt } = notificationDestinations;
-  const rows = await getDb().select({ id, name, lastSentAt, failedAt }).from(notificationDestinations).orderBy(asc(createdAt), asc(id));
-  return rows.map((row) => ({ ...row, lastSentAt: row.lastSentAt?.toISOString() ?? null, failedAt: row.failedAt?.toISOString() ?? null }));
-}
-
-/** The error to show under each field of a channel that wasn't added, or null for a field without one. */
-export type SlackChannelFieldErrors = { url: string | null; name: string | null };
-export type CreateSlackChannelResult = { ok: true; id: string } | { ok: false; fieldErrors: SlackChannelFieldErrors };
+export type CreateSlackChannelResult = { ok: true; id: string } | { ok: false; fieldErrors: DestinationFieldErrors };
+export type UpdateSlackChannelResult = { ok: true } | { ok: false; fieldErrors: DestinationFieldErrors } | { ok: false; error: string };
 export type TestSlackWebhookResult = { ok: true } | { ok: false; urlError: string };
 export type SlackChannelResult = { ok: true } | { ok: false; error: string };
 
@@ -46,82 +43,95 @@ function decryptUrl(urlEncrypted: string, secret: string): string | null {
   }
 }
 
-/** The error for a webhook URL another channel already has, or null. Channels whose URL can't be read are skipped. */
-async function urlTaken(url: string, secret: string): Promise<string | null> {
-  const { name, urlEncrypted } = notificationDestinations;
-  const rows = await getDb().select({ name, urlEncrypted }).from(notificationDestinations);
-  const taken = rows.find((row) => decryptUrl(row.urlEncrypted, secret) === url);
-  return taken ? `This webhook is already added as ${taken.name}.` : null;
+/**
+ * The error for a webhook URL a channel other than `editing` already has, or null. Channels whose URL can't be read
+ * are skipped.
+ */
+async function urlTaken(url: string, secret: string, editing: string | null): Promise<string | null> {
+  const { id, name, urlEncrypted } = notificationDestinations;
+  const rows = await getDb().select({ id, name, urlEncrypted }).from(notificationDestinations);
+  const taken = rows.find((row) => row.id !== editing && decryptUrl(row.urlEncrypted, secret) === url);
+  return taken ? `This webhook is already added as ${taken.name}. Edit that channel instead.` : null;
 }
 
-async function nameError(name: string): Promise<string | null> {
-  if (name === "") return "Enter a name.";
-  const taken = await getDb().$count(notificationDestinations, eq(notificationDestinations.name, name));
-  return taken > 0 ? NAME_TAKEN : null;
-}
-
-/** The message about new deprecated uses, with made-up data and no links, under a line saying it's a test. */
-function testMessage() {
-  const { blocks, ...message } = newDeprecatedUsesMessage({
-    repoId: "acme/web", gitRemote: null, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a",
-    components: [
-      {
-        componentId: "legacy-button", displayName: "LegacyButton", packageName: "@acme/ui-legacy", uses: 18, rise: 2,
-        status: { status: "superseded", by: { packageName: "@acme/ui", exportName: "Button" } },
-      },
-      {
-        componentId: "legacy-tooltip", displayName: "LegacyTooltip", packageName: "@acme/ui-legacy", uses: 1, rise: 1,
-        status: { status: "retired", reason: "Show the text instead" },
-      },
-    ],
-  }, new Map([["legacy-button", ["src/checkout/Pay.tsx", "src/settings/Edit.tsx"]], ["legacy-tooltip", ["src/table/Row.tsx"]]]), null);
+/** The example of `message`, with made-up data and no links, under a line saying it's a test. */
+function testMessage(message: NotificationMessage) {
+  const { blocks, ...example } = slackMessage(EXAMPLE_REPORTS[message], null);
   const heading = { type: "context", elements: [{ type: "mrkdwn", text: "Test message with example data" }] };
-  return { ...message, text: "Test message from Scout", blocks: [heading, ...blocks] };
+  return { ...example, text: "Test message from Scout", blocks: [heading, ...blocks] };
 }
 
-/** Posts the test message to the webhook `url`, and returns the error to show under the URL field if Slack doesn't take it. */
-async function postTest(url: string): Promise<string | null> {
-  const { result } = await postToSlack(url, testMessage());
+/** The webhook URL and messages of the channel `id`, with a null URL when it can't be read; null when there's no such channel. */
+async function savedChannel(id: string, secret: string): Promise<{ url: string | null; messages: NotificationMessage[] } | null> {
+  const { urlEncrypted, messages } = notificationDestinations;
+  const [channel] = await getDb().select({ urlEncrypted, messages }).from(notificationDestinations).where(eq(notificationDestinations.id, id));
+  return channel ? { url: decryptUrl(channel.urlEncrypted, secret), messages: channel.messages } : null;
+}
+
+/** Posts the example of the first of `messages` to the webhook `url`, and returns the error to show under a URL field if Slack doesn't take it. */
+async function postTest(url: string, messages: NotificationMessage[]): Promise<string | null> {
+  const { result } = await postToSlack(url, testMessage(testedMessage(messages)));
   if (result === "sent") return null;
   return result === "refused" ? "Slack refused the test message. Create a new webhook and paste its URL." : SLACK_UNREACHABLE;
 }
 
-/** Checks the webhook `url` as adding a channel does, then posts the test message to it. Stores nothing. */
-export async function testSlackWebhook(input: string): Promise<TestSlackWebhookResult> {
-  const url = input.trim();
-  const error = urlError(url) ?? await urlTaken(url, authSecret()) ?? await postTest(url);
+/**
+ * Posts the example of the first of `messages`, as the channel dialog's Send test does: to `url`, checked as saving the
+ * channel `channelId` (or a new one, when null) checks it, or with a null `url` to the channel's saved webhook. Stores
+ * nothing.
+ */
+export async function testSlackWebhook(input: { url: string | null; messages: NotificationMessage[]; channelId: string | null }): Promise<TestSlackWebhookResult> {
+  const secret = authSecret();
+  let error: string | null;
+  if (input.url === null) {
+    const url = input.channelId === null ? null : (await savedChannel(input.channelId, secret))?.url ?? null;
+    error = url === null ? URL_UNREADABLE : await postTest(url, input.messages);
+  } else {
+    const url = input.url.trim();
+    error = urlError(url) ?? await urlTaken(url, secret, input.channelId) ?? await postTest(url, input.messages);
+  }
   return error === null ? { ok: true } : { ok: false, urlError: error };
 }
 
-/** Checks both fields, including that no other channel has the URL, and stores the channel. Posts nothing to Slack. */
-export async function createSlackChannel(input: { url: string; name: string }): Promise<CreateSlackChannelResult> {
-  const url = input.url.trim();
-  const name = input.name.trim();
-  const secret = authSecret();
-  const fieldErrors = { url: urlError(url) ?? await urlTaken(url, secret), name: await nameError(name) };
-  if (fieldErrors.url !== null || fieldErrors.name !== null) return { ok: false, fieldErrors };
-  const urlEncrypted = encryptSecret(url, secret);
-  const id = ulid();
-  const { rowCount } = await getDb()
-    .insert(notificationDestinations)
-    .values({ id, type: "slack", name, urlEncrypted })
-    .onConflictDoNothing({ target: notificationDestinations.name });
-  return rowCount === 1 ? { ok: true, id } : { ok: false, fieldErrors: { url: null, name: NAME_TAKEN } };
+function hasErrors(fieldErrors: DestinationFieldErrors): boolean {
+  return Object.values(fieldErrors).some((error) => error !== null);
 }
 
-/** Posts the test message to the channel `id`. Stores nothing about how it went. */
-export async function testSlackChannel(id: string): Promise<SlackChannelResult> {
+/** Checks every field, including that no other channel has the URL, and stores the channel. Posts nothing to Slack. */
+export async function createSlackChannel(input: NewSlackChannel): Promise<CreateSlackChannelResult> {
+  const url = input.url.trim();
   const secret = authSecret();
-  const [channel] = await getDb()
-    .select({ urlEncrypted: notificationDestinations.urlEncrypted })
-    .from(notificationDestinations)
-    .where(eq(notificationDestinations.id, id));
-  const url = channel ? decryptUrl(channel.urlEncrypted, secret) : null;
-  if (url === null) return { ok: false, error: URL_UNREADABLE };
-  const { result } = await postToSlack(url, testMessage());
+  const { settings, errors } = await checkSettings(input, null);
+  const fieldErrors = { ...errors, url: urlError(url) ?? await urlTaken(url, secret, null) };
+  if (hasErrors(fieldErrors)) return { ok: false, fieldErrors };
+  const id = ulid();
+  const added = await insertDestination({ id, type: "slack", urlEncrypted: encryptSecret(url, secret) }, settings);
+  return added ? { ok: true, id } : { ok: false, fieldErrors: { url: null, name: NAME_TAKEN, messages: null, repos: null } };
+}
+
+/**
+ * Checks every field as adding a channel does, without counting the channel's own name or URL as taken, and saves them
+ * to the channel. A null `url` keeps the saved webhook. Posts nothing to Slack.
+ */
+export async function updateSlackChannel(input: SlackChannelChange): Promise<UpdateSlackChannelResult> {
+  const url = input.url?.trim() ?? null;
+  const secret = authSecret();
+  const { settings, errors } = await checkSettings(input, input.id);
+  const fieldErrors = { ...errors, url: url === null ? null : urlError(url) ?? await urlTaken(url, secret, input.id) };
+  if (hasErrors(fieldErrors)) return { ok: false, fieldErrors };
+  const saved = await updateDestination(input.id, url === null ? null : encryptSecret(url, secret), settings);
+  if (saved === "gone") return { ok: false, error: "This channel has been removed." };
+  return saved === "saved" ? { ok: true } : { ok: false, fieldErrors: { url: null, name: NAME_TAKEN, messages: null, repos: null } };
+}
+
+/** Posts the example of the first message the channel `id` gets to it. Stores nothing about how it went. */
+export async function testSlackChannel(id: string): Promise<SlackChannelResult> {
+  const channel = await savedChannel(id, authSecret());
+  if (channel?.url == null) return { ok: false, error: URL_UNREADABLE };
+  const { result } = await postToSlack(channel.url, testMessage(testedMessage(channel.messages)));
   if (result === "sent") return { ok: true };
   if (result !== "refused") return { ok: false, error: SLACK_UNREACHABLE };
-  return { ok: false, error: "Slack refused the test message. Remove the channel and add it again with a new webhook." };
+  return { ok: false, error: "Slack refused the test message. Edit the channel and replace the webhook." };
 }
 
 /** Removes the channel `id`, and with it the messages still waiting to be sent there. */

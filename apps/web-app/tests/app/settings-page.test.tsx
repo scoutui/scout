@@ -9,7 +9,8 @@ vi.mock("@/lib/identity", () => ({
 vi.mock("@/db/client", () => ({ getPool: () => ({}) }));
 vi.mock("@/components/settings/people-table", () => ({ PeopleTable: () => null }));
 vi.mock("@/components/settings/slack-channels", () => ({ SlackChannels: () => null }));
-vi.mock("@/lib/slack-channels", () => ({ listSlackChannels: async () => [] }));
+vi.mock("@/lib/notification-destinations", () => ({ listDestinations: async () => [] }));
+vi.mock("@/lib/storage", () => ({ getStorage: () => ({ listRepoIds: async () => [] }) }));
 vi.mock("@/lib/people", () => ({
   listPeople: async () => [],
   listRoleChanges: async () => [

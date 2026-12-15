@@ -5,30 +5,11 @@ import type { CohortSelector } from "@scoutui/web-shared";
 import { cohortKey } from "@scoutui/web-shared/client";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";
 import type { LegendSeries } from "@/components/dashboards/series-legend";
-import { count, GroupedSearch, marked, rowHover, Section } from "@/components/grouped-search";
+import { CheckRow, count, GroupedSearch, marked, rowHover, Section } from "@/components/grouped-search";
 import type { LibraryTag } from "@/lib/chart-builder-series";
 import { paletteToken } from "@/lib/chart-palette";
 import type { SeriesSearchResult } from "@/lib/identity-search";
 import { cn } from "@/lib/utils";
-
-/** A checkable row: the checkbox, an icon slot and the row's text. */
-function CheckRow({ checked, onToggle, icon, children, className }: { checked: boolean; onToggle: (input: HTMLInputElement) => void; icon: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <label className={cn("flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-xs", className)}>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onToggle(e.currentTarget)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.preventDefault();
-        }}
-        className="size-3.5 shrink-0 accent-foreground"
-      />
-      <span aria-hidden className="flex w-3.5 shrink-0 justify-center">{icon}</span>
-      {children}
-    </label>
-  );
-}
 
 /**
  * The chart builder's series column: a search box over a checklist of Tags, Your code (Local components) and Packages,
