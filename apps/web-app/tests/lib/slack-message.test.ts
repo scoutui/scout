@@ -10,11 +10,14 @@ type Block = { type: string; text?: { text: string }; title?: { text: string }; 
 type Options = { repoId?: string; dashboardUrl?: string | null; gitRemote?: string | null; files?: Record<string, string[]> };
 
 function rise(displayName: string, over: Partial<DeprecatedRise> = {}): DeprecatedRise {
-  return { componentId: displayName, displayName, packageName: "@acme/ui", uses: 2, rise: 2, status: { status: "retired", reason: "Unused" }, ...over };
+  return {
+    recordId: displayName, displayName, packageName: "@acme/ui", uses: 2, rise: 2, topComponentId: displayName,
+    status: { status: "retired", reason: "Unused" }, ...over,
+  };
 }
 
-function message(components: DeprecatedRise[], { repoId = "acme/web", dashboardUrl = DASHBOARD, gitRemote = null, files = {} }: Options = {}) {
-  const event: NewDeprecatedUses = { repoId, gitRemote, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", components };
+function message(migrations: DeprecatedRise[], { repoId = "acme/web", dashboardUrl = DASHBOARD, gitRemote = null, files = {} }: Options = {}) {
+  const event: NewDeprecatedUses = { repoId, gitRemote, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", migrations };
   const { text, blocks }: { text: string; blocks: Block[] } = newDeprecatedUsesMessage(event, new Map(Object.entries(files)), dashboardUrl);
   const [heading, table] = blocks;
   const container = blocks.find(({ type }) => type === "container");
@@ -60,11 +63,11 @@ describe("the Slack message for new deprecated uses", () => {
   const tenFiles = Array.from({ length: 10 }, (_, index) => `[Page${index}.tsx](https://github.com/acme/web/blob/b/src/pages/Page${index}.tsx)`).join("\n");
   it.each([
     [10, DASHBOARD, tenFiles],
-    [11, DASHBOARD, `[11 files](${DASHBOARD}/repos/acme%2Fweb/components/Legacy0)`],
+    [11, DASHBOARD, `[11 files](${DASHBOARD}/repos/acme%2Fweb/components/legacy-0-next)`],
     [11, null, "11 files"],
-  ])("names %i files with new uses, or counts them, with dashboard URL %s", (count, dashboardUrl, expected) => {
+  ])("names %i files with new uses, or counts them, linked to the component whose uses rose most, with dashboard URL %s", (count, dashboardUrl, expected) => {
     const files = { Legacy0: Array.from({ length: count }, (_, index) => `src/pages/Page${index}.tsx`) };
-    const { fileRows } = message(numbered(1), { dashboardUrl, gitRemote: REMOTE, files });
+    const { fileRows } = message([rise("Legacy0", { topComponentId: "legacy-0-next" })], { dashboardUrl, gitRemote: REMOTE, files });
     expect(cellText(fileRows[0]?.[1])).toBe(expected);
   });
 
@@ -85,10 +88,10 @@ describe("the Slack message for new deprecated uses", () => {
 
   it("lists ten components with their files and cuts names, so a message stays within Slack's 10,000 characters across tables", () => {
     const long = "x".repeat(200);
-    const components = Array.from({ length: 11 }, (_, index) =>
+    const migrations = Array.from({ length: 11 }, (_, index) =>
       rise(`${index}${long}`, { uses: 1_000_000, rise: 1_000_000, status: { status: "retired", reason: long } }));
-    const files = Object.fromEntries(components.map(({ componentId }) => [componentId, Array.from({ length: 10 }, (_, index) => `src/${index}${long}.tsx`)]));
-    const event: NewDeprecatedUses = { repoId: "acme/web", gitRemote: REMOTE, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", components };
+    const files = Object.fromEntries(migrations.map(({ recordId }) => [recordId, Array.from({ length: 10 }, (_, index) => `src/${index}${long}.tsx`)]));
+    const event: NewDeprecatedUses = { repoId: "acme/web", gitRemote: REMOTE, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", migrations };
     const blocks: Block[] = newDeprecatedUsesMessage(event, new Map(Object.entries(files)), DASHBOARD).blocks;
     const tables = [blocks[1], blocks.find(({ type }) => type === "container")?.child_blocks?.[0]];
     expect(tables.map(table => table?.rows?.length)).toEqual([11, 11]);

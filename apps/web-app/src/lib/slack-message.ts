@@ -84,12 +84,15 @@ function dashboardBase(dashboardUrl: string | null): string | null {
   return dashboardUrl?.replace(/\/+$/, "") || null;
 }
 
-/** Each file's name, linked to the file at the scan's commit; more than ten files are a count, linked to the component's page. */
+/**
+ * Each file's name, linked to the file at the scan's commit; more than ten files are a count, linked to the page of the
+ * migration's component whose uses rose most.
+ */
 function filesCell(
-  paths: string[], { repoId, commit }: NewDeprecatedUses, { componentId }: DeprecatedRise, remote: ParsedRemote | null, dashboardUrl: string | null,
+  paths: string[], { repoId, commit }: NewDeprecatedUses, { topComponentId }: DeprecatedRise, remote: ParsedRemote | null, dashboardUrl: string | null,
 ) {
   if (paths.length > MAX_FILES) {
-    return richText([linkText(plural(paths.length, "file"), dashboardUrl ? `${dashboardUrl}${componentHref(repoId, componentId)}` : null)]);
+    return richText([linkText(plural(paths.length, "file"), dashboardUrl ? `${dashboardUrl}${componentHref(repoId, topComponentId)}` : null)]);
   }
   return richText(paths.flatMap((path, index) => [
     ...(index > 0 ? [{ type: "text", text: "\n" }] : []),
@@ -97,13 +100,13 @@ function filesCell(
   ]));
 }
 
-/** A collapsed table of the files with new uses of each listed component, or nothing when none has any. */
+/** A collapsed table of the files with new uses of each listed migration's components, or nothing when none has any. */
 function filesBlocks(
   event: NewDeprecatedUses, files: ReadonlyMap<string, string[]>, remote: ParsedRemote | null, dashboardUrl: string | null,
 ) {
-  const rows = event.components.slice(0, MAX_ROWS).flatMap(component => {
-    const paths = files.get(component.componentId) ?? [];
-    return paths.length > 0 ? [{ component, paths }] : [];
+  const rows = event.migrations.slice(0, MAX_ROWS).flatMap(migration => {
+    const paths = files.get(migration.recordId) ?? [];
+    return paths.length > 0 ? [{ migration, paths }] : [];
   });
   if (rows.length === 0) return [];
   return [{
@@ -117,22 +120,23 @@ function filesBlocks(
       column_settings: [{ align: "left" }, { align: "left", is_wrapped: true }],
       rows: [
         ["Component", "Files"].map(rawText),
-        ...rows.map(({ component, paths }) => [nameCell(component), filesCell(paths, event, component, remote, dashboardUrl)]),
+        ...rows.map(({ migration, paths }) => [nameCell(migration), filesCell(paths, event, migration, remote, dashboardUrl)]),
       ],
     }],
   }];
 }
 
 /**
- * The Slack message for the deprecated uses a scan added, with `files`, by component id, where each listed component's
- * uses went up. It links to the scan's changes when `dashboardUrl` is set, and to its commits when the repo has a remote.
+ * The Slack message for the deprecated uses a scan added, with `files`, by record id, where the uses of each listed
+ * migration's components went up. It links to the scan's changes when `dashboardUrl` is set, and to its commits when the
+ * repo has a remote.
  */
 export function newDeprecatedUsesMessage(event: NewDeprecatedUses, files: ReadonlyMap<string, string[]>, dashboardUrl: string | null) {
-  const { repoId, components } = event;
+  const { repoId, migrations } = event;
   const baseUrl = dashboardBase(dashboardUrl);
   const remote = parseGitRemote(event.gitRemote);
   return {
-    text: escapeMrkdwn(`New deprecated uses in ${repoId}: ${namedList(components.map(({ displayName, rise }) => `${displayName} ${signedCount(rise)}`))}`),
+    text: escapeMrkdwn(`New deprecated uses in ${repoId}: ${namedList(migrations.map(({ displayName, rise }) => `${displayName} ${signedCount(rise)}`))}`),
     blocks: [
       heading(`New deprecated uses in ${repoId}`),
       {
@@ -140,16 +144,16 @@ export function newDeprecatedUsesMessage(event: NewDeprecatedUses, files: Readon
         column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
         rows: [
           ["Component", "New", "Uses", "Use instead"].map(rawText),
-          ...components.slice(0, MAX_ROWS).map(component => [
-            nameCell(component),
-            rawText(signedCount(component.rise)),
-            rawText(component.uses.toLocaleString()),
-            rawText(cut(useInstead(component), MAX_USE_INSTEAD)),
+          ...migrations.slice(0, MAX_ROWS).map(migration => [
+            nameCell(migration),
+            rawText(signedCount(migration.rise)),
+            rawText(migration.uses.toLocaleString()),
+            rawText(cut(useInstead(migration), MAX_USE_INSTEAD)),
           ]),
         ],
       },
       ...filesBlocks(event, files, remote, baseUrl),
-      ...contextBlocks(event, remote, components.length, "component", baseUrl),
+      ...contextBlocks(event, remote, migrations.length, "component", baseUrl),
     ],
     unfurl_links: false,
     unfurl_media: false,

@@ -265,14 +265,26 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
     });
   });
 
-  it("counts a migration's uses at every entry point, so moving a component to another one doesn't finish it", async () => {
+  it("counts a migration's uses at every entry point, so moving a component to another one neither finishes it nor adds uses", async () => {
     await withReadModelDatabase(async pool => {
       await addChannel(pool, "#design-system", DESIGN_SYSTEM, { messages: ["finished-migrations"] });
-      for (const record of ["LegacyButton", "LegacyTooltip"]) await deprecate(pool, record, { kind: "retired", reason: "Unused" });
-      await publish(pool, scan("before", 1, { LegacyButton: 2, LegacyTooltip: 1 }));
-      await publish(pool, scan("after", 2, { LegacyButton: 2 }, { publicEntries: { LegacyButton: "legacy" } }));
+      await addChannel(pool, "#web-platform", WEB_PLATFORM, { messages: ["new-deprecated-uses"] });
+      for (const record of ["LegacyButton", "LegacyTooltip", "LegacyMenu"]) await deprecate(pool, record, { kind: "retired", reason: "Unused" });
+      await publish(pool, scan("before", 1, { LegacyButton: 2, LegacyTooltip: 1, LegacyMenu: 1 }));
+      await publish(pool, scan("after", 2, { LegacyButton: 2, LegacyMenu: { "src/LegacyMenu.tsx": 1, "src/pages/Home.tsx": 1 } }, {
+        publicEntries: { LegacyButton: "legacy", LegacyMenu: "legacy" },
+      }));
       await runUntilIdle(pool);
-      expect(slack.requests.map(({ message }) => message.text)).toEqual(["Finished migrations in acme/web: LegacyTooltip"]);
+      expect(slack.requests.map(({ path, message }) => [path, message.text]).sort()).toEqual([
+        [DESIGN_SYSTEM, "Finished migrations in acme/web: LegacyTooltip"],
+        [WEB_PLATFORM, "New deprecated uses in acme/web: LegacyMenu +1"],
+      ]);
+      expect(slack.requests.find(({ path }) => path === WEB_PLATFORM)?.message.blocks).toMatchObject([
+        {},
+        { rows: [expect.anything(), [name("LegacyMenu"), cell("+1"), cell("2"), cell("Retired: Unused")]] },
+        { child_blocks: [{ rows: [expect.anything(), [name("LegacyMenu"), richText([{ type: "text", text: "Home.tsx" }])]] }] },
+        {},
+      ]);
     });
   });
 

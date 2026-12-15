@@ -30,13 +30,13 @@ export const EXAMPLE_REPORTS: Record<NotificationMessage, NotificationReport> = 
     message: "new-deprecated-uses",
     uses: {
       ...exampleScans,
-      components: [
+      migrations: [
         {
-          componentId: "legacy-button", displayName: "LegacyButton", packageName: "@acme/ui-legacy", uses: 18, rise: 2,
+          recordId: "legacy-button", displayName: "LegacyButton", packageName: "@acme/ui-legacy", uses: 18, rise: 2, topComponentId: "legacy-button",
           status: { status: "superseded", by: { packageName: "@acme/ui", exportName: "Button" } },
         },
         {
-          componentId: "legacy-tooltip", displayName: "LegacyTooltip", packageName: "@acme/ui-legacy", uses: 1, rise: 1,
+          recordId: "legacy-tooltip", displayName: "LegacyTooltip", packageName: "@acme/ui-legacy", uses: 1, rise: 1, topComponentId: "legacy-tooltip",
           status: { status: "retired", reason: "Show the text instead" },
         },
       ],

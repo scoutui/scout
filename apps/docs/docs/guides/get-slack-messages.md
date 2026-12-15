@@ -11,17 +11,17 @@ Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) compone
 
 Scout has two messages. You choose which of them each channel gets and which repos they're about.
 
+Each row of a message is the migration or retirement of one [lifecycle record](/docs/reference/glossary#lifecycle-record). Scout counts a record's uses across every entry point and file, so importing a component from another entry point, or moving it to another file, adds no new uses and doesn't finish its migration.
+
 ### New deprecated uses
 
-Each message names the repo and lists the deprecated components with more uses than in the scan before, most new uses first. For each, it gives how many uses are new, how many there are now, and what to use instead or the reason for its retirement.
+Each message names the repo and lists the migrations and retirements whose components have more uses than in the scan before, most new uses first. Each row gives the component's name, or the package's for a record on a whole package, how many uses are new, how many there are now, and what to use instead or the reason for its retirement.
 
-Below the list, a collapsed section names the files with more uses of each component than in the scan before. A file's name opens the file at the scan's commit. A component with more than 10 such files shows how many instead, linked to the component's page in that repo. A file that moved counts as new.
+Below the list, a collapsed section names each row's files with more uses than in the scan before. A file's name opens the file at the scan's commit. A row with more than 10 such files shows how many instead, linked to the page, in that repo, of the component with the most new uses. A file that moved counts as new.
 
 ### Finished migrations
 
-Each message names the repo and lists the migrations and retirements the scan finished, the one with the most uses first. Each row is one [lifecycle record](/docs/reference/glossary#lifecycle-record) whose components the scan before used and the scan doesn't. It gives the component's name, or the package's for a record on a whole package, how many uses the scan before had, and what to use instead or the reason for its retirement.
-
-Scout counts a record's uses across every entry point and file, so moving a component to another entry point or file doesn't finish its migration.
+Each message names the repo and lists the migrations and retirements the scan finished, the one with the most uses first: those whose components the scan before used and the scan doesn't. Each row gives the component's name, or the package's for a record on a whole package, how many uses the scan before had, and what to use instead or the reason for its retirement.
 
 ### Links
 
@@ -36,7 +36,7 @@ When the scan recorded no git remote, or one the dashboard can't read, the file 
 
 Scout compares each new scan of a repo's latest commit with the scan before it:
 
-- **New deprecated uses** goes out when the scan uses a deprecated component more than the scan before did. A component the repo didn't use before counts with all its uses.
+- **New deprecated uses** goes out when the scan uses the components of a lifecycle record more than the scan before did. A record whose components the repo didn't use before counts with all its uses.
 - **Finished migrations** goes out when the scan no longer uses any component of a lifecycle record that the scan before used.
 
 Scout sends neither message for:
