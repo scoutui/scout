@@ -2,11 +2,11 @@ import { asc, eq } from "drizzle-orm";
 import { ulid } from "ulid";
 import { getDb, schema } from "@/db/client";
 import { decryptSecret, encryptSecret } from "@/lib/secret-encryption";
+import { newDeprecatedUsesMessage } from "@/lib/slack-message";
 import { isSlackWebhookUrl, postToSlack } from "@/lib/slack-webhook";
 
 const { notificationDestinations } = schema;
 
-const TEST_MESSAGE = { text: "Test message from Scout. New deprecated uses will be posted here." };
 const NAME_TAKEN = "Another channel has this name. Enter a different one.";
 const SLACK_UNREACHABLE = "Couldn't reach Slack. Try again.";
 const URL_UNREADABLE = "Couldn't read the webhook URL. Remove the channel and add it again.";
@@ -43,6 +43,25 @@ async function nameError(name: string): Promise<string | null> {
   return taken > 0 ? NAME_TAKEN : null;
 }
 
+/** The message about new deprecated uses, with made-up data and no links, under a line saying it's a test. */
+function testMessage() {
+  const { blocks, ...message } = newDeprecatedUsesMessage({
+    repoId: "acme/web", gitRemote: null, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a",
+    components: [
+      {
+        componentId: "legacy-button", displayName: "LegacyButton", packageName: "@acme/ui-legacy", uses: 18, rise: 2,
+        status: { status: "superseded", by: { packageName: "@acme/ui", exportName: "Button" } },
+      },
+      {
+        componentId: "legacy-tooltip", displayName: "LegacyTooltip", packageName: "@acme/ui-legacy", uses: 1, rise: 1,
+        status: { status: "retired", reason: "Show the text instead" },
+      },
+    ],
+  }, new Map([["legacy-button", ["src/checkout/Pay.tsx", "src/settings/Edit.tsx"]], ["legacy-tooltip", ["src/table/Row.tsx"]]]), null);
+  const heading = { type: "context", elements: [{ type: "mrkdwn", text: "Test message with example data" }] };
+  return { ...message, text: "Test message from Scout", blocks: [heading, ...blocks] };
+}
+
 /**
  * Checks both fields, posts the test message to the webhook `url` and stores the channel once Slack has accepted it.
  * Nothing is posted when a field has an error, and nothing is stored when Slack doesn't take the message.
@@ -53,7 +72,7 @@ export async function createSlackChannel(input: { url: string; name: string }): 
   const fieldErrors = { url: urlError(url), name: await nameError(name) };
   if (fieldErrors.url !== null || fieldErrors.name !== null) return { ok: false, fieldErrors };
   const urlEncrypted = encryptSecret(url, authSecret());
-  const { result } = await postToSlack(url, TEST_MESSAGE);
+  const { result } = await postToSlack(url, testMessage());
   if (result !== "sent") {
     const error = result === "refused" ? "Slack refused the test message. Create a new webhook and paste its URL." : SLACK_UNREACHABLE;
     return { ok: false, fieldErrors: { url: error, name: null } };
@@ -83,7 +102,7 @@ export async function testSlackChannel(id: string): Promise<SlackChannelResult> 
     .where(eq(notificationDestinations.id, id));
   const url = channel ? decryptUrl(channel.urlEncrypted, secret) : null;
   if (url === null) return { ok: false, error: URL_UNREADABLE };
-  const { result } = await postToSlack(url, TEST_MESSAGE);
+  const { result } = await postToSlack(url, testMessage());
   if (result === "sent") return { ok: true };
   if (result !== "refused") return { ok: false, error: SLACK_UNREACHABLE };
   return { ok: false, error: "Slack refused the test message. Remove the channel and add it again with a new webhook." };

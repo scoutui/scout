@@ -22,7 +22,7 @@ const RUN_DB = process.env["DATABASE_URL"] != null;
 const AUTH_SECRET = "test-auth-secret";
 const PATH = "/services/T000/B000/design-system-token";
 const WEBHOOK = `https://hooks.slack.com${PATH}`;
-const TEST_MESSAGE = { text: "Test message from Scout. New deprecated uses will be posted here." };
+const TEST_TEXT = "Test message from Scout";
 const UNREACHABLE = "Couldn't reach Slack. Try again.";
 const NAME_TAKEN = "Another channel has this name. Enter a different one.";
 
@@ -118,7 +118,12 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
 
   it("adds a channel once Slack takes the test message, and the worker then posts a scan's new deprecated uses there", async () => {
     const added = await addChannel({ url: ` ${WEBHOOK} `, name: " #design-system " });
-    expect(slack.requests).toEqual([{ path: PATH, message: TEST_MESSAGE }]);
+    expect(slack.requests.map(({ path }) => path)).toEqual([PATH]);
+    const example = slack.requests[0]?.message;
+    expect(example?.text).toBe(TEST_TEXT);
+    expect(example?.blocks.map(({ type }) => type)).toEqual(["context", "section", "table", "container"]);
+    expect(example?.blocks[0]?.elements?.[0]?.text).toBe("Test message with example data");
+    expect(JSON.stringify(example?.blocks)).not.toContain("http");
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/settings");
     const listed = await listSlackChannels();
     expect(listed).toEqual([{ id: expect.any(String), name: "#design-system", lastSentAt: null, failedAt: null }]);
@@ -127,7 +132,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     await publishNewDeprecatedUses();
     await runWorker();
     expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual([
-      [PATH, TEST_MESSAGE.text],
+      [PATH, TEST_TEXT],
       [PATH, "New deprecated uses in acme/web: LegacyButton +2"],
     ]);
     expect(await listSlackChannels()).toEqual([{ ...listed[0], lastSentAt: expect.any(String) }]);
@@ -143,7 +148,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect(await sendTest(id)).toEqual({ ok: false, error: "Slack refused the test message. Remove the channel and add it again with a new webhook." });
     expect(await sendTest(id)).toEqual({ ok: false, error: UNREACHABLE });
     expect(await sendTest(id)).toEqual({ ok: false, error: UNREACHABLE });
-    expect(slack.requests.map(({ path, message }) => [path, message])).toEqual(Array.from({ length: 5 }, () => [PATH, TEST_MESSAGE]));
+    expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual(Array.from({ length: 5 }, () => [PATH, TEST_TEXT]));
     expect(await stored()).toEqual(before);
     expect(revalidatePath).toHaveBeenCalledOnce();
   });

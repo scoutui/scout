@@ -9,7 +9,16 @@ Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) compone
 
 ## What Scout sends
 
-Each message names the repo and lists the deprecated components with more uses than in the scan before, most new uses first. For each, it gives how many uses are new, how many there are now, and what to use instead or the reason for its retirement. **View changes** opens the repo's page on that scan, with the **deprecated** and **since previous scan** chips on.
+Each message names the repo and lists the deprecated components with more uses than in the scan before, most new uses first. For each, it gives how many uses are new, how many there are now, and what to use instead or the reason for its retirement.
+
+Below the list, a collapsed section names the files with more uses of each component than in the scan before. A file's name opens the file at the scan's commit. A component with more than 10 such files shows how many instead, linked to the component's page in that repo. A file that moved counts as new.
+
+Then come two links:
+
+- **View changes** opens the repo's page on that scan, with the **deprecated** and **since previous scan** chips on.
+- **View commits** opens the repo's git host, comparing the commit of the scan before with the scan's commit.
+
+When the scan recorded no git remote, or one the dashboard can't read, the file names are plain text and the message has no **View commits**.
 
 Scout sends a message when a new scan of a repo's latest commit uses a deprecated component more than the scan before it did. A component the repo didn't use before counts with all its uses. Scout sends nothing for:
 
@@ -45,7 +54,7 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 3. Paste the URL into **Webhook URL**, and enter a **Name**, such as `#design-system`. The name is only how Scout lists the channel. The webhook decides where messages go.
 4. Press **Add**.
 
-Scout first posts a test message to the channel and adds the channel only if Slack accepts it. The message reads **Test message from Scout. New deprecated uses will be posted here.** If Scout can't add the channel, the dialog says why:
+Scout first posts a test message to the channel and adds the channel only if Slack accepts it. The test message is an example of [what Scout sends](#what-scout-sends), with made-up components and files, and without links. If Scout can't add the channel, the dialog says why:
 
 - **Slack refused the test message. Create a new webhook and paste its URL.** Slack doesn't take messages through that URL, for example because someone removed the webhook. [Create a webhook](#create-a-webhook-in-slack) again and paste the new URL.
 - **Couldn't reach Slack. Try again.** If it happens again, check that the dashboard's web server can reach `https://hooks.slack.com`.
