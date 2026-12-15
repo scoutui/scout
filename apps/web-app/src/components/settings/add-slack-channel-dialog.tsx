@@ -57,10 +57,7 @@ export function AddSlackChannelDialog({ open, onOpenChange, onAdded, openerRef }
       } else if (urlRef.current?.value === sent) {
         setTestResult({ url: sent, ok: result.ok });
         setFlash(result.ok ? "ok" : "failed");
-        if (!result.ok) {
-          flushSync(() => setFieldErrors((errors) => ({ ...errors, url: result.urlError })));
-          urlRef.current.focus();
-        }
+        if (!result.ok) setFieldErrors((errors) => ({ ...errors, url: result.urlError }));
       }
     });
   };

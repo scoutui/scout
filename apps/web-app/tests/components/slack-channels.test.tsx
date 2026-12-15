@@ -142,16 +142,17 @@ describe("SlackChannels", () => {
     expect(name).not.toHaveAttribute("aria-invalid");
   });
 
-  it("shows the URL's test result on Send test and to screen readers, with a failure's reason under the URL, until the URL is edited", async () => {
+  it("shows the URL's test result on Send test and to screen readers, keeps focus on Send test, with a failure's reason under the URL, until the URL is edited", async () => {
     actions.testWebhook.mockResolvedValueOnce({ ok: false, urlError: REFUSED }).mockResolvedValueOnce({ ok: true });
     render(<SlackChannels channels={[]} />);
     const { url, name, test, status } = await openDialog();
     await waitFor(() => expect(document.activeElement).toBe(name));
     fireEvent.change(url, { target: { value: WEBHOOK } });
 
+    test.focus();
     fireEvent.click(test);
     await waitFor(() => expect(url).toHaveAccessibleDescription(REFUSED));
-    expect(document.activeElement).toBe(url);
+    expect(document.activeElement).toBe(test);
     expect(shownOn(test)).toBe("warning");
     expect(status).toHaveTextContent("Test failed");
 
