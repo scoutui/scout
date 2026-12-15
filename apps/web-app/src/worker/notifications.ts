@@ -16,10 +16,13 @@ import { postToSlack, type SlackResult } from "../lib/slack-webhook";
 /** `authSecret` decrypts the stored webhook URLs and `dashboardUrl` starts each message's link. Either is null when it isn't set. */
 export type NotificationConfig = { authSecret: string | null; dashboardUrl: string | null };
 
-type Outcome = SlackResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" };
+/** How posting a message to a destination went. */
+type PostResult = SlackResult;
+
+type Outcome = PostResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" };
 
 /** How each destination type writes a report and posts it to the destination's URL. */
-const destinationTypes: Record<DestinationType, (url: string, report: NotificationReport, dashboardUrl: string | null) => Promise<SlackResult>> = {
+const destinationTypes: Record<DestinationType, (url: string, report: NotificationReport, dashboardUrl: string | null) => Promise<PostResult>> = {
   slack: (url, report, dashboardUrl) => postToSlack(url, slackMessage(report, dashboardUrl)),
 };
 
