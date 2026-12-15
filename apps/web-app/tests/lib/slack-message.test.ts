@@ -44,16 +44,16 @@ const numbered = (count: number) => Array.from({ length: count }, (_, index) => 
 describe("the Slack message for new deprecated uses", () => {
   it.each([
     [10, undefined],
-    [11, "1 more component"],
-    [13, "3 more components"],
-  ])("lists at most ten of %i components and counts the rest", (count, more) => {
+    [11, "1 more migration"],
+    [13, "3 more migrations"],
+  ])("lists at most ten of %i migrations and counts the rest", (count, more) => {
     const { rows, context } = message(numbered(count), { dashboardUrl: null });
     expect(rows).toHaveLength(10);
     expect(context).toBe(more);
   });
 
-  it("puts the count of components left out before the link", () => {
-    expect(message(numbered(11)).context).toMatch(/^1 more component · <https:.*\|View changes>$/);
+  it("puts the count of migrations left out before the link", () => {
+    expect(message(numbered(11)).context).toMatch(/^1 more migration · <https:.*\|View changes>$/);
   });
 
   it("has no context line with nothing left out and no dashboard URL", () => {

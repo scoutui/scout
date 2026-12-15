@@ -91,7 +91,7 @@ Scout encrypts each saved webhook URL with the dashboard's `AUTH_SECRET`. If you
 3. To post through a different webhook, press **Replace** and paste the new URL into **Webhook URL**.
 4. Press **Save**.
 
-The dialog doesn't show the saved webhook URL: **Webhook URL** shows only how it starts. Until you press **Replace**, **Send test** and **Save** use the saved webhook. Scout uses the new settings for scans that arrive after you save.
+The dialog doesn't show the saved webhook URL. Until you press **Replace**, **Send test** and **Save** use the saved webhook. Scout uses the new settings from then on, including for messages waiting to be sent.
 
 When an Admin deletes a repo, it leaves the repos of every channel that chose it. A channel left with none shows **No repos** on its row and gets no messages until you edit it.
 
@@ -128,7 +128,7 @@ Each line starts with the message's name, such as `[worker] New deprecated uses 
 
 - `not sent (HTTP <status>); Slack won't take it, so it won't be tried again` Slack refused the message, for example because someone removed the webhook or its app. [Create a new webhook](#create-a-webhook-in-slack), then [edit the channel](#edit-a-channel) in Scout and replace its webhook with the new URL.
 - `not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's` The worker has no `AUTH_SECRET`. With the Scout chart, upgrade it to 0.20.0 or later. With your own chart, give the worker the web server's value, as in [Set the environment](/docs/guides/deploy-with-your-own-chart#3-set-the-environment).
-- `not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to edit the channel and replace its webhook` The worker's `AUTH_SECRET` isn't the one the web server had when an Admin saved the channel's webhook. If the worker's value differs from the web server's, give it the same value. If you changed `AUTH_SECRET` on purpose, edit each channel and replace its webhook. Until you do, **Send test** shows **Couldn't read the webhook URL. Edit the channel and replace it.**
+- `not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook` The worker's `AUTH_SECRET` isn't the one the web server had when an Admin saved the channel's webhook. If the worker's value differs from the web server's, give it the same value. If you changed `AUTH_SECRET` on purpose, edit each channel and replace its webhook. Until you do, **Send test** on the channel's row shows **Couldn't read the webhook URL. Edit the channel and replace it.**
 - `not sent (<reason>); giving up after 5 tries`, where the reason is an HTTP status, such as `HTTP 503`, or an error, such as `TimeoutError`. The worker couldn't reach Slack, or Slack asked it to slow down, on every try. Check that the worker can reach `https://hooks.slack.com`.
 
 If messages arrive without **View changes**, the worker has no `AUTH_URL`. Give it the web server's value.

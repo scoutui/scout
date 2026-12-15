@@ -8,7 +8,7 @@ import type { Destination } from "@/lib/notification-destinations";
 import { type ConnectionFieldProps, DestinationDialog } from "./destination-dialog";
 
 const CREATE_WEBHOOK = "https://scoutui.dev/docs/guides/get-slack-messages#create-a-webhook-in-slack";
-const SAVED_URL = "https://hooks.slack.com/services/••••••••";
+const SAVED_URL = "••••••••••••";
 
 /**
  * Adds a Slack channel, or edits `channel`, through the destination dialog with a webhook URL as Slack's own field. In
@@ -39,9 +39,13 @@ export function SlackChannelDialog({ open, onOpenChange, onSaved, openerRef, cha
   );
 }
 
-/** The webhook URL field, or with a null `value`, the saved URL's start and Replace, which swaps in an empty field and focuses it. */
+/**
+ * The webhook URL field, or with a null `value`, a masked field described as Hidden and Replace, which swaps in an empty
+ * field and focuses it.
+ */
 function WebhookUrlField({ value, onChange, error, errorId, inputRef }: ConnectionFieldProps<string | null>) {
   const id = useId();
+  const hiddenId = `${id}-hidden`;
   const invalid = { "aria-invalid": error !== null || undefined, "aria-describedby": error !== null ? errorId : undefined };
   return (
     <div className="space-y-1.5">
@@ -58,12 +62,22 @@ function WebhookUrlField({ value, onChange, error, errorId, inputRef }: Connecti
       </div>
       {value === null ? (
         <div className="flex gap-2">
-          <Input ref={inputRef} id={id} readOnly value={SAVED_URL} {...invalid} className="border-border font-mono text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            id={id}
+            readOnly
+            value={SAVED_URL}
+            {...invalid}
+            aria-describedby={error !== null ? `${hiddenId} ${errorId}` : hiddenId}
+            className="border-border font-mono text-muted-foreground"
+          />
+          <span id={hiddenId} className="sr-only">Hidden</span>
           <Button
             type="button"
             variant="outline"
             size="sm"
             className="h-8"
+            aria-label="Replace webhook URL"
             onClick={() => {
               flushSync(() => onChange(""));
               inputRef.current?.focus();

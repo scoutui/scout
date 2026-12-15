@@ -153,7 +153,7 @@ export function newDeprecatedUsesMessage(event: NewDeprecatedUses, files: Readon
         ],
       },
       ...filesBlocks(event, files, remote, baseUrl),
-      ...contextBlocks(event, remote, migrations.length, "component", baseUrl),
+      ...contextBlocks(event, remote, migrations.length, "migration", baseUrl),
     ],
     unfurl_links: false,
     unfurl_media: false,

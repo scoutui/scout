@@ -137,16 +137,18 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect(JSON.stringify([added, listed, await stored()])).not.toContain("/services/");
   });
 
-  it("sends a test to a channel and says when Slack doesn't take it, changing nothing either way", async () => {
+  it("sends a test to a channel from its row or Edit and says when Slack doesn't take it, changing nothing either way", async () => {
     const id = await addDesignSystem();
     const before = await stored();
-    slack.answers.push(answer(200), answer(404), answer(500), answer(429));
+    slack.answers.push(answer(200), answer(404), answer(500), answer(429), answer(404));
 
     expect(await sendTest(id)).toEqual({ ok: true });
     expect(await sendTest(id)).toEqual({ ok: false, error: "Slack refused the test message. Edit the channel and replace the webhook." });
     expect(await sendTest(id)).toEqual({ ok: false, error: UNREACHABLE });
     expect(await sendTest(id)).toEqual({ ok: false, error: UNREACHABLE });
-    expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual(Array.from({ length: 4 }, () => [PATH, TEST_TEXT]));
+    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id }))
+      .toEqual({ ok: false, urlError: "Slack refused the test message. Replace the webhook with a new one." });
+    expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual(Array.from({ length: 5 }, () => [PATH, TEST_TEXT]));
     expect(await stored()).toEqual(before);
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
@@ -154,9 +156,8 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
   it("can't send to a channel added before AUTH_SECRET changed, and sends again once its webhook is replaced", async () => {
     const id = await addDesignSystem();
     vi.stubEnv("AUTH_SECRET", "another-auth-secret");
-    const unreadable = "Couldn't read the webhook URL. Edit the channel and replace it.";
-    expect(await sendTest(id)).toEqual({ ok: false, error: unreadable });
-    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id })).toEqual({ ok: false, urlError: unreadable });
+    expect(await sendTest(id)).toEqual({ ok: false, error: "Couldn't read the webhook URL. Edit the channel and replace it." });
+    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id })).toEqual({ ok: false, urlError: "Couldn't read the saved webhook. Replace it." });
     expect(slack.requests).toEqual([]);
     expect(await editChannel({ id, url: WEBHOOK, name: "#design-system", ...SETTINGS })).toEqual({ ok: true });
     expect(await sendTest(id)).toEqual({ ok: true });
@@ -229,6 +230,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect((await listDestinations())[0]).toMatchObject({ allRepos: false, repoIds: [] });
     expect(await removeChannel(id)).toEqual({ ok: true });
     expect(await edit({})).toEqual({ ok: false, error: "This channel has been removed." });
+    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id })).toEqual({ ok: false, error: "This channel has been removed." });
     expect(JSON.stringify([refused, saved, listed])).not.toContain("/services/");
   });
 

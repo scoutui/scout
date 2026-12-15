@@ -234,7 +234,8 @@ describe("SlackChannels", () => {
     expect(edit).toHaveAccessibleDescription("#design-system");
     const { dialog, url, name, add: save } = await openDialog("Edit", "Edit Slack channel");
     expect(name).toHaveValue("#design-system");
-    expect(url).toHaveValue("https://hooks.slack.com/services/••••••••");
+    expect(url).toHaveValue("••••••••••••");
+    expect(url).toHaveAccessibleDescription("Hidden");
     expect(url).toHaveAttribute("readonly");
     expect(within(dialog).getByLabelText("New deprecated uses")).not.toBeChecked();
     expect(within(dialog).getByLabelText("Finished migrations")).toBeChecked();
@@ -252,7 +253,7 @@ describe("SlackChannels", () => {
     expect(announced()).toHaveTextContent("Channel saved");
 
     const again = await openDialog("Edit", "Edit Slack channel");
-    fireEvent.click(within(again.dialog).getByRole("button", { name: "Replace" }));
+    fireEvent.click(within(again.dialog).getByRole("button", { name: "Replace webhook URL" }));
     const replaced = within(again.dialog).getByLabelText("Webhook URL");
     expect(replaced).toHaveValue("");
     expect(replaced).not.toHaveAttribute("readonly");

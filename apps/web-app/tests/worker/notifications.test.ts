@@ -504,7 +504,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
   it.each<[string, { settings?: NotificationConfig; tries?: number; line: string }]>([
     ["AUTH_SECRET has changed", {
       settings: { ...config, authSecret: "another-auth-secret" },
-      line: "not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to edit the channel and replace its webhook",
+      line: "not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook",
     }],
     ["the worker has no AUTH_SECRET", {
       settings: { authSecret: null, dashboardUrl: null }, line: "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's",

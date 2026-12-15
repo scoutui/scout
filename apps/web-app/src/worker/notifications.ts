@@ -107,7 +107,7 @@ async function processNotification(pool: Pool, notification: ClaimedNotification
     case "auth-secret-missing":
       return giveUp(pool, notification, "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's");
     case "auth-secret-changed":
-      return giveUp(pool, notification, "not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to edit the channel and replace its webhook");
+      return giveUp(pool, notification, "not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook");
     case "rate-limited": {
       const wait = outcome.retryAfterSeconds ?? 0;
       if (wait > 0) await delayNotifications(pool, notification.destinationId, wait);

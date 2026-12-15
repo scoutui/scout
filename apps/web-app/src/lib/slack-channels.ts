@@ -13,6 +13,7 @@ const { notificationDestinations } = schema;
 
 const SLACK_UNREACHABLE = "Couldn't reach Slack. Try again.";
 const URL_UNREADABLE = "Couldn't read the webhook URL. Edit the channel and replace it.";
+const CHANNEL_REMOVED = "This channel has been removed.";
 
 /** A channel to add: its webhook URL and its settings. */
 export type NewSlackChannel = DestinationSettings & { url: string };
@@ -21,7 +22,7 @@ export type SlackChannelChange = DestinationSettings & { id: string; url: string
 
 export type CreateSlackChannelResult = { ok: true; id: string } | { ok: false; fieldErrors: DestinationFieldErrors };
 export type UpdateSlackChannelResult = { ok: true } | { ok: false; fieldErrors: DestinationFieldErrors } | { ok: false; error: string };
-export type TestSlackWebhookResult = { ok: true } | { ok: false; urlError: string };
+export type TestSlackWebhookResult = { ok: true } | { ok: false; urlError: string } | { ok: false; error: string };
 export type SlackChannelResult = { ok: true } | { ok: false; error: string };
 
 function authSecret(): string {
@@ -68,27 +69,34 @@ async function savedChannel(id: string, secret: string): Promise<{ url: string |
   return channel ? { url: decryptUrl(channel.urlEncrypted, secret), messages: channel.messages } : null;
 }
 
-/** Posts the example of the first of `messages` to the webhook `url`, and returns the error to show under a URL field if Slack doesn't take it. */
-async function postTest(url: string, messages: NotificationMessage[]): Promise<string | null> {
+/**
+ * Posts the example of the first of `messages` to the webhook `url`, and returns the error to show under a URL field if
+ * Slack doesn't take it: `refused` when Slack refuses it.
+ */
+async function postTest(url: string, messages: NotificationMessage[], refused: string): Promise<string | null> {
   const { result } = await postToSlack(url, testMessage(testedMessage(messages)));
   if (result === "sent") return null;
-  return result === "refused" ? "Slack refused the test message. Create a new webhook and paste its URL." : SLACK_UNREACHABLE;
+  return result === "refused" ? refused : SLACK_UNREACHABLE;
 }
 
 /**
  * Posts the example of the first of `messages`, as the channel dialog's Send test does: to `url`, checked as saving the
- * channel `channelId` (or a new one, when null) checks it, or with a null `url` to the channel's saved webhook. Stores
- * nothing.
+ * channel `channelId` (or a new one, when null) checks it, or with a null `url` to the channel's saved webhook, failing
+ * with `error` when the channel has been removed. Stores nothing.
  */
 export async function testSlackWebhook(input: { url: string | null; messages: NotificationMessage[]; channelId: string | null }): Promise<TestSlackWebhookResult> {
   const secret = authSecret();
   let error: string | null;
   if (input.url === null) {
-    const url = input.channelId === null ? null : (await savedChannel(input.channelId, secret))?.url ?? null;
-    error = url === null ? URL_UNREADABLE : await postTest(url, input.messages);
+    const channel = input.channelId === null ? null : await savedChannel(input.channelId, secret);
+    if (channel === null) return { ok: false, error: CHANNEL_REMOVED };
+    error = channel.url === null
+      ? "Couldn't read the saved webhook. Replace it."
+      : await postTest(channel.url, input.messages, "Slack refused the test message. Replace the webhook with a new one.");
   } else {
     const url = input.url.trim();
-    error = urlError(url) ?? await urlTaken(url, secret, input.channelId) ?? await postTest(url, input.messages);
+    error = urlError(url) ?? await urlTaken(url, secret, input.channelId)
+      ?? await postTest(url, input.messages, "Slack refused the test message. Create a new webhook and paste its URL.");
   }
   return error === null ? { ok: true } : { ok: false, urlError: error };
 }
@@ -120,7 +128,7 @@ export async function updateSlackChannel(input: SlackChannelChange): Promise<Upd
   const fieldErrors = { ...errors, url: url === null ? null : urlError(url) ?? await urlTaken(url, secret, input.id) };
   if (hasErrors(fieldErrors)) return { ok: false, fieldErrors };
   const saved = await updateDestination(input.id, url === null ? null : encryptSecret(url, secret), settings);
-  if (saved === "gone") return { ok: false, error: "This channel has been removed." };
+  if (saved === "gone") return { ok: false, error: CHANNEL_REMOVED };
   return saved === "saved" ? { ok: true } : { ok: false, fieldErrors: { url: null, name: NAME_TAKEN, messages: null, repos: null } };
 }
 
