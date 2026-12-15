@@ -164,7 +164,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
               type: "table",
               column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
               rows: [
-                [cell("Component"), cell("New"), cell("Uses"), cell("Use instead")],
+                [cell("Name"), cell("New"), cell("Uses"), cell("Use instead")],
                 [name("LegacyButton"), cell("+3"), cell("7"), cell("Button (@acme/next)")],
                 [name("LegacyMenu"), cell("+1"), cell("4"), cell("Button (@acme/next)")],
                 [name("LegacyModal"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
@@ -181,7 +181,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
                 type: "table",
                 column_settings: [{ align: "left" }, { align: "left", is_wrapped: true }],
                 rows: [
-                  [cell("Component"), cell("Files")],
+                  [cell("Name"), cell("Files")],
                   [name("LegacyButton"), richText([file("src/checkout/Pay.tsx"), { type: "text", text: "\n" }, file("src/pages/Home.tsx")])],
                   [name("LegacyMenu"), richText([file("src/LegacyMenu.tsx")])],
                   [name("LegacyModal"), richText([file("src/LegacyModal.tsx")])],
@@ -237,7 +237,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
             type: "table",
             column_settings: [{ align: "left" }, { align: "right" }, { align: "left", is_wrapped: true }],
             rows: [
-              [cell("Component"), cell("Uses before"), cell("Use instead")],
+              [cell("Name"), cell("Uses before"), cell("Use instead")],
               [name("LegacyButton"), cell("3"), cell("Button (@acme/next)")],
               [name("LegacyTooltip"), cell("1"), cell("Retired: Use the title attribute")],
             ],

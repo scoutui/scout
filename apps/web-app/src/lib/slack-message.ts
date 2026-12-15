@@ -119,7 +119,7 @@ function filesBlocks(
       type: "table",
       column_settings: [{ align: "left" }, { align: "left", is_wrapped: true }],
       rows: [
-        ["Component", "Files"].map(rawText),
+        ["Name", "Files"].map(rawText),
         ...rows.map(({ migration, paths }) => [nameCell(migration), filesCell(paths, event, migration, remote, dashboardUrl)]),
       ],
     }],
@@ -143,7 +143,7 @@ export function newDeprecatedUsesMessage(event: NewDeprecatedUses, files: Readon
         type: "table",
         column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
         rows: [
-          ["Component", "New", "Uses", "Use instead"].map(rawText),
+          ["Name", "New", "Uses", "Use instead"].map(rawText),
           ...migrations.slice(0, MAX_ROWS).map(migration => [
             nameCell(migration),
             rawText(signedCount(migration.rise)),
@@ -174,7 +174,7 @@ export function finishedMigrationsMessage(event: FinishedMigrations, dashboardUr
         type: "table",
         column_settings: [{ align: "left" }, { align: "right" }, { align: "left", is_wrapped: true }],
         rows: [
-          ["Component", "Uses before", "Use instead"].map(rawText),
+          ["Name", "Uses before", "Use instead"].map(rawText),
           ...migrations.slice(0, MAX_ROWS).map(migration => [
             nameCell(migration),
             rawText(migration.usesBefore.toLocaleString()),
