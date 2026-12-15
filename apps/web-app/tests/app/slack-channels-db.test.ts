@@ -197,6 +197,16 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("doesn't add a webhook another channel has, and adds a different one", async () => {
+    await addDesignSystem();
+    const before = await stored();
+    expect(await addChannel({ url: WEBHOOK, name: "#foo" })).toEqual(errors("This webhook is already added as #design-system.", null));
+    expect(slack.requests).toHaveLength(1);
+    expect(await stored()).toEqual(before);
+    expect(await addChannel({ url: `${WEBHOOK}-other`, name: "#foo" })).toMatchObject({ ok: true });
+    expect((await listSlackChannels()).map(({ name }) => name)).toEqual(["#design-system", "#foo"]);
+  });
+
   it("doesn't add a channel whose name another Admin took while Slack was answering", async () => {
     slack.answers.push(async response => {
       await pool.query("INSERT INTO notification_destinations (id, type, name, url_encrypted) VALUES ('meanwhile', 'slack', '#design-system', 'theirs')");
