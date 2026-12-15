@@ -8,30 +8,19 @@ import { formatAbsoluteUtc, formatDayTimeUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
 import type { SlackChannel } from "@/lib/slack-channels";
 import { AddSlackChannelDialog } from "./add-slack-channel-dialog";
+import { SendTestButton, useTestResult } from "./send-test-button";
 import { SettingsRow } from "./settings-row";
 
-const TEST_SENT = "Test sent just now";
 const ROW_BUTTON = "max-md:h-8 relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2";
 
 /**
  * The Settings page's Notifications section: the Slack channels Scout posts new deprecated uses to, with Add Slack
- * channel, and Send test and Remove on each. A test sent from this page shows on its channel until the page reloads.
+ * channel, and Send test and Remove on each.
  */
 export function SlackChannels({ channels }: { channels: SlackChannel[] }) {
   const [adding, setAdding] = useState(false);
-  const [tested, setTested] = useState<ReadonlySet<string>>(new Set());
   const [spoken, setSpoken] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
-
-  const markTested = (channelId: string, sent: boolean) => {
-    setTested((ids) => {
-      const next = new Set(ids);
-      if (sent) next.add(channelId);
-      else next.delete(channelId);
-      return next;
-    });
-    setSpoken(sent ? TEST_SENT : "");
-  };
 
   return (
     <section aria-labelledby="notifications-title" className="max-w-4xl space-y-3">
@@ -52,33 +41,28 @@ export function SlackChannels({ channels }: { channels: SlackChannel[] }) {
         <ul className="space-y-4">
           {channels.map((channel) => (
             <li key={channel.id}>
-              <ChannelRow
-                channel={channel}
-                tested={tested.has(channel.id)}
-                onTested={(sent) => markTested(channel.id, sent)}
-                onRemoved={() => addRef.current?.focus()}
-              />
+              <ChannelRow channel={channel} announce={setSpoken} onRemoved={() => addRef.current?.focus()} />
             </li>
           ))}
         </ul>
       )}
-      <AddSlackChannelDialog open={adding} onOpenChange={setAdding} onAdded={(channelId) => markTested(channelId, true)} openerRef={addRef} />
+      <AddSlackChannelDialog open={adding} onOpenChange={setAdding} onAdded={() => setSpoken("Channel added")} openerRef={addRef} />
     </section>
   );
 }
 
 /** A channel's name and what it posts, with Send test and Remove. Remove asks in the row first. */
-function ChannelRow({ channel, tested, onTested, onRemoved }: {
-  channel: SlackChannel; tested: boolean; onTested: (sent: boolean) => void; onRemoved: () => void;
-}) {
+function ChannelRow({ channel, announce, onRemoved }: { channel: SlackChannel; announce: (text: string) => void; onRemoved: () => void }) {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [testResult, setTestResult] = useTestResult();
   const [pending, startTransition] = useTransition();
   const removeRef = useRef<HTMLButtonElement>(null);
   const nameId = useId();
 
   const ask = (next: boolean) => {
     setError(null);
+    setTestResult(undefined);
     setAsking(next);
     removeRef.current?.focus();
   };
@@ -86,10 +70,12 @@ function ChannelRow({ channel, tested, onTested, onRemoved }: {
   const test = () => {
     if (pending) return;
     setError(null);
-    onTested(false);
+    setTestResult(undefined);
+    announce("");
     startTransition(async () => {
       const result = await sendTest(channel.id);
-      if (result.ok) onTested(true);
+      setTestResult(result.ok ? "ok" : "failed");
+      if (result.ok) announce("Test successful");
       else setError(actionErrorMessage(result.error, "change notifications", "Couldn't reach Slack. Try again."));
     });
   };
@@ -110,9 +96,7 @@ function ChannelRow({ channel, tested, onTested, onRemoved }: {
         actions={
           <>
             {asking ? null : (
-              <Button variant="outline" size="sm" className={ROW_BUTTON} disabled={pending} focusableWhenDisabled aria-describedby={nameId} onClick={test}>
-                Send test
-              </Button>
+              <SendTestButton result={testResult} className={ROW_BUTTON} disabled={pending} focusableWhenDisabled aria-describedby={nameId} onClick={test} />
             )}
             <Button
               ref={removeRef}
@@ -131,30 +115,27 @@ function ChannelRow({ channel, tested, onTested, onRemoved }: {
         }
       >
         <p id={nameId} className="font-medium wrap-anywhere">{asking ? `Remove ${channel.name}?` : channel.name}</p>
-        <ChannelStatus channel={channel} tested={tested} />
+        <ChannelStatus channel={channel} />
       </SettingsRow>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>
   );
 }
 
-/** The line under a channel's name: when a message last failed, or else what it posts and when it last sent, then a test sent from this page. */
-function ChannelStatus({ channel, tested }: { channel: SlackChannel; tested: boolean }) {
+/** The line under a channel's name: when a message last failed, or else what it posts and when it last sent. */
+function ChannelStatus({ channel }: { channel: SlackChannel }) {
   if (channel.failedAt !== null) {
     return (
       <p className="mt-0.5 flex items-start gap-1.5 text-destructive">
         <AlertTriangle aria-hidden className="mt-0.75 size-3.5 shrink-0" />
-        <span>
-          <span title={formatAbsoluteUtc(channel.failedAt)}>{`Couldn't send on ${formatDayTimeUtc(channel.failedAt)}`}</span>
-          {tested ? <span className="text-muted-foreground">{` · ${TEST_SENT}`}</span> : null}
-        </span>
+        <span title={formatAbsoluteUtc(channel.failedAt)}>{`Couldn't send on ${formatDayTimeUtc(channel.failedAt)}`}</span>
       </p>
     );
   }
   return (
     <p className="mt-0.5 text-muted-foreground">
       New deprecated uses
-      {tested ? ` · ${TEST_SENT}` : channel.lastSentAt !== null ? (
+      {channel.lastSentAt !== null ? (
         <>
           {" · "}
           <span title={formatAbsoluteUtc(channel.lastSentAt)}>{`Last sent ${relativeTime(channel.lastSentAt)}`}</span>

@@ -57,12 +57,7 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 4. To check the webhook before you add it, press **Send test**. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears under the URL.
 5. Press **Add**.
 
-Scout first posts a test message to the channel and adds the channel only if Slack accepts it. If a test from the dialog went through and you haven't changed the URL since, Scout adds the channel without posting the test again. The test message is an example of [what Scout sends](#what-scout-sends), with made-up components and files, and without links.
-
-If Scout can't send the test or add the channel, the dialog says why:
-
-- **Slack refused the test message. Create a new webhook and paste its URL.** Slack doesn't take messages through that URL, for example because someone removed the webhook. [Create a webhook](#create-a-webhook-in-slack) again and paste the new URL.
-- **Couldn't reach Slack. Try again.** If it happens again, check that the dashboard's web server can reach `https://hooks.slack.com`.
+Scout adds the channel without posting to it. To check the webhook later, [send a test message](#send-a-test-message) from the channel's row.
 
 :::warning
 Scout encrypts each saved webhook URL with the dashboard's `AUTH_SECRET`. If you change `AUTH_SECRET`, Scout can't read the saved URLs any more, so an Admin has to remove each channel and add it again.
@@ -70,7 +65,14 @@ Scout encrypts each saved webhook URL with the dashboard's `AUTH_SECRET`. If you
 
 ## Send a test message
 
-Press **Send test** on the channel's row. Scout posts the same test message, and the row shows **Test sent just now**.
+Press **Send test** on the channel's row. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears under the row.
+
+The test message is an example of [what Scout sends](#what-scout-sends), with made-up components and files, and without links.
+
+When a test can't reach Slack or Slack refuses it, the row or the **Add Slack channel** dialog says why:
+
+- **Slack refused the test message.** Slack doesn't take messages through that URL, for example because someone removed the webhook. [Create a webhook](#create-a-webhook-in-slack) again. In the dialog, paste the new URL. For a channel you've added, remove it and add it again with the new URL.
+- **Couldn't reach Slack. Try again.** If it happens again, check that the dashboard's web server can reach `https://hooks.slack.com`.
 
 ## Remove a channel
 

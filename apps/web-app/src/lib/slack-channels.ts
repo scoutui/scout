@@ -93,21 +93,14 @@ export async function testSlackWebhook(input: string): Promise<TestSlackWebhookR
   return error === null ? { ok: true } : { ok: false, urlError: error };
 }
 
-/**
- * Checks both fields, including that no other channel has the URL, posts the test message to the webhook `url` and
- * stores the channel once Slack has accepted it. When the caller passes the same URL as `testedUrl`, it trusts that its
- * test went through and stores the channel without posting.
- * Nothing is posted when a field has an error, and nothing is stored when Slack doesn't take the message.
- */
-export async function createSlackChannel(input: { url: string; name: string; testedUrl?: string | undefined }): Promise<CreateSlackChannelResult> {
+/** Checks both fields, including that no other channel has the URL, and stores the channel. Posts nothing to Slack. */
+export async function createSlackChannel(input: { url: string; name: string }): Promise<CreateSlackChannelResult> {
   const url = input.url.trim();
   const name = input.name.trim();
   const secret = authSecret();
   const fieldErrors = { url: urlError(url) ?? await urlTaken(url, secret), name: await nameError(name) };
   if (fieldErrors.url !== null || fieldErrors.name !== null) return { ok: false, fieldErrors };
   const urlEncrypted = encryptSecret(url, secret);
-  const testError = input.testedUrl?.trim() === url ? null : await postTest(url);
-  if (testError !== null) return { ok: false, fieldErrors: { url: testError, name: null } };
   const id = ulid();
   const { rowCount } = await getDb()
     .insert(notificationDestinations)

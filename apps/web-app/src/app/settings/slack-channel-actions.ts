@@ -7,7 +7,7 @@ import {
   type TestSlackWebhookResult,
 } from "@/lib/slack-channels";
 
-export async function addChannel(input: { url: string; name: string; testedUrl?: string | undefined }): Promise<CreateSlackChannelResult | { ok: false; error: string }> {
+export async function addChannel(input: { url: string; name: string }): Promise<CreateSlackChannelResult | { ok: false; error: string }> {
   const identity = await identify({ browser: true });
   if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
   if (!can(identity, "manage-notifications")) return { ok: false, error: NOTIFICATIONS_REFUSAL };
