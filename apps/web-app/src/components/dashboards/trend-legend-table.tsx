@@ -10,7 +10,7 @@ import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortabl
 import { searchedSeries } from "@/lib/dashboard-chart-data";
 import { dayTickFormatter, distinctPaths, formatDelta, formatMetric, seriesChangeDirection, splitCohortLabel } from "@/lib/dashboard-format";
 import type { UsedComponent } from "@/lib/derived-dashboards";
-import { componentHref } from "@/lib/usage-url";
+import { componentHref } from "@/lib/component-href";
 import { cn } from "@/lib/utils";
 import { CohortLabelText, SlashBreaks } from "@/components/dashboards/cohort-label";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";

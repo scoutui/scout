@@ -16,7 +16,8 @@ import type { ComponentPanelFacts } from "@/lib/component-panel";
 import { kindLabel, NO_PACKAGE_TITLE } from "@/lib/component-facets";
 import { changeText } from "@/lib/scan-diff-view";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
-import { componentHref, packageArea, serializeSel } from "@/lib/usage-url";
+import { componentHref } from "@/lib/component-href";
+import { packageArea, serializeSel } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
 
 /** A finished read of a component's facts: the facts, or that the read failed. */

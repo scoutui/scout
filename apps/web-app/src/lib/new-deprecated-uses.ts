@@ -1,6 +1,9 @@
 import type { Pool } from "pg";
+import { resolvedOccurrences } from "@scoutui/scan-format";
 import { PostgresDriver, ReadModelUnavailableError, type MigrationStatus } from "@scoutui/web-shared";
+import { decodedScanGate } from "@/lib/decoded-scan-gate";
 import { deltaOf } from "@/lib/scan-diff-view";
+import { readStoredArtifact } from "@/lib/stored-artifact";
 
 /** A deprecated component with more uses than in the scan before. `rise` is how many more. */
 export type DeprecatedRise = {
@@ -58,4 +61,37 @@ export async function readNewDeprecatedUses(pool: Pool, scanId: string): Promise
     repoId: scan.repo_id, gitRemote: detail.gitRemote, scanId, commit: scan.commit_sha,
     baselineScanId: baseline.scan_id, baselineCommit: baseline.commit_sha, components,
   };
+}
+
+/** How many uses each of `componentIds` has in each file of a stored scan. Null when the scan's stored file is missing or unreadable. */
+function readUsesByFile(pool: Pool, scanId: string, componentIds: ReadonlySet<string>): Promise<Map<string, Map<string, number>> | null> {
+  return decodedScanGate.hold(async () => {
+    const client = await pool.connect();
+    const stored = await readStoredArtifact(client, scanId).finally(() => client.release());
+    if (!stored || "degraded" in stored) return null;
+    const uses = new Map([...componentIds].map(id => [id, new Map<string, number>()]));
+    for (const { filePath, resolution } of resolvedOccurrences(stored.artifact.occurrences)) {
+      const files = uses.get(resolution.componentId);
+      files?.set(filePath, (files.get(filePath) ?? 0) + 1);
+    }
+    return uses;
+  });
+}
+
+/**
+ * The files with more uses of each component than in the scan before, by component id and in path order. Empty when
+ * either scan's stored file can't be read. It reads one scan's stored file at a time.
+ */
+export async function readFilesWithNewUses(
+  pool: Pool, { scanId, baselineScanId, components }: NewDeprecatedUses,
+): Promise<Map<string, string[]>> {
+  const componentIds = new Set(components.map(({ componentId }) => componentId));
+  const before = await readUsesByFile(pool, baselineScanId, componentIds);
+  if (!before) return new Map();
+  const after = await readUsesByFile(pool, scanId, componentIds);
+  if (!after) return new Map();
+  return new Map([...after].map(([componentId, files]) => [
+    componentId,
+    [...files].flatMap(([path, uses]) => uses > (before.get(componentId)?.get(path) ?? 0) ? [path] : []).sort((a, b) => a.localeCompare(b)),
+  ]));
 }
