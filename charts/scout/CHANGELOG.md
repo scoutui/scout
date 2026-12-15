@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.21.1
+
+- The comment on `auth.sessionSecretRef` now says that after changing the value of `AUTH_SECRET`, an Admin edits each Slack channel and replaces its webhook, rather than removing it and adding it again.
+
 ## 0.21.0
 
 - Run web app 0.14.0 by default.
