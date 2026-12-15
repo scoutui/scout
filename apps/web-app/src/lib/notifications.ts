@@ -6,10 +6,13 @@ export const NOTIFICATION_MAX_ATTEMPTS = 5;
 
 export type DestinationType = (typeof notificationDestinations.$inferSelect)["type"];
 
-/** A notification claimed for one try. `retryInSeconds` is when it can be claimed again unless it's settled first. */
+/**
+ * A notification claimed for one try. `retryInSeconds` is when it can be claimed again unless it's settled first.
+ * `wanted` is false when its destination no longer gets its message, or no longer gets messages about its scan's repo.
+ */
 export type ClaimedNotification = {
   destinationId: string; destinationType: DestinationType; destinationName: string; urlEncrypted: string;
-  scanId: string; message: NotificationMessage; attempt: number; retryInSeconds: number;
+  scanId: string; message: NotificationMessage; attempt: number; retryInSeconds: number; wanted: boolean;
 };
 
 /**
@@ -40,7 +43,10 @@ export async function claimNotification(pool: Pool): Promise<ClaimedNotification
     WHERE notification.destination_id = due.destination_id AND notification.scan_id = due.scan_id AND notification.message = due.message
     RETURNING destination.id AS "destinationId", destination.type AS "destinationType", destination.name AS "destinationName",
       destination.url_encrypted AS "urlEncrypted", notification.scan_id AS "scanId", notification.message, notification.attempts AS attempt,
-      EXTRACT(EPOCH FROM notification.available_at - now())::int AS "retryInSeconds"`);
+      EXTRACT(EPOCH FROM notification.available_at - now())::int AS "retryInSeconds",
+      notification.message = ANY(destination.messages) AND (destination.all_repos OR EXISTS (
+        SELECT 1 FROM notification_destination_repos AS chosen JOIN scans USING (repo_id)
+        WHERE chosen.destination_id = destination.id AND scans.scan_id = notification.scan_id)) AS wanted`);
   return claimed ?? null;
 }
 

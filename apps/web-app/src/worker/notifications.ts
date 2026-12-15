@@ -82,8 +82,9 @@ async function tryAgain(pool: Pool, notification: ClaimedNotification, reason: s
   }
 }
 
-/** Sends one claimed notification, then removes it or leaves it for its next try. */
+/** Sends one claimed notification, then removes it or leaves it for its next try. One its destination no longer gets is removed unsent. */
 async function processNotification(pool: Pool, notification: ClaimedNotification, config: NotificationConfig): Promise<void> {
+  if (!notification.wanted) return dropNotification(pool, notification);
   if (notification.attempt > NOTIFICATION_MAX_ATTEMPTS) {
     return giveUp(pool, notification, `not sent; giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`);
   }

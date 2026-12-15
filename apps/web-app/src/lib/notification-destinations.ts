@@ -1,9 +1,9 @@
-import { and, asc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { NOTIFICATION_MESSAGES, type NotificationMessage } from "@/lib/notification-messages";
 import type { DestinationType } from "@/lib/notifications";
 
-const { notificationDestinations, notificationDestinationRepos, notifications, repos, scans } = schema;
+const { notificationDestinations, notificationDestinationRepos, repos } = schema;
 
 export const NAME_TAKEN = "Another channel has this name. Enter a different one.";
 
@@ -73,20 +73,6 @@ async function replaceRepos(tx: Transaction, id: string, repoIds: string[]): Pro
   );
 }
 
-/**
- * Removes the destination `id`'s queued messages that it no longer gets: those of a message not in `messages`, and
- * unless `allRepos`, those about a scan of a repo not among its stored repos.
- */
-async function dropQueued(tx: Transaction, id: string, { messages, allRepos }: Pick<DestinationSettings, "messages" | "allRepos">): Promise<void> {
-  const chosen = tx.select({ repoId: notificationDestinationRepos.repoId }).from(notificationDestinationRepos)
-    .where(eq(notificationDestinationRepos.destinationId, id));
-  const elsewhere = tx.select({ scanId: scans.scanId }).from(scans).where(notInArray(scans.repoId, chosen));
-  await tx.delete(notifications).where(and(
-    eq(notifications.destinationId, id),
-    or(notInArray(notifications.message, messages), allRepos ? undefined : inArray(notifications.scanId, elsewhere)),
-  ));
-}
-
 /** Stores a new destination and its repos. False, storing nothing, when another destination has its name. */
 export async function insertDestination(
   values: { id: string; type: DestinationType; urlEncrypted: string }, { name, messages, allRepos, repoIds }: DestinationSettings,
@@ -107,9 +93,8 @@ function isNameTaken(error: unknown): boolean {
 }
 
 /**
- * Saves `settings`, and `urlEncrypted` unless it's null, to the destination `id`, with its repos, and removes its queued
- * messages that the settings no longer give it. "gone" when the destination has been removed and "name-taken" when
- * another destination has the name; either stores nothing.
+ * Saves `settings`, and `urlEncrypted` unless it's null, to the destination `id`, with its repos. "gone" when the
+ * destination has been removed and "name-taken" when another destination has the name; either stores nothing.
  */
 export async function updateDestination(
   id: string, urlEncrypted: string | null, { name, messages, allRepos, repoIds }: DestinationSettings,
@@ -123,7 +108,6 @@ export async function updateDestination(
         .returning({ id: notificationDestinations.id });
       if (updated.length === 0) return "gone";
       await replaceRepos(tx, id, repoIds);
-      await dropQueued(tx, id, { messages, allRepos });
       return "saved";
     });
   } catch (error) {
