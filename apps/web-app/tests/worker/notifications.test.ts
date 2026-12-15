@@ -41,18 +41,22 @@ async function startSlack() {
   return { requests, answers, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
-/** A scan of acme/web whose `uses` gives each component of @acme/ui its number of uses. */
+/** A scan of acme/web whose `uses` gives each component of @acme/ui its number of uses, in a file named after it or in each file given. */
 function scan(
-  scanId: string, day: number, uses: Record<string, number>,
-  { repoId = "acme/web", commit = `commit-${scanId}`, scannerName = "@scoutui/cli", scannerVersion = "1.0.0" } = {},
+  scanId: string, day: number, uses: Record<string, number | Record<string, number>>,
+  { repoId = "acme/web", commit = `commit-${scanId}`, scannerName = "@scoutui/cli", scannerVersion = "1.0.0", gitRemote = null as string | null } = {},
 ): ScanArtifact {
-  const used = Object.entries(uses).map(([name, count]) => ({ item: component(packageExport("@acme/ui", name)), name, count }));
+  const used = Object.entries(uses).map(([name, count]) => ({
+    item: component(packageExport("@acme/ui", name)), files: typeof count === "number" ? { [`src/${name}.tsx`]: count } : count,
+  }));
   const built = artifact({
     scanId, repoId, scannedAt: `2026-09-${String(day).padStart(2, "0")}T00:00:00Z`,
     components: used.map(({ item }) => item),
-    occurrences: used.flatMap(({ item, name, count }) => Array.from({ length: count }, (_, index) => resolvedAt(item, `src/${name}.tsx`, index + 1))),
+    occurrences: used.flatMap(({ item, files }) => Object.entries(files).flatMap(([path, count]) =>
+      Array.from({ length: count }, (_, index) => resolvedAt(item, path, index + 1)))),
   });
   built.meta.repo.commit = commit;
+  built.meta.repo.gitRemote = gitRemote;
   return { ...built, meta: { ...built.meta, scannerName, scannerVersion } };
 }
 
@@ -128,8 +132,14 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       const toButton = { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } };
       for (const name of ["LegacyButton", "LegacyMenu", "LegacyCard"]) await deprecate(pool, name, toButton);
       for (const name of ["LegacyTooltip", "LegacyModal"]) await deprecate(pool, name, { kind: "retired", reason: "Use the title attribute" });
-      await publish(pool, scan("before", 1, { Button: 1, LegacyMenu: 3, LegacyButton: 2, LegacyCard: 2 }));
-      await publish(pool, scan("after", 2, { Button: 4, LegacyTooltip: 1, LegacyModal: 1, LegacyMenu: 4, LegacyButton: 5, LegacyCard: 1 }));
+      const gitRemote = "git@github.com:acme/web.git";
+      await publish(pool, scan("before", 1, {
+        Button: 1, LegacyMenu: 3, LegacyButton: { "src/pages/Home.tsx": 1, "src/Header.tsx": 2, "src/Footer.tsx": 1 }, LegacyCard: 2,
+      }, { gitRemote }));
+      await publish(pool, scan("after", 2, {
+        Button: 4, LegacyTooltip: 1, LegacyModal: 1, LegacyMenu: 4,
+        LegacyButton: { "src/pages/Home.tsx": 3, "src/Header.tsx": 1, "src/Footer.tsx": 1, "src/checkout/Pay.tsx": 2 }, LegacyCard: 1,
+      }, { gitRemote }));
 
       const worker = await startWorker({
         ...readWorkerConfig({ DATABASE_URL: pool.options.connectionString, MIGRATE_ON_START: "false", AUTH_SECRET: config.authSecret, AUTH_URL: config.dashboardUrl }),
@@ -144,7 +154,9 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       }
 
       const cell = (text: string) => ({ type: "raw_text", text });
-      const name = (text: string) => ({ type: "rich_text", elements: [{ type: "rich_text_section", elements: [{ type: "text", text, style: { bold: true } }] }] });
+      const richText = (elements: object[]) => ({ type: "rich_text", elements: [{ type: "rich_text_section", elements }] });
+      const name = (text: string) => richText([{ type: "text", text, style: { bold: true } }]);
+      const file = (path: string) => ({ type: "link", url: `https://github.com/acme/web/blob/commit-after/${path}`, text: path.split("/").at(-1) });
       expect(slack.requests).toEqual([{
         path: DESIGN_SYSTEM,
         message: {
@@ -156,15 +168,36 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
               column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
               rows: [
                 [cell("Component"), cell("New"), cell("Uses"), cell("Use instead")],
-                [name("LegacyButton"), cell("+3"), cell("5"), cell("Button (@acme/next)")],
+                [name("LegacyButton"), cell("+3"), cell("7"), cell("Button (@acme/next)")],
                 [name("LegacyMenu"), cell("+1"), cell("4"), cell("Button (@acme/next)")],
                 [name("LegacyModal"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
                 [name("LegacyTooltip"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
               ],
             },
             {
+              type: "container",
+              title: { type: "plain_text", text: "5 files with new uses" },
+              is_collapsible: true,
+              default_collapsed: true,
+              width: "standard",
+              child_blocks: [{
+                type: "table",
+                column_settings: [{ align: "left" }, { align: "left", is_wrapped: true }],
+                rows: [
+                  [cell("Component"), cell("Files")],
+                  [name("LegacyButton"), richText([file("src/checkout/Pay.tsx"), { type: "text", text: "\n" }, file("src/pages/Home.tsx")])],
+                  [name("LegacyMenu"), richText([file("src/LegacyMenu.tsx")])],
+                  [name("LegacyModal"), richText([file("src/LegacyModal.tsx")])],
+                  [name("LegacyTooltip"), richText([file("src/LegacyTooltip.tsx")])],
+                ],
+              }],
+            },
+            {
               type: "context",
-              elements: [{ type: "mrkdwn", text: "<https://scout.acme.example/repos/acme%2Fweb?scan=after&amp;changed=true&amp;deprecated=true|View changes>" }],
+              elements: [{
+                type: "mrkdwn",
+                text: "<https://scout.acme.example/repos/acme%2Fweb?scan=after&amp;changed=true&amp;deprecated=true|View changes> · <https://github.com/acme/web/compare/commit-before...commit-after|View commits>",
+              }],
             },
           ],
           unfurl_links: false,
@@ -176,6 +209,14 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       const { rows: [stored] } = await pool.query("SELECT to_jsonb(destination)::text AS columns FROM notification_destinations AS destination");
       expect(stored.columns).toContain("#design-system");
       expect(stored.columns).not.toContain("/services/");
+    });
+  });
+
+  it("sends the message without its files when the scan before's stored file can't be read", async () => {
+    await withQueuedMessage(async pool => {
+      await pool.query(`UPDATE scans SET artifact = '{"meta":{}}' WHERE scan_id = 'before'`);
+      await runUntilIdle(pool);
+      expect(slack.requests.map(({ message }) => message.blocks.map(({ type }) => type))).toEqual([["section", "table", "context"]]);
     });
   });
 

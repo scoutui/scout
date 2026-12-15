@@ -3,16 +3,36 @@ import type { DeprecatedRise, NewDeprecatedUses } from "@/lib/new-deprecated-use
 import { newDeprecatedUsesMessage } from "@/lib/slack-message";
 
 const DASHBOARD = "https://scout.acme.example";
+const REMOTE = "git@github.com:acme/web.git";
+
+type Block = { type: string; text?: { text: string }; title?: { text: string }; rows?: unknown[][]; elements?: { text: string }[]; child_blocks?: Block[] };
+type Options = { repoId?: string; dashboardUrl?: string | null; gitRemote?: string | null; files?: Record<string, string[]> };
 
 function rise(displayName: string, over: Partial<DeprecatedRise> = {}): DeprecatedRise {
   return { componentId: displayName, displayName, packageName: "@acme/ui", uses: 2, rise: 2, status: { status: "retired", reason: "Unused" }, ...over };
 }
 
-function message(components: DeprecatedRise[], { repoId = "acme/web", dashboardUrl = DASHBOARD as string | null } = {}) {
-  const event: NewDeprecatedUses = { repoId, gitRemote: null, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", components };
-  const { text, blocks } = newDeprecatedUsesMessage(event, dashboardUrl);
-  const [heading, table, context] = blocks;
-  return { text, heading: heading?.text?.text, rows: table?.rows?.slice(1) ?? [], context: context?.elements?.[0]?.text, blocks: blocks.length };
+function message(components: DeprecatedRise[], { repoId = "acme/web", dashboardUrl = DASHBOARD, gitRemote = null, files = {} }: Options = {}) {
+  const event: NewDeprecatedUses = { repoId, gitRemote, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", components };
+  const { text, blocks }: { text: string; blocks: Block[] } = newDeprecatedUsesMessage(event, new Map(Object.entries(files)), dashboardUrl);
+  const [heading, table] = blocks;
+  const container = blocks.find(({ type }) => type === "container");
+  return {
+    text, heading: heading?.text?.text, rows: table?.rows?.slice(1) ?? [], context: blocks.find(({ type }) => type === "context")?.elements?.[0]?.text,
+    blocks: blocks.length, filesTitle: container?.title?.text, fileRows: container?.child_blocks?.[0]?.rows?.slice(1) ?? [],
+  };
+}
+
+/** A rich text cell's text, with each link written `[text](url)`. */
+function cellText(cell: unknown): string {
+  const [section] = (cell as { elements: { elements: { text: string; url?: string }[] }[] }).elements;
+  return (section?.elements ?? []).map(({ text, url }) => (url ? `[${text}](${url})` : text)).join("");
+}
+
+/** The number of characters in the `text` of every cell in the message's tables. */
+function tableText(value: unknown): number {
+  if (typeof value !== "object" || value === null) return 0;
+  return Object.entries(value).reduce((sum, [key, item]) => sum + (key === "text" && typeof item === "string" ? [...item].length : tableText(item)), 0);
 }
 
 const numbered = (count: number) => Array.from({ length: count }, (_, index) => rise(`Legacy${index}`));
@@ -34,6 +54,45 @@ describe("the Slack message for new deprecated uses", () => {
 
   it("has no context line with nothing left out and no dashboard URL", () => {
     expect(message(numbered(1), { dashboardUrl: null }).blocks).toBe(2);
+  });
+
+  const tenFiles = Array.from({ length: 10 }, (_, index) => `[Page${index}.tsx](https://github.com/acme/web/blob/b/src/pages/Page${index}.tsx)`).join("\n");
+  it.each([
+    [10, DASHBOARD, tenFiles],
+    [10, null, tenFiles],
+    [11, DASHBOARD, `[11 files](${DASHBOARD}/repos/acme%2Fweb/components/Legacy0)`],
+    [11, null, "11 files"],
+  ])("names %i files with new uses, or counts them, with dashboard URL %s", (count, dashboardUrl, expected) => {
+    const files = { Legacy0: Array.from({ length: count }, (_, index) => `src/pages/Page${index}.tsx`) };
+    const { fileRows } = message(numbered(1), { dashboardUrl, gitRemote: REMOTE, files });
+    expect(cellText(fileRows[0]?.[1])).toBe(expected);
+  });
+
+  it.each([
+    [REMOTE, "[One.tsx](https://github.com/acme/web/blob/b/src/a/One.tsx)\n[Two.tsx](https://github.com/acme/web/blob/b/src/b/Two.tsx)", "<https://github.com/acme/web/compare/a...b|View commits>"],
+    [null, "One.tsx\nTwo.tsx", expect.stringMatching(/\|View changes>$/)],
+  ])("links each file and the commits when the repo's remote is %s", (gitRemote, names, last) => {
+    const { fileRows, context } = message(numbered(1), { gitRemote, files: { Legacy0: ["src/a/One.tsx", "src/b/Two.tsx"] } });
+    expect(cellText(fileRows[0]?.[1])).toBe(names);
+    expect(context?.split(" · ").at(-1)).toEqual(last);
+  });
+
+  it("lists only the components with files and counts a file two of them share once", () => {
+    const { filesTitle, fileRows } = message(numbered(3), { files: { Legacy0: ["src/App.tsx"], Legacy1: [], Legacy2: ["src/App.tsx", "src/Menu.tsx"] } });
+    expect(filesTitle).toBe("2 files with new uses");
+    expect(fileRows.map(([name]) => cellText(name))).toEqual(["Legacy0", "Legacy2"]);
+  });
+
+  it("cuts names so ten components with ten files each stay within Slack's 10,000 characters across tables", () => {
+    const long = "x".repeat(200);
+    const components = Array.from({ length: 10 }, (_, index) =>
+      rise(`${index}${long}`, { uses: 1_000_000, rise: 1_000_000, status: { status: "retired", reason: long } }));
+    const files = Object.fromEntries(components.map(({ componentId }) => [componentId, Array.from({ length: 10 }, (_, index) => `src/${index}${long}.tsx`)]));
+    const event: NewDeprecatedUses = { repoId: "acme/web", gitRemote: REMOTE, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a", components };
+    const blocks: Block[] = newDeprecatedUsesMessage(event, new Map(Object.entries(files)), DASHBOARD).blocks;
+    const tables = [blocks[1], blocks.find(({ type }) => type === "container")?.child_blocks?.[0]];
+    expect(tables.map(table => table?.rows?.length)).toEqual([11, 11]);
+    expect(tableText(tables)).toBeLessThan(10_000);
   });
 
   it.each([

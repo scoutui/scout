@@ -16,7 +16,8 @@ import type { ComponentPanelFacts } from "@/lib/component-panel";
 import type { SourceRef } from "@/lib/source-link";
 import { cn } from "@/lib/utils";
 import { useQueryParamsState, useQuerySyncedState } from "@/lib/use-query-synced-state";
-import { componentHref, packageArea } from "@/lib/usage-url";
+import { componentHref } from "@/lib/component-href";
+import { packageArea } from "@/lib/usage-url";
 import { NoMatches } from "@/components/ui/no-matches";
 import {
   deprecatedInUse,

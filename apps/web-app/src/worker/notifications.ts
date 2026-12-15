@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool } from "pg";
 import { ReadModelUnavailableError } from "@scoutui/web-shared";
-import { readNewDeprecatedUses } from "../lib/new-deprecated-uses";
+import { readFilesWithNewUses, readNewDeprecatedUses } from "../lib/new-deprecated-uses";
 import {
   claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS, type ClaimedNotification,
 } from "../lib/notifications";
@@ -38,7 +38,8 @@ async function send(pool: Pool, notification: ClaimedNotification, config: Notif
   if (!config.authSecret) return { result: "auth-secret-missing" };
   const url = decryptUrl(notification, config.authSecret);
   if (url === null) return { result: "auth-secret-changed" };
-  return postToSlack(url, newDeprecatedUsesMessage(uses, config.dashboardUrl));
+  const files = await readFilesWithNewUses(pool, uses);
+  return postToSlack(url, newDeprecatedUsesMessage(uses, files, config.dashboardUrl));
 }
 
 async function giveUp(pool: Pool, notification: ClaimedNotification, event: string): Promise<void> {
