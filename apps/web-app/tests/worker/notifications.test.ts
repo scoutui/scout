@@ -1,5 +1,3 @@
-import { createServer, type ServerResponse } from "node:http";
-import type { AddressInfo } from "node:net";
 import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScanArtifact } from "@scoutui/scan-format";
@@ -13,34 +11,12 @@ import { processScanJob } from "@/worker/runner";
 import { artifact, component, packageExport, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.js";
 import { withReadModelDatabase } from "../helpers/read-model-db";
 import { receiveArtifact } from "../helpers/scan-artifact";
+import { answer, neverAnswer, startSlack } from "../helpers/slack";
 
 const { DATABASE_URL: databaseUrl } = process.env;
 const config = { authSecret: "test-auth-secret", dashboardUrl: "https://scout.acme.example/" };
 const DESIGN_SYSTEM = "/services/T000/B000/design-system-token";
 const WEB_PLATFORM = "/services/T000/B001/web-platform-token";
-
-type Answer = (response: ServerResponse) => void;
-type SentMessage = { text: string; blocks: { type: string; elements?: { text: string }[] }[] };
-
-const answer = (status: number, headers: Record<string, string> = {}): Answer => response => { response.writeHead(status, headers).end(); };
-const neverAnswer: Answer = () => {};
-
-/** A local server standing in for hooks.slack.com. It gives `answers` in turn, then accepts everything. */
-async function startSlack() {
-  const requests: { path: string | undefined; message: SentMessage }[] = [];
-  const answers: Answer[] = [];
-  const server = createServer(async (request, response) => {
-    let body = "";
-    for await (const chunk of request) body += chunk;
-    requests.push({ path: request.url, message: body ? JSON.parse(body) : null });
-    (answers.shift() ?? answer(200))(response);
-  });
-  await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
-  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  const realFetch = globalThis.fetch;
-  vi.stubGlobal("fetch", (url: string, init?: RequestInit) => realFetch(url.replace("https://hooks.slack.com", origin), init));
-  return { requests, answers, close: () => { server.closeAllConnections(); server.close(); } };
-}
 
 /** A scan of acme/web whose `uses` gives each component of @acme/ui its number of uses, in a file named after it or in each file given. */
 function scan(

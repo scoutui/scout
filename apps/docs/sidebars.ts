@@ -48,6 +48,7 @@ const sidebars: SidebarsConfig = {
             "guides/deploy-the-dashboard",
             "guides/deploy-with-your-own-chart",
             "guides/manage-people-and-roles",
+            "guides/get-slack-messages",
           ],
         },
         "guides/upgrade-scout",
