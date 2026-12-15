@@ -1,22 +1,34 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool } from "pg";
 import { ReadModelUnavailableError } from "@scoutui/web-shared";
+import { readFinishedMigrations } from "../lib/finished-migrations";
 import { readFilesWithNewUses, readNewDeprecatedUses } from "../lib/new-deprecated-uses";
+import { NOTIFICATION_MESSAGE_NAMES, type DestinationType } from "../lib/notification-kinds";
+import type { NotificationReport } from "../lib/notification-messages";
 import {
-  claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS, type ClaimedNotification,
+  claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS,
+  type ClaimedNotification,
 } from "../lib/notifications";
 import { errorClass } from "../lib/scan-jobs";
 import { decryptSecret } from "../lib/secret-encryption";
-import { newDeprecatedUsesMessage } from "../lib/slack-message";
+import { slackMessage } from "../lib/slack-message";
 import { postToSlack, type SlackResult } from "../lib/slack-webhook";
 
 /** `authSecret` decrypts the stored webhook URLs and `dashboardUrl` starts each message's link. Either is null when it isn't set. */
 export type NotificationConfig = { authSecret: string | null; dashboardUrl: string | null };
 
-type Outcome = SlackResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" };
+/** How posting a message to a destination went. */
+type PostResult = SlackResult;
 
-function log(notification: ClaimedNotification, event: string): void {
-  console.log(`[worker] Slack message to ${notification.destinationName} about scan ${notification.scanId} ${event}`);
+type Outcome = PostResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" };
+
+/** How each destination type writes a report and posts it to the destination's URL. */
+const destinationTypes: Record<DestinationType, (url: string, report: NotificationReport, dashboardUrl: string | null) => Promise<PostResult>> = {
+  slack: (url, report, dashboardUrl) => postToSlack(url, slackMessage(report, dashboardUrl)),
+};
+
+function log({ message, destinationName, scanId }: ClaimedNotification, event: string): void {
+  console.log(`[worker] ${NOTIFICATION_MESSAGE_NAMES[message]} message to ${destinationName} about scan ${scanId} ${event}`);
 }
 
 function inMinutes(seconds: number): string {
@@ -32,14 +44,30 @@ function decryptUrl(notification: ClaimedNotification, authSecret: string): stri
   }
 }
 
+/**
+ * Whether the notification's message has anything to say about its scan: null when it hasn't, otherwise a function
+ * that reads the whole report, such as the files with new uses in the stored scans.
+ */
+async function findReport(pool: Pool, { message, scanId }: ClaimedNotification): Promise<(() => Promise<NotificationReport>) | null> {
+  switch (message) {
+    case "new-deprecated-uses": {
+      const uses = await readNewDeprecatedUses(pool, scanId);
+      return uses && (async () => ({ message, uses, files: await readFilesWithNewUses(pool, uses) }));
+    }
+    case "finished-migrations": {
+      const migrations = await readFinishedMigrations(pool, scanId);
+      return migrations && (async () => ({ message, migrations }));
+    }
+  }
+}
+
 async function send(pool: Pool, notification: ClaimedNotification, config: NotificationConfig): Promise<Outcome> {
-  const uses = await readNewDeprecatedUses(pool, notification.scanId);
-  if (!uses) return { result: "nothing-to-send" };
+  const report = await findReport(pool, notification);
+  if (!report) return { result: "nothing-to-send" };
   if (!config.authSecret) return { result: "auth-secret-missing" };
   const url = decryptUrl(notification, config.authSecret);
   if (url === null) return { result: "auth-secret-changed" };
-  const files = await readFilesWithNewUses(pool, uses);
-  return postToSlack(url, newDeprecatedUsesMessage(uses, files, config.dashboardUrl));
+  return destinationTypes[notification.destinationType](url, await report(), config.dashboardUrl);
 }
 
 async function giveUp(pool: Pool, notification: ClaimedNotification, event: string): Promise<void> {
@@ -55,8 +83,9 @@ async function tryAgain(pool: Pool, notification: ClaimedNotification, reason: s
   }
 }
 
-/** Sends one claimed notification, then removes it or leaves it for its next try. */
+/** Sends one claimed notification, then removes it or leaves it for its next try. One its destination no longer gets is removed unsent. */
 async function processNotification(pool: Pool, notification: ClaimedNotification, config: NotificationConfig): Promise<void> {
+  if (!notification.wanted) return dropNotification(pool, notification);
   if (notification.attempt > NOTIFICATION_MAX_ATTEMPTS) {
     return giveUp(pool, notification, `not sent; giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`);
   }
@@ -79,7 +108,7 @@ async function processNotification(pool: Pool, notification: ClaimedNotification
     case "auth-secret-missing":
       return giveUp(pool, notification, "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's");
     case "auth-secret-changed":
-      return giveUp(pool, notification, "not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to remove the channel and add it again");
+      return giveUp(pool, notification, "not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook");
     case "rate-limited": {
       const wait = outcome.retryAfterSeconds ?? 0;
       if (wait > 0) await delayNotifications(pool, notification.destinationId, wait);

@@ -424,3 +424,16 @@ export function searchSeries(input: SeriesSearchInput): SeriesSearchResult {
   }
   return { rows, ...groupSeries(input) };
 }
+
+/** A repo a search lists, with the parts of its id that matched. */
+export type RepoRow = { kind: "repo"; repoId: string; matched: Array<[number, number]> };
+
+/** The repos whose ids the search matches, in the order given, every one with nothing typed; nothing grouped by package. */
+export function searchRepos(repoIds: string[], query: string): GroupedResult<never, RepoRow> {
+  const terms = queryTerms(query);
+  const rows = repoIds.flatMap((repoId): RepoRow[] => {
+    const m = terms.length === 0 ? everyOne() : matchAll(terms, repoId, null);
+    return m ? [{ kind: "repo", repoId, matched: m.matched }] : [];
+  });
+  return { rows, groups: [], unpackaged: [], total: null };
+}

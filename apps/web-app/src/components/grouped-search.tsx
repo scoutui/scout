@@ -34,6 +34,27 @@ export function Section({ title, children }: { title: string; children: ReactNod
   );
 }
 
+/** A checkable row: the checkbox, an icon slot unless `icon` is left out, and the row's text. */
+export function CheckRow({ checked, onToggle, icon, children, className }: {
+  checked: boolean; onToggle: (input: HTMLInputElement) => void; icon?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <label className={cn("flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-xs", className)}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onToggle(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        className="size-3.5 shrink-0 accent-foreground"
+      />
+      {icon === undefined ? null : <span aria-hidden className="flex w-3.5 shrink-0 justify-center">{icon}</span>}
+      {children}
+    </label>
+  );
+}
+
 const packageIcon = <Package className="size-3.5 text-muted-foreground" strokeWidth={1.75} />;
 
 // A component under its open package starts where the package row's icon does.

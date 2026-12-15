@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScanArtifact } from "@scoutui/scan-format";
 import { decodedScanGate } from "@/lib/decoded-scan-gate";
+import type { NotificationMessage } from "@/lib/notification-kinds";
 import { claimScanJob, getUploadStatus } from "@/lib/scan-jobs";
 import { publishScan, republishScan } from "@/lib/scan-projection";
 import { encryptSecret } from "@/lib/secret-encryption";
@@ -17,14 +18,22 @@ const { DATABASE_URL: databaseUrl } = process.env;
 const config = { authSecret: "test-auth-secret", dashboardUrl: "https://scout.acme.example/" };
 const DESIGN_SYSTEM = "/services/T000/B000/design-system-token";
 const WEB_PLATFORM = "/services/T000/B001/web-platform-token";
+const SHOP = "/services/T000/B002/shop-token";
+const NOWHERE = "/services/T000/B003/nowhere-token";
 
-/** A scan of acme/web whose `uses` gives each component of @acme/ui its number of uses, in a file named after it or in each file given. */
+/**
+ * A scan of acme/web whose `uses` gives each component of @acme/ui its number of uses, in a file named after it or in
+ * each file given. A component is at the package's main entry point unless `publicEntries` gives another.
+ */
 function scan(
   scanId: string, day: number, uses: Record<string, number | Record<string, number>>,
-  { repoId = "acme/web", commit = `commit-${scanId}`, scannerName = "@scoutui/cli", scannerVersion = "1.0.0", gitRemote = null as string | null } = {},
+  {
+    repoId = "acme/web", commit = `commit-${scanId}`, scannerName = "@scoutui/cli", scannerVersion = "1.0.0", gitRemote = null as string | null,
+    publicEntries = {} as Record<string, string>,
+  } = {},
 ): ScanArtifact {
   const used = Object.entries(uses).map(([name, count]) => ({
-    item: component(packageExport("@acme/ui", name)), files: typeof count === "number" ? { [`src/${name}.tsx`]: count } : count,
+    item: component(packageExport("@acme/ui", name, publicEntries[name])), files: typeof count === "number" ? { [`src/${name}.tsx`]: count } : count,
   }));
   const built = artifact({
     scanId, repoId, scannedAt: `2026-09-${String(day).padStart(2, "0")}T00:00:00Z`,
@@ -39,13 +48,23 @@ function scan(
 
 const publish = (pool: Pool, value: ScanArtifact, rescan = false) => publishScan(pool, value, { uploadedByUserId: null, rescan });
 
-async function addChannel(pool: Pool, name = "#design-system", path = DESIGN_SYSTEM): Promise<void> {
-  await pool.query("INSERT INTO notification_destinations (id, type, name, url_encrypted) VALUES ($1, 'slack', $1, $2)",
-    [name, encryptSecret(`https://hooks.slack.com${path}`, config.authSecret)]);
+/** Adds a channel that gets `messages`, or the default ones, about `repos`, or about every repo. */
+async function addChannel(
+  pool: Pool, name = "#design-system", path = DESIGN_SYSTEM, { messages, repos }: { messages?: NotificationMessage[]; repos?: string[] } = {},
+): Promise<void> {
+  await pool.query("INSERT INTO notification_destinations (id, type, name, url_encrypted, all_repos) VALUES ($1, 'slack', $1, $2, $3)",
+    [name, encryptSecret(`https://hooks.slack.com${path}`, config.authSecret), repos === undefined]);
+  if (messages) await pool.query("UPDATE notification_destinations SET messages = $2 WHERE id = $1", [name, messages]);
+  for (const repoId of repos ?? []) {
+    await pool.query("INSERT INTO repos (repo_id) VALUES ($1) ON CONFLICT DO NOTHING", [repoId]);
+    await pool.query("INSERT INTO notification_destination_repos (destination_id, repo_id) VALUES ($1, $2)", [name, repoId]);
+  }
 }
 
-async function deprecate(pool: Pool, name: string, disposition: object): Promise<void> {
-  await pool.query("INSERT INTO governance (id, grain, target_package, target_export, disposition) VALUES ($1, 'component', '@acme/ui', $1, $2)", [name, disposition]);
+/** Deprecates the component `name` of @acme/ui, or with grain `package`, the whole package under the record id `name`. */
+async function deprecate(pool: Pool, name: string, disposition: object, grain: "component" | "package" = "component"): Promise<void> {
+  await pool.query("INSERT INTO governance (id, grain, target_package, target_export, disposition) VALUES ($1, $3, '@acme/ui', $4, $2)",
+    [name, disposition, grain, grain === "component" ? name : null]);
 }
 
 async function channels(pool: Pool) {
@@ -58,6 +77,10 @@ async function queued(pool: Pool) {
 }
 
 const makeDue = (pool: Pool) => pool.query("UPDATE notifications SET available_at = now()");
+
+const cell = (text: string) => ({ type: "raw_text", text });
+const richText = (elements: object[]) => ({ type: "rich_text", elements: [{ type: "rich_text_section", elements }] });
+const name = (text: string) => richText([{ type: "text", text, style: { bold: true } }]);
 
 /** Runs the loop until every due notification has been claimed, then stops it. */
 async function runUntilIdle(pool: Pool, settings: NotificationConfig = config): Promise<void> {
@@ -88,7 +111,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
     expect(lines.join("\n")).not.toContain("/services/");
   });
 
-  const slackLines = () => lines.filter(line => line.startsWith("[worker] Slack message"));
+  const messageLines = () => lines.filter(line => /^\[worker\] .+ message to /.test(line));
   /** The scans the messages Slack got link to, in order. */
   const sentScans = () => slack.requests.map(({ message }) => /[?&]scan=([^&]+)/.exec(message.blocks.at(-1)?.elements?.[0]?.text ?? "")?.[1]);
 
@@ -103,7 +126,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
     });
   }
 
-  it("sends one message listing the deprecated components a scan uses more than the scan before", async () => {
+  it("sends one message listing the migrations whose components a scan uses more than the scan before", async () => {
     await withReadModelDatabase(async pool => {
       await addChannel(pool);
       const toButton = { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } };
@@ -130,9 +153,6 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         await worker.close();
       }
 
-      const cell = (text: string) => ({ type: "raw_text", text });
-      const richText = (elements: object[]) => ({ type: "rich_text", elements: [{ type: "rich_text_section", elements }] });
-      const name = (text: string) => richText([{ type: "text", text, style: { bold: true } }]);
       const file = (path: string) => ({ type: "link", url: `https://github.com/acme/web/blob/commit-after/${path}`, text: path.split("/").at(-1) });
       expect(slack.requests).toEqual([{
         path: DESIGN_SYSTEM,
@@ -142,13 +162,13 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
             { type: "section", text: { type: "mrkdwn", text: "*New deprecated uses in acme/web*", verbatim: true } },
             {
               type: "table",
-              column_settings: [{ align: "left" }, { align: "right" }, { align: "right" }, { align: "left", is_wrapped: true }],
+              column_settings: [{ align: "left" }, { align: "right" }, { align: "left", is_wrapped: true }],
               rows: [
-                [cell("Component"), cell("New"), cell("Uses"), cell("Use instead")],
-                [name("LegacyButton"), cell("+3"), cell("7"), cell("Button (@acme/next)")],
-                [name("LegacyMenu"), cell("+1"), cell("4"), cell("Button (@acme/next)")],
-                [name("LegacyModal"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
-                [name("LegacyTooltip"), cell("+1"), cell("1"), cell("Retired: Use the title attribute")],
+                [cell("Name"), cell("Uses"), cell("Use instead")],
+                [name("LegacyButton"), cell("7 (+3)"), cell("Button (@acme/next)")],
+                [name("LegacyMenu"), cell("4 (+1)"), cell("Button (@acme/next)")],
+                [name("LegacyModal"), cell("1 (+1)"), cell("Retired: Use the title attribute")],
+                [name("LegacyTooltip"), cell("1 (+1)"), cell("Retired: Use the title attribute")],
               ],
             },
             {
@@ -161,7 +181,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
                 type: "table",
                 column_settings: [{ align: "left" }, { align: "left", is_wrapped: true }],
                 rows: [
-                  [cell("Component"), cell("Files")],
+                  [cell("Name"), cell("Files")],
                   [name("LegacyButton"), richText([file("src/checkout/Pay.tsx"), { type: "text", text: "\n" }, file("src/pages/Home.tsx")])],
                   [name("LegacyMenu"), richText([file("src/LegacyMenu.tsx")])],
                   [name("LegacyModal"), richText([file("src/LegacyModal.tsx")])],
@@ -182,10 +202,123 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         },
       }]);
       expect(await queued(pool)).toEqual([]);
-      expect(slackLines()).toEqual(["[worker] Slack message to #design-system about scan after sent"]);
+      expect(messageLines()).toEqual(["[worker] New deprecated uses message to #design-system about scan after sent"]);
       const { rows: [stored] } = await pool.query("SELECT to_jsonb(destination)::text AS columns FROM notification_destinations AS destination");
       expect(stored.columns).toContain("#design-system");
       expect(stored.columns).not.toContain("/services/");
+    });
+  });
+
+  it("posts the migrations a scan finished and its new deprecated uses to each channel that gets them about the repo", async () => {
+    await withReadModelDatabase(async pool => {
+      const both: NotificationMessage[] = ["new-deprecated-uses", "finished-migrations"];
+      await addChannel(pool, "#design-system", DESIGN_SYSTEM, { messages: both });
+      await addChannel(pool, "#web-platform", WEB_PLATFORM, { repos: ["acme/web"] });
+      await addChannel(pool, "#shop", SHOP, { messages: both, repos: ["acme/shop"] });
+      await addChannel(pool, "#nowhere", NOWHERE, { messages: both, repos: [] });
+      await deprecate(pool, "LegacyButton", { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } });
+      await deprecate(pool, "LegacyTooltip", { kind: "retired", reason: "Use the title attribute" });
+      await deprecate(pool, "LegacyMenu", { kind: "superseded", by: { packageName: "@acme/ui", exportName: "Menu" } });
+      const gitRemote = "git@github.com:acme/web.git";
+      await publish(pool, scan("before", 1, { LegacyButton: 3, LegacyTooltip: 1, LegacyMenu: 1, Menu: 1 }, { gitRemote }));
+      await publish(pool, scan("after", 2, { LegacyMenu: 2, Menu: 4 }, { gitRemote }));
+      await runUntilIdle(pool);
+
+      expect(slack.requests.map(({ path, message }) => [path, message.text]).sort()).toEqual([
+        [DESIGN_SYSTEM, "Finished migrations in acme/web: LegacyButton and LegacyTooltip"],
+        [DESIGN_SYSTEM, "New deprecated uses in acme/web: LegacyMenu +1"],
+        [WEB_PLATFORM, "New deprecated uses in acme/web: LegacyMenu +1"],
+      ]);
+      expect(slack.requests.find(({ message }) => message.text.startsWith("Finished"))?.message).toEqual({
+        text: "Finished migrations in acme/web: LegacyButton and LegacyTooltip",
+        blocks: [
+          { type: "section", text: { type: "mrkdwn", text: "*Finished migrations in acme/web*", verbatim: true } },
+          {
+            type: "table",
+            column_settings: [{ align: "left" }, { align: "right" }, { align: "left", is_wrapped: true }],
+            rows: [
+              [cell("Name"), cell("Uses before"), cell("Use instead")],
+              [name("LegacyButton"), cell("3"), cell("Button (@acme/next)")],
+              [name("LegacyTooltip"), cell("1"), cell("Retired: Use the title attribute")],
+            ],
+          },
+          {
+            type: "context",
+            elements: [{
+              type: "mrkdwn",
+              text: "<https://scout.acme.example/repos/acme%2Fweb?scan=after&amp;changed=true&amp;deprecated=true|View changes> · <https://github.com/acme/web/compare/commit-before...commit-after|View commits>",
+            }],
+          },
+        ],
+        unfurl_links: false,
+        unfurl_media: false,
+      });
+      expect(messageLines().sort()).toEqual([
+        "[worker] Finished migrations message to #design-system about scan after sent",
+        "[worker] New deprecated uses message to #design-system about scan after sent",
+        "[worker] New deprecated uses message to #web-platform about scan after sent",
+      ]);
+      expect(await channels(pool)).toEqual([
+        { name: "#design-system", sent: true, failed: false },
+        { name: "#nowhere", sent: false, failed: false },
+        { name: "#shop", sent: false, failed: false },
+        { name: "#web-platform", sent: true, failed: false },
+      ]);
+    });
+  });
+
+  it("counts a migration's uses at every entry point, so moving a component to another one neither finishes it nor adds uses", async () => {
+    await withReadModelDatabase(async pool => {
+      await addChannel(pool, "#design-system", DESIGN_SYSTEM, { messages: ["finished-migrations"] });
+      await addChannel(pool, "#web-platform", WEB_PLATFORM, { messages: ["new-deprecated-uses"] });
+      for (const record of ["LegacyButton", "LegacyTooltip", "LegacyMenu"]) await deprecate(pool, record, { kind: "retired", reason: "Unused" });
+      await publish(pool, scan("before", 1, { LegacyButton: 2, LegacyTooltip: 1, LegacyMenu: 1 }));
+      await publish(pool, scan("after", 2, { LegacyButton: 2, LegacyMenu: { "src/LegacyMenu.tsx": 1, "src/pages/Home.tsx": 1 } }, {
+        publicEntries: { LegacyButton: "legacy", LegacyMenu: "legacy" },
+      }));
+      await runUntilIdle(pool);
+      expect(slack.requests.map(({ path, message }) => [path, message.text]).sort()).toEqual([
+        [DESIGN_SYSTEM, "Finished migrations in acme/web: LegacyTooltip"],
+        [WEB_PLATFORM, "New deprecated uses in acme/web: LegacyMenu +1"],
+      ]);
+      expect(slack.requests.find(({ path }) => path === WEB_PLATFORM)?.message.blocks).toMatchObject([
+        {},
+        { rows: [expect.anything(), [name("LegacyMenu"), cell("2 (+1)"), cell("Retired: Unused")]] },
+        { child_blocks: [{ rows: [expect.anything(), [name("LegacyMenu"), richText([{ type: "text", text: "Home.tsx" }])]] }] },
+        {},
+      ]);
+    });
+  });
+
+  it("counts a component that its own record and its package's record both deprecate under each of them", async () => {
+    await withReadModelDatabase(async pool => {
+      await addChannel(pool, "#design-system", DESIGN_SYSTEM, { messages: ["new-deprecated-uses", "finished-migrations"] });
+      await deprecate(pool, "acme-ui", { kind: "retired", reason: "Use @acme/next" }, "package");
+      await deprecate(pool, "LegacyButton", { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } });
+      await deprecate(pool, "LegacyTooltip", { kind: "retired", reason: "Use the title attribute" });
+      await publish(pool, scan("before", 1, { LegacyButton: 3, LegacyCard: 1, LegacyTooltip: 1 }));
+      await publish(pool, scan("after", 2, { LegacyButton: 3 }));
+      await runUntilIdle(pool);
+      expect(slack.requests.map(({ message }) => message.blocks[1])).toEqual([expect.objectContaining({
+        rows: [expect.anything(), [name("LegacyTooltip"), cell("1"), cell("Retired: Use the title attribute")]],
+      })]);
+
+      slack.requests.length = 0;
+      await publish(pool, scan("latest", 3, { LegacyButton: 5 }));
+      await runUntilIdle(pool);
+      const files = richText([{ type: "text", text: "LegacyButton.tsx" }]);
+      expect(slack.requests.map(({ message }) => message.blocks)).toEqual([[
+        expect.anything(),
+        expect.objectContaining({
+          rows: [
+            expect.anything(),
+            [name("@acme/ui"), cell("5 (+2)"), cell("Retired: Use @acme/next")],
+            [name("LegacyButton"), cell("5 (+2)"), cell("Button (@acme/next)")],
+          ],
+        }),
+        expect.objectContaining({ child_blocks: [expect.objectContaining({ rows: [expect.anything(), [name("@acme/ui"), files], [name("LegacyButton"), files]] })] }),
+        expect.anything(),
+      ]]);
     });
   });
 
@@ -306,9 +439,9 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       expect(sentScans()).toEqual(["after", "after"]);
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: true, failed: false }]);
-      expect(slackLines()).toEqual([
-        "[worker] Slack message to #design-system about scan after not sent (HTTP 500); trying again in 1 minute",
-        "[worker] Slack message to #design-system about scan after sent",
+      expect(messageLines()).toEqual([
+        "[worker] New deprecated uses message to #design-system about scan after not sent (HTTP 500); trying again in 1 minute",
+        "[worker] New deprecated uses message to #design-system about scan after sent",
       ]);
     });
   });
@@ -320,7 +453,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         await makeDue(pool);
         await runUntilIdle(pool);
       }
-      expect(slackLines().map(line => line.split("; ")[1])).toEqual([
+      expect(messageLines().map(line => line.split("; ")[1])).toEqual([
         "trying again in 1 minute", "trying again in 2 minutes", "trying again in 4 minutes", "trying again in 8 minutes", "giving up after 5 tries",
       ]);
       expect(await queued(pool)).toEqual([]);
@@ -346,7 +479,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       expect((await queued(pool)).map(({ channel, attempts }) => [channel, attempts]).sort()).toEqual([[limited, 0], [limited, 1]]);
       const { rows: [wait] } = await pool.query("SELECT EXTRACT(EPOCH FROM min(available_at) - now())::int AS seconds FROM notifications");
       expect(wait.seconds).toBeGreaterThan(580);
-      expect(slackLines()[0]).toMatch(/ not sent \(HTTP 429\); trying again in 10 minutes$/);
+      expect(messageLines()[0]).toMatch(/ not sent \(HTTP 429\); trying again in 10 minutes$/);
     });
   });
 
@@ -360,7 +493,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       expect(slack.requests.map(({ path }) => path)).toEqual([DESIGN_SYSTEM]);
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
-      expect(slackLines()).toEqual([`[worker] Slack message to #design-system about scan after not sent (${reason}); Slack won't take it, so it won't be tried again`]);
+      expect(messageLines()).toEqual([`[worker] New deprecated uses message to #design-system about scan after not sent (${reason}); Slack won't take it, so it won't be tried again`]);
 
       await publish(pool, scan("latest", 3, nine));
       await runUntilIdle(pool);
@@ -371,7 +504,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
   it.each<[string, { settings?: NotificationConfig; tries?: number; line: string }]>([
     ["AUTH_SECRET has changed", {
       settings: { ...config, authSecret: "another-auth-secret" },
-      line: "not sent; AUTH_SECRET has changed since the channel was added, so an Admin needs to remove the channel and add it again",
+      line: "not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook",
     }],
     ["the worker has no AUTH_SECRET", {
       settings: { authSecret: null, dashboardUrl: null }, line: "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's",
@@ -384,7 +517,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       expect(slack.requests).toEqual([]);
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
-      expect(slackLines()).toEqual([`[worker] Slack message to #design-system about scan after ${line}`]);
+      expect(messageLines()).toEqual([`[worker] New deprecated uses message to #design-system about scan after ${line}`]);
     });
   });
 
@@ -424,11 +557,11 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
         const job = await claimScanJob(pool, "worker-test") ?? expect.unreachable();
         await processScanJob(pool, job, new AbortController().signal);
         expect(await getUploadStatus(pool, uploadId)).toMatchObject({ state: "ready", readable: true });
-        expect(slackLines()).toEqual([]);
+        expect(messageLines()).toEqual([]);
 
-        await vi.waitFor(() => expect(slackLines()).toEqual([
-          "[worker] Slack message to #design-system about scan after not sent (TimeoutError); trying again in 1 minute",
-          "[worker] Slack message to #design-system about scan latest sent",
+        await vi.waitFor(() => expect(messageLines()).toEqual([
+          "[worker] New deprecated uses message to #design-system about scan after not sent (TimeoutError); trying again in 1 minute",
+          "[worker] New deprecated uses message to #design-system about scan latest sent",
         ]), { timeout: 10_000 });
       } finally {
         stop.abort();

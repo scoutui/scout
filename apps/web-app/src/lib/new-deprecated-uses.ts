@@ -1,97 +1,97 @@
 import type { Pool } from "pg";
 import { resolvedOccurrences } from "@scoutui/scan-format";
-import { PostgresDriver, ReadModelUnavailableError, type MigrationStatus } from "@scoutui/web-shared";
+import { readRecordUses, type ComparedScans, type Deprecated, type RecordUses } from "@/lib/compared-scans";
 import { decodedScanGate } from "@/lib/decoded-scan-gate";
-import { deltaOf } from "@/lib/scan-diff-view";
 import { readStoredArtifact } from "@/lib/stored-artifact";
 
-/** A deprecated component with more uses than in the scan before. `rise` is how many more. */
+/**
+ * A migration, as its governance record names it, whose components have more uses than in the scan before. `rise` is
+ * how many more and `uses` how many there are now, summed over its components. `topComponentId` is the one of them
+ * whose uses rose most. `displayName` is the component's export or tag name, or the package's name when the record
+ * deprecates it whole.
+ */
 export type DeprecatedRise = {
-  componentId: string;
+  recordId: string;
   displayName: string;
-  packageName: string | null;
+  packageName: string;
   uses: number;
   rise: number;
-  status: Exclude<MigrationStatus, { status: "active" }>;
+  topComponentId: string;
+  status: Deprecated;
 };
 
 /** The deprecated uses a scan added since the repo's scan before it, the largest rise first. */
-export type NewDeprecatedUses = {
-  repoId: string;
-  gitRemote: string | null;
-  scanId: string;
-  commit: string;
-  baselineScanId: string;
-  baselineCommit: string;
-  components: DeprecatedRise[];
-};
+export type NewDeprecatedUses = ComparedScans & { migrations: DeprecatedRise[] };
 
-type ScanRow = { scan_id: string; repo_id: string; commit_sha: string; scanner: string | null; scanner_version: string };
+/** The record ids of the listed migrations each component, in either scan, belongs to, by component id. */
+type ComponentRecords = { componentRecords: ReadonlyMap<string, string[]> };
 
-/**
- * The deprecated uses the scan `scanId` added, as its repo's page counts them. Null when it added none, when it has
- * gone or is the repo's first scan, and when the scan before it came from another scanner or scanner version. Throws
- * `ReadModelUnavailableError` while either scan is waiting to be rebuilt.
- */
-export async function readNewDeprecatedUses(pool: Pool, scanId: string): Promise<NewDeprecatedUses | null> {
-  const readScan = async (id: string) =>
-    (await pool.query<ScanRow>("SELECT scan_id, repo_id, commit_sha, scanner, scanner_version FROM scans WHERE scan_id = $1", [id])).rows[0];
-  const scan = await readScan(scanId);
-  if (!scan) return null;
-  const { scans, detail, rows } = await new PostgresDriver(pool).withReadSnapshot(async snapshot => ({
-    scans: await snapshot.listScans(scan.repo_id),
-    detail: await snapshot.getRepo(scan.repo_id, scanId),
-    rows: await snapshot.listComponentsForRepo(scan.repo_id, "", scanId),
-  }));
-  const previous = scans[scans.findIndex(({ scanId: id }) => id === scanId) + 1];
-  if (previous && !previous.ready) throw new ReadModelUnavailableError([previous.scanId], "preparing", true);
-  const diff = detail?.diff;
-  if (!diff) return null;
-  const baseline = await readScan(diff.baselineScanId);
-  if (!baseline || baseline.scanner !== scan.scanner || baseline.scanner_version !== scan.scanner_version) return null;
-
-  const components = rows.flatMap(({ componentId, displayName, packageName, occurrenceCount, migration }): DeprecatedRise[] => {
-    const rise = deltaOf(diff.marks[componentId], occurrenceCount);
-    if (!migration || migration.status.status === "active" || rise <= 0) return [];
-    return [{ componentId, displayName, packageName, uses: occurrenceCount, rise, status: migration.status }];
-  });
-  if (components.length === 0) return null;
-  components.sort((a, b) => b.rise - a.rise || b.uses - a.uses || a.displayName.localeCompare(b.displayName));
-  return {
-    repoId: scan.repo_id, gitRemote: detail.gitRemote, scanId, commit: scan.commit_sha,
-    baselineScanId: baseline.scan_id, baselineCommit: baseline.commit_sha, components,
-  };
+/** The component of `after` whose uses rose most since `before`, the first by id when two rose as much. */
+function topComponent(after: RecordUses, before: RecordUses | undefined): string {
+  const rise = (componentId: string) => (after.components.get(componentId) ?? 0) - (before?.components.get(componentId) ?? 0);
+  return [...after.components.keys()].reduce((top, componentId) => (rise(componentId) - rise(top) || top.localeCompare(componentId)) > 0 ? componentId : top);
 }
 
-/** How many uses each of `componentIds` has in each file of a stored scan. Null when the scan's stored file is missing or unreadable. */
-function readUsesByFile(pool: Pool, scanId: string, componentIds: ReadonlySet<string>): Promise<Map<string, Map<string, number>> | null> {
+/**
+ * The deprecated uses the scan `scanId` added: the migrations whose components, at any entry point or file, it uses
+ * more than the scan before, as today's governance records group them. Null when it added none, when it has gone or
+ * is the repo's first scan, and when the scan before it came from another scanner or scanner version. Throws
+ * `ReadModelUnavailableError` while either scan is waiting to be rebuilt.
+ */
+export async function readNewDeprecatedUses(pool: Pool, scanId: string): Promise<(NewDeprecatedUses & ComponentRecords) | null> {
+  const compared = await readRecordUses(pool, scanId);
+  if (!compared) return null;
+  const { scans, before, after, records } = compared;
+  const migrations = [...after].flatMap(([recordId, uses]): DeprecatedRise[] => {
+    const record = records.find(({ id }) => id === recordId);
+    const rise = uses.uses - (before.get(recordId)?.uses ?? 0);
+    if (!record || rise <= 0) return [];
+    return [{
+      recordId, displayName: record.targetExport ?? record.targetPackage, packageName: record.targetPackage, uses: uses.uses, rise,
+      topComponentId: topComponent(uses, before.get(recordId)), status: uses.status,
+    }];
+  });
+  if (migrations.length === 0) return null;
+  migrations.sort((a, b) => b.rise - a.rise || b.uses - a.uses || a.displayName.localeCompare(b.displayName));
+  const componentRecords = new Map<string, string[]>();
+  for (const { recordId } of migrations) {
+    const componentIds = new Set([after.get(recordId), before.get(recordId)].flatMap(uses => [...(uses?.components.keys() ?? [])]));
+    for (const componentId of componentIds) componentRecords.set(componentId, [...(componentRecords.get(componentId) ?? []), recordId]);
+  }
+  return { ...scans, migrations, componentRecords };
+}
+
+/** How many uses of each listed migration's components each file of a stored scan has, by record id. Null when the scan's stored file is missing or unreadable. */
+function readUsesByFile(pool: Pool, scanId: string, componentRecords: ReadonlyMap<string, string[]>): Promise<Map<string, Map<string, number>> | null> {
   return decodedScanGate.hold(async () => {
     const client = await pool.connect();
     const stored = await readStoredArtifact(client, scanId).finally(() => client.release());
     if (!stored || "degraded" in stored) return null;
-    const uses = new Map([...componentIds].map(id => [id, new Map<string, number>()]));
+    const uses = new Map<string, Map<string, number>>();
     for (const { filePath, resolution } of resolvedOccurrences(stored.artifact.occurrences)) {
-      const files = uses.get(resolution.componentId);
-      files?.set(filePath, (files.get(filePath) ?? 0) + 1);
+      for (const recordId of componentRecords.get(resolution.componentId) ?? []) {
+        const files = uses.get(recordId) ?? new Map<string, number>();
+        files.set(filePath, (files.get(filePath) ?? 0) + 1);
+        uses.set(recordId, files);
+      }
     }
     return uses;
   });
 }
 
 /**
- * The files with more uses of each component than in the scan before, by component id and in path order. Empty when
- * either scan's stored file can't be read. It reads one scan's stored file at a time.
+ * The files with more uses of each listed migration's components than in the scan before, by record id and in path
+ * order. Empty when either scan's stored file can't be read. It reads one scan's stored file at a time.
  */
 export async function readFilesWithNewUses(
-  pool: Pool, { scanId, baselineScanId, components }: NewDeprecatedUses,
+  pool: Pool, { scanId, baselineScanId, componentRecords }: ComparedScans & ComponentRecords,
 ): Promise<Map<string, string[]>> {
-  const componentIds = new Set(components.map(({ componentId }) => componentId));
-  const before = await readUsesByFile(pool, baselineScanId, componentIds);
+  const before = await readUsesByFile(pool, baselineScanId, componentRecords);
   if (!before) return new Map();
-  const after = await readUsesByFile(pool, scanId, componentIds);
+  const after = await readUsesByFile(pool, scanId, componentRecords);
   if (!after) return new Map();
-  return new Map([...after].map(([componentId, files]) => [
-    componentId,
-    [...files].flatMap(([path, uses]) => uses > (before.get(componentId)?.get(path) ?? 0) ? [path] : []).sort((a, b) => a.localeCompare(b)),
+  return new Map([...after].map(([recordId, files]) => [
+    recordId,
+    [...files].flatMap(([path, uses]) => uses > (before.get(recordId)?.get(path) ?? 0) ? [path] : []).sort((a, b) => a.localeCompare(b)),
   ]));
 }

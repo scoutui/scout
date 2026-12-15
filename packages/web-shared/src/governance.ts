@@ -43,7 +43,8 @@ export function resolveGovernance(lookup: GovernanceLookup | null, records: Gove
   return record ? statusFrom(record) : { status: "active" };
 }
 
-function statusFrom(r: GovernanceRecord): MigrationStatus {
+/** The status a governance record gives the components it governs, from its disposition. */
+export function statusFrom(r: GovernanceRecord): Exclude<MigrationStatus, { status: "active" }> {
   switch (r.disposition.kind) {
     case "superseded":
       return { status: "superseded", by: r.disposition.by };

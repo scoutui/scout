@@ -3,7 +3,7 @@ import type { AddressInfo } from "node:net";
 import { vi } from "vitest";
 
 export type Answer = (response: ServerResponse) => void;
-type SentMessage = { text: string; blocks: { type: string; elements?: { text: string }[] }[] };
+type SentMessage = { text: string; blocks: { type: string; text?: { text: string }; elements?: { text: string }[] }[] };
 
 export const answer = (status: number, headers: Record<string, string> = {}): Answer => response => { response.writeHead(status, headers).end(); };
 export const neverAnswer: Answer = () => {};
