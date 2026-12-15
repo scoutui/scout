@@ -377,13 +377,19 @@ describe.skipIf(!databaseUrl)("scan job processing", { timeout: 30_000 }, () => 
       const client = await pool.connect();
       try { await enqueueScanJob(client, "scan-a", PROJECTION_VERSION, SCAN_JOB_PRIORITY.latest); } finally { client.release(); }
     }, [1], [2]],
-  ])("publishes %s only once the decoded scan gate is free", async (_, queue, before, after) => {
+  ])("publishes %s only once the decoded scan gate is free, and before letting it go", async (_, queue, before, after) => {
     await withReadModelDatabase(async pool => {
       await queue(pool);
       const builds = async () => (await pool.query("SELECT build_revision FROM scan_read_models")).rows.map(row => row.build_revision);
       let release = () => {};
       const held = decodedScanGate.hold(() => new Promise<void>(resolve => { release = resolve; }));
-      const hold = vi.spyOn(decodedScanGate, "hold");
+      const gate = decodedScanGate.hold.bind(decodedScanGate);
+      let whenDone: number[] = [];
+      const hold = vi.spyOn(decodedScanGate, "hold").mockImplementation(work => gate(async () => {
+        const result = await work();
+        whenDone = await builds();
+        return result;
+      }));
       const processing = processScanJob(pool, await claim(pool), new AbortController().signal);
       try {
         await vi.waitFor(() => expect(hold).toHaveBeenCalledOnce(), { timeout: 10_000 });
@@ -392,7 +398,7 @@ describe.skipIf(!databaseUrl)("scan job processing", { timeout: 30_000 }, () => 
         release();
         await Promise.all([held, processing]);
       }
-      expect(await builds()).toEqual(after);
+      expect(whenDone).toEqual(after);
     });
   });
 

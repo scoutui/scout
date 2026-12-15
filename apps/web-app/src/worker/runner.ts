@@ -94,7 +94,10 @@ export async function processScanJob(pool: Pool, job: ClaimedScanJob, signal: Ab
       await setScanJobStage(pool, job, "publishing");
       log(job, "publishing");
       const scanId = job.scanId;
-      const result = await decodedScanGate.hold(() => republishScan(pool, scanId, { guard, signal: aborted, force: job.repair }));
+      const result = await decodedScanGate.hold(() => {
+        aborted.throwIfAborted();
+        return republishScan(pool, scanId, { guard, signal: aborted, force: job.repair });
+      });
       log(job, result ? `ready ${result.status}` : "scan missing");
     }
   } catch (error) {
