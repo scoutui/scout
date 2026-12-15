@@ -23,7 +23,7 @@ const HISTORY_LENGTH = 20;
 const ROLE_SUMMARY: ReadonlyArray<readonly [Role, string]> = [
   ["viewer", "Repos, packages, migrations and shared charts"],
   ["editor", "Also uploads scans, makes charts, edits migrations and tags"],
-  ["admin", "Also manages people, every chart, scans and repos"],
+  ["admin", "Also manages people, notifications, every chart, scans and repos"],
 ];
 
 function changeLine({ actorEmail, subjectEmail, toRole }: RoleChange): string {
