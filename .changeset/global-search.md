@@ -6,4 +6,4 @@ Find any component, package or repo from any page. Select **Search** in the top 
 
 **/** opens search too. On a component's **Usage** tab it still goes to that tab's own search box.
 
-Before you type, Editors and Admins can start with **Add record** or **New chart**.
+Before you type, Editors and Admins can start with **Add migration record** or **New chart**.

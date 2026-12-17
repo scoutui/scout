@@ -11,6 +11,7 @@ import { PackageName } from "@/components/package-name";
 import { shortenPath } from "@/components/repos/components-table";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
+import { componentHref } from "@/lib/component-href";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { type ComponentRow, searchEverything, type SummaryMatch } from "@/lib/identity-search";
 import { type ReadModelUnavailable, readModelTitle } from "@/lib/read-model-state";
@@ -236,7 +237,7 @@ function SearchWindow({ inputRef, loaded, canEdit, commandKey, onOpen }: {
                         e.preventBaseUIHandler();
                         onRowClick(e, row.href);
                       }}
-                      className="flex min-h-10 flex-wrap items-center gap-x-2.5 rounded-lg px-3 py-1.5 outline-none data-highlighted:bg-accent data-highlighted:shadow-[inset_2px_0_0_var(--foreground)] sm:flex-nowrap forced-colors:data-highlighted:focus-current"
+                      className="flex min-h-10 flex-wrap items-center gap-x-2.5 rounded-lg px-3 py-1.5 outline-none data-highlighted:focus-current data-highlighted:bg-muted sm:flex-nowrap"
                     />
                   )}
                 </Autocomplete.Collection>
@@ -292,7 +293,7 @@ const action = (href: string, label: string): Row => ({
 const ACTIONS: RowGroup = {
   value: "Actions",
   total: null,
-  items: [action("/migrations?add=record", "Add record"), action("/charts/new", "New chart")],
+  items: [action("/migrations?add=record", "Add migration record"), action("/charts/new", "New chart")],
 };
 
 /** The groups with a match, each with its first rows and how many matches it has in all. */
@@ -305,22 +306,23 @@ function resultGroups(data: SearchData, query: string): RowGroup[] {
   ].filter((g) => g.total > 0);
 }
 
-/** A row's name, which has the first of two lines to itself below sm. */
+/** A row's name and badge, which share the first of two lines below sm. From sm the badge comes after the row's other text. */
 function RowName({ children, badge }: { children: ReactNode; badge?: ReactNode }) {
   return (
-    <span className="flex min-w-0 items-center gap-2 max-sm:basis-full">
+    <span className="flex min-w-0 items-center gap-2 max-sm:basis-full sm:contents">
       <span className="truncate font-mono text-sm">{children}</span>
-      {badge}
+      {badge ? <span className="flex shrink-0 sm:order-1">{badge}</span> : null}
     </span>
   );
 }
 
-const FACTS = "shrink-0 text-xs text-muted-foreground tabular-nums sm:ms-auto";
+const FACTS = "shrink-0 text-xs text-muted-foreground tabular-nums sm:order-2 sm:ms-auto";
 
+/** A component in one repo opens that repo's page for it, and one in several opens its page across repos. */
 function componentRow(row: ComponentRow<ComponentSummary>): Row {
-  const { componentId, deprecated, totalOccurrences, repoCount } = row.pick;
+  const { componentId, deprecated, totalOccurrences, repoCount, repoId } = row.pick;
   return {
-    href: `/components/${encodeURIComponent(componentId)}`,
+    href: repoId === null ? `/components/${encodeURIComponent(componentId)}` : componentHref(repoId, componentId),
     content: (
       <>
         <RowName badge={deprecated ? <DeprecatedBadge /> : null}>
@@ -329,7 +331,7 @@ function componentRow(row: ComponentRow<ComponentSummary>): Row {
             <span title={row.disambiguator} className="text-muted-foreground"> {shortenPath(row.disambiguator)}</span>
           ) : null}
         </RowName>
-        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground sm:min-w-24">
+        <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground sm:flex-initial sm:shrink-9999">
           {row.local ? localLabel(row) : row.packageName === null ? null : <PackageName name={row.packageName} />}
         </span>
         <span className={FACTS}>
@@ -347,7 +349,11 @@ function packageRow({ summary, matched }: SummaryMatch<PackageSummary>): Row {
       <>
         <RowName>{marked(summary.packageName, matched)}</RowName>
         <span className={FACTS}>
-          {count(summary.componentCount, "component")} · {count(summary.consumerCount, "repo")}
+          {count(summary.componentCount, "component")}
+          {summary.deprecatedCount > 0 ? (
+            <> · <span className="font-medium text-status-warn-text">{summary.deprecatedCount.toLocaleString()} deprecated</span></>
+          ) : null}
+          {" · "}{count(summary.consumerCount, "repo")}
         </span>
       </>
     ),

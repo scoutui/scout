@@ -19,6 +19,7 @@ const component = (displayName: string, totalOccurrences: number, over: Partial<
 });
 const packages: PackageSummary[] = [
   { packageName: "@example/buttons", consumerCount: 1, componentCount: 6, totalOccurrences: 9, deprecatedCount: 0, distinctVersionCount: 1, versionRange: null },
+  { packageName: "@example/button-legacy", consumerCount: 2, componentCount: 3, totalOccurrences: 4, deprecatedCount: 2, distinctVersionCount: 1, versionRange: null },
 ];
 const repos: RepoSummary[] = [
   {
@@ -137,14 +138,18 @@ describe("GlobalSearch", () => {
         "Components 6",
         "Button@example/ui1,204 uses · 2 repos > /components/%40example%2Fui%3AButton",
         "ButtonOldDeprecated@example/ui318 uses · 2 repos > /components/%40example%2Fui%3AButtonOld",
-        "ButtonLocalLocal · acme/admin14 uses · 1 repo > /components/acme%2Fadmin%3Asrc%2FButtonLocal.tsx",
+        "ButtonLocalLocal · acme/admin14 uses · 1 repo > /repos/acme%2Fadmin/components/acme%2Fadmin%3Asrc%2FButtonLocal.tsx",
         "ButtonGroup@example/ui12 uses · 2 repos > /components/%40example%2Fui%3AButtonGroup",
         "ButtonBar@example/ui11 uses · 2 repos > /components/%40example%2Fui%3AButtonBar",
       ],
-      ["Packages 1", "@example/buttons6 components · 1 repo > /packages/%40example%2Fbuttons"],
+      [
+        "Packages 2",
+        "@example/buttons6 components · 1 repo > /packages/%40example%2Fbuttons",
+        "@example/button-legacy3 components · 2 deprecated · 2 repos > /packages/%40example%2Fbutton-legacy",
+      ],
       ["Repos 1", "acme/button-playgroundScanned 2d ago > /repos/acme%2Fbutton-playground"],
     ]);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("8 results"));
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("9 results"));
   });
 
   it("opens the first row on Enter and closes, with the arrow keys moving to the others", async () => {
@@ -175,7 +180,7 @@ describe("GlobalSearch", () => {
   it.each([["⌘", { metaKey: true }], ["Ctrl", { ctrlKey: true }]])("opens a row in a new tab on %s+Enter and leaves a click with it to the browser", async (_, modifier) => {
     render(<GlobalSearch canEdit />);
     await search("butt");
-    const row = within(await screen.findByRole("group", { name: "Packages 1" })).getByRole("option");
+    const row = within(await screen.findByRole("group", { name: "Repos 1" })).getByRole("option");
     fireEvent.keyDown(await field(), { key: "Enter", ...modifier });
     expect(openTab).toHaveBeenCalledExactlyOnceWith("/components/%40example%2Fui%3AButton", "_blank", "noopener");
 
@@ -189,11 +194,11 @@ describe("GlobalSearch", () => {
     expect(await field()).toHaveFocus();
   });
 
-  it("offers Add record and New chart before anything is typed, to people who can edit", async () => {
+  it("offers Add migration record and New chart before anything is typed, to people who can edit", async () => {
     const { unmount } = render(<GlobalSearch canEdit />);
     fireEvent.click(button());
     const actions = within(await screen.findByRole("group", { name: "Actions" })).getAllByRole("option");
-    expect(actions.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([["Add record", "/migrations?add=record"], ["New chart", "/charts/new"]]);
+    expect(actions.map((row) => [row.textContent, row.getAttribute("href")])).toEqual([["Add migration record", "/migrations?add=record"], ["New chart", "/charts/new"]]);
     unmount();
 
     render(<GlobalSearch canEdit={false} />);
