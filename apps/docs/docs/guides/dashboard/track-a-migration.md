@@ -61,9 +61,9 @@ Each record's **Uses left** reads one of these:
 
 ## Follow progress
 
-Each row on the **migrations** page reads how much is **Migrated** and how many uses are left. A package's row covers all its records together. A retirement has a dash for **Migrated**, and a row with no uses left has no percentage.
+Each row on the **migrations** page reads how much is **Migrated** and how many uses it has left. A package's row covers all its records together. A retirement has a dash for **Migrated**, and a row with no uses left has no percentage.
 
-**Change** reads how the uses left have changed since the first day on the record's chart, as an arrow and a number: **↓6** in green for fewer, or **↑2** in red for more. When every row counts from the same day, the column's heading names it, such as **Since 31 Jul**. Otherwise each row names its own day beside its change, and inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
+**Change** reads how the uses left have changed since the first day on the record's chart, as an arrow and a number: **↓ 6** in green for fewer, or **↑ 2** in red for more. When every row counts from the same day, the column's heading names it, such as **Since 31 Jul**. Otherwise each row names its own day beside its change, and inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
 
 With more than 10 records, search at the top of the list for a component or package.
 
