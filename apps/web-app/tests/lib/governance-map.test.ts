@@ -204,7 +204,7 @@ describe("groupRecords", () => {
     ]);
   });
 
-  it("links each repo using a package to the one chart its records share there, by a record that repo uses, and none when they have several", () => {
+  it("links each repo using a package to the one chart its records share there, by a record that repo uses, and to its Migrations tab when they have several", () => {
     const shared = { b: stat("active", { leftIn: ["a"], trackingId: "migration:b" }), g: stat("active", { leftIn: ["b"], trackingId: "migration:b" }) };
     const apart = { c: stat("active", { leftIn: ["a"], trackingId: "retirement:c" }), x: stat("active", { leftIn: ["a"], trackingId: "migration:x" }) };
     const records = [button, badge, card, tabs];
@@ -213,7 +213,7 @@ describe("groupRecords", () => {
       ["@acme/old", { a: "/charts/migration%3Ab?repo=a", b: "/charts/migration%3Ag?repo=b" }],
     ]);
     const kit = groupRecords({ visible: records, all: records, stats: { ...shared, ...apart }, tracking: [], sources }).groups[1];
-    expect(kit?.kind === "several" ? kit.repoHrefs : kit?.kind).toEqual({});
+    expect(kit?.kind === "several" ? kit.repoHrefs : kit?.kind).toEqual({ a: "/repos/a?tab=migrations" });
   });
 
   const flagged = (id: string) => ({ [id]: stat("active", { successorDeprecated: true }) });

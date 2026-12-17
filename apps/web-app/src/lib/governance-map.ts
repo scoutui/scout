@@ -4,6 +4,7 @@ import { componentHref } from "@/lib/component-href";
 import { formatShortDay } from "@/lib/dashboard-format";
 import { derivedChartHref } from "@/lib/derived-dashboards";
 import { componentCounts } from "@/lib/identity-search";
+import { hrefWithQuery } from "@/lib/query-string";
 import { oldLines, packageChange, packageTrend, rowChange, type RowChange } from "@/lib/tracking-rows";
 
 export type Successor = { packageName: string; exportName?: string | undefined };
@@ -184,14 +185,21 @@ export function recordRepoHref(record: GovernanceRecord, stat: RecordStat | unde
   return derivedChartHref(chartIdOf(record), { kind: "repo", repoId });
 }
 
-/** By repo, the chart every one of `rows` is in, in that repo, by a record that repo uses; empty when they're in several. */
+/**
+ * By repo, the chart every one of `rows` is in, in that repo, by a record that repo uses; the repo's Migrations tab
+ * when they're in several.
+ */
 function repoHrefsOf(rows: MapRow[]): Record<string, string> {
   const charts = new Set(rows.map((r) => r.stat?.trackingId ?? null));
   const [only] = charts;
-  if (charts.size !== 1 || !only) return {};
+  const shared = charts.size === 1 && only !== null;
   const hrefs: Record<string, string> = {};
   for (const { record, stat } of rows) {
-    for (const repoId of stat?.leftIn ?? []) hrefs[repoId] ??= derivedChartHref(chartIdOf(record), { kind: "repo", repoId });
+    for (const repoId of stat?.leftIn ?? []) {
+      hrefs[repoId] ??= shared
+        ? derivedChartHref(chartIdOf(record), { kind: "repo", repoId })
+        : hrefWithQuery(`/repos/${encodeURIComponent(repoId)}`, [["tab", "migrations"]]);
+    }
   }
   return hrefs;
 }

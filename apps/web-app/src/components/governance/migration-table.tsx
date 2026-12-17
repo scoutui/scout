@@ -208,7 +208,7 @@ function PackageRow({
   const { packageName, left, replacementPackage } = group;
   const name = (
     <span className="block text-xs font-medium">
-      <PackageName name={packageName} mutedScope={false} />
+      <PackageName name={packageName} />
     </span>
   );
   return (
@@ -241,7 +241,7 @@ function PackageRow({
             <>
               <span className="@3xl:hidden">to</span>{" "}
               <span className="min-w-0 text-xs">
-                <PackageName name={replacementPackage} mutedScope={false} />
+                <PackageName name={replacementPackage} />
               </span>
             </>
           ) : group.retired ? (

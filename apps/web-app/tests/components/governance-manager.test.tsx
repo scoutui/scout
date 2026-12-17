@@ -237,10 +237,10 @@ describe("GovernanceManager", () => {
     expect(row("r-icons").children[0]).toHaveTextContent("old-icons, trend Whole package · 2 components");
   });
 
-  it("leaves the repos a package of records is used in plain when its records are in different charts", () => {
+  it("links the repos a package of records is used in to their Migrations tab when its records are in different charts", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     expect(shown(groupHeader("@acme/old").children[2])).toBe("in repo-b 12 +1");
-    expect(within(groupHeader("@acme/old")).queryAllByRole("link")).toEqual([]);
+    expect(within(groupHeader("@acme/old")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/repos/repo-b?tab=migrations"]);
   });
 
   it("names the repos without their counts in results built before repos were counted", () => {
