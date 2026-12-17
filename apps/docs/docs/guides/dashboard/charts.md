@@ -11,7 +11,7 @@ For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved ch
 
 ## Read the charts list
 
-Select **charts** in the top navigation. The page has these parts:
+Select **Charts** in the top navigation. The page has these parts:
 
 - **Shared charts**: one row per chart [shared with everyone](#share-a-chart), with its name, chart type, scope, and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
 - **Private**: your own charts that aren't shared.
@@ -36,14 +36,14 @@ A *series* is one line, bar, or row on the chart. Over time, a chart gains a poi
 
 To compare libraries you need a [tag](/docs/reference/glossary#tag) for each. [Tags](/docs/guides/dashboard/tag-your-libraries) shows how to create `acme-ui` and `acme-ui-legacy`, the two used here. Package and component series need no tag.
 
-1. On the charts page, press **New chart**.
+1. On the **Charts** page, press **New chart**.
 2. Type a name into **Name**, for example `acme-ui vs acme-ui-legacy`. You can also add a **Description**, which shows under the chart's name on its page.
 3. Under **Repos**, keep **All repos**, or pick one repo such as `storefront`.
 4. Under **Chart type**, pick **Trend**.
 5. Under **Metric**, keep **Uses** to chart [uses](/docs/reference/glossary#use), or pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, so **Metric** stays on **% of uses** when you pick it.
 6. Under **Visibility**, keep **Private** so only you and Admins can open the chart, or pick **Shared** so everyone signed in can.
 7. In the **Series** column beside the preview, check `acme-ui` and `acme-ui-legacy` under **Tags**.
-8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears under **Private** or **Shared charts** on the charts page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
+8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears under **Private** or **Shared charts** on the **Charts** page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
 
 ![The new chart builder searching for button, with Button from @calcom/ui and @payloadcms/ui added to the preview and the table under it](/img/dashboard/chart-builder.png)
 
@@ -120,7 +120,7 @@ A chart leaves off any series it has no data for, and its row on the charts list
 
 ## Migration and retirement charts
 
-You don't build these, and they aren't in the charts list. Each comes from a lifecycle record, and you open it from the **migrations** page. A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a chart once a scan has used what it names.
+You don't build these, and they aren't in the charts list. Each comes from a lifecycle record, and you open it from the **Migrations** page. A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a chart once a scan has used what it names.
 
 These charts have no **Edit** or **Delete chart…**, but you can [export](#export-a-chart) them. One goes away when its record is deleted. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
 

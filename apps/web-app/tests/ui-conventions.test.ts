@@ -40,7 +40,6 @@ const RAW_BUTTONS: Record<string, number> = {
   "components/governance/governance-manager.tsx": 1,
   "components/governance/migration-table.tsx": 2,
   "components/grouped-search.tsx": 3,
-  "components/nav/top-tabs.tsx": 1,
   "components/repos/component-details-panel.tsx": 1,
   "components/repos/components-table.tsx": 1,
   "components/repos/filter-bar.tsx": 2,

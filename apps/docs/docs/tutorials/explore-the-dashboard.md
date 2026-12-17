@@ -65,7 +65,7 @@ It prints the same counts as before, without the list of most used components, t
 
 ## 2. Find our repo
 
-We open the dashboard. It starts on the **repos** list, which reads `1 repo · 1 scan` and has one row, `acme/storefront`. That's our [repo id](/docs/reference/glossary#repo-id), from our config.
+We open the dashboard. It starts on the **Repos** list, which reads `1 repo · 1 scan` and has one row, `acme/storefront`. That's our [repo id](/docs/reference/glossary#repo-id), from our config.
 
 The row shows the branch and commit we scanned, with the commit's date. **Components** reads `6`, every component the scan found, including `App` and `Checkout`. **Changes** reads `first scan`, because there's no earlier scan to compare with yet.
 
@@ -111,7 +111,7 @@ We press the × on the pill to remove the filter, and both files are back. A com
 
 A [tag](/docs/reference/glossary#tag) groups packages under one name, so the dashboard can count a library as one thing. We'll make two: `acme-ui` for the current library and `acme-ui-legacy` for the old one.
 
-We select **packages** in the top navigation and open the **Tags** tab.
+We select **Packages** in the top navigation and open the **Tags** tab.
 
 1. We press **Add tag**.
 2. We type `acme-ui` into **Name** and keep the colour it offers.
@@ -128,7 +128,7 @@ To see the tags at work, we go back to the **Packages** tab. `@acme/ui` now has 
 
 We want everyone to move from `LegacyButton` to `Button`. We record that with a [lifecycle record](/docs/reference/glossary#lifecycle-record). The dashboard then marks `LegacyButton` [deprecated](/docs/reference/glossary#deprecated) in every repo, including scans already uploaded.
 
-We select **migrations** in the top navigation and press **Add record**. In the **New record** dialog:
+We select **Migrations** in the top navigation and press **Add record**. In the **New record** dialog:
 
 1. We type `legacy button` in **Package or component**. The list under it shows `LegacyButton` under `@acme/ui-legacy`, and we pick it. It now shows in a card, with `@acme/ui-legacy · Component` under its name.
 2. Under **What should teams do instead?**, we leave **Move to a replacement** chosen.
@@ -137,7 +137,7 @@ We select **migrations** in the top navigation and press **Add record**. In the 
 
 The page now lists `LegacyButton`, with `Button` from `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading now reads `1 record · 1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once.
 
-We select **repos** and open `acme/storefront`:
+We select **Repos** and open `acme/storefront`:
 
 - The line under the commit now starts with `1 deprecated in use`.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
@@ -145,7 +145,7 @@ We select **repos** and open `acme/storefront`:
 
 ## 7. See the migration's chart
 
-We select **migrations** in the top navigation. The `LegacyButton` row reads the same here: `66.7%` under **Migrated** and `1` under **Uses left**.
+We select **Migrations** in the top navigation. The `LegacyButton` row reads the same here: `66.7%` under **Migrated** and `1` under **Uses left**.
 
 We click the row. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. We didn't have to build this chart. The dashboard made it from our record. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
 
@@ -164,7 +164,7 @@ When it prints `Uploaded the scan`, we refresh the chart page. It now draws two 
 
 ![The LegacyButton to Button migration chart after two scans, with Button flat at 2 and LegacyButton flat at 1](/img/tutorial/migration-chart.png)
 
-Back on the **migrations** page, the row now reads `no change` since the day of our first scan. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
+Back on the **Migrations** page, the row now reads `no change` since the day of our first scan. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
 
 ## What we've done
 

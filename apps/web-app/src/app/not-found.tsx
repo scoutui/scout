@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 export default function NotFound() {
   return (
     <EmptyState
+      titleAs="h1"
       icon={<SearchX className="size-6" />}
       title="Page not found."
       description="The repo, package or chart this link points to may have been renamed or deleted."

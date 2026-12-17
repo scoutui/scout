@@ -9,7 +9,7 @@ The packages area lists every package your repos' components come from, counted 
 
 ## Find a package
 
-Select **packages** in the top navigation. Each row is one package, with how many **Repos** use it, how many of its **Components** are in use, its **Version**, its total [**Uses**](/docs/reference/glossary#use), and how many **Deprecated** components are in use. The most-used packages come first. Select a column header to sort by it.
+Select **Packages** in the top navigation. Each row is one package, with how many **Repos** use it, how many of its **Components** are in use, its **Version**, its total [**Uses**](/docs/reference/glossary#use), and how many **Deprecated** components are in use. The most-used packages come first. Select a column header to sort by it.
 
 ![The packages list with 4 on multiple versions, the deprecated chip, tag chips on the rows, and the Filter menu open on Tag](/img/dashboard/packages-list.png)
 
@@ -58,7 +58,7 @@ Select a component to open its page across repos. See [Find where a component is
 
 Press the tag button beside the package name to open **Tag this package**, then tick a tag to add the package to it or untick to remove it.
 
-A tag marked **via rule** applies through one of its glob patterns, and you change it on the **Tags** tab of the **packages** page. The tag button appears once at least one tag exists. To create tags and cover a whole library at once, see [Tags](/docs/guides/dashboard/tag-your-libraries).
+A tag marked **via rule** applies through one of its glob patterns, and you change it on the **Tags** tab of the **Packages** page. The tag button appears once at least one tag exists. To create tags and cover a whole library at once, see [Tags](/docs/guides/dashboard/tag-your-libraries).
 
 ## Share a filtered list
 

@@ -11,7 +11,7 @@ This page assumes the dashboard already has scans uploaded. If it has none, star
 
 ## Open a component across repos
 
-1. Select **packages** in the top navigation.
+1. Select **Packages** in the top navigation.
 2. Type `@acme/ui` into the search box and open the package's row.
 3. In the package page's **Components** table, search for `Button` and select its name.
 
@@ -31,7 +31,7 @@ Scout lists a component [defined in the repo](/docs/reference/glossary#local) un
 
 ## Open a component in one repo
 
-1. Select **repos** in the top navigation and open the repo.
+1. Select **Repos** in the top navigation and open the repo.
 2. On the **Components** tab, search for `Button` and select its name. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo) for the filters.
 
 A **Deprecated** badge sits beside the name when a lifecycle record covers the component.

@@ -23,6 +23,7 @@ import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-bad
 import { VISIBILITY, visibilityTitle } from "@/components/dashboards/chart-visibility";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MAIN_HEADING } from "@/components/nav/skip-link";
 import { pickableForRepo, previewDashboard, saveDashboard } from "@/app/charts/dashboard-actions";
 
 // Each chart type's toggle shows a 14px glyph of the shape it draws.
@@ -168,7 +169,7 @@ export function DashboardBuilder({
   const nameRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const ids = {
-    form: `${id}-form`, title: `${id}-title`, name: `${id}-name`, nameError: `${id}-name-error`, scope: `${id}-scope`,
+    form: `${id}-form`, name: `${id}-name`, nameError: `${id}-name-error`, scope: `${id}-scope`,
     metricHint: `${id}-metric-hint`, description: `${id}-description`, seriesError: `${id}-series-error`,
   };
   const previewRequest = useRef<{ config: DashboardConfig; retry: number } | null>(null);
@@ -472,7 +473,7 @@ export function DashboardBuilder({
   return (
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 id={ids.title} className="text-2xl font-semibold tracking-headline">
+        <h1 {...MAIN_HEADING} className="scroll-mt-(--top-bar-height) text-2xl font-semibold tracking-headline">
           {saved && !duplicate ? "Edit chart" : "New chart"}
         </h1>
         <div className="flex flex-wrap items-center gap-3">
@@ -486,7 +487,7 @@ export function DashboardBuilder({
         </div>
       </div>
 
-      <form id={ids.form} aria-labelledby={ids.title} noValidate onSubmit={submit} className="panel space-y-4 p-4">
+      <form id={ids.form} aria-labelledby={MAIN_HEADING.id} noValidate onSubmit={submit} className="panel space-y-4 p-4">
         {/* Controls strip */}
         <div className="space-y-3 border-b pb-4">
           <div className="flex flex-wrap items-start gap-3">

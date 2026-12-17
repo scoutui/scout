@@ -57,7 +57,7 @@ A page shows one of these in place of its content only when it has nothing else 
 - **[Scan data couldn't be prepared](#scan-preparation-failed)**: the dashboard gave up on the scan.
 - **[Scan data can't be read](#scan-cant-be-read)**: the dashboard can't read the stored scan.
 
-Some numbers catch up a moment after each new scan, and after each change to a record, tag, or chart: the progress and uses left on the **migrations** page, the migration and retirement charts, the rows on a repo's **Migrations** tab, and chart previews on the **charts** page. Until then, a **Preparing scan data** line shows over the old numbers. **Numbers may be out of date** means the dashboard couldn't work them out again. Ask your dashboard administrator to retry it.
+Some numbers catch up a moment after each new scan, and after each change to a record, tag, or chart: the progress and uses left on the **Migrations** page, the migration and retirement charts, the rows on a repo's **Migrations** tab, and chart previews on the **Charts** page. Until then, a **Preparing scan data** line shows over the old numbers. **Numbers may be out of date** means the dashboard couldn't work them out again. Ask your dashboard administrator to retry it.
 
 All of this needs the worker running. Without it, **Preparing scan data** never clears.
 
