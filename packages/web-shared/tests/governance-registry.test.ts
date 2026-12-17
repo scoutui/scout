@@ -28,7 +28,7 @@ describe("deriveRecordStats", () => {
   it("reports an unseen record with nothing left, in no repo, covering no component", () => {
     const r = rec({ targetPackage: "@ghost/ui", targetExport: "Nope" });
     const { stats } = deriveRecordStats([r], [digest("a", "2026-01-01T00:00:00Z", [[btn, 3]])]);
-    expect(stats.r1).toEqual({ status: "unseen", left: 0, leftIn: [], componentIds: [], trackingId: null, successorDeprecated: false });
+    expect(stats.r1).toEqual({ status: "unseen", left: 0, leftIn: [], leftByRepo: {}, componentIds: [], trackingId: null, successorDeprecated: false });
   });
 
   it("reports an in-flight migration as active with a tracking edge", () => {
@@ -46,7 +46,7 @@ describe("deriveRecordStats", () => {
     expect(stats.link).toMatchObject({ left: 2, leftIn: ["b"], trackingId: "migration:button" });
   });
 
-  it("counts occurrences left over each repo's latest scan and names the repos still using it", () => {
+  it("counts occurrences left over each repo's latest scan, in all and in each repo still using it", () => {
     const scans = [
       digest("b", "2026-01-01T00:00:00Z", [[btn, 5]]),
       digest("b", "2026-02-01T00:00:00Z", [[btn, 3]]),
@@ -55,7 +55,7 @@ describe("deriveRecordStats", () => {
     ];
     const { stats, repoCount } = deriveRecordStats([rec({})], scans);
     expect(repoCount).toBe(3);
-    expect(stats.r1).toMatchObject({ left: 5, leftIn: ["a", "b"] });
+    expect(stats.r1).toMatchObject({ left: 5, leftIn: ["a", "b"], leftByRepo: { a: 2, b: 3 } });
   });
 
   it("lists the components a record covers in the latest scans only", () => {

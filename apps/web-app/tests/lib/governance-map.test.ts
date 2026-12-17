@@ -8,7 +8,8 @@ import {
   leftText,
   progressLabel,
   recordCountLabel,
-  recordHref,
+  recordRepoHref,
+  repoRecordStats,
   successorLabel,
   wholePackageLabel,
   type Left,
@@ -64,16 +65,16 @@ const tabs = rec("x", "old-kit", "Tabs", by("@acme/new", "Tabs"));
 const complete = stat("complete", { left: 0, leftIn: [] });
 const unseen = stat("unseen", { left: 0, leftIn: [] });
 
-const rowsOf = (g: PackageGroup | undefined): MapRow[] => (g === undefined ? [] : g.kind === "one" ? [g.row] : g.rows);
+const rowsOf = (g: PackageGroup | undefined): MapRow[] => g?.rows ?? [];
 
 describe("groupRecords", () => {
-  it("makes a package's only record its row, whatever it covers, and groups several by source package", () => {
+  it("groups records by source package, one record or several, whatever each covers", () => {
     const records = [button, toast, icons, card];
     const { groups } = groupRecords({ visible: records, all: records, stats: {}, tracking: [], sources });
-    expect(groups.map((g) => [g.kind, g.packageName, rowsOf(g).map((r) => r.record.id)])).toEqual([
-      ["several", "@acme/old", ["b", "t"]],
-      ["one", "old-icons", ["p"]],
-      ["one", "old-kit", ["c"]],
+    expect(groups.map((g) => [g.packageName, g.recordCount, rowsOf(g).map((r) => r.record.id)])).toEqual([
+      ["@acme/old", 2, ["b", "t"]],
+      ["old-icons", 1, ["p"]],
+      ["old-kit", 1, ["c"]],
     ]);
   });
 
@@ -116,7 +117,31 @@ describe("groupRecords", () => {
     const records = [button, badge];
     const stats = { b: stat("active", { left: 3, leftIn: ["b"] }), g: stat("active", { left: 2, leftIn: ["a", "b"] }) };
     const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
-    expect(groups[0]?.left).toEqual({ kind: "count", n: 5, repos: ["a", "b"] });
+    expect(groups[0]?.left).toEqual({ kind: "count", n: 5, repos: [{ repoId: "a", n: null }, { repoId: "b", n: null }] });
+  });
+
+  it("counts each repo's uses left, most first, adding up a package's records", () => {
+    const records = [button, badge];
+    const stats = {
+      b: stat("active", { left: 3, leftIn: ["b"], leftByRepo: { b: 3 } }),
+      g: stat("active", { left: 4, leftIn: ["a", "b"], leftByRepo: { a: 3, b: 1 } }),
+    };
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
+    expect(groups[0]?.left).toEqual({ kind: "count", n: 7, repos: [{ repoId: "b", n: 4 }, { repoId: "a", n: 3 }] });
+    expect(rowsOf(groups[0]).map((r) => leftOf(r.stat))).toEqual([
+      { kind: "count", n: 4, repos: [{ repoId: "a", n: 3 }, { repoId: "b", n: 1 }] },
+      { kind: "count", n: 3, repos: [{ repoId: "b", n: 3 }] },
+    ]);
+  });
+
+  it("leaves a package's count in a repo unknown while a record using it there has no count per repo", () => {
+    const records = [button, badge];
+    const stats = {
+      b: stat("active", { left: 3, leftIn: ["b"] }),
+      g: stat("active", { left: 4, leftIn: ["a", "b"], leftByRepo: { a: 3, b: 1 } }),
+    };
+    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
+    expect(groups[0]?.left).toEqual({ kind: "count", n: 7, repos: [{ repoId: "a", n: 3 }, { repoId: "b", n: null }] });
   });
 
   it("totals a package with any record lacking a stat as no data", () => {
@@ -124,7 +149,7 @@ describe("groupRecords", () => {
     const { groups } = groupRecords({ visible: records, all: records, stats: { b: stat("active", { left: 3 }) }, tracking: [], sources });
     expect(groups[0]?.left).toEqual({ kind: "no-data" });
     expect(rowsOf(groups[0]).map((r) => leftOf(r.stat))).toEqual([
-      { kind: "count", n: 3, repos: ["repo-a"] },
+      { kind: "count", n: 3, repos: [{ repoId: "repo-a", n: null }] },
       { kind: "no-data" },
     ]);
   });
@@ -148,7 +173,7 @@ describe("groupRecords", () => {
     };
     const { groups } = groupRecords({ visible: [button], all: records, stats, tracking: [], sources });
     expect(groups).toMatchObject([
-      { kind: "several", packageName: "@acme/old", recordCount: 2, left: { kind: "count", n: 5, repos: ["a", "b"] } },
+      { packageName: "@acme/old", recordCount: 2, left: { kind: "count", n: 5, repos: [{ repoId: "a", n: null }, { repoId: "b", n: null }] } },
     ]);
     expect(rowsOf(groups[0]).map((r) => r.record.id)).toEqual(["b"]);
   });
@@ -179,14 +204,16 @@ describe("groupRecords", () => {
     ]);
   });
 
-  it("links a component group's package name when any record covers a component in the latest scans", () => {
+  it("links each repo using a package to the one chart its records share there, by a record that repo uses, and to its Migrations tab when they have several", () => {
+    const shared = { b: stat("active", { leftIn: ["a"], trackingId: "migration:b" }), g: stat("active", { leftIn: ["b"], trackingId: "migration:b" }) };
+    const apart = { c: stat("active", { leftIn: ["a"], trackingId: "retirement:c" }), x: stat("active", { leftIn: ["a"], trackingId: "migration:x" }) };
     const records = [button, badge, card, tabs];
-    const stats = { b: stat("active", { componentIds: ["c1"] }), g: stat("active"), c: stat("active"), x: stat("active") };
-    const { groups } = groupRecords({ visible: records, all: records, stats, tracking: [], sources });
-    expect(groups.map((g) => [g.packageName, g.kind === "several" ? g.href : g.kind])).toEqual([
-      ["@acme/old", "/packages/%40acme%2Fold"],
-      ["old-kit", null],
+    const { groups } = groupRecords({ visible: [button], all: records, stats: { ...shared, ...apart }, tracking: [], sources });
+    expect(groups.map((g) => [g.packageName, g.repoHrefs])).toEqual([
+      ["@acme/old", { a: "/charts/migration%3Ab?repo=a", b: "/charts/migration%3Ag?repo=b" }],
     ]);
+    const kit = groupRecords({ visible: records, all: records, stats: { ...shared, ...apart }, tracking: [], sources }).groups[1];
+    expect(kit?.repoHrefs).toEqual({ a: "/repos/a?tab=migrations" });
   });
 
   const flagged = (id: string) => ({ [id]: stat("active", { successorDeprecated: true }) });
@@ -244,7 +271,7 @@ describe("progress", () => {
   const kitButton = rec("kit", "old-kit", "Button", newButton);
   const group = (records: GovernanceRecord[], stats: Record<string, RecordStat>, tracking: GovernanceTracking[], packageName = "@acme/old") => {
     const found = groupRecords({ visible: records, all: records, stats, tracking, sources }).groups.find((g) => g.packageName === packageName);
-    if (found?.kind !== "several") throw new Error(`Expected ${packageName} to have several records`);
+    if (!found) throw new Error(`Expected ${packageName} to have records`);
     return found;
   };
 
@@ -300,7 +327,7 @@ describe("progress", () => {
 
 describe("leftText", () => {
   it.each<[Left, LeftText]>([
-    [{ kind: "count", n: 1200, repos: ["a"] }, { kind: "count", text: "1,200" }],
+    [{ kind: "count", n: 1200, repos: [{ repoId: "a", n: 1200 }] }, { kind: "count", text: "1,200" }],
     [{ kind: "count", n: 0, repos: [] }, { kind: "none", text: "None left" }],
     [{ kind: "unseen" }, { kind: "unseen", text: "Not in any scan" }],
     [{ kind: "no-data" }, { kind: "no-data", text: "No data" }],
@@ -309,15 +336,47 @@ describe("leftText", () => {
   });
 });
 
-describe("recordHref", () => {
+describe("recordRepoHref", () => {
   it.each<[string, GovernanceRecord, RecordStat | undefined, string | null]>([
-    ["a component record covering one component", button, stat("active", { componentIds: ["id 1"] }), "/components/id%201"],
-    ["a component record covering several", button, stat("active", { componentIds: ["c1", "c2"] }), "/packages/%40acme%2Fold?q=Button&deprecated=true"],
-    ["a whole-package record", rec("w", "@acme/old", null, by("@acme/new")), stat("active", { componentIds: ["c1", "c2"] }), "/packages/%40acme%2Fold"],
-    ["a complete record covering nothing in the latest scans", button, { ...complete, componentIds: [] }, null],
-    ["a record with no stat", button, undefined, null],
+    ["a component record covering one component to it in the repo", button, stat("active", { componentIds: ["id 1"] }), "/repos/acme%2Fweb/components/id%201"],
+    ["a component record covering several to its chart in the repo", button, stat("active", { componentIds: ["c1", "c2"] }), "/charts/migration%3Ab?repo=acme/web"],
+    ["a whole-package record to its chart in the repo", icons, stat("active", { componentIds: ["c1"] }), "/charts/migration%3Ap?repo=acme/web"],
+    ["a retirement to its chart in the repo", select, stat("active", { componentIds: ["c1", "c2"] }), "/charts/retirement%3As?repo=acme/web"],
+    ["a record no chart charts to nothing", button, stat("unseen", { componentIds: ["c1"] }), null],
+    ["a record with no stat to nothing", button, undefined, null],
   ])("links %s", (_, record, s, href) => {
-    expect(recordHref(record, s)).toBe(href);
+    expect(recordRepoHref(record, s, "acme/web")).toBe(href);
+  });
+});
+
+describe("repoRecordStats", () => {
+  const point = (value: number) => ({ t: "2026-02-01T00:00:00.000Z", value });
+  const charting = (id: string, kind: GovernanceTracking["kind"], recordIds: string[], remaining: number, lines: Record<string, number> | null) =>
+    ({
+      id,
+      kind,
+      recordIds,
+      remaining,
+      lines: lines && {
+        series: Object.entries(lines).map(([key, value]) => ({ cohortKey: `record:${key}`, label: key, color: "", role: "deprecated", points: [point(value + 2), point(value)] })),
+        change: {},
+      },
+    }) as Partial<GovernanceTracking> as GovernanceTracking;
+
+  it("gives each record a repo's tracking charts its uses left there, by its own line in a shared migration, and leaves out the records it doesn't chart", () => {
+    const tracking = [charting("migration:g", "migration", ["g", "b"], 5, { g: 5, b: 0 }), charting("retirement:t", "retirement", ["t"], 2, null)];
+    const { records, stats } = repoRecordStats([button, badge, toast, icons], tracking, "acme/web");
+    expect(records.map((r) => r.id)).toEqual(["b", "g", "t"]);
+    expect(stats).toEqual({
+      g: { status: "active", left: 5, leftIn: ["acme/web"], leftByRepo: { "acme/web": 5 }, componentIds: [], trackingId: "migration:g", successorDeprecated: false },
+      b: { status: "complete", left: 0, leftIn: [], leftByRepo: {}, componentIds: [], trackingId: "migration:g", successorDeprecated: false },
+      t: { status: "active", left: 2, leftIn: ["acme/web"], leftByRepo: { "acme/web": 2 }, componentIds: [], trackingId: "retirement:t", successorDeprecated: false },
+    });
+  });
+
+  it("flags a record whose replacement is itself deprecated", () => {
+    const { stats } = repoRecordStats([field, input], [charting("migration:f", "migration", ["f"], 1, null)], "acme/web");
+    expect(stats).toMatchObject({ f: { successorDeprecated: true } });
   });
 });
 

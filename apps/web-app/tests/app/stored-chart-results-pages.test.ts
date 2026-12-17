@@ -123,7 +123,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const tree = await page();
       expect(digests).not.toHaveBeenCalled();
       expect(tags).not.toHaveBeenCalled();
-      expect(allPropsFor(tree, "TrackingList")).toEqual([]);
+      expect(allPropsFor(tree, "MigrationTable")).toEqual([]);
       const previews = await driver.getStoredPreviews();
       expect([previews[gone.id]?.missing, previews[saved.id]?.missing]).toEqual([true, false]);
       expect(allPropsFor(tree, "DashboardSparkline")).toEqual([
@@ -247,6 +247,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       render(tree);
       const header = screen.getByRole("button", { name: "Records in @sample/core" });
       fireEvent.click(header);
+      fireEvent.click(screen.getByRole("button", { name: "Records in @sample/mixed" }));
       const count = (row: Element | null) => [...(row?.closest("tr")?.querySelectorAll("td") ?? [])].at(-4)?.textContent.trim();
       expect(count(document.getElementById(`record-${changed.id}`))).toBe("No data");
       expect(count(header)).toBe("No data");

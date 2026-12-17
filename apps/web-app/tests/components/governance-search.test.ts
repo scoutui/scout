@@ -7,7 +7,7 @@ vi.mock("@/app/migrations/governance-actions", () => ({
   deleteGovernance: vi.fn(async () => ({ ok: true })),
 }));
 
-import { matchesRecordQuery } from "@/components/governance/governance-manager";
+import { matchesRecordQuery } from "@/lib/governance-map";
 import type { GovernanceRecord } from "@scoutui/web-shared";
 
 const rec = (o: Partial<GovernanceRecord>): GovernanceRecord => ({

@@ -88,7 +88,7 @@ export default async function RepoDetailPage({
           </div>
         }
         migrations={
-          <RepoMigrationsPanel repoId={repoId} tracking={tracking} canEdit={canEdit}
+          <RepoMigrationsPanel repoId={repoId} records={governance} tracking={tracking} canEdit={canEdit}
             notice={governance.length > 0 ? (await chartResultsNotice(getPool(), tracking !== null))?.unavailable ?? null : null} />
         }
       />

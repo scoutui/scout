@@ -205,6 +205,19 @@ export function formatChange(delta: number | null): string {
   return `${Math.abs(delta).toLocaleString()} ${delta < 0 ? "fewer" : "more"}`;
 }
 
+/** A change in uses left as an arrow, a narrow no-break space and a number: "↑ 9" for more, "↓ 3" for fewer, "–" for none. */
+export function formatChangeArrow(delta: number): string {
+  if (delta === 0) return "–";
+  return `${delta < 0 ? "↓" : "↑"}\u202F${Math.abs(delta).toLocaleString()}`;
+}
+
+/** A change in uses left in words: "9 more uses left", "1 fewer use left" or "No change in uses left". */
+export function changeInWords(delta: number): string {
+  if (delta === 0) return "No change in uses left";
+  const n = Math.abs(delta);
+  return `${n.toLocaleString()} ${delta < 0 ? "fewer" : "more"} ${n === 1 ? "use" : "uses"} left`;
+}
+
 /** "1 repo added" or "3 repos added"; null when none were. */
 export function formatReposAdded(count: number): string | null {
   if (count === 0) return null;

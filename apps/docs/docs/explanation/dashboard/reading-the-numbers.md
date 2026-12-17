@@ -94,9 +94,9 @@ A package's row on that page puts its migrations together: the uses of all their
 
 ### How the change is counted
 
-Each migration and retirement shows its uses left, the deprecated side's uses in each repo's latest scan, and how that number changed: **6 fewer**, **2 more**, or **no change**. Fewer is progress on every row. Uses of the replacement don't move it, so deleting code that uses the new component never reads as a step back.
+Each migration and retirement shows its uses left, the deprecated side's uses in each repo's latest scan, and how that number changed. The **migrations** page and a repo's **Migrations** tab show the change as an arrow and a number, **↓ 6** for fewer or **↑ 2** for more, and a migration's or retirement's chart says it in words, such as **6 fewer**. Fewer is progress on every row. Uses of the replacement don't move it, so deleting code that uses the new component never reads as a step back.
 
-The change counts from the first day on the row's chart, which starts at the first scan that used the deprecated side, and the page names that day: **6 fewer since 31 Jul**. On a migration's or retirement's own chart, it counts from the first day of the period you pick. The dashboard compares each repo with itself. A repo first scanned after that day counts from that first scan, so joining isn't a change, and the row says it joined, for example **3 fewer since 31 Jul · 1 repo added**.
+The change counts from the first day on the row's chart, which starts at the first scan that used the deprecated side, and the page names that day, such as **Since 31 Jul** at the top of the **Change** column. On a migration's or retirement's own chart, it counts from the first day of the period you pick. The dashboard compares each repo with itself. A repo first scanned after that day counts from that first scan, so joining isn't a change, and the row says it joined, for example **1 repo added** under its change.
 
 A package's row adds up the changes inside it when they count from the same day. When they start on different days, the row has no change of its own, and each row inside it gives its own.
 

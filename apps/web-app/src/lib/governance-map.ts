@@ -1,8 +1,9 @@
 import type { CohortSeries, GovernanceRecord, GovernanceTracking, RecordAuthors, RecordStat } from "@scoutui/web-shared";
-import { resolveGovernance } from "@scoutui/web-shared/client";
+import { resolveGovernance, successorDeprecated } from "@scoutui/web-shared/client";
+import { componentHref } from "@/lib/component-href";
 import { formatShortDay } from "@/lib/dashboard-format";
+import { derivedChartHref } from "@/lib/derived-dashboards";
 import { componentCounts } from "@/lib/identity-search";
-import { packageComponentFiltersToParams } from "@/lib/package-facets";
 import { hrefWithQuery } from "@/lib/query-string";
 import { oldLines, packageChange, packageTrend, rowChange, type RowChange } from "@/lib/tracking-rows";
 
@@ -27,25 +28,25 @@ export type MapRow = {
   nextHop: Successor | null;
 };
 export type GroupProgress = { inProgress: number; complete: number; unseen: number };
-/** What's left of a record or a package. */
-export type Left = { kind: "no-data" } | { kind: "unseen" } | { kind: "count"; n: number; repos: string[] };
-export type PackageGroup =
-  | {
-      kind: "several";
-      packageName: string;
-      rows: MapRow[];
-      recordCount: number;
-      left: Left;
-      href: string | null;
-      /** The one package every record's replacement is in. */
-      replacementPackage: string | null;
-      /** Every record is retired. */
-      retired: boolean;
-      migrated: number | null;
-      change: RowChange;
-      trend: CohortSeries[];
-    }
-  | { kind: "one"; packageName: string; row: MapRow; left: Left };
+/** A repo still using a record's or package's components, and its uses left there: null in results built before they were counted per repo. */
+export type RepoLeft = { repoId: string; n: number | null };
+/** What's left of a record or a package, and the repos it's left in, most uses left first. */
+export type Left = { kind: "no-data" } | { kind: "unseen" } | { kind: "count"; n: number; repos: RepoLeft[] };
+export type PackageGroup = {
+  packageName: string;
+  rows: MapRow[];
+  recordCount: number;
+  left: Left;
+  /** By repo id, the one chart every record is in, in that repo, or else its Migrations tab. */
+  repoHrefs: Record<string, string>;
+  /** The one package every record's replacement is in. */
+  replacementPackage: string | null;
+  /** Every record is retired. */
+  retired: boolean;
+  migrated: number | null;
+  change: RowChange;
+  trend: CohortSeries[];
+};
 export type RecordMap = { groups: PackageGroup[]; complete: PackageGroup[]; completeRecords: number };
 export type LeftText = { kind: "no-data" | "unseen" | "none" | "count"; text: string };
 
@@ -56,6 +57,23 @@ type MapInput = {
   tracking: GovernanceTracking[];
   sources: { packageName: string; exportName?: string }[];
 };
+
+export function pickLabel(pick: { packageName: string; exportName?: string | undefined }): string {
+  return pick.exportName ? `${pick.exportName} · ${pick.packageName}` : pick.packageName;
+}
+
+/** Client-side record filter: identity, successor, and reason are the fields a user searches by. */
+export function matchesRecordQuery(record: GovernanceRecord, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const haystack = [
+    pickLabel({ packageName: record.targetPackage, exportName: record.targetExport ?? undefined }),
+    record.disposition.kind === "superseded" ? pickLabel(record.disposition.by) : record.disposition.reason,
+  ]
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(q);
+}
 
 export function rowName(r: GovernanceRecord): string {
   return r.targetExport ?? r.targetPackage;
@@ -122,10 +140,13 @@ function rowMaker(input: MapInput): (record: GovernanceRecord) => MapRow {
   };
 }
 
+const mostLeftFirst = (a: RepoLeft, b: RepoLeft) => (b.n ?? -1) - (a.n ?? -1) || a.repoId.localeCompare(b.repoId);
+
 export function leftOf(stat: RecordStat | undefined): Left {
   if (!stat) return { kind: "no-data" };
   if (stat.status === "unseen") return { kind: "unseen" };
-  return { kind: "count", n: stat.left, repos: stat.leftIn };
+  const repos = stat.leftIn.map((repoId) => ({ repoId, n: stat.leftByRepo?.[repoId] ?? null }));
+  return { kind: "count", n: stat.left, repos: repos.sort(mostLeftFirst) };
 }
 
 function totalOf(rows: MapRow[]): Left {
@@ -133,25 +154,81 @@ function totalOf(rows: MapRow[]): Left {
   if (lefts.some((l) => l.kind === "no-data")) return { kind: "no-data" };
   const counts = lefts.filter((l): l is Extract<Left, { kind: "count" }> => l.kind === "count");
   if (counts.length === 0) return { kind: "unseen" };
+  const byRepo = new Map<string, number | null>();
+  for (const { repoId, n } of counts.flatMap((l) => l.repos)) {
+    const sum = byRepo.has(repoId) ? (byRepo.get(repoId) ?? null) : 0;
+    byRepo.set(repoId, sum === null || n === null ? null : sum + n);
+  }
   return {
     kind: "count",
     n: counts.reduce((sum, l) => sum + l.n, 0),
-    repos: [...new Set(counts.flatMap((l) => l.repos))].sort(),
+    repos: [...byRepo].map(([repoId, n]) => ({ repoId, n })).sort(mostLeftFirst),
   };
 }
 
 const sortValue = (left: Left) => (left.kind === "count" ? left.n : left.kind === "unseen" ? 0 : -1);
-const packagePath = (name: string) => `/packages/${encodeURIComponent(name)}`;
 
-export function recordHref(record: GovernanceRecord, stat: RecordStat | undefined): string | null {
-  const ids = stat?.componentIds ?? [];
-  if (ids.length === 0) return null;
-  if (record.grain === "package") return packagePath(record.targetPackage);
-  if (ids.length === 1) return `/components/${encodeURIComponent(ids[0] as string)}`;
-  return hrefWithQuery(
-    packagePath(record.targetPackage),
-    packageComponentFiltersToParams({ text: record.targetExport ?? "", deprecated: true }),
-  );
+/** The id of the migration or retirement page for `record`, which leads to the chart it's in. */
+const chartIdOf = (record: GovernanceRecord) => `${record.disposition.kind === "superseded" ? "migration" : "retirement"}:${record.id}`;
+
+/**
+ * Where a repo using `record` leads: its one component's page in that repo, or else the chart it's in, in that repo.
+ * Null for a record no chart charts.
+ */
+export function recordRepoHref(record: GovernanceRecord, stat: RecordStat | undefined, repoId: string): string | null {
+  if (!stat?.trackingId) return null;
+  const [only] = stat.componentIds;
+  if (record.grain === "component" && stat.componentIds.length === 1 && only) return componentHref(repoId, only);
+  return derivedChartHref(chartIdOf(record), { kind: "repo", repoId });
+}
+
+/**
+ * By repo, the chart every one of `rows` is in, in that repo, by a record that repo uses; the repo's Migrations tab
+ * when they're in several.
+ */
+function repoHrefsOf(rows: MapRow[]): Record<string, string> {
+  const charts = new Set(rows.map((r) => r.stat?.trackingId ?? null));
+  const [only] = charts;
+  const shared = charts.size === 1 && only !== null;
+  const hrefs: Record<string, string> = {};
+  for (const { record, stat } of rows) {
+    for (const repoId of stat?.leftIn ?? []) {
+      hrefs[repoId] ??= shared
+        ? derivedChartHref(chartIdOf(record), { kind: "repo", repoId })
+        : hrefWithQuery(`/repos/${encodeURIComponent(repoId)}`, [["tab", "migrations"]]);
+    }
+  }
+  return hrefs;
+}
+
+/**
+ * The records `tracking`, one repo's migrations and retirements, charts, each with its state in that repo: its uses
+ * left there, by its own line in a migration of several components, and the entry that charts it there.
+ */
+export function repoRecordStats(
+  records: GovernanceRecord[],
+  tracking: GovernanceTracking[],
+  repoId: string,
+): { records: GovernanceRecord[]; stats: Record<string, RecordStat> } {
+  const stats: Record<string, RecordStat> = {};
+  for (const entry of tracking) {
+    for (const id of entry.recordIds) {
+      const record = records.find((r) => r.id === id);
+      if (!record) continue;
+      const line = entry.lines?.series.find((series) => series.cohortKey === `record:${id}`);
+      const left = line ? (line.points.at(-1)?.value ?? 0) : entry.remaining;
+      stats[id] = {
+        status: left > 0 ? "active" : "complete",
+        left,
+        leftIn: left > 0 ? [repoId] : [],
+        leftByRepo: left > 0 ? { [repoId]: left } : {},
+        componentIds: [],
+        trackingId: entry.id,
+        successorDeprecated: successorDeprecated(record, records),
+      };
+    }
+  }
+  return { records: records.filter((r) => r.id in stats), stats };
 }
 
 export function groupRecords(input: MapInput): RecordMap {
@@ -174,23 +251,18 @@ export function groupRecords(input: MapInput): RecordMap {
     const shown = rows.filter((r) => visible.has(r.record.id));
     if (shown.length === 0) continue;
     const left = totalOf(rows);
-    const [only] = rows;
-    const group: PackageGroup =
-      rows.length === 1 && only
-        ? { kind: "one", packageName, row: only, left }
-        : {
-            kind: "several",
-            packageName,
-            rows: shown,
-            recordCount: rows.length,
-            left,
-            href: rows.some((r) => recordHref(r.record, r.stat) !== null) ? packagePath(packageName) : null,
-            replacementPackage: replacementPackageOf(rows),
-            retired: rows.every((r) => r.record.disposition.kind === "retired"),
-            migrated: left.kind === "no-data" ? null : migratedOf(rows),
-            change: left.kind === "no-data" ? null : packageChange(rows.map((r) => r.progress?.change ?? null)),
-            trend: left.kind === "no-data" ? [] : packageTrend(packageName, rows.flatMap((r) => r.progress?.trend ?? [])),
-          };
+    const group: PackageGroup = {
+      packageName,
+      rows: shown,
+      recordCount: rows.length,
+      left,
+      repoHrefs: repoHrefsOf(rows),
+      replacementPackage: replacementPackageOf(rows),
+      retired: rows.every((r) => r.record.disposition.kind === "retired"),
+      migrated: left.kind === "no-data" ? null : migratedOf(rows),
+      change: left.kind === "no-data" ? null : packageChange(rows.map((r) => r.progress?.change ?? null)),
+      trend: left.kind === "no-data" ? [] : packageTrend(packageName, rows.flatMap((r) => r.progress?.trend ?? [])),
+    };
     if (rows.every((r) => r.stat?.status === "complete")) {
       complete.push(group);
       completeRecords += shown.length;

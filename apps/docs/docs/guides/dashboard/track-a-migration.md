@@ -48,11 +48,11 @@ Retire a component when you're removing it with no replacement, for example `Mod
 
 As soon as you save, every component the record covers shows as deprecated in every repo: warning icons, **deprecated** chips, and the **Deprecated** columns. That includes scans already uploaded, so you don't need to rescan. A record on `Card` covers it from every import path, such as `@acme/ui` and `@acme/ui/card`, and its parts, such as `Card.Header`.
 
-The **migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package with several records starts folded to one row. Select the row to see its records. A package with one record shows it as its own row.
+The **migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package starts folded to one row that says how many components it has records for, or **Whole package**. Select the row to see its records.
 
 Each record's **Uses left** reads one of these:
 
-- A count of [uses](/docs/reference/glossary#use) across every repo's latest scan, such as `17`. The line under the record's name says which repo they're in, or how many repos.
+- A count of [uses](/docs/reference/glossary#use) across every repo's latest scan, such as `17`. **Used in** names the repo with the most of them, such as `acme/web`, and **+2** lists every repo with its count.
 - **None left**: earlier scans used it, and no repo's latest scan uses it now.
 - **Not in any scan**: see [Not in any scan](#not-in-any-scan).
 - **No data**: the dashboard hasn't counted it yet, usually because you've just added or changed the record. The page updates on its own when the count is ready.
@@ -61,15 +61,15 @@ Each record's **Uses left** reads one of these:
 
 ## Follow progress
 
-Each row on the **migrations** page reads how much is **Migrated** and how many uses are left. A package's row covers all its records together. A row has no percentage when it only retires something, or when it has no uses left.
+Each row on the **migrations** page reads how much is **Migrated** and how many uses it has left. A package's row covers all its records together. A retirement has a dash for **Migrated**, and a row with no uses left has no percentage.
 
-**Change** reads how the uses left have changed since the first day on the record's chart, such as **6 fewer** in green or **2 more** in red, with that day under it. Inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
+**Change** reads how the uses left have changed since the first day on the record's chart, as an arrow and a number: **↓ 6** in green for fewer, or **↑ 2** in red for more. When every row counts from the same day, the column's heading names it, such as **Since 31 Jul**. Otherwise each row names its own day beside its change, and inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
 
 With more than 10 records, search at the top of the list for a component or package.
 
 Select a record to open its chart. A migration's chart shows uses over time of `LegacyButton` and `Button`, added up across the repos that have used `LegacyButton`. Each side counts its component from every import path, together with its parts. Until one of those repos uses `Button`, the `Button` line stays at 0. A retirement's chart shows the retired component alone.
 
-To see where a record's component or package is still used, select the repos under its name, such as **in 2 repos**.
+To see where a record's component or package is still used, look under **Used in**. It names the repo with the most uses left, and when more repos have some, **+2** lists them all, most uses left first. On a record's row, a repo opens the component's usage in that repo, or the record's chart for that repo when the record covers a whole package or several components. On a package's row, a repo opens the chart for that repo when all the package's records share one chart.
 
 When records name the same replacement, such as one for each part of a compound component, they share one chart and one **Migrated** figure. That chart draws each old component as its own line beside the replacement's, and the table under it lists each line's uses and how much they changed over the period you picked. To save or share a picture of a chart, see [Export a chart](/docs/guides/dashboard/charts#export-a-chart).
 

@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
-import { deriveGovernanceTracking, type DigestScan, type GovernanceRecord } from "@scoutui/web-shared";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { type CohortSeries, deriveGovernanceTracking, type DigestScan, type GovernanceRecord } from "@scoutui/web-shared";
 import { component, packageExport } from "../../../../packages/web-shared/tests/helpers/builders.js";
 
-// The sparkline would pull recharts into jsdom, and no assertion needs it.
+// The sparkline would pull recharts into jsdom, so it records what it would draw.
+const sparklines = vi.hoisted(() => [] as { uid: string; view: { series: CohortSeries[] } }[]);
 vi.mock("@/components/dashboards/dashboard-sparkline", () => ({
-  DashboardSparkline: () => null,
+  DashboardSparkline: (props: (typeof sparklines)[number]) => {
+    sparklines.push(props);
+    return null;
+  },
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -46,6 +50,7 @@ describe("RepoMigrationsPanel governance tracking", () => {
     render(
       <RepoMigrationsPanel
         repoId="r1"
+        records={[]}
         tracking={[]}
         notice={null}
         canEdit
@@ -61,7 +66,7 @@ describe("RepoMigrationsPanel governance tracking", () => {
   });
 
   it("shows someone who can't edit only the empty state's title, with no Open Migrations link", () => {
-    render(<RepoMigrationsPanel repoId="r1" tracking={[]} notice={null} canEdit={false} />);
+    render(<RepoMigrationsPanel repoId="r1" records={[]} tracking={[]} notice={null} canEdit={false} />);
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
     expect(screen.queryByText(/Mark a component as replaced/)).toBeNull();
@@ -69,20 +74,44 @@ describe("RepoMigrationsPanel governance tracking", () => {
   });
 
   it("shows the empty state when tracking is absent without a preparation notice", () => {
-    render(<RepoMigrationsPanel repoId="r1" tracking={null} notice={null} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" records={[]} tracking={null} notice={null} canEdit />);
 
     expect(screen.getByText("No migrations or retirements tracked yet.")).toBeDefined();
     expect(screen.getByRole("link", { name: "Open Migrations" }).getAttribute("href")).toBe("/migrations");
   });
 
-  it("lists the repo's migrations in progress and complete, each opening its chart for this repo", () => {
+  it("lists the repo's migrations under their package, each with its uses left here and opening its chart for this repo, with no Used in or Edit", () => {
     const done = { ...record("g-done", "OldThing"), disposition: { kind: "superseded" as const, by: { packageName: "@x/other-ds" } } };
-    const tracking = deriveGovernanceTracking([record("g-live", "Button"), done], digests, { kind: "repo", repoId: "r1" });
-    render(<RepoMigrationsPanel repoId="r1" tracking={tracking} notice={null} canEdit />);
+    const elsewhere = record("g-elsewhere", "Card");
+    const records = [record("g-live", "Button"), done, elsewhere];
+    const tracking = deriveGovernanceTracking(records, digests, { kind: "repo", repoId: "r1" });
+    render(<RepoMigrationsPanel repoId="r1" records={records} tracking={tracking} notice={null} canEdit />);
 
-    expect(screen.getByRole("button", { name: "Complete 1" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "legacy-ds" }));
-    expect(screen.getByRole("link", { name: /Button/ })).toHaveAttribute("href", "/charts/migration%3Ag-live?repo=r1");
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Replacement", "Migrated", "Uses left", expect.stringMatching(/^Since 1 Jan/)]);
+    fireEvent.click(screen.getByRole("button", { name: "Records in legacy-ds" }));
+    expect(screen.getByRole("link", { name: /^Button ?, trend$/ })).toHaveAttribute("href", "/charts/migration%3Ag-live?repo=r1");
+    const rows = screen.getAllByRole("row").slice(2);
+    expect(rows.map((row) => [row.querySelector("th")?.textContent?.trim(), row.children[3]?.textContent])).toEqual([
+      ["Button, trend", "4 left"],
+      ["OldThing, trend", "None left"],
+    ]);
+    expect(screen.queryByRole("button", { name: /^Edit / })).toBeNull();
+  });
+
+  it("reads a record's share migrated in ink, and draws only its uses left as its trend", () => {
+    const moving: DigestScan[] = digests.map((scan) => ({
+      ...scan,
+      components: [...scan.components, component(packageExport("@x/new-ds", "Button"), { stats: { occurrenceCount: 4, fileCount: 1 }, usage: "direct" })],
+    }));
+    const records = [record("g-live", "Button")];
+    const tracking = deriveGovernanceTracking(records, moving, { kind: "repo", repoId: "r1" });
+    sparklines.length = 0;
+    render(<RepoMigrationsPanel repoId="r1" records={records} tracking={tracking} notice={null} canEdit />);
+
+    const migrated = screen.getAllByRole("row")[1]?.children[2] as HTMLElement;
+    expect(migrated).toHaveTextContent("50% migrated");
+    expect(within(migrated).queryAllByText(/./).concat(migrated).some((el) => el.className.includes("text-status-ok"))).toBe(false);
+    expect(sparklines.map(({ view }) => view.series.map((series) => [series.role, series.points.map((p) => p.value)]))).toEqual([[["deprecated", [10, 4]]]]);
   });
 
   it.each([
@@ -96,14 +125,14 @@ describe("RepoMigrationsPanel governance tracking", () => {
     const records = replaced.map((name) => ({ ...record(`g-${name}`, name), disposition: { kind: "superseded" as const, by: { packageName: `@x/${name}` } } }));
     const tracking = deriveGovernanceTracking(records, [unused], { kind: "repo", repoId: "r2" });
     expect(tracking).toHaveLength(replaced.length);
-    render(<RepoMigrationsPanel repoId="r2" tracking={tracking} notice={null} canEdit />);
+    render(<RepoMigrationsPanel repoId="r2" records={records} tracking={tracking} notice={null} canEdit />);
 
     expect(screen.getByText(message)).toBeInTheDocument();
     expect(screen.queryByText("Uses left")).toBeNull();
   });
 
   it("renders the preparing state in place of the tracking sections when no stored tracking exists", () => {
-    render(<RepoMigrationsPanel repoId="r1" tracking={null} notice={{ state: "preparing", scans: [], retryable: true }} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" records={[]} tracking={null} notice={{ state: "preparing", scans: [], retryable: true }} canEdit />);
     expect(screen.getByRole("status").textContent).toContain("This loads on its own when it's ready.");
     expect(screen.queryByText("Uses left")).toBeNull();
   });
@@ -111,7 +140,7 @@ describe("RepoMigrationsPanel governance tracking", () => {
   it("renders the failed state above the stored tracking sections", () => {
     const governance = [record("g-live", "Button")];
     const tracking = deriveGovernanceTracking(governance, digests, { kind: "repo", repoId: "r1" });
-    render(<RepoMigrationsPanel repoId="r1" tracking={tracking} notice={{ state: "failed", scans: [{ scanId: "s2", repoId: "r1", commit: "0123456789" }], retryable: false }} canEdit />);
+    render(<RepoMigrationsPanel repoId="r1" records={governance} tracking={tracking} notice={{ state: "failed", scans: [{ scanId: "s2", repoId: "r1", commit: "0123456789" }], retryable: false }} canEdit />);
     expect(screen.getByText("Numbers may be out of date")).toBeDefined();
     expect(screen.getByText("Uses left")).toBeInTheDocument();
   });
