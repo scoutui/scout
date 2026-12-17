@@ -54,7 +54,7 @@ describe("ComponentDetailHeader", () => {
     expect(screen.queryByText(/manifest/)).toBeNull();
   });
 
-  it("says a repository declaration is defined in this repo, and where", () => {
+  it("says a repository declaration is defined in its package in this repo, and where", () => {
     render(
       <ComponentDetailHeader
         detail={makeDetail({
@@ -64,7 +64,7 @@ describe("ComponentDetailHeader", () => {
         })}
       />,
     );
-    expect(identityLine()).toBe("React·Defined in this repo at src/components/Button.tsx:4:16");
+    expect(identityLine()).toBe("React·Defined in @example/ui in this repo·src/components/Button.tsx:4:16");
   });
 
   it("names each claimant of a tag that several definitions claim", () => {
@@ -74,7 +74,7 @@ describe("ComponentDetailHeader", () => {
     expect(screen.queryByText("—")).toBeNull();
     unmount();
     render(<ComponentDetailHeader detail={makeDetail({ scope: "local", packageName: null, publicEntry: null, kind: "custom-element", claimedBy: ["src/badge.ts", "src/old-badge.ts"] })} />);
-    expect(identityLine("Web component")).toBe("Web component·Defined in this repo at src/badge.ts or src/old-badge.ts");
+    expect(identityLine("Web component")).toBe("Web component·Defined in src/badge.ts or src/old-badge.ts in this repo");
   });
 
   it("shows a dash for a component with no package, as the components table does", () => {
@@ -90,7 +90,7 @@ describe("ComponentDetailHeader", () => {
   });
 
   it("says where the component comes from in words, with no origin badge", () => {
-    const { unmount } = render(<ComponentDetailHeader detail={makeDetail({ scope: "local", publicEntry: null })} />);
+    const { unmount } = render(<ComponentDetailHeader detail={makeDetail({ scope: "local", packageName: null, publicEntry: null })} />);
     expect(identityLine()).toBe("React·Defined in this repo");
     expect(screen.queryByText("Local")).toBeNull();
     unmount();

@@ -1,6 +1,6 @@
 
 import { AlertTriangle } from "lucide-react";
-import type { PackageDetail, Tag } from "@scoutui/web-shared";
+import type { MigrationStatus, PackageDetail, Tag } from "@scoutui/web-shared";
 import { friendlyKind, plural } from "@scoutui/web-shared/client";
 import { kindLabel } from "@/lib/component-facets";
 import { TagChips } from "@/components/tags/tag-chip";
@@ -8,15 +8,18 @@ import { QuickTag } from "@/components/tags/quick-tag";
 import { versionRangeLabel } from "@/lib/version-order";
 import { SeparatorDot } from "@/components/ui/separator-dot";
 import { PageHeader } from "@/components/ui/page-header";
+import { MigrationLine } from "@/components/governance/migration-line";
 
 export function PackageDetailHeader({
   detail,
   allTags = [],
   canEdit,
+  migrationStatus,
 }: {
   detail: PackageDetail;
   allTags?: Tag[];
   canEdit: boolean;
+  migrationStatus: MigrationStatus;
 }) {
   // A package is single-framework, so derive it once from its components and
   // show it here instead of repeating a uniform "Kind" column on every row.
@@ -48,13 +51,18 @@ export function PackageDetailHeader({
           <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
         </>
       }
-      warnings={detail.deprecatedCount > 0 ? (
-        <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
-          <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-          <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
-          {detail.deprecatedCount === 1 ? "deprecated component in use" : "deprecated components in use"}
-        </span>
-      ) : null}
+      warnings={
+        <>
+          {detail.deprecatedCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
+              <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+              <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
+              {detail.deprecatedCount === 1 ? "deprecated component in use" : "deprecated components in use"}
+            </span>
+          ) : null}
+          <MigrationLine status={migrationStatus} className="text-xs" />
+        </>
+      }
     />
   );
 }

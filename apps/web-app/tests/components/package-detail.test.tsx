@@ -50,36 +50,36 @@ const rowsWithDeadLocal: PackageDetail["components"] = [
 
 describe("PackageDetailHeader", () => {
   it("renders the package name in monospace", () => {
-    render(<PackageDetailHeader detail={baseDetail} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveTextContent("@x/lib");
     expect(heading.className).toMatch(/font-mono/);
   });
 
   it("renders identity counts in the meta line: repos, components, uses", () => {
-    render(<PackageDetailHeader detail={baseDetail} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     expect(screen.getByText(/2 repos/)).toBeInTheDocument();
     expect(screen.getByText(/4 components/)).toBeInTheDocument();
     expect(screen.getByText(/11 uses/)).toBeInTheDocument();
   });
 
   it("counts a single use as `1 use`", () => {
-    render(<PackageDetailHeader detail={{ ...baseDetail, totalOccurrences: 1 }} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={{ ...baseDetail, totalOccurrences: 1 }} canEdit />);
     expect(screen.getByText("1 use")).toBeInTheDocument();
   });
 
   it("shows the oldest to the newest version in the meta line", () => {
-    render(<PackageDetailHeader detail={baseDetail} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     expect(screen.getByTitle("2 versions")).toHaveTextContent("1.2.3 – 2.0.0");
   });
 
   it("shows no versions for a package with none recorded", () => {
-    render(<PackageDetailHeader detail={{ ...baseDetail, distinctVersionCount: 0, versionRange: null }} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={{ ...baseDetail, distinctVersionCount: 0, versionRange: null }} canEdit />);
     expect(screen.queryByTitle(/version/)).toBeNull();
   });
 
   it("renders the deprecated count as plain warn-coloured status text when non-zero", () => {
-    render(<PackageDetailHeader detail={baseDetail} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     const alarm = screen.getByText(/deprecated component in use/);
     expect(alarm.textContent).toBe("1deprecated component in use");
     expect(alarm.className).toMatch(/text-status-warn-text/);
@@ -87,18 +87,26 @@ describe("PackageDetailHeader", () => {
     expect(alarm.className).not.toMatch(/underline/);
   });
 
+  it("puts the package's replacement in the warning row, beside the deprecated count", () => {
+    render(<PackageDetailHeader migrationStatus={{ status: "superseded", by: { packageName: "@x/next" } }} detail={baseDetail} canEdit />);
+    const alarm = screen.getByText(/deprecated component in use/);
+    const replaced = screen.getByText("Replaced by").closest("p");
+    expect(replaced).toHaveClass("text-xs");
+    expect(replaced?.parentElement).toBe(alarm.parentElement);
+  });
+
   it("renders no deprecated count when it is zero", () => {
-    render(<PackageDetailHeader detail={{ ...baseDetail, deprecatedCount: 0 }} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={{ ...baseDetail, deprecatedCount: 0 }} canEdit />);
     expect(screen.queryByText(/deprecated component/)).toBeNull();
   });
 
   it("shows the tag button to someone who can edit", () => {
-    render(<PackageDetailHeader detail={baseDetail} allTags={[coreTag]} canEdit />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} allTags={[coreTag]} canEdit />);
     expect(screen.getByRole("button", { name: "Tag @x/lib" })).toBeInTheDocument();
   });
 
   it("hides the tag button from someone who can't edit", () => {
-    render(<PackageDetailHeader detail={baseDetail} allTags={[coreTag]} canEdit={false} />);
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} allTags={[coreTag]} canEdit={false} />);
     expect(screen.queryByRole("button", { name: "Tag @x/lib" })).toBeNull();
   });
 });

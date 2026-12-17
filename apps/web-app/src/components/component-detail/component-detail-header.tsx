@@ -30,20 +30,23 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
           <span>{kindLabel(friendlyKind(detail.kind))}</span>
           <SeparatorDot />
           {detail.scope === "local" ? (
-            <span className="wrap-anywhere">
-              {ORIGIN_DESCRIPTION.local}
+            <>
+              <span>
+                {detail.packageName ? (
+                  <>Defined in <span className="font-mono">{detail.packageName}</span> in this repo</>
+                ) : detail.claimedBy.length > 0 ? (
+                  <>Defined in <Claimants names={detail.claimedBy} /> in this repo</>
+                ) : (
+                  ORIGIN_DESCRIPTION.local
+                )}
+              </span>
               {detail.definedAt ? (
                 <>
-                  {" at "}
-                  <span className="font-mono">{detail.definedAt.filePath}:{detail.definedAt.line}:{detail.definedAt.column}</span>
-                </>
-              ) : detail.claimedBy.length > 0 ? (
-                <>
-                  {" at "}
-                  <Claimants names={detail.claimedBy} />
+                  <SeparatorDot />
+                  <span className="wrap-anywhere font-mono">{detail.definedAt.filePath}:{detail.definedAt.line}:{detail.definedAt.column}</span>
                 </>
               ) : null}
-            </span>
+            </>
           ) : (
             <span>
               From{" "}
