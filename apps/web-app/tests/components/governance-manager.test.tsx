@@ -179,7 +179,7 @@ describe("GovernanceManager", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     const header = groupHeader("@acme/old");
     expect(cells(header).slice(0, 2)).toEqual(["@acme/old", "2 components"]);
-    expect(figures(header)).toEqual(["50% migrated", "23 left", "↓10"]);
+    expect(figures(header)).toEqual(["50% migrated", "23 left", "↓ 10"]);
     expect(spoken(header.children[5])).toBe("10 fewer uses left since 31 Jul");
     expect(trendOf("package-@acme/old")).toEqual([[33, 23]]);
     const moving = records.map((r) => (r.id === "r2" ? { ...r, disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Tag" } } as const } : r));
@@ -190,16 +190,16 @@ describe("GovernanceManager", () => {
   it("reads each record's replacement or reason, share migrated, uses left and change, and draws a trend only for a package's only record", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
-    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓12"]);
+    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓ 12"]);
     expect(row("r1").children[1]).toHaveTextContent("Button · @acme/new");
-    expect(figures(row("r2"))).toEqual(["–", "3 left", "↑2"]);
+    expect(figures(row("r2"))).toEqual(["–", "3 left", "↑ 2"]);
     expect(row("r2").children[1]).toHaveTextContent(/^Retired No replacement$/);
     expect(changeText(row("r3"))).toBe("–");
     expect(spoken(row("r3").children[5])).toBe("No change in uses left since 31 Jul");
     expect(figures(row("r-icons")).slice(0, 2)).toEqual(["75% migrated", "5 left"]);
-    expect([...row("r-icons").children[5]?.children ?? []].map(shown)).toEqual(["↓4", "1 repo added"]);
-    expect(screen.getByText("↓12")).toHaveClass("text-status-ok");
-    expect(screen.getByText("↑2")).toHaveClass("text-status-err");
+    expect([...row("r-icons").children[5]?.children ?? []].map(shown)).toEqual(["↓ 4", "1 repo added"]);
+    expect(screen.getByText("↓ 12")).toHaveClass("text-status-ok");
+    expect(screen.getByText("↑ 2")).toHaveClass("text-status-err");
     expect([trendOf("r1"), trendOf("r-icons")]).toEqual([undefined, [[9, 5]]]);
   });
 
@@ -208,7 +208,7 @@ describe("GovernanceManager", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={apart} summary={null} authors={{}} notice={null} />);
     openPackages();
     expect(screen.getByRole("columnheader", { name: "Change" })).toBeInTheDocument();
-    expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "31 Jul ↓12", "14 Sep ↑2"]);
+    expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "31 Jul ↓ 12", "14 Sep ↑ 2"]);
   });
 
   it("links each record to its trend, and leaves one in no scan plain", () => {
@@ -268,7 +268,7 @@ describe("GovernanceManager", () => {
     expect(figures(row("r2"))).toEqual(["", "No data", ""]);
     expect(figures(groupHeader("@acme/old"))).toEqual(["", "No data", ""]);
     expect(trendOf("package-@acme/old")).toBeUndefined();
-    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓12"]);
+    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓ 12"]);
     expect(countText(groupHeader("@acme/forms"))).toContain("17");
   });
 

@@ -70,9 +70,9 @@ describe("formatChange", () => {
 
 describe("formatChangeArrow", () => {
   it.each([
-    [9, "↑9"],
-    [-3, "↓3"],
-    [-1234, "↓1,234"],
+    [9, "↑\u202F9"],
+    [-3, "↓\u202F3"],
+    [-1234, "↓\u202F1,234"],
     [0, "–"],
   ] as const)("reads %s as %s", (delta, text) => {
     expect(formatChangeArrow(delta)).toBe(text);

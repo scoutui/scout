@@ -418,7 +418,7 @@ function ChangeCell({ change, showDay }: { change: RowChange; showDay: boolean }
     <td className={cn(FIGURE, "@max-3xl:order-3", read === null && "@max-3xl:hidden")}>
       {read ? (
         <>
-          <span className="whitespace-nowrap">
+          <span className="inline-flex items-baseline gap-3 whitespace-nowrap">
             {showDay ? <span aria-hidden className="text-xs text-muted-foreground @max-3xl:hidden">{formatShortDay(read.since)} </span> : null}
             <Delta delta={read.delta} since={read.since} />
           </span>
