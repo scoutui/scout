@@ -63,7 +63,8 @@ const UNDER_PACKAGE = "ps-8.5";
 /** How long typing pauses before the result count is read out. */
 export const ANNOUNCE_AFTER_MS = 500;
 
-const localLabel = (row: { repoId?: string | undefined }) => (row.repoId ? `Local · ${row.repoId}` : "Local");
+/** Where a local component is defined: `Local`, with its repo when one repo's scans hold it. */
+export const localLabel = (row: { repoId?: string | undefined }) => (row.repoId ? `Local · ${row.repoId}` : "Local");
 
 const rowKey = <T,>(row: ComponentRow<T>) => row.componentId ?? `${row.packageName}:${row.exportName}`;
 

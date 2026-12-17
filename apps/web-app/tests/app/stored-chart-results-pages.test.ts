@@ -24,6 +24,7 @@ vi.mock("@/lib/identity", () => ({ identify: async () => reader }));
 vi.mock("next/navigation", async () => ({
   ...(await vi.importActual<typeof import("next/navigation")>("next/navigation")),
   useRouter: () => ({ refresh: () => {} }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 type Props = { children?: ReactNode; back?: unknown; text?: string; tracking?: { id: string; kind: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode; used?: unknown };

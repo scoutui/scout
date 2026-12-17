@@ -6,6 +6,7 @@ import "@fontsource/monaspace-neon/600.css";
 import { Mona_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { Suspense } from "react";
+import { GlobalSearch } from "@/components/nav/global-search";
 import { TopTabs } from "@/components/nav/top-tabs";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { ThemeProvider } from "@/components/theme/theme-provider";
@@ -44,7 +45,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemeProvider>
           <TopTabs
             showMigrations={can(identity, "view")}
-            rightSlot={<AccountMenu identity={identity} />}
+            rightSlot={
+              <div className="flex items-center gap-5">
+                <GlobalSearch canEdit={can(identity, "edit")} />
+                <AccountMenu identity={identity} />
+              </div>
+            }
           />
           <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
             {/* Lets the page wait for its code inside a boundary while it hydrates, so React 19.2
