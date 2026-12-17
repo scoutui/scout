@@ -17,7 +17,7 @@ vi.mock("@/lib/storage", () => ({
   getStorage: () => { throw new Error("A signed-out action reached storage"); },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), redirect: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams(), redirect: vi.fn() }));
 vi.mock("@/app/charts/dashboard-actions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/charts/dashboard-actions")>()),
   previewDashboard: async () => ({ state: "ready", value: { kind: "series", series: [] } }),
