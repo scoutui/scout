@@ -221,25 +221,25 @@ describe("GovernanceManager", () => {
     expect(within(row("r4")).queryAllByRole("link")).toEqual([]);
   });
 
-  it("names the repo with the most uses left and its count, and lists every repo, most first, from how many more there are", async () => {
+  it("names the repo with the most uses left, and lists every repo with its count, most first, from how many more there are", async () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
     const usedIn = (tr: HTMLElement) => tr.children[2] as HTMLElement;
     const links = (element: HTMLElement) => within(element).queryAllByRole("link").map((link) => [spoken(link), link.getAttribute("href")]);
-    expect(links(usedIn(row("r1")))).toEqual([["repo-b 12 uses left", "/repos/repo-b/components/c-button"]]);
+    expect(links(usedIn(row("r1")))).toEqual([["repo-b", "/repos/repo-b/components/c-button"]]);
     fireEvent.click(within(usedIn(row("r1"))).getByRole("button", { name: "1 more repo using Button" }));
     expect(links(await screen.findByRole("dialog", { name: "Repos using Button" }))).toEqual([
       ["repo-b 12 uses left", "/repos/repo-b/components/c-button"],
       ["repo-a 8 uses left", "/repos/repo-a/components/c-button"],
     ]);
-    expect(links(usedIn(row("r-icons")))).toEqual([["repo-b 5 uses left", "/charts/migration%3Ar-icons?repo=repo-b"]]);
+    expect(links(usedIn(row("r-icons")))).toEqual([["repo-b", "/charts/migration%3Ar-icons?repo=repo-b"]]);
     expect(within(usedIn(row("r-icons"))).queryByRole("button")).toBeNull();
     expect(row("r-icons").children[0]).toHaveTextContent("old-icons, trend Whole package · 2 components");
   });
 
   it("links the repos a package of records is used in to their Migrations tab when its records are in different charts", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
-    expect(shown(groupHeader("@acme/old").children[2])).toBe("in repo-b 12 +1");
+    expect(shown(groupHeader("@acme/old").children[2])).toBe("in repo-b +1");
     expect(within(groupHeader("@acme/old")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/repos/repo-b?tab=migrations"]);
   });
 

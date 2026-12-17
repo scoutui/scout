@@ -474,7 +474,7 @@ function UsedIn({ left, hrefOf, name }: { left: Left; hrefOf: (repoId: string) =
       {top ? (
         <div className="flex min-w-0 items-baseline gap-1.5">
           <span className="text-muted-foreground @3xl:hidden">in</span>{" "}
-          <RepoName repo={top} href={hrefOf(top.repoId)} className="relative z-10 min-w-0" />{" "}
+          <RepoName repo={top} href={hrefOf(top.repoId)} className="relative z-10 min-w-0" count={false} />{" "}
           {repos.length > 1 ? (
             <Popover>
               <PopoverTrigger
@@ -506,16 +506,22 @@ function UsedIn({ left, hrefOf, name }: { left: Left; hrefOf: (repoId: string) =
 }
 
 /**
- * A repo's id and, when known, its uses left, linked to `href` when there is one. With `underline`, the id alone is
- * underlined while the link is hovered or focused.
+ * A repo's id and, with `count` and when known, its uses left, linked to `href` when there is one. With `underline`,
+ * the id alone is underlined while the link is hovered or focused.
  */
-function RepoName({ repo, href, className, underline = true }: { repo: RepoLeft; href: string | null; className: string; underline?: boolean }) {
+function RepoName({
+  repo,
+  href,
+  className,
+  underline = true,
+  count = true,
+}: { repo: RepoLeft; href: string | null; className: string; underline?: boolean; count?: boolean }) {
   const content = (
     <>
       <span className={cn("truncate font-mono", underline && "underline-offset-4 group-hover/repo:underline group-focus-visible/repo:underline")}>
         {repo.repoId}
       </span>{" "}
-      {repo.n === null ? null : (
+      {!count || repo.n === null ? null : (
         <span className="shrink-0 tabular-nums text-muted-foreground">
           {repo.n.toLocaleString()}
           <span className="sr-only">{repo.n === 1 ? " use left" : " uses left"}</span>
