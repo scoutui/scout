@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Component, PropValueState } from "@scoutui/scan-format";
 import { PostgresDriver } from "@scoutui/web-shared";
 import { artifact, component, packageExport, repoDeclaration, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
+import { GlobalSearch } from "@/components/nav/global-search";
 import { publishScan } from "../../src/lib/scan-projection.ts";
 import { openReadModelDatabase } from "../helpers/read-model-db.ts";
 
@@ -17,6 +18,7 @@ vi.mock("next/navigation", async () => ({
   ...(await vi.importActual<typeof import("next/navigation")>("next/navigation")),
   ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
   usePathname: () => window.location.pathname,
+  useRouter: () => ({ push: vi.fn() }),
 }));
 vi.mock("@/components/component-detail/composition/flow-canvas", () => ({ FlowCanvas: () => <div data-testid="canvas-stub" /> }));
 
@@ -445,10 +447,17 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "size" }));
   });
 
-  it("focuses the search on /", async () => {
-    await show(button.id);
+  it("focuses its search on / rather than opening the top bar's, except where it has none", async () => {
+    render(<GlobalSearch canEdit={false} />);
+    const { unmount } = await show(button.id);
     fireEvent.keyDown(document.body, { key: "/" });
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search files and props" }));
+    expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+    unmount();
+
+    await show(badge.id);
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
   });
 
   it("opens the filter panel and moves focus into it on F, but not while typing in the search", async () => {

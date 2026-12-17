@@ -3,8 +3,8 @@ import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useM
 import { flushSync } from "react-dom";
 import { ChevronRight, Package, Search, X } from "lucide-react";
 import { PackageName } from "@/components/package-name";
-import { shortenPath } from "@/components/repos/components-table";
 import { type ComponentRow, FIRST_COMPONENTS, type GroupedResult, type SearchGroup } from "@/lib/identity-search";
+import { shortenPath } from "@/lib/shorten-path";
 import { cn } from "@/lib/utils";
 
 export const count = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
@@ -63,7 +63,8 @@ const UNDER_PACKAGE = "ps-8.5";
 /** How long typing pauses before the result count is read out. */
 export const ANNOUNCE_AFTER_MS = 500;
 
-const localLabel = (row: { repoId?: string | undefined }) => (row.repoId ? `Local · ${row.repoId}` : "Local");
+/** Where a local component is defined: `Local`, with its repo when one repo's scans hold it. */
+export const localLabel = (row: { repoId?: string | undefined }) => (row.repoId ? `Local · ${row.repoId}` : "Local");
 
 const rowKey = <T,>(row: ComponentRow<T>) => row.componentId ?? `${row.packageName}:${row.exportName}`;
 

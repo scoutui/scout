@@ -491,14 +491,6 @@ function OccurrenceDelta({ delta, deprecated }: { delta: number; deprecated: boo
   );
 }
 
-// Shortens a disambiguator path to its last two segments with a leading
-// ellipsis. The full path stays in the cell's `title`.
-export function shortenPath(path: string, segments = 2): string {
-  const parts = path.split("/");
-  if (parts.length <= segments) return path;
-  return `…/${parts.slice(-segments).join("/")}`;
-}
-
 /**
  * Separator for flex-gap layouts. `text-border` measured 1.03:1 against the
  * panel in dark mode, and in stacked rows this dot is the only thing separating

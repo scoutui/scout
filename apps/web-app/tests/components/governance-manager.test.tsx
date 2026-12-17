@@ -10,6 +10,12 @@ vi.mock("@/app/migrations/governance-actions", () => ({
   deleteGovernance: vi.fn(async () => ({ ok: true })),
 }));
 
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(window.location.search),
+}));
+
 const sparklines = vi.hoisted(() => [] as { uid: string; view: { series: CohortSeries[] } }[]);
 vi.mock("@/components/dashboards/dashboard-sparkline", () => ({
   DashboardSparkline: (props: (typeof sparklines)[number]) => {
@@ -150,7 +156,7 @@ describe("GovernanceManager", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     sparklines.length = 0;
-    window.location.hash = "";
+    window.history.replaceState(null, "", "/migrations");
   });
 
   it("shows someone who can't edit the records with no Add record or Edit, and says only Editors can change them", () => {
@@ -544,6 +550,38 @@ describe("GovernanceManager", () => {
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.getByText("No records yet.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Add record" })).toHaveFocus();
+  });
+
+  it("opens a new record for an Editor from ?add=record, and Cancel focuses Add record", async () => {
+    window.history.replaceState(null, "", "/migrations?scan=s1&add=record#top");
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    const dialog = await screen.findByRole("dialog", { name: "New record" });
+    expect(router.replace.mock.calls).toEqual([["/migrations?scan=s1#top", { scroll: false }]]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: "Add record" })).toHaveFocus();
+  });
+
+  it("takes ?add=record out of the URL for someone who can't edit, and opens nothing", () => {
+    window.history.replaceState(null, "", "/migrations?add=record");
+    render(<GovernanceManager canEdit={false} records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    expect(router.replace.mock.calls).toEqual([["/migrations", { scroll: false }]]);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("opens a new record each time ?add=record arrives while the page is open", async () => {
+    const manager = () => <GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />;
+    const { rerender } = render(manager());
+    for (const _ of [1, 2]) {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      window.history.replaceState(null, "", "/migrations?add=record");
+      rerender(manager());
+      const dialog = await screen.findByRole("dialog", { name: "New record" });
+      window.history.replaceState(null, "", "/migrations");
+      rerender(manager());
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
   });
 
   it("opens Edit in a dialog filled in from the record, and Cancel returns focus to its Edit button", async () => {

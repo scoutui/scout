@@ -1,6 +1,7 @@
 "use client";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
   ChevronUp,
@@ -42,6 +43,7 @@ import {
   wholePackageLabel,
 } from "@/lib/governance-map";
 import { SEARCH_PAST } from "@/lib/tracking-rows";
+import { hrefFrom } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -185,6 +187,8 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
     record: undefined,
     key: 0,
   });
+  const router = useRouter();
+  const addInUrl = useSearchParams().get("add") === "record";
   const [query, setQuery] = useState("");
   /**
    * Packages the user opened (true) or folded (false). The rest start folded, or open under Show N complete.
@@ -257,9 +261,17 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
     };
   }, [highlightId]);
 
-  function openDialog(record?: GovernanceRecord) {
+  const openDialog = useCallback((record?: GovernanceRecord) => {
     setDialog((d) => ({ open: true, record, key: d.key + 1 }));
-  }
+  }, []);
+
+  // Opens a new record for `?add=record`, and takes the parameter out of the URL.
+  useEffect(() => {
+    if (!addInUrl) return;
+    if (canEdit) openDialog();
+    const { pathname, search, hash } = window.location;
+    router.replace(hrefFrom(pathname, search, { add: null }) + hash, { scroll: false });
+  }, [addInUrl, canEdit, openDialog, router]);
 
   function closeDialog(focus: "opener" | "add" | null, reveal: string | null = null) {
     focusOnClose.current = focus;

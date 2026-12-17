@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { GovernanceRecord } from "@scoutui/web-shared";
+import type { ComponentSummary, GovernanceRecord, PackageSummary, RepoSummary } from "@scoutui/web-shared";
 import type { GovernanceTarget } from "@scoutui/web-shared";
 import type { CohortSelector } from "@scoutui/web-shared";
 import { cohortKey } from "@scoutui/web-shared/client";
 import type { PickableComponent } from "@/lib/chart-builder-series";
-import { MAX_COMPONENT_ROWS, type SearchGroup, type SearchInput, type SearchRow, type SeriesSearchInput, groupSeries, searchSeries, searchTargets } from "@/lib/identity-search";
+import { MAX_COMPONENT_ROWS, type SearchGroup, type SearchInput, type SearchRow, type SeriesSearchInput, groupSeries, searchEverything, searchSeries, searchTargets } from "@/lib/identity-search";
 
 const target = (packageName: string, exportName: string, occurrences: number): GovernanceTarget => ({ packageName, exportName, occurrences });
 const pkg = (packageName: string, occurrences: number): GovernanceTarget => ({ packageName, occurrences });
@@ -263,6 +263,48 @@ describe("searchSeries", () => {
       const result = groupSeries({ components: [...icons, comp("x", "IconX", "@example/more", 0)], packages: [], query: "icon", added: new Set() });
       expect(result.groups.map((g) => [g.packageName, g.rows.length])).toEqual([["@example/glyphs", MAX_COMPONENT_ROWS]]);
       expect(result.total).toBe(61);
+    });
+  });
+});
+
+describe("searchEverything", () => {
+  const component = (displayName: string, packageName: string, totalOccurrences: number): ComponentSummary => ({
+    componentId: `${packageName}:${displayName}`, kind: "react", displayName, packageName, scope: "external", disambiguator: null,
+    totalOccurrences, repoCount: 1, repoId: null, deprecated: false, usage: "direct",
+  });
+  const pkgSummary = (packageName: string, totalOccurrences: number): PackageSummary => ({
+    packageName, consumerCount: 1, componentCount: 1, totalOccurrences, deprecatedCount: 0, distinctVersionCount: 1, versionRange: null,
+  });
+  const repo = (repoId: string): RepoSummary => ({
+    repoId, gitRemote: null, branch: null, commit: "c", committedAt: "t", arrivedAt: "t", scanCount: 1, componentCount: 0,
+    externalComponentCount: 0, localComponentCount: 0, packageCount: 0, deprecatedCount: 0, totalOccurrences: 0, frameworkCounts: [], delta: null,
+  });
+  const find = (query: string, over: Partial<Parameters<typeof searchEverything>[0]> = {}) =>
+    searchEverything({ components: [], packages: [], repos: [], query, ...over });
+
+  it("lists components by where the term matches their own name, then by use, leaving out those only their package's name matches", () => {
+    const components = [
+      component("IconButton", "@example/new-ui", 90), component("ButtonGroup", "@example/old-ui", 6),
+      component("Button", "@example/old-ui", 60), component("Avatar", "@example/button-kit", 50),
+    ];
+    expect(find("button", { components }).components.map((r) => [r.exportName, r.matched, r.pick.totalOccurrences])).toEqual([
+      ["Button", [[0, 6]], 60], ["ButtonGroup", [[0, 6]], 6], ["IconButton", [[4, 10]], 90],
+    ]);
+  });
+
+  it("lists packages every word matches, the best match first, then the most used, with the parts that matched", () => {
+    const packages = [pkgSummary("@example/new-ui", 26), pkgSummary("@example/ui-kit", 5), pkgSummary("@other/kit", 300), pkgSummary("ui-core", 1), pkgSummary("@example/old-ui", 120)];
+    expect(find("ui", { packages }).packages.map((p) => [p.summary.packageName, p.matched])).toEqual([
+      ["ui-core", [[0, 2]]], ["@example/old-ui", [[13, 15]]], ["@example/new-ui", [[13, 15]]], ["@example/ui-kit", [[9, 11]]],
+    ]);
+  });
+
+  it("lists the repos whose ids match in the order given, and nothing of any kind with nothing typed", () => {
+    const repos = [repo("acme/web"), repo("acme/button-playground"), repo("acme/admin")];
+    expect(find("butt", { repos }).repos.map((r) => [r.summary.repoId, r.matched])).toEqual([["acme/button-playground", [[5, 9]]]]);
+    expect(find("acme", { repos }).repos.map((r) => r.summary.repoId)).toEqual(["acme/web", "acme/button-playground", "acme/admin"]);
+    expect(find(" ", { repos, components: [component("Button", "@example/ui", 1)], packages: [pkgSummary("@example/ui", 1)] })).toEqual({
+      components: [], packages: [], repos: [],
     });
   });
 });

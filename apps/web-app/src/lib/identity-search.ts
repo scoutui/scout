@@ -1,4 +1,4 @@
-import type { CohortSelector, GovernanceRecord, GovernanceTarget, TagRule } from "@scoutui/web-shared";
+import type { CohortSelector, ComponentSummary, GovernanceRecord, GovernanceTarget, PackageSummary, RepoSummary, TagRule } from "@scoutui/web-shared";
 import { cohortKey, tagMatchesPackage, targetConflict } from "@scoutui/web-shared/client";
 import type { PickableComponent } from "@/lib/chart-builder-series";
 
@@ -106,26 +106,36 @@ function matchTerm(term: string, name: string, packageName: string | null): Matc
  * `@example/new-ui` at 1, `old-ui` matches `@example/old-ui` at 2. Null when it
  * doesn't match.
  */
-function matchPackageTerm(term: string, packageName: string): number | null {
+function matchPackageTerm(term: string, packageName: string): Match | null {
   const lower = packageName.toLowerCase();
-  if (lower === term) return 0;
-  if (lower.startsWith(term)) return 1;
+  if (lower === term) return { tier: 0, matched: [[0, term.length]] };
+  if (lower.startsWith(term)) return { tier: 1, matched: [[0, term.length]] };
   const word = words(packageName).find((w) => lower.startsWith(term, w.start));
   if (!word) return null;
-  return word.start === 1 && lower.startsWith("@") ? 1 : 2;
+  return { tier: word.start === 1 && lower.startsWith("@") ? 1 : 2, matched: [[word.start, word.start + term.length]] };
 }
 
 /** Every term must match; the weakest decides the tier. */
-function matchAll(terms: string[], name: string, packageName: string | null): Match | null {
+function matchEvery(terms: string[], matchOne: (term: string) => Match | null): Match | null {
   let tier = 0;
   const ranges: Range[] = [];
   for (const term of terms) {
-    const m = matchTerm(term, name, packageName);
+    const m = matchOne(term);
     if (!m) return null;
     tier = Math.max(tier, m.tier);
     ranges.push(...m.matched);
   }
   return { tier, matched: merge(ranges) };
+}
+
+const matchAll = (terms: string[], name: string, packageName: string | null) => matchEvery(terms, (term) => matchTerm(term, name, packageName));
+
+const matchPackage = (terms: string[], packageName: string) => matchEvery(terms, (term) => matchPackageTerm(term, packageName));
+
+/** How a component matches: every term matches its name or its package's, and at least one matches its own name. */
+function matchComponent<T>(terms: string[], row: ComponentRow<T>): Match | null {
+  const m = matchAll(terms, row.exportName, row.packageName);
+  return m && m.matched.length > 0 ? m : null;
 }
 
 /** The ranges sorted by start, overlapping ones joined. */
@@ -286,10 +296,7 @@ export function groupByPackage<T>(input: {
   }
 
   const found = new Map<string | null, Ranked<T>[]>();
-  for (const r of rank(input.candidates, (row) => {
-    const m = matchAll(terms, row.exportName, row.packageName);
-    return m && m.matched.length > 0 ? m : null;
-  })) {
+  for (const r of rank(input.candidates, (row) => matchComponent(terms, row))) {
     const own = found.get(r.row.packageName);
     if (own) own.push(r);
     else found.set(r.row.packageName, [r]);
@@ -297,8 +304,8 @@ export function groupByPackage<T>(input: {
   const named = new Map<string, number>();
   for (const name of new Set([...input.packages, ...byPackage.keys()])) {
     if (name === null) continue;
-    const tiers = terms.map((t) => matchPackageTerm(t, name));
-    if (tiers.every((t) => t !== null)) named.set(name, Math.max(...tiers));
+    const m = matchPackage(terms, name);
+    if (m) named.set(name, m.tier);
   }
 
   const best = (name: string) => Math.min(named.get(name) ?? Number.POSITIVE_INFINITY, ...(found.get(name) ?? []).map((r) => r.tier));
@@ -436,4 +443,51 @@ export function searchRepos(repoIds: string[], query: string): GroupedResult<nev
     return m ? [{ kind: "repo", repoId, matched: m.matched }] : [];
   });
   return { rows, groups: [], unpackaged: [], total: null };
+}
+
+/** A package or repo the top bar's search lists, with the parts of its name that matched. */
+export type SummaryMatch<S> = { summary: S; matched: Array<[number, number]> };
+
+/** What the top bar's search finds of each kind, best first: every match, each component row picking its summary. */
+export type EverythingResult = {
+  components: ComponentRow<ComponentSummary>[];
+  packages: SummaryMatch<PackageSummary>[];
+  repos: SummaryMatch<RepoSummary>[];
+};
+
+/**
+ * The top bar's search, which lists nothing with nothing typed. Components match and rank as `groupByPackage` matches
+ * and ranks them. A package matches when every word matches its name, as there, the best match first, then the most
+ * used. Repos match as `searchRepos` matches them, in the order given.
+ */
+export function searchEverything(input: {
+  components: ComponentSummary[];
+  packages: PackageSummary[];
+  repos: RepoSummary[];
+  query: string;
+}): EverythingResult {
+  const terms = queryTerms(input.query);
+  if (terms.length === 0) return { components: [], packages: [], repos: [] };
+  const candidates = input.components.map((c): Candidate<ComponentSummary> => ({
+    row: {
+      kind: "component", packageName: c.packageName, exportName: c.displayName, componentId: c.componentId, disambiguator: c.disambiguator,
+      local: c.scope === "local", repoId: c.repoId ?? undefined, refusal: null, matched: [], pick: c,
+    },
+    occurrences: c.totalOccurrences,
+    lastSeenAt: null,
+  }));
+  const components = rank(candidates, (row) => matchComponent(terms, row)).map((r) => r.row);
+  const packages = input.packages
+    .flatMap((summary) => {
+      const m = matchPackage(terms, summary.packageName);
+      return m ? [{ summary, matched: m.matched, tier: m.tier }] : [];
+    })
+    .sort((a, b) => a.tier - b.tier || b.summary.totalOccurrences - a.summary.totalOccurrences || a.summary.packageName.localeCompare(b.summary.packageName))
+    .map(({ summary, matched }) => ({ summary, matched }));
+  const repoById = new Map(input.repos.map((r) => [r.repoId, r]));
+  const repos = searchRepos([...repoById.keys()], input.query).rows.flatMap((row) => {
+    const summary = row.kind === "repo" ? repoById.get(row.repoId) : undefined;
+    return summary ? [{ summary, matched: row.matched }] : [];
+  });
+  return { components, packages, repos };
 }

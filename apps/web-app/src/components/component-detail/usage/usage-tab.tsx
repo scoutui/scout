@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentDetail } from "@scoutui/web-shared";
 import {
   copyListText,
@@ -17,6 +17,7 @@ import {
   usageView,
   valueColumns,
 } from "@scoutui/web-shared/client";
+import { useSlashKey } from "@/lib/slash-key";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
 import { KeptProvider, useKept, useKeptPlace, useUsageFilters } from "@/lib/usage-url";
 import { FileTable } from "./file-table";
@@ -90,17 +91,19 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
   useStickyColumn(wide && !index.few, columnRef, spacerRef, barRef, filesRef, scrollByRef);
   useSteadyStrip(stripRef, barRef, scrollByRef);
 
-  // `/` focuses the search and `f` the filters, from anywhere on the page but a text field. From lg `f` focuses Find a
-  // prop, or the first prop line when there's none; below lg it does what the Filter button does.
+  const focusSearch = useCallback(() => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  }, []);
+  useSlashKey(index.few ? null : focusSearch);
+
+  // `f` focuses the filters, from anywhere on the page but a text field. From lg it focuses Find a prop, or the first
+  // prop line when there's none; below lg it does what the Filter button does.
   useEffect(() => {
     if (index.few) return;
     const onKey = (e: KeyboardEvent) => {
       if (typing(e)) return;
-      if (e.key === "/" && searchRef.current) {
-        e.preventDefault();
-        searchRef.current.focus();
-        searchRef.current.select();
-      } else if (e.key === "f" && !e.defaultPrevented) {
+      if (e.key === "f" && !e.defaultPrevented) {
         e.preventDefault();
         if (!window.matchMedia(WIDE).matches) showColumn(columnRef.current, () => setColumnOpen(true));
         else (document.getElementById("usage-find-prop") ?? columnRef.current?.querySelector<HTMLElement>(`button[data-filter^="${propFilterKey("")}"]`))?.focus();
