@@ -491,6 +491,7 @@ function UsedIn({ left, hrefOf, name }: { left: Left; hrefOf: (repoId: string) =
                         repo={repo}
                         href={hrefOf(repo.repoId)}
                         className="justify-between gap-4 rounded-sm px-2 py-1.5 text-xs hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                        underline={false}
                       />
                     </li>
                   ))}
@@ -504,11 +505,16 @@ function UsedIn({ left, hrefOf, name }: { left: Left; hrefOf: (repoId: string) =
   );
 }
 
-/** A repo's id and, when known, its uses left, linked to `href` when there is one. */
-function RepoName({ repo, href, className }: { repo: RepoLeft; href: string | null; className: string }) {
+/**
+ * A repo's id and, when known, its uses left, linked to `href` when there is one. With `underline`, the id alone is
+ * underlined while the link is hovered or focused.
+ */
+function RepoName({ repo, href, className, underline = true }: { repo: RepoLeft; href: string | null; className: string; underline?: boolean }) {
   const content = (
     <>
-      <span className="truncate font-mono">{repo.repoId}</span>{" "}
+      <span className={cn("truncate font-mono", underline && "underline-offset-4 group-hover/repo:underline group-focus-visible/repo:underline")}>
+        {repo.repoId}
+      </span>{" "}
       {repo.n === null ? null : (
         <span className="shrink-0 tabular-nums text-muted-foreground">
           {repo.n.toLocaleString()}
@@ -518,7 +524,7 @@ function RepoName({ repo, href, className }: { repo: RepoLeft; href: string | nu
     </>
   );
   return href ? (
-    <Link href={href} className={cn("flex items-baseline gap-1.5 underline-offset-4 hover:underline focus-visible:underline", className)}>
+    <Link href={href} className={cn("group/repo flex items-baseline gap-1.5", className)}>
       {content}
     </Link>
   ) : (
