@@ -19,9 +19,10 @@ If the list reads **No repos scanned yet.**, nobody has uploaded a scan yet. Upl
 
 ## Read a repo page
 
-Under the repo's name, a status line shows what the scan saw and what needs attention:
+Under the repo's name, a line shows **the repo's git remote**, such as `github.com/acme/storefront`, which opens the repo on its git host, then **the commit and branch** the scan ran on, such as `ef7954d` on `main`. When the remote is on GitHub or GitLab, the commit links to it there.
 
-- **The repo's git remote**, such as `github.com/acme/storefront`, which opens the repo on its git host, then **the commit and branch** the scan ran on, such as `ef7954d` on `main`. When the remote is on GitHub or GitLab, the commit links to it there.
+Under that, a row shows what needs attention:
+
 - **Deprecated count.** For example **5 deprecated in use (−2)**: 5 deprecated components are in use, 2 fewer than in the previous scan. To list just those components, press the **deprecated** chip at the top of the table.
 - **What changed since the previous scan.** For example **+3 added · −1 removed · 4 changed since previous scan**: 3 components are new in this scan, 1 from the previous scan no longer appears, and 4 have a different number of [uses](/docs/reference/glossary#use). To list just those components, press the **since previous scan** chip at the top of the table.
 
@@ -29,7 +30,7 @@ Beside the name, the scan button shows the day of the shown scan's commit, such 
 
 ### Fix what the scan couldn't see
 
-When the scan skipped a file, couldn't match some uses to a component, or couldn't tell where a web component comes from, the status line ends with **Some uses may be missing**. The repo's numbers leave those uses out, or count them without a package.
+When the scan skipped a file, couldn't match some uses to a component, or couldn't tell where a web component comes from, the row under the commit ends with **Some uses may be missing**. The repo's numbers leave those uses out, or count them without a package.
 
 Press **See N gaps** to see each kind of problem: how many there are, the names or files that come up most, what to change, and **Learn more** for the details. For example, **3 uses of components that aren't imported**, with `AppMenu 2 · PromoBanner 1`, says to import each component where it's used. Make the change and scan again. A problem whose fix reads **Nothing to change**, such as components passed in as a prop, needs nothing from you.
 
@@ -116,7 +117,7 @@ If the tab reads **No migrations or retirements tracked yet.**, no [lifecycle re
 
 Press **‹** and **›** beside the scan button to step to the previous or next scan. To jump further, press the scan button and pick a scan from the list. The list names each scan by the day of its commit, with the time when two scans' commits share a day. **All N scans** opens the repo's **Scan history**, where **View scan** opens the repo page on any scan. The dashboard can't show a scan marked **couldn't be prepared** or **can't be read**. For **couldn't be prepared**, ask your dashboard administrator to retry it. For **can't be read**, scan that commit again to replace it.
 
-On an older scan, the scan button names it, for example **Committed 1 Dec**, and **Back to latest** appears beside it. The header, status line, and **Components** tab describe the older scan, and what changed is relative to the scan before it. A component's page opened from the table still shows the latest scan. A component the latest scan doesn't have has no page, so its row has no link. The **Migrations** tab doesn't change with the scan you pick. Press **Back to latest** to go back.
+On an older scan, the scan button names it, for example **Committed 1 Dec**, and **Back to latest** appears beside it. The header and the **Components** tab describe the older scan, and what changed is relative to the scan before it. A component's page opened from the table still shows the latest scan. A component the latest scan doesn't have has no page, so its row has no link. The **Migrations** tab doesn't change with the scan you pick. Press **Back to latest** to go back.
 
 A link copied while you look at an older scan opens the same scan.
 

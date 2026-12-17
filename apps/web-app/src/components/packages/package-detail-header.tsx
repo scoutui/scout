@@ -1,5 +1,4 @@
 
-import { BackLink } from "@/components/ui/back-link";
 import { AlertTriangle } from "lucide-react";
 import type { PackageDetail, Tag } from "@scoutui/web-shared";
 import { friendlyKind, plural } from "@scoutui/web-shared/client";
@@ -8,6 +7,7 @@ import { TagChips } from "@/components/tags/tag-chip";
 import { QuickTag } from "@/components/tags/quick-tag";
 import { versionRangeLabel } from "@/lib/version-order";
 import { SeparatorDot } from "@/components/ui/separator-dot";
+import { PageHeader } from "@/components/ui/page-header";
 
 export function PackageDetailHeader({
   detail,
@@ -27,17 +27,18 @@ export function PackageDetailHeader({
   const versions = versionRangeLabel(detail.versionRange);
 
   return (
-    <header className="space-y-4">
-      <div className="space-y-2">
-        <BackLink href="/packages">Packages</BackLink>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-mono text-2xl font-semibold">{detail.packageName}</h1>
-          <span className="flex items-center gap-1.5">
-            {detail.tags?.length ? <TagChips tags={detail.tags} max={4} /> : null}
-            {canEdit ? <QuickTag packageName={detail.packageName} allTags={allTags} /> : null}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
+    <PageHeader
+      back={{ href: "/packages", label: "Packages" }}
+      title={detail.packageName}
+      code
+      chips={detail.tags?.length || canEdit ? (
+        <span className="flex items-center gap-1.5">
+          {detail.tags?.length ? <TagChips tags={detail.tags} max={4} /> : null}
+          {canEdit ? <QuickTag packageName={detail.packageName} allTags={allTags} /> : null}
+        </span>
+      ) : null}
+      meta={
+        <>
           {frameworks ? (<><span>{frameworks}</span><SeparatorDot /></>) : null}
           <span className="tabular-nums">{detail.consumerCount.toLocaleString()} {detail.consumerCount === 1 ? "repo" : "repos"}</span>
           <SeparatorDot />
@@ -45,18 +46,15 @@ export function PackageDetailHeader({
           <span className="tabular-nums">{detail.componentCount.toLocaleString()} components</span>
           <SeparatorDot />
           <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
-        </div>
-      </div>
-
-      {detail.deprecatedCount > 0 ? (
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
-            <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-            <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
-            {detail.deprecatedCount === 1 ? "deprecated component in use" : "deprecated components in use"}
-          </span>
-        </div>
+        </>
+      }
+      warnings={detail.deprecatedCount > 0 ? (
+        <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
+          <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+          <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
+          {detail.deprecatedCount === 1 ? "deprecated component in use" : "deprecated components in use"}
+        </span>
       ) : null}
-    </header>
+    />
   );
 }

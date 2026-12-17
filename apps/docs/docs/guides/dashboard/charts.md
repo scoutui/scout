@@ -102,11 +102,11 @@ The export covers the period picked at the top of the chart and the lines drawn.
 
 On a chart's page, except for a **Stacked** chart, the **Uses** and **% of uses** toggle switches the view without changing the saved chart.
 
-Only the person who created a chart, or an Admin, can change or delete it, so only they see **Edit** and **Delete**.
+Only the person who created a chart, or an Admin, can change or delete it, so only they see **Edit**, and **Delete chart…** under **⋯**.
 
 To change the chart itself, press **Edit**. The chart builder opens with the chart's name, repos, chart type, metric, and series. Make your changes and press **Save chart** to update the same chart, or **Cancel** to leave without saving. The period picked at the top of the preview when you save is the one the chart opens at.
 
-To delete a chart, open it, press **Delete**, then **Delete chart**. Deleting can't be undone.
+To delete a chart, open it, press **⋯**, select **Delete chart…**, then press **Delete chart**. Deleting can't be undone.
 
 ### Fix a chart with missing components
 
@@ -122,7 +122,7 @@ A chart leaves off any series it has no data for, and its row on the charts list
 
 You don't build these, and they aren't in the charts list. Each comes from a lifecycle record, and you open it from the **migrations** page. A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a chart once a scan has used what it names.
 
-These charts have no **Edit** or **Delete**, but you can [export](#export-a-chart) them. One goes away when its record is deleted. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
+These charts have no **Edit** or **Delete chart…**, but you can [export](#export-a-chart) them. One goes away when its record is deleted. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
 
 ## Good to know
 

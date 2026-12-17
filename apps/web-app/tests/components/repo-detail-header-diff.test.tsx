@@ -27,6 +27,19 @@ describe("RepoDetailHeader status line", () => {
     }
   });
 
+  it("keeps the remote and commit on the meta line, and puts the deprecated count, the change and the gaps on the warning row under it", () => {
+    const findings = [{ kind: "not-imported" as const, count: 2, examples: [{ text: "AppMenu", count: 2 }], more: 0 }];
+    render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git", scanCount: 2, deprecatedCount: 1, delta: moved(0), findings })} recentScans={[]} />);
+    const meta = screen.getByRole("link", { name: /^abcdef1/ }).closest("header > div") as HTMLElement;
+    expect(meta).toContainElement(screen.getByRole("link", { name: /^github\.com\/elk-zone\/elk/ }));
+    const warnings = meta.nextElementSibling as HTMLElement;
+    for (const text of ["deprecated in use", "since previous scan", "Some uses may be missing"]) {
+      expect(meta).not.toHaveTextContent(text);
+      expect(warnings).toHaveTextContent(text);
+    }
+    expect(warnings).toContainElement(screen.getByRole("button", { name: "See 1 gap" }));
+  });
+
   it("reads a first scan from a null delta, even with no deprecated count", () => {
     render(<RepoDetailHeader detail={makeDetail()} recentScans={[]} />);
     expect(screen.getByText("First scan, nothing to compare")).toBeInTheDocument();

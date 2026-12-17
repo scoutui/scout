@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ChartRange, ChartVisibility, CohortPoint, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 
-const actions = vi.hoisted(() => ({ setDashboardVisibility: vi.fn(async () => ({ ok: true })) }));
+const actions = vi.hoisted(() => ({ setDashboardVisibility: vi.fn(async () => ({ ok: true })), deleteDashboard: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/app/charts/dashboard-actions", () => actions);
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const router = vi.hoisted(() => ({ refresh: vi.fn(), push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 const image = vi.hoisted(() => ({ chartPng: vi.fn(async (_input: unknown) => new Blob(["png"], { type: "image/png" })) }));
 vi.mock("@/lib/chart-png", () => image);
 
@@ -23,7 +24,7 @@ describe("ChartMenu", () => {
     { visibility: "private" as const, item: "Share with everyone", absent: "Make private", next: "everyone" },
     { visibility: "everyone" as const, item: "Make private", absent: "Share with everyone", next: "private" },
   ])("offers $item on a $visibility chart and saves it as $next", async ({ visibility, item, absent, next }) => {
-    render(<ChartMenu id="chart 1" canDuplicate={false} visibility={visibility} />);
+    render(<ChartMenu id="chart 1" canDuplicate={false} visibility={visibility} canDelete={false} />);
     more();
     const offered = await screen.findByRole("menuitem", { name: item });
     expect(screen.queryByRole("menuitem", { name: absent })).toBeNull();
@@ -32,7 +33,7 @@ describe("ChartMenu", () => {
   });
 
   it("offers no sharing to someone who can't change the chart", async () => {
-    render(<ChartMenu id="chart 1" canDuplicate visibility={null} />);
+    render(<ChartMenu id="chart 1" canDuplicate visibility={null} canDelete={false} />);
     more();
     expect(await screen.findByRole("menuitem", { name: "Duplicate" })).toBeInTheDocument();
     expect(screen.queryByRole("menuitem", { name: "Share with everyone" })).toBeNull();
@@ -40,14 +41,47 @@ describe("ChartMenu", () => {
   });
 
   it("offers Duplicate only to someone who can make charts", async () => {
-    const { unmount } = render(<ChartMenu id="chart 1" canDuplicate visibility={null} />);
+    const { unmount } = render(<ChartMenu id="chart 1" canDuplicate visibility={null} canDelete={false} />);
     more();
     expect(await screen.findByRole("menuitem", { name: "Duplicate" })).toHaveAttribute("href", "/charts/new?from=chart%201");
     unmount();
-    render(<ChartMenu id="chart 1" canDuplicate={false} visibility="private" />);
+    render(<ChartMenu id="chart 1" canDuplicate={false} visibility="private" canDelete={false} />);
     more();
     await screen.findByRole("menuitem", { name: "Share with everyone" });
     expect(screen.queryByRole("menuitem", { name: "Duplicate" })).toBeNull();
+  });
+
+  it("offers Delete chart… last, after a separator, only to someone who can change the chart", async () => {
+    const { unmount } = render(<ChartMenu id="chart 1" canDuplicate visibility="everyone" canDelete />);
+    more();
+    const menu = await screen.findByRole("menu");
+    const items = within(menu).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Make private", "Duplicate", "Delete chart…"]);
+    expect(items.at(-1)?.previousElementSibling).toHaveAttribute("role", "separator");
+    unmount();
+    render(<ChartMenu id="chart 1" canDuplicate visibility={null} canDelete={false} />);
+    more();
+    await screen.findByRole("menuitem", { name: "Duplicate" });
+    expect(screen.queryByRole("menuitem", { name: "Delete chart…" })).toBeNull();
+  });
+
+  it("asks for confirmation before deleting the chart, and Cancel brings the menu back", async () => {
+    render(<ChartMenu id="chart 1" canDuplicate={false} visibility="private" canDelete />);
+    more();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete chart…" }));
+    const confirm = await screen.findByRole("button", { name: "Delete chart" });
+    await waitFor(() => expect(confirm).toHaveFocus());
+    expect(screen.queryByRole("button", { name: "More actions" })).toBeNull();
+    expect(actions.deleteDashboard).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "More actions" })).toHaveFocus());
+    expect(screen.queryByRole("button", { name: "Delete chart" })).toBeNull();
+    expect(actions.deleteDashboard).not.toHaveBeenCalled();
+    more();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete chart…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete chart" }));
+    await waitFor(() => expect(actions.deleteDashboard).toHaveBeenCalledWith("chart 1"));
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith("/charts"));
   });
 });
 
@@ -85,9 +119,9 @@ const views: Record<DashboardConfig["chartType"], DashboardView> = {
 
 const TITLE = "Button: adoption";
 
-type Menu = { canDuplicate: boolean; visibility: ChartVisibility | null };
+type Menu = { canDuplicate: boolean; visibility: ChartVisibility | null; canDelete: boolean };
 
-function renderChart(chartType: DashboardConfig["chartType"], range: ChartRange = "3m", menu: Menu = { canDuplicate: false, visibility: null }) {
+function renderChart(chartType: DashboardConfig["chartType"], range: ChartRange = "3m", menu: Menu = { canDuplicate: false, visibility: null, canDelete: false }) {
   const config: DashboardConfig = { scope: { kind: "all" }, cohorts, chartType, metric: "count" };
   render(
     <ChartExportProvider title={TITLE}>
@@ -172,7 +206,7 @@ describe("ChartMenu export", () => {
   });
 
   it("keeps sharing and Duplicate in its own menu, apart from Export", async () => {
-    renderChart("trend", "3m", { canDuplicate: true, visibility: "private" });
+    renderChart("trend", "3m", { canDuplicate: true, visibility: "private", canDelete: false });
     expect(await menuItems()).toEqual(ALL_ITEMS);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     more();
@@ -188,7 +222,7 @@ describe("ChartMenu export", () => {
   it("renders nothing when it has no items", () => {
     const { container } = render(
       <ChartExportProvider title={TITLE}>
-        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
+        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
       </ChartExportProvider>,
     );
     expect(container).toBeEmptyDOMElement();
@@ -255,7 +289,7 @@ describe("ChartMenu export", () => {
     const paths = { "component:btn": "src/forms/Button.tsx" };
     render(
       <ChartExportProvider title={TITLE}>
-        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
+        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
         <LinkedDashboardChart title="Uses over time" config={config} view={views.trend} range="all" paths={paths} />
       </ChartExportProvider>,
     );
@@ -281,7 +315,7 @@ describe("ChartMenu export", () => {
     const whole: DashboardView = { kind: "series", series: [...series, ...kits], coverage };
     render(
       <ChartExportProvider title={TITLE}>
-        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
+        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
         <LinkedDashboardChart title="Uses over time" config={config} view={whole} range="all" />
       </ChartExportProvider>,
     );
@@ -315,7 +349,7 @@ describe("ChartMenu export", () => {
     const whole: DashboardView = { kind: "series", series: [...series, ...kits], coverage };
     render(
       <ChartExportProvider title={TITLE}>
-        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
+        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
         <LinkedDashboardChart title="Uses over time" config={config} view={whole} range="all" />
       </ChartExportProvider>,
     );
@@ -352,7 +386,7 @@ describe("ChartMenu export", () => {
     };
     render(
       <ChartExportProvider title={TITLE}>
-        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} />
+        <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
         <LinkedDashboardChart title="Uses over time" config={config} view={{ kind: "series", series: [...series, ...kits], coverage }} range="all" />
       </ChartExportProvider>,
     );

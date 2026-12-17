@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BackLink } from "@/components/ui/back-link";
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, Clock, SearchX } from "lucide-react";
 import { changeByRange, cohortChange, componentDisambiguators, leftOutCohorts, renderDashboard, unknownCohortKeys, type ChangeByRange, type Dashboard, type DashboardMetric, type DashboardScope, type DashboardView, type GovernanceTracking, type LeftOutCohort } from "@scoutui/web-shared";
@@ -16,7 +15,6 @@ import { DashboardMetricToggle } from "@/components/dashboards/dashboard-metric-
 import { ChartExportProvider } from "@/components/dashboards/chart-export-context";
 import { ChartMenu } from "@/components/dashboards/chart-menu";
 import { ChartVisibilityLabel } from "@/components/dashboards/chart-visibility";
-import { DeleteDashboardButton } from "@/components/dashboards/delete-dashboard-button";
 import { privateChart } from "@/components/dashboards/private-chart";
 import { ChartTrackingReadout } from "@/components/dashboards/chart-tracking-readout";
 import { LeftOutSeriesNotice } from "@/components/dashboards/left-out-series-notice";
@@ -25,6 +23,8 @@ import { componentsByLine, derivedChartHref, type UsedComponent } from "@/lib/de
 import { chartSkippedNotices, loadChartDigests } from "@/lib/dashboard-load";
 import { chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
 import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
@@ -190,87 +190,80 @@ export default async function DashboardViewPage({
 
   return (
     <div>
-      <div className="mb-2">
-        {derivedEntry && trackingScope.kind === "repo" ? (
-          <BackLink href={`/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`} code>{trackingScope.repoId}</BackLink>
-        ) : derived ? (
-          <BackLink href="/migrations">Migrations</BackLink>
-        ) : (
-          <BackLink href="/charts">Charts</BackLink>
-        )}
-      </div>
-
       <ChartExportProvider title={title}>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold tracking-headline sm:text-2xl">
-              {derivedEntry ? (
+        <PageHeader
+          className="mb-5"
+          back={derivedEntry && trackingScope.kind === "repo"
+            ? { href: `/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`, label: trackingScope.repoId, code: true }
+            : derived ? { href: "/migrations", label: "Migrations" } : { href: "/charts", label: "Charts" }}
+          title={derivedEntry ? (
+            <>
+              {derivedEntry.kind === "migration" ? "Migration: " : "Retirement: "}
+              {counted ? (
                 <>
-                  {derivedEntry.kind === "migration" ? "Migration: " : "Retirement: "}
-                  {counted ? (
+                  {counted.components} components
+                  {counted.packageName ? (
                     <>
-                      {counted.components} components
-                      {counted.packageName ? (
-                        <>
-                          {" · "}
-                          <span className="font-mono tracking-normal"><ChartTitleLabel text={counted.packageName} /></span>
-                        </>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.fromLabel} /></span>
-                  )}
-                  {derivedEntry.toLabel ? (
-                    <>
-                      <span className="sr-only"> replaced by </span>
-                      <span aria-hidden className="text-muted-foreground">
-                        {" → "}
-                      </span>
-                      <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.toLabel} /></span>
+                      {" · "}
+                      <span className="font-mono tracking-normal"><ChartTitleLabel text={counted.packageName} /></span>
                     </>
                   ) : null}
                 </>
               ) : (
-                dashboard.name
+                <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.fromLabel} /></span>
               )}
-            </h1>
-            {derivedEntry ? (
-              <div className="mt-1">
-                <ChartTrackingReadout entry={derivedEntry} range={range} />
-              </div>
-            ) : null}
-            {dashboard.description ? (
-              <p className="mt-1 max-w-prose text-sm text-muted-foreground">{dashboard.description}</p>
-            ) : null}
-            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <span>{CHART_KIND_LABEL[config.chartType]}</span>
-              <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
-              {dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
-              {derived ? null : (
-                <ChartVisibilityLabel
-                  visibility={dashboard.visibility}
-                  mine={identity?.kind === "person" && identity.userId === dashboard.createdByUserId}
-                />
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {showMetricToggle ? <DashboardMetricToggle metric={metric} /> : null}
-            {canChange ? (
-              <>
+              {derivedEntry.toLabel ? (
+                <>
+                  <span className="sr-only"> replaced by </span>
+                  <span aria-hidden className="text-muted-foreground">
+                    {" → "}
+                  </span>
+                  <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.toLabel} /></span>
+                </>
+              ) : null}
+            </>
+          ) : (
+            dashboard.name
+          )}
+          actions={
+            <>
+              {showMetricToggle ? <DashboardMetricToggle metric={metric} /> : null}
+              {canChange ? (
                 <Link href={`/charts/${encodeURIComponent(dashboard.id)}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
                   Edit
                 </Link>
-                <DeleteDashboardButton id={dashboard.id} />
-              </>
-            ) : null}
-            <ChartMenu
-              id={dashboard.id}
-              canDuplicate={!derived && canEdit}
-              visibility={canChange ? dashboard.visibility : null}
-            />
-          </div>
-        </div>
+              ) : null}
+              <ChartMenu
+                id={dashboard.id}
+                canDuplicate={!derived && canEdit}
+                visibility={canChange ? dashboard.visibility : null}
+                canDelete={canChange}
+              />
+            </>
+          }
+          belowTitle={derivedEntry ? <ChartTrackingReadout entry={derivedEntry} range={range} /> : null}
+          meta={
+            <>
+              <span>{CHART_KIND_LABEL[config.chartType]}</span>
+              <SeparatorDot />
+              <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
+              {dashboard.createdBy ? (<><SeparatorDot /><span>Created by {dashboard.createdBy}</span></>) : null}
+              {derived ? null : (
+                <>
+                  <SeparatorDot />
+                  <ChartVisibilityLabel
+                    visibility={dashboard.visibility}
+                    mine={identity?.kind === "person" && identity.userId === dashboard.createdByUserId}
+                  />
+                </>
+              )}
+            </>
+          }
+        >
+          {dashboard.description ? (
+            <p className="max-w-prose text-sm text-muted-foreground">{dashboard.description}</p>
+          ) : null}
+        </PageHeader>
 
         {notice ? (
           <div className="mb-6">

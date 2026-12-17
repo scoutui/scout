@@ -21,4 +21,17 @@ describe("CrossRepoHeader", () => {
     render(<CrossRepoHeader detail={{ ...detail, distinctVersionCount: 3, versionRange: { oldest: "1.0.0", newest: "2.4.1" } }} />);
     expect(screen.getByTitle("3 versions")).toHaveTextContent("1.0.0 – 2.4.1");
   });
+
+  it("badges a component deprecated in any repo as Deprecated beside its name, with no count of the repos", () => {
+    const deprecated: CrossRepoComponentDetail = { ...detail, deprecatedAnywhere: true, usages: detail.usages.map((u) => ({ ...u, deprecated: true })) };
+    const { unmount } = render(<CrossRepoHeader detail={deprecated} />);
+    const badge = screen.getByText("Deprecated");
+    expect(badge).toHaveAttribute("data-slot", "badge");
+    expect(badge.parentElement).toContainElement(screen.getByRole("heading", { level: 1, name: "Button" }));
+    expect(screen.queryByText(/deprecated in/)).toBeNull();
+    unmount();
+    render(<CrossRepoHeader detail={detail} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Button" })).toBeInTheDocument();
+    expect(screen.queryByText("Deprecated")).toBeNull();
+  });
 });

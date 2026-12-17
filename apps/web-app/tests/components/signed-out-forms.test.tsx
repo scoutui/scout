@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { GovernanceRecord, Tag } from "@scoutui/web-shared";
 import { DashboardBuilder } from "@/components/dashboards/dashboard-builder";
-import { DeleteDashboardButton } from "@/components/dashboards/delete-dashboard-button";
+import { ChartMenu } from "@/components/dashboards/chart-menu";
 import { GovernanceManager } from "@/components/governance/governance-manager";
 import { QuickTag } from "@/components/tags/quick-tag";
 import { TagsPanel } from "@/components/tags/tags-panel";
@@ -72,9 +72,10 @@ describe("forms after the session has ended", () => {
   });
 
   it("tells chart delete to sign in again", async () => {
-    render(<DeleteDashboardButton id="d1" />);
-    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-    fireEvent.click(screen.getByRole("button", { name: "Delete chart" }));
+    render(<ChartMenu id="d1" canDuplicate={false} visibility="private" canDelete />);
+    fireEvent.click(screen.getByRole("button", { name: "More actions" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete chart…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete chart" }));
     expect(await screen.findByText("Your session has ended. Sign in again to delete this chart.")).toBeInTheDocument();
   });
 

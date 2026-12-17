@@ -17,7 +17,7 @@ This page assumes the dashboard already has scans uploaded. If it has none, star
 
 ![The cross-repo page for the Option component from react-select, with the version bar, deprecated in 2 of 2 repos, the Retired line, and the Used in table](/img/dashboard/component-across-repos.png)
 
-The header gives the component's type, how many repos use it, and its total [uses](/docs/reference/glossary#use). For a component from a package, it also gives the range of [versions](/docs/reference/glossary#version) those repos are on, such as `3.1.0 – 4.2.0`. If the component is [deprecated](/docs/reference/glossary#deprecated), the header says so, for example **deprecated in 5 of 5 repos**, with a line naming its replacement or reading **Retired**.
+The header gives the component's type, how many repos use it, and its total [uses](/docs/reference/glossary#use). For a component from a package, it also gives the range of [versions](/docs/reference/glossary#version) those repos are on, such as `3.1.0 – 4.2.0`. If the component is [deprecated](/docs/reference/glossary#deprecated) in any repo, a **Deprecated** badge sits beside its name, and a line under the counts names its replacement or reads **Retired**.
 
 The **Used in** table has one row per repo whose latest scan includes the component, heaviest users first:
 
@@ -34,13 +34,14 @@ Scout lists a component [defined in the repo](/docs/reference/glossary#local) un
 1. Select **repos** in the top navigation and open the repo.
 2. On the **Components** tab, search for `Button` and select its name. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo) for the filters.
 
-Badges beside the name show:
+A **Deprecated** badge sits beside the name when a lifecycle record covers the component.
 
-- Its origin: **External** or **Local**.
-- Its type: **React**, **Vue**, **Web component**, or **Undefined element**.
-- **Deprecated**, when a lifecycle record covers it.
+The line under the name starts with its type: **React**, **Vue**, **Web component**, or **Undefined element**. Then it says where the component comes from:
 
-**From** names its package and the installed version. When the code imports the component from a subpath, the entry point follows the package name, such as `button` for `@acme/ui/button`. For a component defined in the repo, **From** also gives the file and line after **defined at**.
+- For an [external](/docs/reference/glossary#external) component, **From** names its package and the installed version. When the code imports the component from a subpath, the entry point follows the package name, such as `button` for `@acme/ui/button`.
+- For a [local](/docs/reference/glossary#local) component, **Defined in this repo** gives the file and line it's defined at.
+
+A line under that names its replacement or reads **Retired**, when a lifecycle record covers it.
 
 The page always shows the repo's latest scan, even when the repo page is showing an [older scan](/docs/guides/dashboard/repos#look-at-an-older-scan).
 
