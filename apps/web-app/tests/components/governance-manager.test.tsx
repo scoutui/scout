@@ -187,6 +187,35 @@ describe("GovernanceManager", () => {
     expect(screen.getAllByRole("button", { name: "Records in @acme/old" })[1]?.closest("tr")?.children[1]).toHaveTextContent("to @acme/new");
   });
 
+  it("opens a reason cut at two lines in full on click, and leaves a reason that fits as text", async () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        callback: ResizeObserverCallback;
+        constructor(callback: ResizeObserverCallback) {
+          this.callback = callback;
+        }
+        observe() {
+          this.callback([], this as unknown as ResizeObserver);
+        }
+        disconnect() {}
+      },
+    );
+    const height = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.textContent === "Use a native select" ? 40 : 0;
+    });
+    try {
+      render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+      openPackages();
+      expect(within(row("r2").children[1] as HTMLElement).queryByRole("button")).toBeNull();
+      fireEvent.click(within(row("r4").children[1] as HTMLElement).getByRole("button", { name: "Use a native select" }));
+      expect(await screen.findByRole("dialog", { name: "Reason" })).toHaveTextContent("Use a native select");
+    } finally {
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("reads each record's replacement or reason, share migrated, uses left and change, and draws a trend only for a package's only record", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();

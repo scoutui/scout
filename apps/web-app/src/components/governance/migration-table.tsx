@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Pencil, TriangleAlert } from "lucide-react";
 import type { CohortSeries, DashboardScope, GovernanceRecord, GovernanceTracking } from "@scoutui/web-shared";
@@ -336,9 +336,7 @@ function RecordRow({
             </>
           )}{" "}
           {disposition.kind === "retired" ? (
-            <span className="truncate-reveal min-w-0 flex-1 text-xs text-muted-foreground @max-3xl:basis-full">
-              <span>{disposition.reason}</span>
-            </span>
+            <RetiredReason reason={disposition.reason} />
           ) : null}
         </div>
         {stat?.successorDeprecated ? (
@@ -426,6 +424,39 @@ function ChangeCell({ change, showDay }: { change: RowChange; showDay: boolean }
         </>
       ) : null}
     </td>
+  );
+}
+
+/** A retirement's reason over at most two lines. One that doesn't fit opens in full in a popover on click. */
+function RetiredReason({ reason }: { reason: string }) {
+  const [cut, setCut] = useState(false);
+  const measure = useCallback((element: HTMLElement | null) => {
+    if (element === null) return;
+    const observer = new ResizeObserver(() => setCut(element.scrollHeight > element.clientHeight));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const text = (
+    <span key={reason} ref={measure} className="line-clamp-2">
+      {reason}
+    </span>
+  );
+  const box = "min-w-0 flex-1 text-xs text-muted-foreground @max-3xl:basis-full";
+  if (!cut) return <span className={box}>{text}</span>;
+  return (
+    <Popover>
+      <PopoverTrigger
+        className={cn(
+          box,
+          "relative z-10 cursor-pointer rounded-sm text-left hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-popup-open:text-foreground",
+        )}
+      >
+        {text}
+      </PopoverTrigger>
+      <PopoverContent align="start" aria-label="Reason" className="w-auto max-w-96 text-xs">
+        {reason}
+      </PopoverContent>
+    </Popover>
   );
 }
 
