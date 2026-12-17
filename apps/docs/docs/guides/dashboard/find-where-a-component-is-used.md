@@ -39,7 +39,7 @@ A **Deprecated** badge sits beside the name when a lifecycle record covers the c
 The line under the name starts with its type: **React**, **Vue**, **Web component**, or **Undefined element**. Then it says where the component comes from:
 
 - For an [external](/docs/reference/glossary#external) component, **From** names its package and the installed version. When the code imports the component from a subpath, the entry point follows the package name, such as `button` for `@acme/ui/button`.
-- For a [local](/docs/reference/glossary#local) component, **Defined in this repo** gives the file and line it's defined at.
+- For a [local](/docs/reference/glossary#local) component, **Defined in this repo** names the workspace package it's in, if any, then the file and line it's defined at, such as `Defined in @acme/ui in this repo · packages/ui/src/Button.tsx:4:16`.
 
 A line under that names its replacement or reads **Retired**, when a lifecycle record covers it.
 
