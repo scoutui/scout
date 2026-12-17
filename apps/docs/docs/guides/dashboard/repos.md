@@ -9,7 +9,7 @@ The repos area shows every repo the dashboard has a [scan](/docs/reference/gloss
 
 ## Find a repo
 
-Select **repos** in the top navigation. The dashboard opens here. Each row is one repo, newest commit first. Under the repo's name are the branch and commit its latest scan ran on. The columns give **Committed** (the date of the commit its numbers come from), **Scanned** (when the dashboard received that scan), how many **Components** it found, how many are **Deprecated**, and **Changes**: what was added, removed, or changed since its previous scan.
+Select **Repos** in the top navigation. The dashboard opens here. Each row is one repo, newest commit first. Under the repo's name are the branch and commit its latest scan ran on. The columns give **Committed** (the date of the commit its numbers come from), **Scanned** (when the dashboard received that scan), how many **Components** it found, how many are **Deprecated**, and **Changes**: what was added, removed, or changed since its previous scan.
 
 ![The repos list with four repos, the search box, and the Changed since previous scan button](/img/dashboard/repos-list.png)
 
@@ -103,7 +103,7 @@ Different parameters must all match. Repeating `kind`, `package`, or `tag` match
 
 ## Follow migrations in a repo
 
-The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. It uses the same table as the **migrations** page, without **Used in**: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
+The **Migrations** tab follows each [migration](/docs/reference/glossary#migration) and [retirement](/docs/reference/glossary#retirement) that touches this repo, counting this repo alone. It uses the same table as the **Migrations** page, without **Used in**: a row for each package they move away from, with its **Uses left** in this repo and how they changed since the first day on its chart.
 
 Select a package to list each record in it, with how much is **Migrated** and its uses left in this repo. Packages with no uses left in this repo sit under **Show 3 complete**, which counts their records. With more than 10 records, use the search box at the top of the list to find a component or package.
 
@@ -122,7 +122,7 @@ On an older scan, the scan button names it, for example **Committed 1 Dec**, and
 A link copied while you look at an older scan opens the same scan.
 
 :::note
-If a repo's latest scan isn't ready, its pages show its newest scan that's ready, under a band such as **The latest scan couldn't be prepared · Showing 35e61ed, committed 23h ago.** The **repos** list does the same for each repo, and names any repo it leaves out because none of its scans is ready. See [When a page shows Preparing scan data](/docs/explanation/cli-and-dashboard#scan-preparing) for what to do.
+If a repo's latest scan isn't ready, its pages show its newest scan that's ready, under a band such as **The latest scan couldn't be prepared · Showing 35e61ed, committed 23h ago.** The **Repos** list does the same for each repo, and names any repo it leaves out because none of its scans is ready. See [When a page shows Preparing scan data](/docs/explanation/cli-and-dashboard#scan-preparing) for what to do.
 
 If a page shows **Preparing scan data** instead of its content, the dashboard is still getting that scan's data ready, and the page loads by itself when it's done. See [Preparing scan data](/docs/explanation/cli-and-dashboard#scan-preparing).
 

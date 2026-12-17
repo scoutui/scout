@@ -83,11 +83,11 @@ See [Link web components to your package](/docs/guides/link-web-components-to-yo
 
 A name you give a set of packages in the dashboard, such as `acme-ui` for `@acme/ui` and `acme-ui-legacy` for `@acme/ui-legacy`. It matches package names by exact names, or by glob patterns such as `@acme/icons*`. Tags let you filter by library and compare libraries in charts.
 
-You create tags on the **Tags** tab of the **packages** page. See [Tags](/docs/guides/dashboard/tag-your-libraries).
+You create tags on the **Tags** tab of the **Packages** page. See [Tags](/docs/guides/dashboard/tag-your-libraries).
 
 ## Lifecycle record
 
-An entry on the **migrations** page that says something else replaces a package or component, or that it's retired. For example: `Button` from `@acme/ui` replaces `LegacyButton` from `@acme/ui-legacy`. A record applies to every repo at once, including scans already uploaded, so you don't need to rescan.
+An entry on the **Migrations** page that says something else replaces a package or component, or that it's retired. For example: `Button` from `@acme/ui` replaces `LegacyButton` from `@acme/ui-legacy`. A record applies to every repo at once, including scans already uploaded, so you don't need to rescan.
 
 A **Replaced** record tracks a [migration](#migration) and a **Retired** one a [retirement](#retirement). See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
 
@@ -101,10 +101,10 @@ Deprecated components carry a warning icon, and the **deprecated** chip and **De
 
 The move from a replaced package or component to its replacement, tracked by a lifecycle record. Its progress reads **N% migrated**: the replacement's uses as a share of both sides together. With 30 uses of `LegacyButton` and 90 of `Button`, it reads **75% migrated**. Records that name the same replacement count as one migration.
 
-You see migrations on the **migrations** page and on a repo's **Migrations** tab. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
+You see migrations on the **Migrations** page and on a repo's **Migrations** tab. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
 
 ## Retirement
 
-The removal of a package or component that has no replacement, tracked by a retired lifecycle record, for example retiring `Modal` from `@acme/ui-legacy`. With no replacement to compare against, its progress reads **N left**: the uses still in the code. Its record reads **None left** on the **migrations** page once no repo's latest scan uses it.
+The removal of a package or component that has no replacement, tracked by a retired lifecycle record, for example retiring `Modal` from `@acme/ui-legacy`. With no replacement to compare against, its progress reads **N left**: the uses still in the code. Its record reads **None left** on the **Migrations** page once no repo's latest scan uses it.
 
-You see retirements on the **migrations** page and on a repo's **Migrations** tab. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration#record-a-retirement).
+You see retirements on the **Migrations** page and on a repo's **Migrations** tab. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration#record-a-retirement).

@@ -5,13 +5,13 @@ sidebar_label: "Migrations and retirements"
 
 # Migrations and retirements
 
-When your design system replaces or removes a component, record it once on the **migrations** page and the dashboard follows it across every repo. For example, record that `Button` from `@acme/ui` replaces `LegacyButton` from `@acme/ui-legacy`. The dashboard then marks every use of `LegacyButton` [deprecated](/docs/reference/glossary#deprecated), and a chart shows repos moving to `Button` scan by scan.
+When your design system replaces or removes a component, record it once on the **Migrations** page and the dashboard follows it across every repo. For example, record that `Button` from `@acme/ui` replaces `LegacyButton` from `@acme/ui-legacy`. The dashboard then marks every use of `LegacyButton` [deprecated](/docs/reference/glossary#deprecated), and a chart shows repos moving to `Button` scan by scan.
 
 What you add is a [lifecycle record](/docs/reference/glossary#lifecycle-record). A **Replaced** record tracks a [migration](/docs/reference/glossary#migration). A **Retired** one tracks a [retirement](/docs/reference/glossary#retirement), for a component that goes with no replacement.
 
 ## Record a migration
 
-1. Select **migrations** in the top navigation and press **Add record**.
+1. Select **Migrations** in the top navigation and press **Add record**.
 2. Under **Package or component**, the dialog lists your scanned packages, the most used first. Type a few words, such as `legacy button`, to list the components that match under their packages. Every word must match the package name or the component name.
 3. Pick what the record covers:
    - `LegacyButton` under `@acme/ui-legacy`, for that component, or
@@ -38,7 +38,7 @@ Each package or component can have one record, and a package has either one whol
 
 Retire a component when you're removing it with no replacement, for example `Modal` from `@acme/ui-legacy`.
 
-1. On the **migrations** page, press **Add record**.
+1. On the **Migrations** page, press **Add record**.
 2. In **Package or component**, pick `Modal` under `@acme/ui-legacy`, or `@acme/ui-legacy` itself for the whole package.
 3. Under **What should teams do instead?**, choose **Retire it**.
 4. In **Reason**, say why it's going, for example `Removed in @acme/ui-legacy 4.0; no replacement.`
@@ -48,7 +48,7 @@ Retire a component when you're removing it with no replacement, for example `Mod
 
 As soon as you save, every component the record covers shows as deprecated in every repo: warning icons, **deprecated** chips, and the **Deprecated** columns. That includes scans already uploaded, so you don't need to rescan. A record on `Card` covers it from every import path, such as `@acme/ui` and `@acme/ui/card`, and its parts, such as `Card.Header`.
 
-The **migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package starts folded to one row that says how many components it has records for, or **Whole package**. Select the row to see its records.
+The **Migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package starts folded to one row that says how many components it has records for, or **Whole package**. Select the row to see its records.
 
 Each record's **Uses left** reads one of these:
 
@@ -61,7 +61,7 @@ Each record's **Uses left** reads one of these:
 
 ## Follow progress
 
-Each row on the **migrations** page reads how much is **Migrated** and how many uses it has left. A package's row covers all its records together. A retirement has a dash for **Migrated**, and a row with no uses left has no percentage.
+Each row on the **Migrations** page reads how much is **Migrated** and how many uses it has left. A package's row covers all its records together. A retirement has a dash for **Migrated**, and a row with no uses left has no percentage.
 
 **Change** reads how the uses left have changed since the first day on the record's chart, as an arrow and a number: **↓ 6** in green for fewer, or **↑ 2** in red for more. When every row counts from the same day, the column's heading names it, such as **Since 31 Jul**. Otherwise each row names its own day beside its change, and inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
 
@@ -73,7 +73,7 @@ To see where a record's component or package is still used, look under **Used in
 
 When records name the same replacement, such as one for each part of a compound component, they share one chart and one **Migrated** figure. That chart draws each old component as its own line beside the replacement's, and the table under it lists each line's uses and how much they changed over the period you picked. To save or share a picture of a chart, see [Export a chart](/docs/guides/dashboard/charts#export-a-chart).
 
-To follow one repo, open it from **repos** and go to its **Migrations** tab. The tab counts that repo alone, so its numbers can differ from the **migrations** page. A repo that never used `LegacyButton` has no row for it. A migration or retirement opens its chart for that repo, and in the table under that chart, **Open usage** shows where a deprecated component is used. See [Follow migrations in a repo](/docs/guides/dashboard/repos#follow-migrations-in-a-repo).
+To follow one repo, open it from **Repos** and go to its **Migrations** tab. The tab counts that repo alone, so its numbers can differ from the **Migrations** page. A repo that never used `LegacyButton` has no row for it. A migration or retirement opens its chart for that repo, and in the table under that chart, **Open usage** shows where a deprecated component is used. See [Follow migrations in a repo](/docs/guides/dashboard/repos#follow-migrations-in-a-repo).
 
 [How a migration's progress is counted](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the percentage.
 
