@@ -48,7 +48,7 @@ Retire a component when you're removing it with no replacement, for example `Mod
 
 As soon as you save, every component the record covers shows as deprecated in every repo: warning icons, **deprecated** chips, and the **Deprecated** columns. That includes scans already uploaded, so you don't need to rescan. A record on `Card` covers it from every import path, such as `@acme/ui` and `@acme/ui/card`, and its parts, such as `Card.Header`.
 
-The **migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package with several records starts folded to one row. Select the row to see its records. A package with one record shows it as its own row.
+The **migrations** page then shows how much of each record's package or component is still in use, and where. It lists records by package, and each package starts folded to one row that says how many components it has records for, or **Whole package**. Select the row to see its records.
 
 Each record's **Uses left** reads one of these:
 

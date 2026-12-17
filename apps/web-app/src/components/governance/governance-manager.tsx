@@ -29,7 +29,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } fr
 import { Input } from "@/components/ui/input";
 import { GroupedSearch, type RowSlot } from "@/components/grouped-search";
 import { RecordSearch } from "@/components/governance/record-search";
-import { editButtonId, MigrationTable, rowsOf } from "@/components/governance/migration-table";
+import { editButtonId, MigrationTable } from "@/components/governance/migration-table";
 import { actionErrorMessage } from "@/lib/action-error";
 import { componentCounts, type GroupedResult, type IdentityPick, searchTargets } from "@/lib/identity-search";
 import { readModelTitle, type SkippedState } from "@/lib/read-model-state";
@@ -210,8 +210,8 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
   useEffect(() => {
     const id = highlightId ?? revealId.current;
     if (!id) return;
-    const complete = map.complete.find((g) => rowsOf(g).some((r) => r.record.id === id));
-    const group = complete ?? map.groups.find((g) => rowsOf(g).some((r) => r.record.id === id));
+    const complete = map.complete.find((g) => g.rows.some((r) => r.record.id === id));
+    const group = complete ?? map.groups.find((g) => g.rows.some((r) => r.record.id === id));
     if (!group) return;
     if (complete) setCompleteOpen(true);
     setOpened((prev) => (prev.get(group.packageName) ? prev : new Map(prev).set(group.packageName, true)));

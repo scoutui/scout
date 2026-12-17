@@ -59,6 +59,7 @@ function governance() {
       notice={null}
     />,
   );
+  fireEvent.click(screen.getByRole("button", { name: "Records in @example/old" }));
 }
 
 describe("forms after the session has ended", () => {

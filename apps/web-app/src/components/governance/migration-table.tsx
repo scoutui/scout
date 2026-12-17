@@ -48,15 +48,12 @@ const CHEVRON = "size-3.5 shrink-0 text-muted-foreground transition-transform du
 const PHONE_MARK = "absolute top-5 right-5 size-4 text-muted-foreground @3xl:hidden";
 const WARN_TEXT_SELECTED = "text-[color-mix(in_oklab,var(--status-warn-text)_85%,var(--foreground))]";
 
-export const rowsOf = (group: PackageGroup) => (group.kind === "one" ? [group.row] : group.rows);
 export const editButtonId = (recordId: string) => `edit-record-${recordId}`;
-
-type SeveralRecords = Extract<PackageGroup, { kind: "several" }>;
 
 /**
  * Migrations and retirements by the package they move away from, in `scope`: every repo, with the repos still using
- * each, or one repo. A package of several records is a row of its own that folds them, and one with every record
- * finished sits behind Show N complete. Each record links to its chart in `scope`. The Change heading names the day
+ * each, or one repo. Each package is a row of its own that folds its records, and one with every record finished
+ * sits behind Show N complete. Each record links to its chart in `scope`. The Change heading names the day
  * the changes count from when every row shown shares it, and otherwise each row names its own.
  */
 export function MigrationTable({
@@ -82,10 +79,10 @@ export function MigrationTable({
   onEdit: ((record: GovernanceRecord) => void) | null;
 }) {
   const completeShown = searching || completeOpen;
-  const isOpen = (group: SeveralRecords, complete: boolean) => searching || (opened.get(group.packageName) ?? complete);
+  const isOpen = (group: PackageGroup, complete: boolean) => searching || (opened.get(group.packageName) ?? complete);
   const since = sharedDay(map.groups, (group) => isOpen(group, false));
 
-  const recordRow = (row: MapRow, group: SeveralRecords | null) => (
+  const recordRow = (row: MapRow, group: PackageGroup) => (
     <RecordRow
       key={row.record.id}
       scope={scope}
@@ -99,13 +96,6 @@ export function MigrationTable({
 
   /** A complete package starts open. */
   const groupBody = (group: PackageGroup, complete = false) => {
-    if (group.kind === "one") {
-      return (
-        <tbody key={group.packageName} className="block">
-          {recordRow(group.row, null)}
-        </tbody>
-      );
-    }
     const open = isOpen(group, complete);
     return (
       <tbody key={group.packageName} className={cn("block", open && "@3xl:pb-2")}>
@@ -178,12 +168,8 @@ export function MigrationTable({
 }
 
 /** The day every change shown counts from, or null when two count from different days. */
-function sharedDay(groups: PackageGroup[], isOpen: (group: SeveralRecords) => boolean): string | null {
-  const shown = groups.flatMap((group) =>
-    group.kind === "one"
-      ? [rowChangeOf(group.row)]
-      : [inUse(group.left) ? group.change : null, ...(isOpen(group) ? group.rows.map(rowChangeOf) : [])],
-  );
+function sharedDay(groups: PackageGroup[], isOpen: (group: PackageGroup) => boolean): string | null {
+  const shown = groups.flatMap((group) => [inUse(group.left) ? group.change : null, ...(isOpen(group) ? group.rows.map(rowChangeOf) : [])]);
   const days = new Set(shown.flatMap((change) => (change && change.delta !== null ? [change.since.slice(0, 10)] : [])));
   const [day] = days;
   return days.size === 1 && day !== undefined ? day : null;
@@ -200,15 +186,20 @@ function PackageRow({
   onFold,
 }: {
   scope: DashboardScope;
-  group: SeveralRecords;
+  group: PackageGroup;
   open: boolean;
   dayInHeading: boolean;
   onFold: (() => void) | null;
 }) {
   const { packageName, left, replacementPackage } = group;
+  const wholePackage = group.recordCount === 1 && group.rows[0]?.record.grain === "package";
+  const count = wholePackage ? "Whole package" : countLabel(group.recordCount);
   const name = (
-    <span className="block text-xs font-medium">
-      <PackageName name={packageName} />
+    <span className="flex min-w-0 items-baseline gap-2 text-xs">
+      <span className="min-w-0 font-medium">
+        <PackageName name={packageName} />
+      </span>{" "}
+      <span className="shrink-0 text-muted-foreground @max-3xl:hidden">{count}</span>
     </span>
   );
   return (
@@ -236,7 +227,7 @@ function PackageRow({
       </th>
       <td className={cn(FULL_LINE, "text-sm @max-3xl:text-muted-foreground")}>
         <div className={ONE_LINE}>
-          <span className="@3xl:hidden">{countLabel(group.recordCount)}</span>{" "}
+          <span className="@3xl:hidden">{count}</span>{" "}
           {replacementPackage ? (
             <>
               <span className="@3xl:hidden">to</span>{" "}
@@ -269,8 +260,8 @@ function RecordRow({
 }: {
   scope: DashboardScope;
   row: MapRow;
-  /** The package the row sits under, or null for a package's only record. */
-  group: SeveralRecords | null;
+  /** The package the row sits under. */
+  group: PackageGroup;
   dayInHeading: boolean;
   highlighted: boolean;
   onEdit: (() => void) | null;
@@ -280,11 +271,11 @@ function RecordRow({
   const name = rowName(record);
   const left = leftOf(stat);
   const used = inUse(left);
-  const nameClass = cn("block max-w-full shrink-0 truncate font-mono text-xs", !group && "font-medium");
+  const nameClass = "block max-w-full shrink-0 truncate font-mono text-xs";
   const wholePackage = record.grain === "package" ? wholePackageLabel(componentCount) : null;
-  const under = wholePackage ?? (group ? null : record.targetPackage);
+  const under = wholePackage;
   const successor = disposition.kind === "superseded" ? successorLabel(disposition.by) : null;
-  const successorPackage = group?.replacementPackage ? null : successor?.packageName;
+  const successorPackage = group.replacementPackage ? null : successor?.packageName;
   return (
     <tr
       id={`record-${record.id}`}
@@ -293,13 +284,13 @@ function RecordRow({
       className={cn(
         rowClass(scope),
         "group/row focus-panel-row scroll-mt-24 py-4 transition-colors duration-150 ease-out motion-reduce:transition-none",
-        group ? "@max-3xl:ml-4 @max-3xl:border-t @3xl:py-2" : "@3xl:py-3",
+        "@max-3xl:ml-4 @max-3xl:border-t @3xl:py-2",
         highlighted
           ? "selected shadow-[inset_0_1px_0_var(--selected-edge),inset_0_-1px_0_var(--selected-edge)]"
           : stat?.trackingId && "hover:bg-secondary dark:hover:bg-accent",
       )}
     >
-      <th scope="row" className={cn(FULL_LINE, "text-left font-normal", group && "@3xl:pl-5")}>
+      <th scope="row" className={cn(FULL_LINE, "text-left font-normal @3xl:pl-5")}>
         <div className="flex min-w-0 items-baseline gap-2">
           {stat?.trackingId ? (
             <Link href={derivedChartHref(stat.trackingId, scope)} className={cn(nameClass, COVERS_ROW)}>
@@ -331,7 +322,7 @@ function RecordRow({
             </>
           ) : (
             <>
-              {group?.retired ? <span className="@3xl:sr-only">Retired</span> : <span className="shrink-0">Retired</span>}
+              {group.retired ? <span className="@3xl:sr-only">Retired</span> : <span className="shrink-0">Retired</span>}
               {under ? <span className="@3xl:hidden">{wholePackage ? ", whole package" : ` from ${under}`}</span> : null}
             </>
           )}{" "}
@@ -352,8 +343,8 @@ function RecordRow({
       {scope.kind === "all" ? <UsedIn left={left} hrefOf={(repoId) => recordRepoHref(record, stat, repoId)} name={name} /> : null}
       <Migrated value={used ? (progress?.migrated ?? null) : null} retired={disposition.kind === "retired" && left.kind === "count"} />
       <UsesLeft left={left} selected={highlighted} />
-      <ChangeCell change={used ? (progress?.change ?? null) : null} showDay={!dayInHeading && (group === null || group.change === null)} />
-      <TrendCell scope={scope} id={record.id} trend={group === null && progress ? progress.trend : []} />
+      <ChangeCell change={used ? (progress?.change ?? null) : null} showDay={!dayInHeading && group.change === null} />
+      <TrendCell scope={scope} id={record.id} trend={[]} />
       {scope.kind === "all" ? (
         <td className="@max-3xl:absolute @max-3xl:right-4 @max-3xl:bottom-3 @3xl:self-center @3xl:justify-self-end">
           {onEdit ? (

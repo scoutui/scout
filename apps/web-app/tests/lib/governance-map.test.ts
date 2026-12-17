@@ -65,16 +65,16 @@ const tabs = rec("x", "old-kit", "Tabs", by("@acme/new", "Tabs"));
 const complete = stat("complete", { left: 0, leftIn: [] });
 const unseen = stat("unseen", { left: 0, leftIn: [] });
 
-const rowsOf = (g: PackageGroup | undefined): MapRow[] => (g === undefined ? [] : g.kind === "one" ? [g.row] : g.rows);
+const rowsOf = (g: PackageGroup | undefined): MapRow[] => g?.rows ?? [];
 
 describe("groupRecords", () => {
-  it("makes a package's only record its row, whatever it covers, and groups several by source package", () => {
+  it("groups records by source package, one record or several, whatever each covers", () => {
     const records = [button, toast, icons, card];
     const { groups } = groupRecords({ visible: records, all: records, stats: {}, tracking: [], sources });
-    expect(groups.map((g) => [g.kind, g.packageName, rowsOf(g).map((r) => r.record.id)])).toEqual([
-      ["several", "@acme/old", ["b", "t"]],
-      ["one", "old-icons", ["p"]],
-      ["one", "old-kit", ["c"]],
+    expect(groups.map((g) => [g.packageName, g.recordCount, rowsOf(g).map((r) => r.record.id)])).toEqual([
+      ["@acme/old", 2, ["b", "t"]],
+      ["old-icons", 1, ["p"]],
+      ["old-kit", 1, ["c"]],
     ]);
   });
 
@@ -173,7 +173,7 @@ describe("groupRecords", () => {
     };
     const { groups } = groupRecords({ visible: [button], all: records, stats, tracking: [], sources });
     expect(groups).toMatchObject([
-      { kind: "several", packageName: "@acme/old", recordCount: 2, left: { kind: "count", n: 5, repos: [{ repoId: "a", n: null }, { repoId: "b", n: null }] } },
+      { packageName: "@acme/old", recordCount: 2, left: { kind: "count", n: 5, repos: [{ repoId: "a", n: null }, { repoId: "b", n: null }] } },
     ]);
     expect(rowsOf(groups[0]).map((r) => r.record.id)).toEqual(["b"]);
   });
@@ -209,11 +209,11 @@ describe("groupRecords", () => {
     const apart = { c: stat("active", { leftIn: ["a"], trackingId: "retirement:c" }), x: stat("active", { leftIn: ["a"], trackingId: "migration:x" }) };
     const records = [button, badge, card, tabs];
     const { groups } = groupRecords({ visible: [button], all: records, stats: { ...shared, ...apart }, tracking: [], sources });
-    expect(groups.map((g) => [g.packageName, g.kind === "several" ? g.repoHrefs : g.kind])).toEqual([
+    expect(groups.map((g) => [g.packageName, g.repoHrefs])).toEqual([
       ["@acme/old", { a: "/charts/migration%3Ab?repo=a", b: "/charts/migration%3Ag?repo=b" }],
     ]);
     const kit = groupRecords({ visible: records, all: records, stats: { ...shared, ...apart }, tracking: [], sources }).groups[1];
-    expect(kit?.kind === "several" ? kit.repoHrefs : kit?.kind).toEqual({ a: "/repos/a?tab=migrations" });
+    expect(kit?.repoHrefs).toEqual({ a: "/repos/a?tab=migrations" });
   });
 
   const flagged = (id: string) => ({ [id]: stat("active", { successorDeprecated: true }) });
@@ -271,7 +271,7 @@ describe("progress", () => {
   const kitButton = rec("kit", "old-kit", "Button", newButton);
   const group = (records: GovernanceRecord[], stats: Record<string, RecordStat>, tracking: GovernanceTracking[], packageName = "@acme/old") => {
     const found = groupRecords({ visible: records, all: records, stats, tracking, sources }).groups.find((g) => g.packageName === packageName);
-    if (found?.kind !== "several") throw new Error(`Expected ${packageName} to have several records`);
+    if (!found) throw new Error(`Expected ${packageName} to have records`);
     return found;
   };
 

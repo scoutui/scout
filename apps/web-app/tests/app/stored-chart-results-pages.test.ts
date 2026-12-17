@@ -247,6 +247,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       render(tree);
       const header = screen.getByRole("button", { name: "Records in @sample/core" });
       fireEvent.click(header);
+      fireEvent.click(screen.getByRole("button", { name: "Records in @sample/mixed" }));
       const count = (row: Element | null) => [...(row?.closest("tr")?.querySelectorAll("td") ?? [])].at(-4)?.textContent.trim();
       expect(count(document.getElementById(`record-${changed.id}`))).toBe("No data");
       expect(count(header)).toBe("No data");

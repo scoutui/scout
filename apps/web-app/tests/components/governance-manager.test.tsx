@@ -178,7 +178,7 @@ describe("GovernanceManager", () => {
   it("reads a package's replacement, share migrated, uses left and change across its records, with one trend", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     const header = groupHeader("@acme/old");
-    expect(cells(header).slice(0, 2)).toEqual(["@acme/old", "2 components"]);
+    expect(cells(header).slice(0, 2)).toEqual(["@acme/old 2 components", "2 components"]);
     expect(figures(header)).toEqual(["50% migrated", "23 left", "↓ 10"]);
     expect(spoken(header.children[5])).toBe("10 fewer uses left since 31 Jul");
     expect(trendOf("package-@acme/old")).toEqual([[33, 23]]);
@@ -216,7 +216,7 @@ describe("GovernanceManager", () => {
     }
   });
 
-  it("reads each record's replacement or reason, share migrated, uses left and change, and draws a trend only for a package's only record", () => {
+  it("reads each record's replacement or reason, share migrated, uses left and change, and draws trends only on package rows", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
     expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓ 12"]);
@@ -229,7 +229,8 @@ describe("GovernanceManager", () => {
     expect([...row("r-icons").children[5]?.children ?? []].map(shown)).toEqual(["↓ 4", "1 repo added"]);
     expect(screen.getByText("↓ 12")).toHaveClass("text-status-ok");
     expect(screen.getByText("↑ 2")).toHaveClass("text-status-err");
-    expect([trendOf("r1"), trendOf("r-icons")]).toEqual([undefined, [[9, 5]]]);
+    expect([trendOf("r1"), trendOf("r-icons"), trendOf("package-old-icons")]).toEqual([undefined, undefined, [[9, 5]]]);
+    expect(cells(groupHeader("old-icons"))[0]).toBe("old-icons Whole package");
   });
 
   it("names each record's own day when its package's changes count from different ones", () => {
@@ -285,7 +286,7 @@ describe("GovernanceManager", () => {
     openPackages();
     const table = screen.getByRole("table", { name: "Records" });
     const rows = [...table.querySelectorAll<HTMLElement>("tbody > tr")];
-    expect(rows.map(figures)).toEqual(Array(8).fill(["", "No data", ""]));
+    expect(rows.map(figures)).toEqual(Array(10).fill(["", "No data", ""]));
     expect(within(table).queryAllByRole("link")).toEqual([]);
     expect(sparklines).toEqual([]);
   });

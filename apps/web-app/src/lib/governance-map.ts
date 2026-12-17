@@ -32,24 +32,21 @@ export type GroupProgress = { inProgress: number; complete: number; unseen: numb
 export type RepoLeft = { repoId: string; n: number | null };
 /** What's left of a record or a package, and the repos it's left in, most uses left first. */
 export type Left = { kind: "no-data" } | { kind: "unseen" } | { kind: "count"; n: number; repos: RepoLeft[] };
-export type PackageGroup =
-  | {
-      kind: "several";
-      packageName: string;
-      rows: MapRow[];
-      recordCount: number;
-      left: Left;
-      /** By repo id, the one chart every record is in, in that repo; empty when they're in several. */
-      repoHrefs: Record<string, string>;
-      /** The one package every record's replacement is in. */
-      replacementPackage: string | null;
-      /** Every record is retired. */
-      retired: boolean;
-      migrated: number | null;
-      change: RowChange;
-      trend: CohortSeries[];
-    }
-  | { kind: "one"; packageName: string; row: MapRow; left: Left };
+export type PackageGroup = {
+  packageName: string;
+  rows: MapRow[];
+  recordCount: number;
+  left: Left;
+  /** By repo id, the one chart every record is in, in that repo, or else its Migrations tab. */
+  repoHrefs: Record<string, string>;
+  /** The one package every record's replacement is in. */
+  replacementPackage: string | null;
+  /** Every record is retired. */
+  retired: boolean;
+  migrated: number | null;
+  change: RowChange;
+  trend: CohortSeries[];
+};
 export type RecordMap = { groups: PackageGroup[]; complete: PackageGroup[]; completeRecords: number };
 export type LeftText = { kind: "no-data" | "unseen" | "none" | "count"; text: string };
 
@@ -254,23 +251,18 @@ export function groupRecords(input: MapInput): RecordMap {
     const shown = rows.filter((r) => visible.has(r.record.id));
     if (shown.length === 0) continue;
     const left = totalOf(rows);
-    const [only] = rows;
-    const group: PackageGroup =
-      rows.length === 1 && only
-        ? { kind: "one", packageName, row: only, left }
-        : {
-            kind: "several",
-            packageName,
-            rows: shown,
-            recordCount: rows.length,
-            left,
-            repoHrefs: repoHrefsOf(rows),
-            replacementPackage: replacementPackageOf(rows),
-            retired: rows.every((r) => r.record.disposition.kind === "retired"),
-            migrated: left.kind === "no-data" ? null : migratedOf(rows),
-            change: left.kind === "no-data" ? null : packageChange(rows.map((r) => r.progress?.change ?? null)),
-            trend: left.kind === "no-data" ? [] : packageTrend(packageName, rows.flatMap((r) => r.progress?.trend ?? [])),
-          };
+    const group: PackageGroup = {
+      packageName,
+      rows: shown,
+      recordCount: rows.length,
+      left,
+      repoHrefs: repoHrefsOf(rows),
+      replacementPackage: replacementPackageOf(rows),
+      retired: rows.every((r) => r.record.disposition.kind === "retired"),
+      migrated: left.kind === "no-data" ? null : migratedOf(rows),
+      change: left.kind === "no-data" ? null : packageChange(rows.map((r) => r.progress?.change ?? null)),
+      trend: left.kind === "no-data" ? [] : packageTrend(packageName, rows.flatMap((r) => r.progress?.trend ?? [])),
+    };
     if (rows.every((r) => r.stat?.status === "complete")) {
       complete.push(group);
       completeRecords += shown.length;
