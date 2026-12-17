@@ -117,11 +117,11 @@ export function GlobalSearch({ canEdit }: { canEdit: boolean }) {
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={(e) => show(e.currentTarget)}
-        className="font-normal text-muted-foreground sm:w-60 sm:justify-start sm:gap-2 sm:ps-2.5 sm:pe-1.5"
+        className="font-normal text-muted-foreground md:w-44 md:justify-start md:gap-2 md:ps-2.5 md:pe-1.5 lg:w-60"
       >
         <Search aria-hidden strokeWidth={1.75} className="size-3.5" />
-        <span className="flex-1 text-start max-sm:hidden">Search</span>
-        {commandKey ? <Key className="max-sm:hidden">{commandKey}K</Key> : null}
+        <span className="flex-1 text-start max-md:hidden">Search</span>
+        {commandKey ? <Key className="max-md:hidden">{commandKey}K</Key> : null}
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
@@ -315,7 +315,7 @@ function RowName({ children, badge }: { children: ReactNode; badge?: ReactNode }
   );
 }
 
-const FACTS = "ms-auto shrink-0 text-xs text-muted-foreground tabular-nums";
+const FACTS = "shrink-0 text-xs text-muted-foreground tabular-nums sm:ms-auto";
 
 function componentRow(row: ComponentRow<ComponentSummary>): Row {
   const { componentId, deprecated, totalOccurrences, repoCount } = row.pick;
