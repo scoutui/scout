@@ -52,7 +52,7 @@ The **migrations** page then shows how much of each record's package or componen
 
 Each record's **Uses left** reads one of these:
 
-- A count of [uses](/docs/reference/glossary#use) across every repo's latest scan, such as `17`. **Used in** names the repo with the most of them and its count, such as `acme/web 12`.
+- A count of [uses](/docs/reference/glossary#use) across every repo's latest scan, such as `17`. **Used in** names the repo with the most of them, such as `acme/web`, and **+2** lists every repo with its count.
 - **None left**: earlier scans used it, and no repo's latest scan uses it now.
 - **Not in any scan**: see [Not in any scan](#not-in-any-scan).
 - **No data**: the dashboard hasn't counted it yet, usually because you've just added or changed the record. The page updates on its own when the count is ready.

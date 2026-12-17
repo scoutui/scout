@@ -273,12 +273,15 @@ describe("GovernanceManager", () => {
     expect(within(groupHeader("@acme/old")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/repos/repo-b?tab=migrations"]);
   });
 
-  it("names the repos without their counts in results built before repos were counted", () => {
+  it("names the repos without their counts in results built before repos were counted", async () => {
     const uncounted = Object.fromEntries(Object.entries(stats as Record<string, RecordStat>).map(([id, { leftByRepo: _, ...stat }]) => [id, stat]));
     render(<GovernanceManager canEdit records={records} sources={sources} stats={uncounted} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
     expect(shown(row("r1").children[2])).toBe("in repo-a +1");
     expect(within(row("r1").children[2] as HTMLElement).getByRole("link")).toHaveAttribute("href", "/repos/repo-a/components/c-button");
+    fireEvent.click(within(row("r1").children[2] as HTMLElement).getByRole("button", { name: "1 more repo using Button" }));
+    const list = await screen.findByRole("dialog", { name: "Repos using Button" });
+    expect(within(list).getAllByRole("link").map(spoken)).toEqual(["repo-a", "repo-b"]);
   });
 
   it("shows no data in every row while results are rebuilding", () => {

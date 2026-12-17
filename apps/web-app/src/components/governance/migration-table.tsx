@@ -485,8 +485,8 @@ function TrendCell({ scope, id, trend }: { scope: DashboardScope; id: string; tr
 }
 
 /**
- * The repo with the most uses left and its count, then how many other repos have some, which lists every one. Each
- * repo links to `hrefOf` it. Nothing when no repo has any left.
+ * The repo with the most uses left, then how many other repos have some, which lists every one with its uses left.
+ * Each repo links to `hrefOf` it. Nothing when no repo has any left.
  */
 function UsedIn({ left, hrefOf, name }: { left: Left; hrefOf: (repoId: string) => string | null; name: string }) {
   const repos = left.kind === "count" ? left.repos : [];
