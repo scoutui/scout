@@ -8,7 +8,6 @@ import { typing } from "@/components/component-detail/usage/usage-layout-hooks";
 import { DeprecatedBadge } from "@/components/deprecated-mark";
 import { ANNOUNCE_AFTER_MS, count, localLabel, marked } from "@/components/grouped-search";
 import { PackageName } from "@/components/package-name";
-import { shortenPath } from "@/components/repos/components-table";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { componentHref } from "@/lib/component-href";
@@ -16,6 +15,7 @@ import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { type ComponentRow, searchEverything, type SummaryMatch } from "@/lib/identity-search";
 import { type ReadModelUnavailable, readModelTitle } from "@/lib/read-model-state";
 import { relativeTime } from "@/lib/relative-time";
+import { shortenPath } from "@/lib/shorten-path";
 import { slashKeyClaim } from "@/lib/slash-key";
 import { cn } from "@/lib/utils";
 

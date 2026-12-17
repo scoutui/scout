@@ -3,7 +3,6 @@ import { useMemo } from "react";
 import Link from "next/link";
 import type { PackageComponentRow } from "@scoutui/web-shared";
 import { isUsed, plural } from "@scoutui/web-shared/client";
-import { shortenPath } from "@/components/repos/components-table";
 import {
   Table,
   TableBody,
@@ -24,6 +23,7 @@ import {
   paramsToPackageComponentFilters,
   type PackageComponentFilters,
 } from "@/lib/package-facets";
+import { shortenPath } from "@/lib/shorten-path";
 
 type SortKey = "displayName" | "consumerCount" | "totalOccurrences";
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["consumerCount", "totalOccurrences"]);
