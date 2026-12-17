@@ -27,16 +27,22 @@ async function openScanMenu() {
 }
 
 describe("RepoDetailHeader forge links", () => {
-  it("links the remote and the commit on a github remote", () => {
+  it("links the remote and the commit on a github remote, each marked as leaving the dashboard", () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git" })} recentScans={[]} />);
-    expect(screen.getByRole("link", { name: "github.com/elk-zone/elk" })).toHaveAttribute("href", "https://github.com/elk-zone/elk");
-    expect(screen.getByRole("link", { name: "abcdef1" })).toHaveAttribute("href", "https://github.com/elk-zone/elk/commit/abcdef1234");
+    const remote = screen.getByRole("link", { name: "github.com/elk-zone/elk (external link)" });
+    const commit = screen.getByRole("link", { name: "abcdef1 (external link)" });
+    expect(remote).toHaveAttribute("href", "https://github.com/elk-zone/elk");
+    expect(commit).toHaveAttribute("href", "https://github.com/elk-zone/elk/commit/abcdef1234");
+    for (const link of [remote, commit]) {
+      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(link).not.toHaveAttribute("target");
+    }
   });
 
   it("links the remote but leaves the commit as plain mono text on an unknown host", () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "https://code.example.com/elk-zone/elk.git" })} recentScans={[]} />);
-    expect(screen.getByRole("link", { name: "code.example.com/elk-zone/elk" })).toHaveAttribute("href", "https://code.example.com/elk-zone/elk");
-    expect(screen.queryByRole("link", { name: "abcdef1" })).toBeNull();
+    expect(screen.getByRole("link", { name: "code.example.com/elk-zone/elk (external link)" })).toHaveAttribute("href", "https://code.example.com/elk-zone/elk");
+    expect(screen.queryByRole("link", { name: /abcdef1/ })).toBeNull();
     expect(screen.getByText("abcdef1")).toBeInTheDocument();
   });
 

@@ -17,9 +17,9 @@ function makeDetail(overrides?: Partial<ComponentDetail>): ComponentDetail {
   };
 }
 
-/** The line under the name: package, public entry, version and definition site. */
-function identityLine(): string {
-  return screen.getByText("@example/ui").closest("div")?.textContent ?? "";
+/** The line under the name: kind, where it comes from, public entry and version. */
+function identityLine(kind = "React"): string {
+  return screen.getByText(kind).closest("div")?.textContent ?? "";
 }
 
 describe("ComponentDetailHeader", () => {
@@ -30,12 +30,12 @@ describe("ComponentDetailHeader", () => {
 
   it("shows a package export's package and public entry", () => {
     render(<ComponentDetailHeader detail={makeDetail()} />);
-    expect(identityLine()).toBe("From @example/ui·dist/button");
+    expect(identityLine()).toBe("React·From @example/ui·dist/button");
   });
 
   it("shows no entry for a package export at the package root", () => {
     render(<ComponentDetailHeader detail={makeDetail({ publicEntry: "" })} />);
-    expect(identityLine()).toBe("From @example/ui");
+    expect(identityLine()).toBe("React·From @example/ui");
   });
 
   it("renders no 'Used as', 'via' or manifest badge, whatever else the detail carries", () => {
@@ -48,13 +48,13 @@ describe("ComponentDetailHeader", () => {
     render(<ComponentDetailHeader detail={detail} />);
     // The header still renders its real content from the same detail.
     expect(screen.getByRole("heading", { level: 1, name: "Button" })).toBeInTheDocument();
-    expect(identityLine()).toBe("From @example/ui·dist/button");
+    expect(identityLine()).toBe("React·From @example/ui·dist/button");
     expect(screen.queryByText(/Used as/)).toBeNull();
     expect(screen.queryByText(/\bvia\b/)).toBeNull();
     expect(screen.queryByText(/manifest/)).toBeNull();
   });
 
-  it("shows where a repository declaration is defined", () => {
+  it("says a repository declaration is defined in its package in this repo, and where", () => {
     render(
       <ComponentDetailHeader
         detail={makeDetail({
@@ -64,14 +64,17 @@ describe("ComponentDetailHeader", () => {
         })}
       />,
     );
-    expect(identityLine()).toBe("From @example/ui·defined at src/components/Button.tsx:4:16");
+    expect(identityLine()).toBe("React·Defined in @example/ui in this repo·src/components/Button.tsx:4:16");
   });
 
   it("names each claimant of a tag that several definitions claim", () => {
-    render(<ComponentDetailHeader detail={makeDetail({ packageName: null, publicEntry: null, kind: "custom-element", claimedBy: ["@example/ui", "src/badge.ts"] })} />);
-    expect(screen.getByText("@example/ui").closest("div")?.textContent).toBe("From @example/ui or src/badge.ts");
+    const { unmount } = render(<ComponentDetailHeader detail={makeDetail({ packageName: null, publicEntry: null, kind: "custom-element", claimedBy: ["@example/ui", "src/badge.ts"] })} />);
+    expect(identityLine("Web component")).toBe("Web component·From @example/ui or src/badge.ts");
     expect(screen.getByText("src/badge.ts")).toHaveClass("font-mono");
     expect(screen.queryByText("—")).toBeNull();
+    unmount();
+    render(<ComponentDetailHeader detail={makeDetail({ scope: "local", packageName: null, publicEntry: null, kind: "custom-element", claimedBy: ["src/badge.ts", "src/old-badge.ts"] })} />);
+    expect(identityLine("Web component")).toBe("Web component·Defined in src/badge.ts or src/old-badge.ts in this repo");
   });
 
   it("shows a dash for a component with no package, as the components table does", () => {
@@ -80,21 +83,27 @@ describe("ComponentDetailHeader", () => {
     expect(screen.queryByText(/no package/)).toBeNull();
   });
 
-  it("badges an unknown framework by its own name, never as React", () => {
+  it("names an unknown framework by its own name, never as React", () => {
     render(<ComponentDetailHeader detail={makeDetail({ kind: "svelte-component" })} />);
     expect(screen.getByText("Svelte")).toBeInTheDocument();
     expect(screen.queryByText("React")).toBeNull();
   });
 
-  it("names the origin in its badge, with what it means as the badge's title", () => {
-    render(<ComponentDetailHeader detail={makeDetail({ scope: "local" })} />);
-    expect(screen.getByText("Local")).toHaveAttribute("title", "Defined in this repo");
+  it("says where the component comes from in words, with no origin badge", () => {
+    const { unmount } = render(<ComponentDetailHeader detail={makeDetail({ scope: "local", packageName: null, publicEntry: null })} />);
+    expect(identityLine()).toBe("React·Defined in this repo");
+    expect(screen.queryByText("Local")).toBeNull();
+    unmount();
+    render(<ComponentDetailHeader detail={makeDetail()} />);
+    expect(identityLine()).toMatch(/^React·From @example\/ui/);
+    expect(screen.queryByText("External")).toBeNull();
   });
 
   it("names the replacement as plain text in one colour, linking neither to it nor to its record", () => {
     const superseded = makeDetail({ migrationStatus: { status: "superseded", by: { packageName: "@example/new-ui", exportName: "Button" } }, governedByRecordId: "g1" });
     render(<ComponentDetailHeader detail={superseded} />);
-    expect(screen.getByText("Replaced by")).toBeInTheDocument();
+    expect(screen.getByText("Replaced by").closest("p")).toHaveClass("text-xs");
+    expect(screen.getByText("Replaced by").closest("p")).not.toHaveClass("text-sm");
     expect(screen.getByText("@example")).not.toHaveClass("text-muted-foreground");
     expect(screen.getByTitle("@example/new-ui/Button").closest("a")).toBeNull();
     expect(screen.queryByRole("link", { name: /Replaced by|@example\/new-ui/ })).toBeNull();

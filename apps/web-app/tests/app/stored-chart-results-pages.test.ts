@@ -26,7 +26,7 @@ vi.mock("next/navigation", async () => ({
   useRouter: () => ({ refresh: () => {} }),
 }));
 
-type Props = { children?: ReactNode; text?: string; tracking?: { id: string; kind: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode; used?: unknown };
+type Props = { children?: ReactNode; back?: unknown; text?: string; tracking?: { id: string; kind: string }[] | null; notice?: unknown; packageNames?: string[]; description?: string; action?: ReactNode; used?: unknown };
 
 /** The text the page renders itself, joined; child components are not rendered. */
 /** The text in a tree, including text passed to a component through an element-valued prop, such as PageHeader's `meta`. */
@@ -283,7 +283,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       expect(allPropsFor(tree, "LinkedDashboardChart")).toEqual([expect.objectContaining({ view: { kind: "series", series: stored?.series, coverage: stored?.coverage }, change: undefined, migration: false })]);
       expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: stored, range: "all" }]);
       expect(allPropsFor(tree, "ChartExportProvider")).toEqual([{ title: "Retirement: @sample/core", children: expect.anything() }]);
-      expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `retirement:${retired.id}`, canDuplicate: false, visibility: null }]);
+      expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `retirement:${retired.id}`, canDuplicate: false, visibility: null, canDelete: false }]);
       expect(allPropsFor(tree, "ChartVisibilityLabel")).toEqual([]);
       expect(allPropsFor(await page(trackingParams(`retirement:${added.id}`)), "ReadModelState")).toEqual([preparing]);
       expect(digests).not.toHaveBeenCalled();
@@ -330,7 +330,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const tree = await page(trackingParams(merged, "repo-a"));
       expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: inRepo, range: "all" }]);
       expect(allPropsFor(tree, "DashboardScopeBadge")).toEqual([expect.objectContaining({ scope: { kind: "repo", repoId: "repo-a" } })]);
-      expect(allPropsFor(tree, "BackLink")).toEqual([{ href: "/repos/repo-a?tab=migrations", code: true, children: "repo-a" }]);
+      expect(allPropsFor(tree, "PageHeader").map(props => props.back)).toEqual([{ href: "/repos/repo-a?tab=migrations", label: "repo-a", code: true }]);
       const lineOf = (recordId: string) => inRepo?.lines?.series.find(line => line.cohortKey.endsWith(`:${recordId}`) && line.role === "deprecated")?.cohortKey ?? "no line";
       const used = (displayName: string) => expect.objectContaining({ displayName, occurrenceCount: 1, fileCount: 1 });
       expect(allPropsFor(tree, "LinkedDashboardChart")[0]?.used).toEqual({
@@ -340,7 +340,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const { generateMetadata } = await import("@/app/charts/[dashboardId]/page");
       expect(await generateMetadata(trackingParams(merged, "repo-a"))).toEqual({ title: "Migration: Button · @sample/core, Field · @sample/mixed → Button · @sample/new" });
       const shared = await page(trackingParams(merged));
-      expect(allPropsFor(shared, "BackLink")).toEqual([{ href: "/migrations", children: "Migrations" }]);
+      expect(allPropsFor(shared, "PageHeader").map(props => props.back)).toEqual([{ href: "/migrations", label: "Migrations" }]);
       expect(allPropsFor(shared, "LinkedDashboardChart")[0]?.used).toBeUndefined();
       const retirement = await page(trackingParams(`retirement:${retired.id}`, "repo-a"));
       expect(allPropsFor(retirement, "LinkedDashboardChart")[0]?.used).toEqual({ repoId: "repo-a", byKey: { [`deprecated:${retired.id}`]: [used("sample-button")] } });
@@ -364,7 +364,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const { default: page } = await import("@/app/charts/[dashboardId]/page");
       const tree = await page(trackingParams(`migration:${record.id}`));
       expect(allPropsFor(tree, "ChartExportProvider")).toEqual([{ title: "Migration: Button · @sample/core → Field · @sample/mixed", children: expect.anything() }]);
-      expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `migration:${record.id}`, canDuplicate: false, visibility: null }]);
+      expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `migration:${record.id}`, canDuplicate: false, visibility: null, canDelete: false }]);
     });
   });
 

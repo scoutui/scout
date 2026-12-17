@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
-import { AlertTriangle, CheckCircle2, History, Settings } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CheckCircle2, History, Settings } from "lucide-react";
 import type { RepoDetail, ScanSummary } from "@scoutui/web-shared";
-import { BackLink } from "@/components/ui/back-link";
 import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
 import { commitUrl } from "@/lib/git-remote";
 import { commitDayLabels } from "@/lib/scan-switcher";
@@ -10,10 +11,10 @@ import { deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { cn } from "@/lib/utils";
 import { ScanDiffLine } from "./scan-diff-line";
 import { ScanFindingRows } from "./scan-findings";
-import { StatusLine } from "./scan-gaps";
+import { ScanGaps } from "./scan-gaps";
 import { ScanSwitcher } from "./scan-switcher";
 
-/** The repo page's header. Every count in it comes from the shown scan. On an older scan, a notice for screen readers names it and Back to latest sits before the scan control. */
+/** The repo page's header. Every count in it comes from the shown scan. On an older scan, a notice for screen readers names it and Back to latest sits before the scan control, or under the title below sm. */
 export function RepoDetailHeader({
   detail,
   recentScans,
@@ -31,16 +32,12 @@ export function RepoDetailHeader({
   const { repoId, scanId, gitRemote, committedAt, arrivedAt, scanCount, packageCount, frameworkCounts, scannerVersion } = detail;
 
   return (
-    <header className="space-y-3">
-      <BackLink href="/repos">Repos</BackLink>
-      {olderScan ? (
-        <aside aria-label="Older scan notice" className="sr-only">
-          Viewing an older scan, committed {commitDayLabels(detail, recentScans).get(scanId)}. Counts are from that scan.
-        </aside>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <h1 className="min-w-0 font-mono text-2xl font-semibold [overflow-wrap:anywhere]">{detail.repoId}</h1>
-        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+    <PageHeader
+      back={{ href: "/repos", label: "Repos" }}
+      title={detail.repoId}
+      code
+      actions={
+        <>
           {olderScan ? <BackToLatest repoId={repoId} className="max-sm:hidden" /> : null}
           <ScanSwitcher detail={{ repoId, scanId, gitRemote, committedAt, arrivedAt, scanCount, packageCount, frameworkCounts, scannerVersion }} recentScans={recentScans} />
           {canOpenSettings ? (
@@ -52,21 +49,28 @@ export function RepoDetailHeader({
               Settings
             </Link>
           ) : null}
-        </div>
-      </div>
-      {olderScan ? <BackToLatest repoId={repoId} className="sm:hidden" /> : null}
-      <StatusLine gapCount={detail.findings.length} gaps={<ScanFindingRows findings={detail.findings} />}>
-        <span className="inline-flex min-w-0 max-w-full flex-wrap items-baseline gap-x-4">
+        </>
+      }
+      belowTitle={olderScan ? (
+        <>
+          <BackToLatest repoId={repoId} className="sm:hidden" />
+          <aside aria-label="Older scan notice" className="sr-only">
+            Viewing an older scan, committed {commitDayLabels(detail, recentScans).get(scanId)}. Counts are from that scan.
+          </aside>
+        </>
+      ) : null}
+      meta={
+        <>
           {remote ? (
-            <a href={remote.href} className="min-w-0 rounded-sm font-mono [overflow-wrap:anywhere] underline-offset-4 hover:text-foreground hover:underline">
+            <HostLink href={remote.href} className="min-w-0 [overflow-wrap:anywhere] hover:text-foreground">
               {remote.display}
-            </a>
+            </HostLink>
           ) : null}
           <span className="flex min-w-0 max-w-full items-baseline gap-x-1.5">
             {commitHref ? (
-              <a href={commitHref} title={detail.commit} className="shrink-0 rounded-sm font-mono text-foreground underline-offset-4 hover:underline">
+              <HostLink href={commitHref} title={detail.commit} className="shrink-0 text-foreground">
                 {shortCommit}
-              </a>
+              </HostLink>
             ) : (
               <span title={detail.commit} className="shrink-0 font-mono text-foreground">{shortCommit}</span>
             )}
@@ -76,11 +80,31 @@ export function RepoDetailHeader({
               </span>
             ) : null}
           </span>
-        </span>
-        <DeprecatedInUse detail={detail} />
-        <ScanDiffLine delta={detail.delta} />
-      </StatusLine>
-    </header>
+        </>
+      }
+      warnings={
+        <>
+          <DeprecatedInUse detail={detail} />
+          <ScanDiffLine delta={detail.delta} />
+          <ScanGaps gapCount={detail.findings.length} gaps={<ScanFindingRows findings={detail.findings} />} />
+        </>
+      }
+    />
+  );
+}
+
+/** A link that leaves the dashboard for the git host: a light underline that darkens on hover, then ↗. */
+function HostLink({ href, title, className, children }: { href: string; title?: string; className: string; children: ReactNode }) {
+  return (
+    <a
+      href={href}
+      title={title}
+      className={cn("inline-flex items-center gap-0.5 rounded-sm font-mono underline decoration-border underline-offset-4 hover:decoration-current", className)}
+    >
+      {children}
+      <ArrowUpRight aria-hidden className="size-3 shrink-0" />
+      <span className="sr-only"> (external link)</span>
+    </a>
   );
 }
 

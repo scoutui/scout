@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Download, Ellipsis } from "lucide-react";
 import type { ChartVisibility, DashboardView } from "@scoutui/web-shared";
-import { setDashboardVisibility } from "@/app/charts/dashboard-actions";
+import { deleteDashboard, setDashboardVisibility } from "@/app/charts/dashboard-actions";
 import { actionErrorMessage } from "@/lib/action-error";
 import { chartExportTable, exportFileName, toCsv, toTsv } from "@/lib/chart-export";
 import { hasFigure } from "@/lib/chart-figure";
@@ -16,6 +16,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLinkItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { type ShownChart, useChartExport } from "./chart-export-context";
@@ -31,24 +32,36 @@ type ExportedChart = ShownChart & { title: string; drawn: DashboardView };
 
 /**
  * A chart's actions: an Export menu with its image and table for the chart on screen, and a "⋯" menu with Duplicate
- * for people who can make charts and sharing for people who can change the chart, given its `visibility`. Each menu
- * renders only when it has items.
+ * for people who can make charts, and sharing (given its `visibility`) and Delete chart… for people who can change
+ * the chart. Delete chart… swaps the "⋯" menu for a confirm. Each menu renders only when it has items.
  */
 export function ChartMenu({
   id,
   canDuplicate,
   visibility,
+  canDelete,
 }: {
   id: string;
   canDuplicate: boolean;
   visibility: ChartVisibility | null;
+  canDelete: boolean;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const deleteChosen = useRef(false);
+  const restoreFocus = useRef(false);
   useEffect(() => () => clearTimeout(copiedTimer.current), []);
+  useEffect(() => {
+    if (confirming) deleteRef.current?.focus();
+    else if (restoreFocus.current) triggerRef.current?.focus();
+    restoreFocus.current = false;
+  }, [confirming]);
   const exported = useChartExport();
   const chart = useMemo<ExportedChart | null>(
     () =>
@@ -80,6 +93,25 @@ export function ChartMenu({
       else setError(actionErrorMessage(res.error, "change who can see this chart", "Couldn't change who can see the chart. Try again."));
     });
 
+  const chooseDelete = () => {
+    deleteChosen.current = true;
+    setError(null);
+    setConfirming(true);
+  };
+  const remove = () =>
+    start(async () => {
+      setError(null);
+      const res = await deleteDashboard(id);
+      if (res.ok) router.push("/charts");
+      else setError(actionErrorMessage(res.error, "delete this chart", "Couldn't delete the chart. Try again."));
+    });
+  const cancelDelete = () => {
+    deleteChosen.current = false;
+    restoreFocus.current = true;
+    setError(null);
+    setConfirming(false);
+  };
+
   const downloadPng = (shown: ExportedChart) => {
     setError(null);
     imageOf(shown).then(
@@ -103,7 +135,7 @@ export function ChartMenu({
     );
 
   const sharing = visibility === "private" || visibility === "everyone";
-  if (!chart && !sharing && !canDuplicate) return null;
+  if (!chart && !sharing && !canDuplicate && !canDelete) return null;
   const image = chart !== null && hasFigure(chart.config, shownView(chart.drawn, chart.query, chart.shown));
   const canCopyImage = image && typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
   const canCopyTable = chart !== null && typeof navigator.clipboard?.writeText === "function";
@@ -132,12 +164,21 @@ export function ChartMenu({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : null}
-      {sharing || canDuplicate ? (
+      {confirming ? (
+        <span className="inline-flex items-center gap-1.5">
+          <Button ref={deleteRef} variant="destructive" size="sm" disabled={pending} onClick={remove}>
+            {pending ? "Deleting…" : "Delete chart"}
+          </Button>
+          <Button variant="ghost" size="sm" disabled={pending} onClick={cancelDelete}>
+            Cancel
+          </Button>
+        </span>
+      ) : sharing || canDuplicate || canDelete ? (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="More actions" />}>
+          <DropdownMenuTrigger render={<Button ref={triggerRef} variant="ghost" size="icon-sm" aria-label="More actions" />}>
             <Ellipsis aria-hidden />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-44">
+          <DropdownMenuContent align="end" className="w-44" finalFocus={() => !deleteChosen.current}>
             {visibility === "private" ? (
               <DropdownMenuItem disabled={pending} onClick={() => share("everyone")}>Share with everyone</DropdownMenuItem>
             ) : visibility === "everyone" ? (
@@ -147,6 +188,14 @@ export function ChartMenu({
               <DropdownMenuLinkItem closeOnClick render={<Link href={`/charts/new?from=${encodeURIComponent(id)}`} />}>
                 Duplicate
               </DropdownMenuLinkItem>
+            ) : null}
+            {canDelete ? (
+              <>
+                {sharing || canDuplicate ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuItem className="text-destructive data-highlighted:text-destructive" onClick={chooseDelete}>
+                  Delete chart…
+                </DropdownMenuItem>
+              </>
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>

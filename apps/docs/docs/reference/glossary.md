@@ -47,7 +47,7 @@ It heads the repo page and is `meta.repo.id` in the JSON. [Repo identity](/docs/
 
 A component that isn't defined in the scanned repo, usually one your code imports from an installed package, such as `Button` from `@acme/ui`. It's the same component in every repo, so `Button` used in `storefront` and `checkout` counts as one component across both. The import path is part of it: `Button` from `@acme/ui` and `Button` from `@acme/ui/button` are two components. A web component is from a package too, when the package declares it, in its [Custom Elements Manifest](#custom-elements-manifest) or in the type declarations of a module your code imports, or when your code registers a class imported from it. [Undefined elements](#undefined-element) count as external too.
 
-The **Origin** filter on a repo page and a component's badge call it **External**. In the JSON its `identity.kind` is `"package-export"`, or `"tag"` for a web component. See the [scan file reference](/docs/reference/artifact).
+The **Origin** filter on a repo page calls it **External**, and a component's page names its package after **From**. In the JSON its `identity.kind` is `"package-export"`, or `"tag"` for a web component. See the [scan file reference](/docs/reference/artifact).
 
 ## Local
 
@@ -55,7 +55,7 @@ A component defined in the scanned repo, such as `Card` in `src/components/Card.
 
 A web component that your repo defines and registers, with `customElements.define()` or `@customElement()`, counts as local too.
 
-The **Origin** filter and a component's badge call it **Local**. In the JSON its `identity.kind` is `"repository-declaration"`, or `"tag"` for a web component.
+The **Origin** filter calls it **Local**, and a component's page says **Defined in this repo**. In the JSON its `identity.kind` is `"repository-declaration"`, or `"tag"` for a web component.
 
 ## Web component
 
@@ -65,7 +65,7 @@ The **Type** filter splits web components in two: **Web component** when a packa
 
 ## Undefined element
 
-A [web component](#web-component) that nothing in the scan defines: no package declares it, in a [Custom Elements Manifest](#custom-elements-manifest) or in the type declarations of a module your code imports, and no code registers it. The **Type** filter and a component's badge call it **Undefined element**.
+A [web component](#web-component) that nothing in the scan defines: no package declares it, in a [Custom Elements Manifest](#custom-elements-manifest) or in the type declarations of a module your code imports, and no code registers it. The **Type** filter and the line under a component's name call it **Undefined element**.
 
 ## Version
 

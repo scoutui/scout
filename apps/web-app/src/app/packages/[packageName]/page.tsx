@@ -6,7 +6,6 @@ import { ReadModelState, SkippedScansNotice } from "@/components/read-model-stat
 import { PackageDetailHeader } from "@/components/packages/package-detail-header";
 import { PackageConsumersTable } from "@/components/packages/package-consumers-table";
 import { PackageComponentsTable } from "@/components/packages/package-components-table";
-import { MigrationLine } from "@/components/governance/migration-line";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 
@@ -48,9 +47,13 @@ export default async function PackageDetailPage({
 
   return (
     <div className="space-y-6">
-      <PackageDetailHeader detail={detail} allTags={tags} canEdit={canEdit} />
+      <PackageDetailHeader
+        detail={detail}
+        allTags={tags}
+        canEdit={canEdit}
+        migrationStatus={resolveGovernance({ packageName: decodedName, name: null }, governance)}
+      />
       <SkippedScansNotice fallbacks={page.fallbacks} />
-      <MigrationLine status={resolveGovernance({ packageName: decodedName, name: null }, governance)} />
       <Section title="Used in">
         <PackageConsumersTable cells={detail.cells} packageName={detail.packageName} />
       </Section>

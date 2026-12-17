@@ -18,13 +18,26 @@ function makeDetail(overrides?: Partial<RepoDetail>): RepoDetail {
 
 const moved = (deprecated: number) => ({ added: 0, removed: 0, changed: 4, deprecated });
 
-describe("RepoDetailHeader status line", () => {
+describe("RepoDetailHeader meta line and warnings", () => {
   it("reads commit, branch, deprecated count, then what changed", () => {
     render(<RepoDetailHeader detail={makeDetail({ scanCount: 2, deprecatedCount: 1, delta: moved(0) })} recentScans={[]} />);
     const order = ["abcdef1", "main", "deprecated in use", "since previous scan"].map(t => screen.getByText(t, { exact: false }));
     for (let i = 1; i < order.length; i++) {
       expect((order[i - 1] as Element).compareDocumentPosition(order[i] as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
+  });
+
+  it("keeps the remote and commit on the meta line, and puts the deprecated count, the change and the gaps on the warning row under it", () => {
+    const findings = [{ kind: "not-imported" as const, count: 2, examples: [{ text: "AppMenu", count: 2 }], more: 0 }];
+    render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git", scanCount: 2, deprecatedCount: 1, delta: moved(0), findings })} recentScans={[]} />);
+    const meta = screen.getByRole("link", { name: /^abcdef1/ }).closest("header > div") as HTMLElement;
+    expect(meta).toContainElement(screen.getByRole("link", { name: /^github\.com\/elk-zone\/elk/ }));
+    const warnings = meta.nextElementSibling as HTMLElement;
+    for (const text of ["deprecated in use", "since previous scan", "Some uses may be missing"]) {
+      expect(meta).not.toHaveTextContent(text);
+      expect(warnings).toHaveTextContent(text);
+    }
+    expect(warnings).toContainElement(screen.getByRole("button", { name: "See 1 gap" }));
   });
 
   it("reads a first scan from a null delta, even with no deprecated count", () => {

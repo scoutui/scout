@@ -73,7 +73,7 @@ The row shows the branch and commit we scanned, with the commit's date. **Compon
 
 ## 3. Read the repo page
 
-We click the `acme/storefront` row. The repo page opens on its **Components** tab. Near the top, the status line reads `First scan, nothing to compare`. After the next scan, it says what changed since this one.
+We click the `acme/storefront` row. The repo page opens on its **Components** tab. Near the top, under the commit, a line reads `First scan, nothing to compare`. After the next scan, it says what changed since this one.
 
 The table has one row per component, sorted by **Uses**, highest first. A [use](/docs/reference/glossary#use) is one place in the code that uses a component. We see:
 
@@ -139,7 +139,7 @@ The page now lists `LegacyButton`, with `Button` from `@acme/ui` under **Replace
 
 We select **repos** and open `acme/storefront`:
 
-- The status line now includes `1 deprecated in use`.
+- The line under the commit now starts with `1 deprecated in use`.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
 - The **Migrations** tab has one row, `LegacyButton · @acme/ui-legacy`, with `to Button · @acme/ui` under it. It reads `66.7%` under **Migrated** and `1` under **Uses left**. That percentage is `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
 

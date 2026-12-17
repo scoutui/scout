@@ -77,10 +77,8 @@ describe("UI conventions", () => {
   });
 
   it("starts each page under app/ with PageHeader rather than its own <h1>", () => {
-    // The login screens set their own wordmark heading. A saved chart's header
-    // holds a description, a progress readout and the chart's menu inside the
-    // export context, so it hasn't moved onto PageHeader yet.
-    const exempt = (path: string) => path.startsWith("app/login/") || path === "app/charts/[dashboardId]/page.tsx";
+    // The login screens set their own wordmark heading.
+    const exempt = (path: string) => path.startsWith("app/login/");
     const ownH1 = files
       .filter((f) => f.path.startsWith("app/") && !exempt(f.path) && /<h1\b/.test(f.text))
       .map((f) => f.path);
