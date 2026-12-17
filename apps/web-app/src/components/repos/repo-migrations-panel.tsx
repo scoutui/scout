@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { Milestone, SearchX } from "lucide-react";
-import type { GovernanceTracking } from "@scoutui/web-shared";
+import type { GovernanceRecord, GovernanceTracking } from "@scoutui/web-shared";
 import { ReadModelState } from "@/components/read-model-state";
 import type { ReadModelUnavailable } from "@/lib/read-model-state";
 import { EmptyState } from "@/components/ui/empty-state";
-import { TrackingList } from "@/components/dashboards/tracking-list";
+import { RepoMigrationTable } from "@/components/governance/migration-table";
 
-export function RepoMigrationsPanel({ repoId, tracking, notice, canEdit }: {
+export function RepoMigrationsPanel({ repoId, records, tracking, notice, canEdit }: {
   repoId: string;
+  records: GovernanceRecord[];
   tracking: GovernanceTracking[] | null;
   notice: ReadModelUnavailable | null;
   canEdit: boolean;
@@ -40,7 +41,7 @@ export function RepoMigrationsPanel({ repoId, tracking, notice, canEdit }: {
               title={`No scan of this repo has found a use of ${entries.length === 1 && only ? only.fromLabel : "a replaced component"}, so there's nothing to migrate.`}
             />
           ) : tracking ? (
-            <TrackingList entries={tracking} scope={{ kind: "repo", repoId }} />
+            <RepoMigrationTable repoId={repoId} records={records} tracking={tracking} />
           ) : null}
         </>
       )}

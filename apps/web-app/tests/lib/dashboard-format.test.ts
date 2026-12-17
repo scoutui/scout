@@ -4,7 +4,9 @@ import {
   dayTickFormatter,
   deltaDirection,
   distinctPaths,
+  changeInWords,
   formatChange,
+  formatChangeArrow,
   formatDayTick,
   formatPct,
   formatMetric,
@@ -63,6 +65,29 @@ describe("formatChange", () => {
     [null, "—"],
   ] as const)("reads %s as %s", (delta, text) => {
     expect(formatChange(delta)).toBe(text);
+  });
+});
+
+describe("formatChangeArrow", () => {
+  it.each([
+    [9, "↑9"],
+    [-3, "↓3"],
+    [-1234, "↓1,234"],
+    [0, "–"],
+  ] as const)("reads %s as %s", (delta, text) => {
+    expect(formatChangeArrow(delta)).toBe(text);
+  });
+});
+
+describe("changeInWords", () => {
+  it.each([
+    [9, "9 more uses left"],
+    [1, "1 more use left"],
+    [-3, "3 fewer uses left"],
+    [-1, "1 fewer use left"],
+    [0, "No change in uses left"],
+  ] as const)("reads %s as %s", (delta, text) => {
+    expect(changeInWords(delta)).toBe(text);
   });
 });
 

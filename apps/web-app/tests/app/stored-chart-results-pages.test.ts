@@ -123,7 +123,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const tree = await page();
       expect(digests).not.toHaveBeenCalled();
       expect(tags).not.toHaveBeenCalled();
-      expect(allPropsFor(tree, "TrackingList")).toEqual([]);
+      expect(allPropsFor(tree, "MigrationTable")).toEqual([]);
       const previews = await driver.getStoredPreviews();
       expect([previews[gone.id]?.missing, previews[saved.id]?.missing]).toEqual([true, false]);
       expect(allPropsFor(tree, "DashboardSparkline")).toEqual([

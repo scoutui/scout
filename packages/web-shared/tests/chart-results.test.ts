@@ -82,15 +82,15 @@ describe("deriveChartResults", () => {
     expect(registry).toEqual({
       stats: {
         package: {
-          status: "active", left: 6, leftIn: both, componentIds: [...button, core("ActionButton"), componentKey(tag("sample-button"))].sort(),
+          status: "active", left: 6, leftIn: both, leftByRepo: { "repo-a": 3, "repo-b": 3 }, componentIds: [...button, core("ActionButton"), componentKey(tag("sample-button"))].sort(),
           trackingId: "retirement:package", successorDeprecated: false,
         },
-        exact: { status: "active", left: 3, leftIn: both, componentIds: [...button].sort(), trackingId: "migration:exact", successorDeprecated: false },
+        exact: { status: "active", left: 3, leftIn: both, leftByRepo: { "repo-a": 2, "repo-b": 1 }, componentIds: [...button].sort(), trackingId: "migration:exact", successorDeprecated: false },
         field: {
-          status: "active", left: 2, leftIn: both, componentIds: [componentKey(packageExport("@sample/mixed", "Field"))],
+          status: "active", left: 2, leftIn: both, leftByRepo: { "repo-a": 1, "repo-b": 1 }, componentIds: [componentKey(packageExport("@sample/mixed", "Field"))],
           trackingId: "migration:field", successorDeprecated: true,
         },
-        absent: { status: "unseen", left: 0, leftIn: [], componentIds: [], trackingId: null, successorDeprecated: false },
+        absent: { status: "unseen", left: 0, leftIn: [], leftByRepo: {}, componentIds: [], trackingId: null, successorDeprecated: false },
       },
       repoCount: 3,
       sources: [

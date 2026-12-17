@@ -77,11 +77,11 @@ function pickAcmeOldPackage() {
 }
 
 const stats = {
-  r1: { status: "active", left: 20, leftIn: ["repo-a", "repo-b"], componentIds: ["c-button"], trackingId: "migration:r1", successorDeprecated: false },
-  r2: { status: "active", left: 3, leftIn: ["repo-a"], componentIds: ["c-chip"], trackingId: "retirement:r2", successorDeprecated: false },
-  r3: { status: "active", left: 17, leftIn: ["repo-a"], componentIds: ["c-field"], trackingId: "migration:r3", successorDeprecated: false },
+  r1: { status: "active", left: 20, leftIn: ["repo-a", "repo-b"], leftByRepo: { "repo-a": 8, "repo-b": 12 }, componentIds: ["c-button"], trackingId: "migration:r1", successorDeprecated: false },
+  r2: { status: "active", left: 3, leftIn: ["repo-a"], leftByRepo: { "repo-a": 3 }, componentIds: ["c-chip"], trackingId: "retirement:r2", successorDeprecated: false },
+  r3: { status: "active", left: 17, leftIn: ["repo-a"], leftByRepo: { "repo-a": 17 }, componentIds: ["c-field"], trackingId: "migration:r3", successorDeprecated: false },
   r4: { status: "unseen", left: 0, leftIn: [], componentIds: [], trackingId: null, successorDeprecated: false },
-  "r-icons": { status: "active", left: 5, leftIn: ["repo-b"], componentIds: ["c-star", "c-heart"], trackingId: "migration:r-icons", successorDeprecated: false },
+  "r-icons": { status: "active", left: 5, leftIn: ["repo-b"], leftByRepo: { "repo-b": 5 }, componentIds: ["c-star", "c-heart"], trackingId: "migration:r-icons", successorDeprecated: false },
   "r-done": { status: "complete", left: 0, leftIn: [], componentIds: ["c-old"], trackingId: "retirement:r-done", successorDeprecated: false },
 } satisfies Record<string, RecordStat>;
 
@@ -118,9 +118,22 @@ const row = (id: string) => document.getElementById(`record-${id}`) as HTMLEleme
 const groupHeader = (packageName: string) =>
   screen.getByRole("button", { name: `Records in ${packageName}` }).closest("tr") as HTMLElement;
 const cells = (tr: HTMLElement) => [...tr.children].map((cell) => cell.textContent?.replace(/\s+/g, " ").trim());
+/** An element's text without the parts `hidden` matches. */
+const textWithout = (hidden: string) => (element: Element | undefined) => {
+  const copy = element?.cloneNode(true) as Element | undefined;
+  for (const part of copy?.querySelectorAll(hidden) ?? []) part.remove();
+  return copy?.textContent?.replace(/\s+/g, " ").trim();
+};
+/** What an element shows, without what only screen readers get. */
+const shown = textWithout(".sr-only");
+/** What screen readers get from an element, without what's hidden from them. */
+const spoken = textWithout("[aria-hidden]");
 /** A row's uses left. jsdom applies no CSS, so it includes the stacked layout's "left". */
-const countText = (tr: HTMLElement) => cells(tr)[3];
-const changeText = (tr: HTMLElement) => cells(tr)[4];
+const countText = (tr: HTMLElement) => cells(tr)[4];
+/** A row's change as it shows. */
+const changeText = (tr: HTMLElement) => shown(tr.children[5]);
+/** A row's share migrated, uses left and change as they show. */
+const figures = (tr: HTMLElement) => [...tr.children].slice(3, 6).map(shown);
 /** A row's trend, as the points its sparkline draws. */
 const trendOf = (uid: string) => sparklines.find((props) => props.uid === uid)?.view.series.map((s) => s.points.map((p) => p.value));
 /** Enough finished records in one more package for the search to show. */
@@ -158,14 +171,16 @@ describe("GovernanceManager", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary="4 in progress" authors={{}} notice={null} />);
     expect(screen.getByText("6 records · 4 in progress")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Records" });
-    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Replacement", "Migrated", "Uses left", "Change", "Edit"]);
+    expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Replacement", "Used in", "Migrated", "Uses left", "Since 31 Jul", "Edit"]);
     expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 
   it("reads a package's replacement, share migrated, uses left and change across its records, with one trend", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     const header = groupHeader("@acme/old");
-    expect(cells(header).slice(0, 5)).toEqual(["@acme/old2 components in 2 repos, where @acme/old is used", "2 components in 2 repos, where @acme/old is used", "50% migrated", "23 left", "10 fewersince 31 Jul"]);
+    expect(cells(header).slice(0, 2)).toEqual(["@acme/old", "2 components"]);
+    expect(figures(header)).toEqual(["50% migrated", "23 left", "↓10"]);
+    expect(spoken(header.children[5])).toBe("10 fewer uses left since 31 Jul");
     expect(trendOf("package-@acme/old")).toEqual([[33, 23]]);
     const moving = records.map((r) => (r.id === "r2" ? { ...r, disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Tag" } } as const } : r));
     render(<GovernanceManager canEdit records={moving} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
@@ -175,14 +190,16 @@ describe("GovernanceManager", () => {
   it("reads each record's replacement or reason, share migrated, uses left and change, and draws a trend only for a package's only record", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
-    expect(cells(row("r1")).slice(2, 5)).toEqual(["50% migrated", "20 left", "12 fewer"]);
+    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓12"]);
     expect(row("r1").children[1]).toHaveTextContent("Button · @acme/new");
-    expect(cells(row("r2")).slice(2, 5)).toEqual(["", "3 left", "2 more"]);
-    expect(row("r2").children[1]).toHaveTextContent(/^Retired.*No replacement$/);
-    expect(changeText(row("r3"))).toBe("no change");
-    expect(cells(row("r-icons")).slice(2, 5)).toEqual(["75% migrated", "5 left", "4 fewersince 31 Jul1 repo added"]);
-    expect(screen.getByText("12 fewer")).toHaveClass("text-status-ok");
-    expect(screen.getByText("2 more")).toHaveClass("text-status-err");
+    expect(figures(row("r2"))).toEqual(["–", "3 left", "↑2"]);
+    expect(row("r2").children[1]).toHaveTextContent(/^Retired No replacement$/);
+    expect(changeText(row("r3"))).toBe("–");
+    expect(spoken(row("r3").children[5])).toBe("No change in uses left since 31 Jul");
+    expect(figures(row("r-icons")).slice(0, 2)).toEqual(["75% migrated", "5 left"]);
+    expect([...row("r-icons").children[5]?.children ?? []].map(shown)).toEqual(["↓4", "1 repo added"]);
+    expect(screen.getByText("↓12")).toHaveClass("text-status-ok");
+    expect(screen.getByText("↑2")).toHaveClass("text-status-err");
     expect([trendOf("r1"), trendOf("r-icons")]).toEqual([undefined, [[9, 5]]]);
   });
 
@@ -190,7 +207,8 @@ describe("GovernanceManager", () => {
     const apart = tracking.map((t) => (t.recordIds[0] === "r2" ? { ...t, change: { all: { since: `${year}-09-14T00:00:00.000Z`, delta: 2, reposAdded: 0 } } } : t));
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={apart} summary={null} authors={{}} notice={null} />);
     openPackages();
-    expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "12 fewersince 31 Jul", "2 moresince 14 Sep"]);
+    expect(screen.getByRole("columnheader", { name: "Change" })).toBeInTheDocument();
+    expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "31 Jul ↓12", "14 Sep ↑2"]);
   });
 
   it("links each record to its trend, and leaves one in no scan plain", () => {
@@ -203,26 +221,34 @@ describe("GovernanceManager", () => {
     expect(within(row("r4")).queryAllByRole("link")).toEqual([]);
   });
 
-  it("links the repos a record is used in to its component page, or its package page for a whole package or a package of records", () => {
-    const owned = { ...stats, r3: { ...stats.r3, leftIn: ["documenso/documenso"] } };
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={owned} tracking={tracking} summary={null} authors={{}} notice={null} />);
+  it("names the repo with the most uses left and its count, and lists every repo, most first, from how many more there are", async () => {
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
-    const usedIn = (tr: HTMLElement) => {
-      const link = tr.querySelector<HTMLAnchorElement>("th div a");
-      return [link?.textContent, link?.getAttribute("href")];
-    };
-    expect(usedIn(row("r1"))).toEqual(["2 repos, where Button is used", "/components/c-button"]);
-    expect(usedIn(row("r3"))).toEqual(["documenso/documenso, where Field is used", "/components/c-field"]);
-    expect(usedIn(row("r-icons"))).toEqual(["repo-b, where old-icons is used", "/packages/old-icons"]);
-    expect(usedIn(groupHeader("@acme/old"))).toEqual(["2 repos, where @acme/old is used", "/packages/%40acme%2Fold"]);
-    expect(row("r-icons").querySelector("th div")).toHaveTextContent("Whole package · 2 components in repo-b");
+    const usedIn = (tr: HTMLElement) => tr.children[2] as HTMLElement;
+    const links = (element: HTMLElement) => within(element).queryAllByRole("link").map((link) => [spoken(link), link.getAttribute("href")]);
+    expect(links(usedIn(row("r1")))).toEqual([["repo-b 12 uses left", "/repos/repo-b/components/c-button"]]);
+    fireEvent.click(within(usedIn(row("r1"))).getByRole("button", { name: "1 more repo using Button" }));
+    expect(links(await screen.findByRole("dialog", { name: "Repos using Button" }))).toEqual([
+      ["repo-b 12 uses left", "/repos/repo-b/components/c-button"],
+      ["repo-a 8 uses left", "/repos/repo-a/components/c-button"],
+    ]);
+    expect(links(usedIn(row("r-icons")))).toEqual([["repo-b 5 uses left", "/charts/migration%3Ar-icons?repo=repo-b"]]);
+    expect(within(usedIn(row("r-icons"))).queryByRole("button")).toBeNull();
+    expect(row("r-icons").children[0]).toHaveTextContent("old-icons, trend Whole package · 2 components");
   });
 
-  it("leaves where a package is used plain when none of its records covers a component", () => {
-    const plain = { ...stats, r1: { ...stats.r1, componentIds: [] }, r2: { ...stats.r2, componentIds: [] } };
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={plain} tracking={tracking} summary={null} authors={{}} notice={null} />);
-    expect(groupHeader("@acme/old")).toHaveTextContent("2 components in 2 repos");
+  it("leaves the repos a package of records is used in plain when its records are in different charts", () => {
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    expect(shown(groupHeader("@acme/old").children[2])).toBe("in repo-b 12 +1");
     expect(within(groupHeader("@acme/old")).queryAllByRole("link")).toEqual([]);
+  });
+
+  it("names the repos without their counts in results built before repos were counted", () => {
+    const uncounted = Object.fromEntries(Object.entries(stats as Record<string, RecordStat>).map(([id, { leftByRepo: _, ...stat }]) => [id, stat]));
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={uncounted} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    openPackages();
+    expect(shown(row("r1").children[2])).toBe("in repo-a +1");
+    expect(within(row("r1").children[2] as HTMLElement).getByRole("link")).toHaveAttribute("href", "/repos/repo-a/components/c-button");
   });
 
   it("shows no data in every row while results are rebuilding", () => {
@@ -230,7 +256,7 @@ describe("GovernanceManager", () => {
     openPackages();
     const table = screen.getByRole("table", { name: "Records" });
     const rows = [...table.querySelectorAll<HTMLElement>("tbody > tr")];
-    expect(rows.map((tr) => cells(tr).slice(2, 5))).toEqual(Array(8).fill(["", "No data", ""]));
+    expect(rows.map(figures)).toEqual(Array(8).fill(["", "No data", ""]));
     expect(within(table).queryAllByRole("link")).toEqual([]);
     expect(sparklines).toEqual([]);
   });
@@ -239,10 +265,10 @@ describe("GovernanceManager", () => {
     const { r2: _saved, ...rest } = stats;
     render(<GovernanceManager canEdit records={records} sources={sources} stats={rest} tracking={tracking} summary={null} authors={{}} notice={null} />);
     openPackages();
-    expect(cells(row("r2")).slice(2, 5)).toEqual(["", "No data", ""]);
-    expect(cells(groupHeader("@acme/old")).slice(2, 5)).toEqual(["", "No data", ""]);
+    expect(figures(row("r2"))).toEqual(["", "No data", ""]);
+    expect(figures(groupHeader("@acme/old"))).toEqual(["", "No data", ""]);
     expect(trendOf("package-@acme/old")).toBeUndefined();
-    expect(cells(row("r1")).slice(2, 5)).toEqual(["50% migrated", "20 left", "12 fewersince 31 Jul"]);
+    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓12"]);
     expect(countText(groupHeader("@acme/forms"))).toContain("17");
   });
 

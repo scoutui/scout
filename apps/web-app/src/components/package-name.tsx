@@ -1,9 +1,11 @@
-import type { CSSProperties } from "react";
+/** How much of a scope stays, ellipsis included, when a name is cut: `@acme…`. */
+const SCOPE_KEPT = 6;
 
 /**
  * A package's name in the monospace face, its scope muted unless `mutedScope` is false. Where the whole name doesn't
- * fit its box, the scope reads `@…`, and a name still too long is cut at the end. CSS picks the form from the name's
- * length in characters. The box takes its width from where it sits, such as a grid cell, not from the name.
+ * fit its box, the scope is cut just before its slash, down to its first few characters (`@acme-ve…/button`), and the
+ * rest is cut at its end only when it alone doesn't fit. The whole name stays in the page. The box takes its width
+ * from where it sits, such as a grid cell, not from the name.
  *
  * With `wrap`, the whole name always shows, in two parts that each keep to one line where they fit, so a name that wraps
  * breaks after its scope: for lists to pick a package from, where the scope is what tells `@acme/remix` from
@@ -28,12 +30,19 @@ export function PackageName({ name, mutedScope = true, wrap = false }: { name: s
     );
   }
   if (slash < 0) return <span className="block min-w-0 truncate font-mono">{name}</span>;
-  const scope = mutedScope ? "shrink-0 text-muted-foreground" : "shrink-0";
+  const kept = `${Math.min(slash, SCOPE_KEPT)}ch`;
+  const rest = name.slice(slash);
+  const restWidth = `min(${rest.length}ch + 0.5px, 100% - ${kept})`;
+  // The scope's width is a whole number of characters, so its ellipsis meets the slash.
+  const scopeWidth = { minWidth: `calc(${kept} + 0.1px)`, maxWidth: `calc(round(down, 100% - ${restWidth} + 0.25px, 1ch) + 0.1px)` };
   return (
-    <span className="@container flex min-w-0 font-mono" style={{ "--chars": name.length } as CSSProperties}>
-      <span className={`if-name-fits ${scope}`}>{name.slice(0, slash)}</span>
-      <span aria-hidden className={`if-name-overflows ${scope}`}>@…</span>
-      <span className="min-w-0 truncate">{name.slice(slash)}</span>
+    <span className="flex min-w-0 font-mono">
+      <span className={mutedScope ? "shrink-0 truncate text-muted-foreground" : "shrink-0 truncate"} style={scopeWidth}>
+        {name.slice(0, slash)}
+      </span>
+      <span className="truncate" style={{ minWidth: restWidth }}>
+        {rest}
+      </span>
     </span>
   );
 }
