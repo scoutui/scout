@@ -20,7 +20,7 @@ type PageHeaderProps = {
   meta?: React.ReactNode;
   /** The warning row under the meta line: what needs attention, at most three items. Hidden when it renders nothing. */
   warnings?: React.ReactNode;
-  /** Anything else that belongs to the header, such as a notice, under the meta line. */
+  /** Anything else that belongs to the header, such as a notice, at its end. */
   children?: React.ReactNode;
   className?: string | undefined;
 };

@@ -103,6 +103,7 @@ describe("ComponentDetailHeader", () => {
     const superseded = makeDetail({ migrationStatus: { status: "superseded", by: { packageName: "@example/new-ui", exportName: "Button" } }, governedByRecordId: "g1" });
     render(<ComponentDetailHeader detail={superseded} />);
     expect(screen.getByText("Replaced by").closest("p")).toHaveClass("text-xs");
+    expect(screen.getByText("Replaced by").closest("p")).not.toHaveClass("text-sm");
     expect(screen.getByText("@example")).not.toHaveClass("text-muted-foreground");
     expect(screen.getByTitle("@example/new-ui/Button").closest("a")).toBeNull();
     expect(screen.queryByRole("link", { name: /Replaced by|@example\/new-ui/ })).toBeNull();

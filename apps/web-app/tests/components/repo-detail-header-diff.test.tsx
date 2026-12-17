@@ -18,7 +18,7 @@ function makeDetail(overrides?: Partial<RepoDetail>): RepoDetail {
 
 const moved = (deprecated: number) => ({ added: 0, removed: 0, changed: 4, deprecated });
 
-describe("RepoDetailHeader status line", () => {
+describe("RepoDetailHeader meta line and warnings", () => {
   it("reads commit, branch, deprecated count, then what changed", () => {
     render(<RepoDetailHeader detail={makeDetail({ scanCount: 2, deprecatedCount: 1, delta: moved(0) })} recentScans={[]} />);
     const order = ["abcdef1", "main", "deprecated in use", "since previous scan"].map(t => screen.getByText(t, { exact: false }));
