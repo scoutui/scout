@@ -1,6 +1,7 @@
 import type * as React from "react";
 import { BackLink } from "@/components/ui/back-link";
 import { cn } from "@/lib/utils";
+import { MAIN_HEADING } from "@/components/nav/skip-link";
 
 type PageHeaderProps = {
   title: React.ReactNode;
@@ -49,8 +50,9 @@ export function PageHeader({
 }: PageHeaderProps) {
   const heading = (
     <h1
+      {...MAIN_HEADING}
       className={cn(
-        "min-w-0 font-semibold [overflow-wrap:anywhere]",
+        "min-w-0 scroll-mt-(--top-bar-height) font-semibold [overflow-wrap:anywhere]",
         detailPage ? "text-2xl" : "text-3xl",
         code ? "font-mono" : detailPage ? "tracking-headline" : "tracking-display",
       )}

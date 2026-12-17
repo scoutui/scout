@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 export function LoadError({ what, reset }: { what: string; reset: () => void }) {
   return (
     <EmptyState
+      titleAs="h1"
       icon={<CircleX className="size-6 text-status-err" />}
       title={`Couldn't load ${what}.`}
       action={
