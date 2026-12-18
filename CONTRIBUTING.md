@@ -30,7 +30,7 @@ Then run [the check](#the-check) once to confirm everything builds. To work on t
 | --- | --- |
 | `packages/cli` | The CLI, published as `@scoutui/cli`. It bundles the parsers, the reference graph, and `scan-format`. |
 | `packages/scan-format` | The scan file's format: its types, schema, and checks. Used by the CLI and the dashboard. |
-| `packages/parser-react`, `packages/parser-vue` | The framework parsers. |
+| `packages/parser-angular`, `packages/parser-react`, `packages/parser-vue` | The framework parsers. |
 | `packages/reference-graph` | Import resolution across modules. |
 | `packages/web-shared` | Read models for the dashboard. |
 | `packages/palette` | Colours for the dashboard and the docs site. |
