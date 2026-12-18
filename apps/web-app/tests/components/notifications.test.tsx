@@ -169,11 +169,11 @@ describe("Notifications", () => {
       "18 Dec, 17:21 UTC | New deprecated uses · acme/web | acme/web | Sent",
     ]);
 
-    fireEvent.click(showMore);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Your session has ended. Sign in again to see the history.");
+    await act(async () => fireEvent.click(showMore));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Your session has ended. Sign in again to see the history.");
     expect(rows()).toHaveLength(5);
-    fireEvent.click(showMore);
-    await waitFor(() => expect(rows()).toHaveLength(6));
+    await act(async () => fireEvent.click(showMore));
+    expect(rows()).toHaveLength(6);
     expect(rows().at(-1)).toBe("11 Dec, 11:02 UTC | Finished migrations · acme/web | acme/web | Sent");
     expect(within(dialog).queryByRole("alert")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Show more" })).toBeNull();
