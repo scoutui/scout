@@ -11,14 +11,14 @@ const row: ComponentRow = {
   componentId: "c1", kind: "react-component", scope: "external", packageName: "@example/ui",
   displayName: "Button", disambiguator: null, version: "1.0.0", occurrenceCount: 40, fileCount: 12, deprecated: false,
 };
-const facts: ComponentPanelFacts = { source: null, props: { kept: true, uses: 40, top: [], declared: null }, history: [] };
+const loaded: ComponentPanelFacts = { source: null, props: { kept: true, uses: 40, top: [], declared: null }, history: [] };
 const variant = { name: "variant", set: 30, values: [{ kind: "value" as const, label: "primary", count: 20 }, { kind: "dynamic" as const, label: "", count: 10 }] };
 
 function panel(over: Partial<ComponentProps<typeof ComponentDetailsPanel>> = {}, given: Partial<ComponentPanelFacts> = {}) {
   return render(
     <ComponentDetailsPanel
       repoId="r1" row={row} linked usedIn={null} mark={undefined} showChange={false}
-      facts={{ state: "ready", facts: { ...facts, ...given } }} previousUsesStory={false} entry={null} olderScanAt={null} otherRepos={0} source={null} mode="column" onClose={() => {}}
+      facts={{ state: "ready", facts: { ...loaded, ...given } }} previousUsesStory={false} entry={null} olderScanAt={null} otherRepos={0} source={null} mode="column" onClose={() => {}}
       {...over}
     />,
   );
@@ -49,6 +49,10 @@ const tracking = deriveGovernanceTracking(
   scans, { kind: "repo", repoId: "r1" },
 );
 const entry = (recordId: string) => tracking.find((e) => e.recordIds.includes(recordId)) ?? null;
+/** The label and value of each fact under the component's name. */
+const facts = () => screen.queryAllByRole("term").map((term) => [term.textContent, term.nextElementSibling?.textContent]);
+/** The line under the component's name. */
+const origin = () => [...(screen.getByRole("heading", { level: 2 }).closest(".sticky")?.nextElementSibling?.firstElementChild?.firstElementChild?.children ?? [])].map((part) => part.textContent);
 const paragraph = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
 /** Tab as a browser does: the key goes to the focused element, then, unless a handler takes it, focus moves to the next element in tab order. */
 function tab() {
@@ -75,14 +79,13 @@ describe("ComponentDetailsPanel", () => {
     }, {}, () => {
       expect(screen.getByText("Deprecated")).toBeInTheDocument();
       const replacement = screen.getByTitle("@some-enterprise-organisation/next-generation-design-system/Button");
-      expect(replacement.closest("p")).toHaveClass("text-sm");
-      expect(replacement.closest("p")?.firstChild).toHaveTextContent(/^Replaced by$/);
+      expect(facts()).toEqual([["Replaced by", "@some-enterprise-organisation/next-generation-design-system/Button"]]);
       expect(replacement).toHaveClass("font-mono", "text-foreground");
       expect(document.querySelector("a[href^='/migrations']")).toBeNull();
     }],
     ["a retired component with a three-sentence reason", {
       row: { ...row, deprecated: true, migration: { status: { status: "retired", reason: "Use Tag instead. Badge duplicated Tag. Migrate before Q3." }, recordId: null } },
-    }, {}, () => expect(screen.getByText("Retired: Use Tag instead. Badge duplicated Tag. Migrate before Q3.")).toBeInTheDocument()],
+    }, {}, () => expect(facts()).toEqual([["Retired", "Use Tag instead. Badge duplicated Tag. Migrate before Q3."]])],
     ["a component from outside the repo", {}, { props: { kept: true, uses: 40, top: [variant], declared: null } }, () => {
       expect(screen.queryByRole("link", { name: /source/ })).toBeNull();
       expect(screen.queryByText(/never set/)).toBeNull();
@@ -178,7 +181,7 @@ describe("ComponentDetailsPanel", () => {
     rerender(
       <ComponentDetailsPanel
         repoId="r1" row={{ ...row, componentId: "c2" }} linked usedIn={null} mark={undefined} showChange={false}
-        facts={{ state: "ready", facts: { ...facts, props: { kept: true, uses: 40, top: [], declared } } }} previousUsesStory={false}
+        facts={{ state: "ready", facts: { ...loaded, props: { kept: true, uses: 40, top: [], declared } } }} previousUsesStory={false}
         entry={null} olderScanAt={null} otherRepos={null} source={null} mode="column" onClose={() => {}}
       />,
     );
@@ -261,12 +264,22 @@ describe("ComponentDetailsPanel", () => {
     expect(screen.queryByRole("link", { name: "variant" })).toBeNull();
   });
 
+  it.each<[string, Partial<ComponentRow>, string[]]>([
+    ["an installed component's package and version", {}, ["@example/ui", "1.0.0"]],
+    ["a repo component's package and, when rows share its name, its path", { scope: "local", version: null, disambiguator: "src/button.tsx" }, ["@example/ui", "src/button.tsx"]],
+    ["the type of a component with no package", { kind: "tag", packageName: null, version: null }, ["Undefined element"]],
+  ])("says under the name %s", (_title, over, parts) => {
+    panel({ row: { ...row, ...over } });
+    expect(origin()).toEqual(parts);
+  });
+
   it("says where else the component is used only when other repos have it", () => {
     const { unmount } = panel({ otherRepos: 2 });
+    expect(facts()).toEqual([["Also used in", "2 other repos"]]);
     expect(screen.getByRole("link", { name: "2 other repos" })).toHaveAttribute("href", "/components/c1");
     unmount();
     panel();
-    expect(screen.queryByText(/Used in/)).toBeNull();
+    expect(facts()).toEqual([]);
   });
 
   it("steps to the next component, and can't step before the first", () => {
@@ -359,7 +372,7 @@ describe("ComponentDetailsPanel", () => {
   });
 
   it("fades the last one-point story without its note while the next component's facts load", () => {
-    panel({ facts: { state: "loading", previous: { state: "ready", facts: { ...facts, history: [{ t: "2026-11-13T00:00:00.000Z", value: 9 }] } }, previousId: "c0", slow: false }, previousUsesStory: true });
+    panel({ facts: { state: "loading", previous: { state: "ready", facts: { ...loaded, history: [{ t: "2026-11-13T00:00:00.000Z", value: 9 }] } }, previousId: "c0", slow: false }, previousUsesStory: true });
     expect(paragraph("9 uses in this scan").closest('[aria-busy="true"]')).toHaveClass("opacity-60");
     expect(screen.queryByText(/first scan/)).toBeNull();
   });

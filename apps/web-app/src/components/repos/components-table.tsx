@@ -15,7 +15,6 @@ import { hasUnusedProps, NO_PACKAGE_TITLE, unusedPropsText, writtenNameMatch } f
 import { componentHref } from "@/lib/component-href";
 import { packageArea } from "@/lib/usage-url";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
-import { sortByVersion } from "@/lib/version-order";
 import { cn } from "@/lib/utils";
 import { SeparatorDot } from "@/components/ui/separator-dot";
 
@@ -31,9 +30,9 @@ const NAME_CELL = "overflow-hidden align-middle @max-[43rem]:w-full @max-[43rem]
 /** A row's name line: a badge that doesn't fit beside the name wraps under it. */
 const NAME_ROW = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5";
 
-/** Column widths in rem. Version, Files, Uses and Change fit their headers and
+/** Column widths in rem. Files, Uses and Change fit their headers and
  *  `1,234,567` or `−12,345`. */
-const WIDTH = { version: 6, files: 4.5, uses: 6, change: 6 };
+const WIDTH = { files: 4.5, uses: 6, change: 6 };
 /** The width Component needs, in rem: room for a typical name, at least `COMPONENT_MIN` and at most `COMPONENT_MAX`. */
 const COMPONENT_MIN = 14;
 /** The sticky header row's height in px (`h-9`), which covers the top of the scroller. */
@@ -53,13 +52,13 @@ const PACKAGE_MIN = 6.5;
  * the table's width.
  */
 function packageWidth(packageChars: number, nameChars: number, change: boolean): string {
-  const fixed = WIDTH.version + WIDTH.files + WIDTH.uses + (change ? WIDTH.change : 0);
+  const fixed = WIDTH.files + WIDTH.uses + (change ? WIDTH.change : 0);
   const component = Math.min(Math.max(nameChars * NAME_CHAR + CELL_PADDING, COMPONENT_MIN), COMPONENT_MAX);
   const content = Math.max(packageChars * PACKAGE_CHAR + CELL_PADDING, PACKAGE_MIN);
   return `max(${PACKAGE_MIN}rem, min(${content}rem, calc(100cqw - ${fixed + component}rem)))`;
 }
 
-type SortKey = "displayName" | "packageName" | "version" | "fileCount" | "occurrenceCount" | "delta";
+type SortKey = "displayName" | "packageName" | "fileCount" | "occurrenceCount" | "delta";
 // `delta` is not here: the Change header opens ascending (biggest drop first)
 // every time, including on coming back to it from another column.
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["fileCount", "occurrenceCount"]);
@@ -78,14 +77,12 @@ export function useSortedRows(rows: ComponentRow[], marks: Record<string, DiffMa
   );
   const sorted = useMemo(
     () =>
-      sortKey === "version"
-        ? sortByVersion(rows, sortDir)
-        : sortRows(rows, sortKey, sortDir, (r, k) => {
-            if (k !== "delta") return r[k];
-            // No change shows a dash, nothing to report, so it sorts last in both directions.
-            const delta = deltaOf(marks?.[r.componentId], r.occurrenceCount);
-            return delta === 0 ? null : delta;
-          }),
+      sortRows(rows, sortKey, sortDir, (r, k) => {
+        if (k !== "delta") return r[k];
+        // No change shows a dash, nothing to report, so it sorts last in both directions.
+        const delta = deltaOf(marks?.[r.componentId], r.occurrenceCount);
+        return delta === 0 ? null : delta;
+      }),
     [rows, sortKey, sortDir, marks],
   );
   return { sorted, sortKey, sortDir, toggleSort };
@@ -143,7 +140,7 @@ export function ComponentsTable({
   shortPaths?: ReadonlyMap<string, string> | undefined;
 }) {
   const { sorted, sortKey, sortDir, toggleSort } = sort;
-  const columnCount = marks ? 6 : 5;
+  const columnCount = marks ? 5 : 4;
   const selectable = (row: ComponentRow) => marks?.[row.componentId]?.kind !== "removed";
   const nameRef = useTruncatedClass();
 
@@ -232,9 +229,6 @@ export function ComponentsTable({
           <TableHead style={{ width: packageWidth(packageChars, nameChars, marks !== undefined) }} aria-sort={ariaSort("packageName", sortKey, sortDir)}>
             <SortButton label="Package" sortKey="packageName" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
-          <TableHead style={{ width: `${WIDTH.version}rem` }} aria-sort={ariaSort("version", sortKey, sortDir)}>
-            <SortButton label="Version" sortKey="version" current={sortKey} dir={sortDir} onClick={toggleSort} />
-          </TableHead>
           <TableHead className="text-end" style={{ width: `${WIDTH.files}rem` }} aria-sort={ariaSort("fileCount", sortKey, sortDir)}>
             <SortButton label="Files" sortKey="fileCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
@@ -322,7 +316,7 @@ function useTruncatedClass(): RefCallback<HTMLElement> {
   }, []);
 }
 
-/** The cells of one component: its button, name and detail link, package, version, files, uses and, given, its change. */
+/** The cells of one component: its button, name and detail link, package, files, uses and, given, its change. */
 function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, onLinkClick, mark, showChange, writtenAs, showUnusedProps }: { r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; onLinkClick: (e: MouseEvent<HTMLAnchorElement>) => void; mark?: DiffMark | undefined; showChange: boolean; writtenAs?: string | undefined; showUnusedProps: boolean }) {
   const deprecated = r.deprecated;
   const delta = deltaOf(mark, r.occurrenceCount);
@@ -376,15 +370,9 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
           </div>
         ) : null}
         {/* Stacked rows' summary tiers. */}
-        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs text-muted-foreground @min-[43rem]:hidden">
-          {r.packageName ? (
-            <span className="min-w-0 max-w-full truncate font-mono" title={r.packageName}>{r.packageName}</span>
-          ) : null}
-          {r.packageName && r.version ? <SeparatorDot /> : null}
-          {r.version ? (
-            <span className="font-mono tabular-nums">{r.version}</span>
-          ) : null}
-        </div>
+        {r.packageName ? (
+          <div className="mt-1 truncate font-mono text-xs text-muted-foreground @min-[43rem]:hidden" title={r.packageName}>{r.packageName}</div>
+        ) : null}
         {/* The change belongs to uses: `36 uses (−23)` or `5 uses (+5)`. */}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 whitespace-normal text-xs text-muted-foreground @min-[43rem]:hidden">
           <span>
@@ -404,12 +392,6 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
       >
         {r.packageName === null ? "—" : <PackageName name={r.packageName} />}
       </TableCell>
-      <TableCell
-        className="hidden overflow-hidden truncate font-mono text-xs tabular-nums text-muted-foreground @min-[43rem]:table-cell"
-        title={r.version ?? undefined}
-      >
-        {r.version ?? "—"}
-      </TableCell>
       <TableCell className="hidden text-end tabular-nums text-muted-foreground @min-[43rem]:table-cell">
         {r.fileCount.toLocaleString()}
       </TableCell>
@@ -425,7 +407,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
  * A row removed since the previous scan. It stays visible because a finished
  * retirement looks like a row disappearing. Muted ink at full opacity (half
  * opacity failed contrast), no link or focus stop (there is no detail page),
- * version and files a dash, uses a muted zero, and its change the negated
+ * files a dash, uses a muted zero, and its change the negated
  * previous count.
  */
 function GhostRow({ r, index, measure, nameRef }: { r: ComponentRow; index: number; measure: (el: HTMLTableRowElement | null) => void; nameRef: RefCallback<HTMLElement> }) {
@@ -457,7 +439,6 @@ function GhostRow({ r, index, measure, nameRef }: { r: ComponentRow; index: numb
       <TableCell className="hidden overflow-hidden truncate font-mono text-xs text-muted-foreground @min-[43rem]:table-cell" title={r.packageName ?? NO_PACKAGE_TITLE}>
         {r.packageName === null ? "—" : <PackageName name={r.packageName} />}
       </TableCell>
-      <TableCell className="hidden text-faint @min-[43rem]:table-cell">—</TableCell>
       <TableCell className="hidden text-end text-faint @min-[43rem]:table-cell">—</TableCell>
       <TableCell className="hidden text-end tabular-nums text-muted-foreground @min-[43rem]:table-cell">0</TableCell>
       <ChangeCell mark={{ kind: "removed" }} occurrenceCount={r.occurrenceCount} deprecated={r.deprecated} />
@@ -490,9 +471,3 @@ function OccurrenceDelta({ delta, deprecated }: { delta: number; deprecated: boo
     </>
   );
 }
-
-/**
- * Separator for flex-gap layouts. `text-border` measured 1.03:1 against the
- * panel in dark mode, and in stacked rows this dot is the only thing separating
- * package from version.
- */

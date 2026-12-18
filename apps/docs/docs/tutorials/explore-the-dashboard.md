@@ -77,11 +77,11 @@ We click the `acme/storefront` row. The repo page opens on its **Components** ta
 
 The table has one row per component, sorted by **Uses**, highest first. A [use](/docs/reference/glossary#use) is one place in the code that uses a component. We see:
 
-- `Button` first, with **Package** `@acme/ui`, **Version** `4.2.0`, and **Uses** `2`.
+- `Button` first, with **Package** `@acme/ui` and **Uses** `2`.
 - `Card`, from `@acme/ui`, and `LegacyButton`, from `@acme/ui-legacy`, with `1` each.
-- `ProductCard` with `1`, and `App` and `Checkout` with `0`. The repo defines these, so **Package** shows the name in our `package.json`, `storefront`, and **Version** shows `—`.
+- `ProductCard` with `1`, and `App` and `Checkout` with `0`. The repo defines these, so **Package** shows the name in our `package.json`, `storefront`.
 
-Beside the table, the details of the first row, `Button`, are open. Clicking anywhere on another row except its name shows that component's details instead.
+Beside the table, the details of the first row, `Button`, are open. Under its name they show the package and its installed version, `@acme/ui 4.2.0`. Clicking anywhere on another row except its name shows that component's details instead.
 
 ![The storefront repo page on its Components tab, with the first scan status line, six components, and Button's details beside them](/img/tutorial/repo-page.png)
 

@@ -14,6 +14,8 @@ import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { cn } from "@/lib/utils";
 
 const TITLE: Record<Story["kind"], string> = { migration: "Migration", retirement: "Retirement", uses: "Uses" };
+/** The heading of each of the details panel's sections. */
+export const SECTION_HEADING = "text-sm leading-tight font-semibold text-foreground";
 const FILL_IN_GUIDE = "https://scoutui.dev/docs/guides/fill-in-a-repos-history";
 /** The note beside a story's single point, the same for uses, migrations and retirements. "one-scan" also covers
  *  the first of many scans, shown from the scan switcher, so it names the first scan rather than a count. */
@@ -84,7 +86,7 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
     <section aria-labelledby="details-story" className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
-          <h3 id="details-story" className="text-label text-muted-foreground">
+          <h3 id="details-story" className={SECTION_HEADING}>
             {TITLE[story.kind]}
           </h3>
           {usedIn || story.wholePackages.length > 0 || story.components !== null ? (
