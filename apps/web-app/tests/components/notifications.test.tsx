@@ -3,13 +3,14 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
-  addDestination: vi.fn(), editDestination: vi.fn(), testDestination: vi.fn(), sendTest: vi.fn(), removeDestination: vi.fn(),
+  addDestination: vi.fn(), editDestination: vi.fn(), testDestination: vi.fn(), sendTest: vi.fn(), removeDestination: vi.fn(), showHistory: vi.fn(),
 }));
 vi.mock("@/app/settings/destination-actions", () => actions);
 
 import { Notifications } from "@/components/settings/notifications";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import type { Destination } from "@/lib/notification-destinations";
+import type { Delivery } from "@/lib/notification-history";
 import type { NotificationMessage } from "@/lib/notification-kinds";
 import { isSigningSecret } from "@/lib/signing-secret";
 
@@ -28,8 +29,9 @@ const channel = (over: Partial<Destination> = {}): Destination => ({
   id: "c1", type: "slack", name: "#design-system", origin: null, messages: ["new-deprecated-uses"], allRepos: true, repoIds: [],
   lastSentAt: null, failedAt: null, failureReason: null, ...over,
 });
-/** The line under the channel's name. */
-const statusLine = (): HTMLElement => screen.getByRole("listitem").querySelectorAll("p")[1] ?? expect.unreachable("The row has no line under its name");
+/** The lines under the channel's name: what it gets, then how its last message went. */
+const statusLines = () => [...screen.getByRole("listitem").querySelectorAll("p")].slice(1).map((line) => line.textContent);
+const FAILED = { failedAt: "2026-07-04T23:12:00.000Z" };
 const announced = () => document.querySelector("[aria-live]");
 /** The icon shown in place of Send test's label: a check after a test that went through, a warning sign after one that didn't. */
 const shownOn = (button: HTMLElement) => button.querySelector("svg.text-status-ok") ? "check" : button.querySelector("svg.text-destructive") ? "warning" : null;
@@ -58,25 +60,20 @@ afterEach(() => {
 
 describe("Notifications", () => {
   it.each([
-    ["has never sent", {}, "Slack · New deprecated uses", null],
-    ["last sent 2 hours ago", { lastSentAt: twoHoursAgo }, "Slack · New deprecated uses · Last sent 2h ago", formatAbsoluteUtc(twoHoursAgo)],
-    ["gets both messages about one repo", { messages: BOTH, allRepos: false, repoIds: ["acme/web"], lastSentAt: twoHoursAgo },
-      "Slack · New deprecated uses, Finished migrations · acme/web only · Last sent 2h ago", formatAbsoluteUtc(twoHoursAgo)],
-    ["gets new deprecated uses about several repos", { allRepos: false, repoIds: REPOS }, "Slack · New deprecated uses · 3 repos", null],
-    ["gets finished migrations about repos that were all deleted", { messages: ["finished-migrations"], allRepos: false }, "Slack · Finished migrations · No repos", null],
-    ["is a webhook", { type: "webhook", origin: "https://tracker.acme.example" }, "Webhook · New deprecated uses", null],
-  ] satisfies [string, Partial<Destination>, string, string | null][])("says what a destination that %s gets, and when", (_name, over, line, title) => {
+    ["has never sent", {}, ["Slack · New deprecated uses"], null],
+    ["last sent 2 hours ago", { lastSentAt: twoHoursAgo }, ["Slack · New deprecated uses", "Last sent 2h ago"], formatAbsoluteUtc(twoHoursAgo)],
+    ["gets both messages about one repo", { messages: BOTH, allRepos: false, repoIds: ["acme/web"] }, ["Slack · New deprecated uses, Finished migrations · acme/web only"], null],
+    ["gets new deprecated uses about several repos", { allRepos: false, repoIds: REPOS }, ["Slack · New deprecated uses · 3 repos"], null],
+    ["gets finished migrations about repos that were all deleted", { messages: ["finished-migrations"], allRepos: false }, ["Slack · Finished migrations · No repos"], null],
+    ["is a webhook", { type: "webhook", origin: "https://tracker.acme.example" }, ["Webhook · New deprecated uses"], null],
+    ["couldn't send its last message", { lastSentAt: twoHoursAgo, ...FAILED, failureReason: "HTTP 404" },
+      ["Slack · New deprecated uses", "Couldn't send on 4 Jul, 23:12 UTC · HTTP 404"], "2026-07-04 23:12 UTC"],
+    ["couldn't send its last message for an unknown reason", FAILED, ["Slack · New deprecated uses", "Couldn't send on 4 Jul, 23:12 UTC"], "2026-07-04 23:12 UTC"],
+  ] satisfies [string, Partial<Destination>, string[], string | null][])("says what a destination that %s gets, and how its last message went", (_name, over, lines, title) => {
     render(<Notifications destinations={[channel(over)]} repoIds={REPOS} />);
-    expect(statusLine().textContent).toBe(line);
-    if (title !== null) expect(within(statusLine()).getByTitle(title)).toBeInTheDocument();
+    expect(statusLines()).toEqual(lines);
+    if (title !== null) expect(screen.getByTitle(title)).toBeInTheDocument();
   });
-
-  it.each([["HTTP 404", "Couldn't send on 4 Jul, 23:12 UTC · HTTP 404"], [null, "Couldn't send on 4 Jul, 23:12 UTC"]])(
-    "says under what a destination gets when its last message couldn't be sent, with the reason %s", (failureReason, line) => {
-      render(<Notifications destinations={[channel({ lastSentAt: twoHoursAgo, failedAt: "2026-07-04T23:12:00.000Z", failureReason })]} repoIds={REPOS} />);
-      expect(statusLine().textContent).toBe("Slack · New deprecated uses · Last sent 2h ago");
-      expect(screen.getByTitle("2026-07-04 23:12 UTC").closest("p")?.textContent).toBe(line);
-    });
 
   it("asks in the row before removing, and moves focus to Add once it's removed", async () => {
     actions.removeDestination.mockResolvedValue({ ok: true });
@@ -115,7 +112,7 @@ describe("Notifications", () => {
     await act(async () => answer({ ok: true }));
     expect(shownOn(send)).toBe("check");
     expect(send).toHaveAccessibleName("Send test");
-    expect(statusLine().textContent).toBe("Slack · New deprecated uses · Last sent 2h ago");
+    expect(statusLines()).toEqual(["Slack · New deprecated uses", "Couldn't send on 4 Jul, 23:12 UTC · HTTP 410"]);
     expect(announced()).toHaveTextContent("Test successful");
     expect(document.activeElement).toBe(send);
     act(() => vi.advanceTimersByTime(2999));
@@ -135,6 +132,59 @@ describe("Notifications", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.getByText(/Couldn't send on/)).toBeInTheDocument();
     expect(shownOn(screen.getByRole("button", { name: "Send test" }))).toBeNull();
+  });
+
+  it("opens a destination's history with how each message went, and shows more until there are no older ones", async () => {
+    const delivery = (id: string, over: Partial<Delivery> = {}): Delivery =>
+      ({ id, at: "2026-12-18T17:21:00.000Z", message: "new-deprecated-uses", repoId: "acme/web", result: "sent", reason: null, tries: 1, ...over });
+    const oldest = delivery("6", { message: "finished-migrations", at: "2026-12-11T11:02:00.000Z" });
+    let answer: (page: unknown) => void = () => {};
+    actions.showHistory
+      .mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }))
+      .mockResolvedValueOnce({ ok: false, error: "not_authenticated" })
+      .mockResolvedValueOnce({ ok: true, more: false, deliveries: [oldest] });
+    const latest = { ok: true, more: true, deliveries: [
+      delivery("1", { result: "trying-again", reason: "HTTP 500" }),
+      delivery("2", { message: null, repoId: null, result: "failed", reason: "HTTP 500" }),
+      delivery("3", { result: "failed", reason: "No answer", tries: 5 }),
+      delivery("4", { result: "failed", tries: 5 }),
+      delivery("5"),
+    ] };
+    render(<Notifications destinations={[channel()]} repoIds={REPOS} />);
+    const opener = screen.getByRole("button", { name: "History" });
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole("dialog", { name: "#design-system history" });
+    expect(within(dialog).getByRole("status")).toHaveTextContent("Loading…");
+    await act(async () => answer(latest));
+    const rows = () => within(dialog).getAllByRole("row").slice(1).map((row) => {
+      const [time, message, repo, result] = within(row).getAllByRole("cell").map((cell) => cell.textContent);
+      return [time, message, repo, result].join(" | ");
+    });
+    const showMore = within(dialog).getByRole("button", { name: "Show more" });
+    expect(rows()).toEqual([
+      "18 Dec, 17:21 UTC | New deprecated uses · acme/web | acme/web | HTTP 500, trying again",
+      "18 Dec, 17:21 UTC | Test |  | HTTP 500",
+      "18 Dec, 17:21 UTC | New deprecated uses · acme/web | acme/web | No answer after 5 tries",
+      "18 Dec, 17:21 UTC | New deprecated uses · acme/web | acme/web | Couldn't send after 5 tries",
+      "18 Dec, 17:21 UTC | New deprecated uses · acme/web | acme/web | Sent",
+    ]);
+
+    await act(async () => fireEvent.click(showMore));
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Your session has ended. Sign in again to see the history.");
+    expect(rows()).toHaveLength(5);
+    await act(async () => fireEvent.click(showMore));
+    expect(rows()).toHaveLength(6);
+    expect(rows().at(-1)).toBe("11 Dec, 11:02 UTC | Finished migrations · acme/web | acme/web | Sent");
+    expect(within(dialog).queryByRole("alert")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(document.activeElement).toBe(within(dialog).getByRole("region", { name: "#design-system history" }));
+    expect(actions.showHistory.mock.calls.map(([id, before]) => [id, before?.id ?? null])).toEqual([["c1", null], ["c1", "5"], ["c1", "5"]]);
+
+    actions.showHistory.mockResolvedValueOnce({ ok: true, more: false, deliveries: [] });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close history" }));
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    fireEvent.click(opener);
+    expect(await screen.findByText("Nothing in the last 30 days")).toBeInTheDocument();
   });
 
   it("shows each field's error under it, focuses the first, clears an error once its field is edited, and shows a refusal", async () => {
@@ -234,7 +284,7 @@ describe("Notifications", () => {
     rerender(<Notifications destinations={[channel()]} repoIds={REPOS} />);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
-    expect(statusLine().textContent).toBe("Slack · New deprecated uses");
+    expect(statusLines()[0]).toBe("Slack · New deprecated uses");
     expect(announced()).toHaveTextContent("Channel added");
 
     const reopened = await openDialog();
@@ -349,7 +399,7 @@ describe("Notifications", () => {
     unmount();
 
     render(<Notifications destinations={[channel({ type: "discord" })]} repoIds={REPOS} />);
-    expect(statusLine().textContent).toBe("Discord · New deprecated uses");
+    expect(statusLines()[0]).toBe("Discord · New deprecated uses");
     await openDialog(null, "Edit Discord channel");
   });
 

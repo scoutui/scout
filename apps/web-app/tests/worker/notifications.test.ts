@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScanArtifact } from "@scoutui/scan-format";
 import { decodedScanGate } from "@/lib/decoded-scan-gate";
+import { readHistory } from "@/lib/notification-history";
 import type { NotificationMessage } from "@/lib/notification-kinds";
 import { claimScanJob, getUploadStatus } from "@/lib/scan-jobs";
 import { publishScan, republishScan } from "@/lib/scan-projection";
@@ -76,6 +77,12 @@ async function channels(pool: Pool) {
 
 async function failureReasons(pool: Pool) {
   return (await pool.query("SELECT failure_reason AS reason FROM notification_destinations ORDER BY name")).rows.map(({ reason }) => reason);
+}
+
+/** What Settings lists in the channel's history, newest first, as its message, repo, result, reason and tries. */
+async function history(pool: Pool, destinationId = "#design-system") {
+  const { deliveries } = await readHistory(pool, destinationId, null);
+  return deliveries.map(({ message, repoId, result, reason, tries }) => [message, repoId, result, reason, tries]);
 }
 
 async function queued(pool: Pool) {
@@ -439,10 +446,12 @@ describe.skipIf(!databaseUrl)("notifications", { timeout: 30_000 }, () => {
       await runUntilIdle(pool);
       expect(await queued(pool)).toEqual([{ channel: "#design-system", scan: "after", attempts: 1 }]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: false }]);
+      expect(await history(pool)).toEqual([["new-deprecated-uses", "acme/web", "trying-again", "HTTP 500", 1]]);
 
       await makeDue(pool);
       await runUntilIdle(pool);
       expect(sentScans()).toEqual(["after", "after"]);
+      expect(await history(pool)).toEqual([["new-deprecated-uses", "acme/web", "sent", null, 2]]);
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: true, failed: false }]);
       expect(messageLines()).toEqual([
@@ -465,6 +474,7 @@ describe.skipIf(!databaseUrl)("notifications", { timeout: 30_000 }, () => {
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
       expect(await failureReasons(pool)).toEqual(["HTTP 503"]);
+      expect(await history(pool)).toEqual([["new-deprecated-uses", "acme/web", "failed", "HTTP 503", 5]]);
     });
   });
 
@@ -509,6 +519,10 @@ describe.skipIf(!databaseUrl)("notifications", { timeout: 30_000 }, () => {
       await runUntilIdle(pool);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: true, failed: false }]);
       expect(await failureReasons(pool)).toEqual([null]);
+      expect(await history(pool)).toEqual([
+        ["new-deprecated-uses", "acme/web", "sent", null, 1],
+        ["new-deprecated-uses", "acme/web", "failed", reason, 1],
+      ]);
     });
   });
 
@@ -532,6 +546,7 @@ describe.skipIf(!databaseUrl)("notifications", { timeout: 30_000 }, () => {
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
       expect(messageLines()).toEqual([`[worker] New deprecated uses message to #design-system about scan after ${line}`]);
       expect(await failureReasons(pool)).toEqual([reason]);
+      expect(await history(pool)).toEqual([["new-deprecated-uses", "acme/web", "failed", reason, Math.max(tries, 1)]]);
     });
   });
 

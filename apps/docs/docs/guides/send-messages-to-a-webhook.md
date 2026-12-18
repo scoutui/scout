@@ -68,6 +68,8 @@ Until you save, Scout signs messages about scans with the old secret. To miss no
 
 When Scout gives up on a message, the webhook's row in **Settings** says when and why, and Scout doesn't send that message again. The line clears once Scout sends a later one.
 
+**History** on the row lists the last 30 days of messages and tests, and says what happened to each one. The reasons it and the row give mean:
+
 - **HTTP 500**, or another status: your receiver answered with that status on the last try. `HTTP 401` from `receiver.mjs` usually means that the secrets don't match, so check the one your receiver has, or [replace it](#replace-the-url-or-the-signing-secret). `receiver.mjs` also answers 401 when its clock is more than 5 minutes out.
 - **No answer**: Scout couldn't connect, or got no answer in time. Check that the worker can reach the URL. **Send test** checks only the web server, so a test can work while messages about scans fail.
 - **Address not allowed**: the URL points to an [address Scout doesn't send to](/docs/reference/webhook-messages#addresses). Replace it.

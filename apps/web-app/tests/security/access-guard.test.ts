@@ -22,6 +22,7 @@ const CHECKED = [
   "settings/destination-actions.ts#testDestination",
   "settings/destination-actions.ts#sendTest",
   "settings/destination-actions.ts#removeDestination",
+  "settings/destination-actions.ts#showHistory",
   "repos/repo-actions.ts#removeScan",
   "repos/repo-actions.ts#deleteRepo",
   "repos/repo-actions.ts#createToken",

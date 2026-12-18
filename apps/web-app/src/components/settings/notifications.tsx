@@ -13,6 +13,7 @@ import { relativeTime } from "@/lib/relative-time";
 import { DiscordChannelDialog, SlackChannelDialog } from "./channel-dialog";
 import type { TypeDialogProps } from "./destination-dialog";
 import { DestinationIcon } from "./destination-icon";
+import { HistoryButton } from "./history-dialog";
 import { SendTestButton, useTestResult } from "./send-test-button";
 import { SettingsRow } from "./settings-row";
 import { WebhookDialog } from "./webhook-dialog";
@@ -182,7 +183,7 @@ function DestinationRow({ destination, repoIds, announce, onRemoved }: {
           <DestinationIcon type={type} className="mt-0.5" />
           <div className="min-w-0">
             <p id={nameId} className="font-medium wrap-anywhere">{asking ? `Remove ${name}?` : name}</p>
-            <DestinationStatus destination={destination} testError={testError} />
+            <DestinationStatus destination={destination} testError={testError} nameId={nameId} />
           </div>
         </div>
       </SettingsRow>
@@ -207,38 +208,35 @@ function reposLabel({ allRepos, repoIds }: Destination): string | null {
 }
 
 /**
- * The lines under a destination's name: its type, messages, repos and when it last sent, then why the test just sent
- * failed, or when a message last couldn't be sent and why.
+ * The lines under a destination's name: its type, messages and repos, then why the test just sent failed, when a message
+ * last couldn't be sent and why, or when one last was, with its History.
  */
-function DestinationStatus({ destination, testError }: { destination: Destination; testError: string | null }) {
+function DestinationStatus({ destination, testError, nameId }: { destination: Destination; testError: string | null; nameId: string }) {
   const { type, messages, lastSentAt, failedAt, failureReason } = destination;
   const details = [DESTINATION_TYPE_NAMES[type], messages.map((message) => NOTIFICATION_MESSAGE_NAMES[message]).join(", "), reposLabel(destination)];
   return (
     <>
-      <p className="mt-0.5 text-muted-foreground">
-        {details.filter((part) => part !== null).join(" · ")}
-        {lastSentAt !== null ? (
-          <>
-            {" · "}
-            <span title={formatAbsoluteUtc(lastSentAt)} className="whitespace-nowrap">{`Last sent ${relativeTime(lastSentAt)}`}</span>
-          </>
+      <p className="mt-0.5 text-muted-foreground">{details.filter((part) => part !== null).join(" · ")}</p>
+      <div className="mt-0.5 flex flex-wrap items-start gap-x-3">
+        {testError !== null ? (
+          <FailureLine key="test" role="alert">{testError}</FailureLine>
+        ) : failedAt !== null ? (
+          <FailureLine key="message">
+            <span title={formatAbsoluteUtc(failedAt)}>{`Couldn't send on ${formatDayTimeUtc(failedAt)}`}</span>
+            {failureReason !== null ? ` · ${failureReason}` : null}
+          </FailureLine>
+        ) : lastSentAt !== null ? (
+          <p title={formatAbsoluteUtc(lastSentAt)} className="text-muted-foreground">{`Last sent ${relativeTime(lastSentAt)}`}</p>
         ) : null}
-      </p>
-      {testError !== null ? (
-        <FailureLine key="test" role="alert">{testError}</FailureLine>
-      ) : failedAt !== null ? (
-        <FailureLine key="message">
-          <span title={formatAbsoluteUtc(failedAt)}>{`Couldn't send on ${formatDayTimeUtc(failedAt)}`}</span>
-          {failureReason !== null ? ` · ${failureReason}` : null}
-        </FailureLine>
-      ) : null}
+        <HistoryButton destination={destination} describedBy={nameId} />
+      </div>
     </>
   );
 }
 
 function FailureLine({ role, children }: { role?: "alert"; children: ReactNode }) {
   return (
-    <p role={role} className="mt-0.5 flex items-start gap-1.5 text-destructive">
+    <p role={role} className="flex items-start gap-1.5 text-destructive">
       <AlertTriangle aria-hidden className="mt-0.75 size-3.5 shrink-0" />
       <span>{children}</span>
     </p>

@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from "pg";
-import type { DestinationType, NotificationMessage } from "./notification-kinds.ts";
+import { ulid } from "ulid";
+import { type DestinationType, HISTORY_DAYS, type NotificationMessage } from "./notification-kinds.ts";
 
 export const NOTIFICATION_MAX_ATTEMPTS = 5;
 
@@ -13,7 +14,7 @@ const getsRepo = (repoId: string) => `(destination.all_repos OR EXISTS (SELECT 1
  */
 export type ClaimedNotification = {
   destinationId: string; destinationType: DestinationType; destinationName: string; urlEncrypted: string; secretEncrypted: string | null;
-  scanId: string; uploadedAt: Date; message: NotificationMessage; attempt: number; retryInSeconds: number; wanted: boolean;
+  scanId: string; repoId: string; uploadedAt: Date; message: NotificationMessage; attempt: number; retryInSeconds: number; wanted: boolean;
 };
 
 /**
@@ -43,35 +44,51 @@ export async function claimNotification(pool: Pool): Promise<ClaimedNotification
     WHERE notification.destination_id = due.destination_id AND notification.scan_id = due.scan_id AND notification.message = due.message
     RETURNING destination.id AS "destinationId", destination.type AS "destinationType", destination.name AS "destinationName",
       destination.url_encrypted AS "urlEncrypted", destination.secret_encrypted AS "secretEncrypted",
-      notification.scan_id AS "scanId", scans.created_at AS "uploadedAt", notification.message, notification.attempts AS attempt,
+      notification.scan_id AS "scanId", scans.repo_id AS "repoId", scans.created_at AS "uploadedAt", notification.message, notification.attempts AS attempt,
       EXTRACT(EPOCH FROM notification.available_at - now())::int AS "retryInSeconds",
       notification.message = ANY(destination.messages)
         AND ${getsRepo("scans.repo_id")} AS wanted`);
   return claimed ?? null;
 }
 
-type Settled = Pick<ClaimedNotification, "destinationId" | "scanId" | "message">;
+type Queued = Pick<ClaimedNotification, "destinationId" | "scanId" | "message">;
+type Tried = Queued & Pick<ClaimedNotification, "repoId" | "attempt">;
 
 /** Removes a notification without changing what its destination shows. */
-export async function dropNotification(pool: Pool, { destinationId, scanId, message }: Settled): Promise<void> {
+export async function dropNotification(pool: Pool, { destinationId, scanId, message }: Queued): Promise<void> {
   await pool.query("DELETE FROM notifications WHERE destination_id = $1 AND scan_id = $2 AND message = $3", [destinationId, scanId, message]);
 }
 
+/** Records when and why a notification's try failed, with null for a reason that isn't known, and leaves it for its next try. */
+export async function recordFailedTry(pool: Pool, { destinationId, scanId, message }: Queued, reason: string | null): Promise<void> {
+  await pool.query("UPDATE notifications SET failed_at = now(), failure_reason = $4 WHERE destination_id = $1 AND scan_id = $2 AND message = $3",
+    [destinationId, scanId, message, reason]);
+}
+
+/** Moves a notification from the queue to its destination's history, and removes deliveries older than the history goes back. */
 async function settleNotification(
-  pool: Pool, { destinationId, scanId, message }: Settled, destinationChange: string, failureReason: string | null,
+  pool: Pool, { destinationId, scanId, message, repoId, attempt }: Tried, sent: boolean, failureReason: string | null,
 ): Promise<void> {
-  await pool.query(`WITH settled AS (DELETE FROM notifications WHERE destination_id = $1 AND scan_id = $2 AND message = $3)
-    UPDATE notification_destinations SET ${destinationChange}, failure_reason = $4 WHERE id = $1`, [destinationId, scanId, message, failureReason]);
+  const destinationChange = sent ? "last_sent_at = now(), failed_at = NULL" : "failed_at = now()";
+  await pool.query(`WITH settled AS (DELETE FROM notifications WHERE destination_id = $1 AND scan_id = $2 AND message = $3),
+      expired AS (DELETE FROM notification_deliveries WHERE finished_at <= now() - interval '1 day' * $9),
+      destination AS (UPDATE notification_destinations SET ${destinationChange}, failure_reason = $4 WHERE id = $1 RETURNING id)
+    INSERT INTO notification_deliveries (id, destination_id, message, repo_id, sent, failure_reason, tries)
+    SELECT $5, id, $3, $6, $7, $4, $8 FROM destination`,
+  [destinationId, scanId, message, failureReason, ulid(), repoId, sent, Math.min(attempt, NOTIFICATION_MAX_ATTEMPTS), HISTORY_DAYS]);
 }
 
-/** Removes a sent notification and records when its destination last got one. */
-export function completeNotification(pool: Pool, notification: Settled): Promise<void> {
-  return settleNotification(pool, notification, "last_sent_at = now(), failed_at = NULL", null);
+/** Removes a sent notification from the queue, and records it in its destination's history and when its destination last got one. */
+export function completeNotification(pool: Pool, notification: Tried): Promise<void> {
+  return settleNotification(pool, notification, true, null);
 }
 
-/** Removes a notification that won't be sent and marks its destination as failing, with the `reason` to show, or null for none. */
-export function failNotification(pool: Pool, notification: Settled, reason: string | null): Promise<void> {
-  return settleNotification(pool, notification, "failed_at = now()", reason);
+/**
+ * Removes a notification that won't be sent from the queue, records it in its destination's history and marks its
+ * destination as failing, with the `reason` to show, or null for none.
+ */
+export function failNotification(pool: Pool, notification: Tried, reason: string | null): Promise<void> {
+  return settleNotification(pool, notification, false, reason);
 }
 
 /** Holds back every notification of a destination for at least `seconds`. */

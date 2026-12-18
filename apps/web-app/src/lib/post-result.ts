@@ -9,6 +9,18 @@ export type PostResult =
   | { result: "no-answer"; error: string }
   | { result: "not-allowed"; reason: string };
 
+/** Why a message wasn't sent, in the words Settings shows. */
+export function failureReason(result: Exclude<PostResult, { result: "sent" }>): string {
+  switch (result.result) {
+    case "answered":
+      return `HTTP ${result.status}`;
+    case "no-answer":
+      return "No answer";
+    case "not-allowed":
+      return "Address not allowed";
+  }
+}
+
 const MAX_RETRY_AFTER_SECONDS = 86_400;
 
 /** The seconds a `retry-after` header asks for, up to a day, or null when it gives none. */

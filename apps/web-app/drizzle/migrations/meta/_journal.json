@@ -127,6 +127,13 @@
       "when": 1797626758518,
       "tag": "0017_discord_destinations",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797630511714,
+      "tag": "0018_notification_history",
+      "breakpoints": true
     }
   ]
 }
