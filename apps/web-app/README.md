@@ -21,7 +21,7 @@ export DATABASE_URL=postgres://scout:scout@localhost:5432/scout
 yarn workspace @scoutui/web-app db:migrate
 ```
 
-Run the web server and the worker in two terminals, both with `DATABASE_URL` set. The web server also needs the sign-in settings from [Run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally). To send Slack messages, give the worker the web server's `AUTH_SECRET` and `AUTH_URL` too.
+Run the web server and the worker in two terminals, both with `DATABASE_URL` set. The web server also needs the sign-in settings from [Run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally). To send messages to Slack or a webhook, give the worker the web server's `AUTH_SECRET` and `AUTH_URL` too.
 
 ```bash
 yarn turbo run dev --filter=@scoutui/web-app --env-mode=loose

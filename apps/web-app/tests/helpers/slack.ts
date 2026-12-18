@@ -5,7 +5,7 @@ import { vi } from "vitest";
 export type Answer = (response: ServerResponse) => void;
 type SentMessage = { text: string; blocks: { type: string; text?: { text: string }; elements?: { text: string }[] }[] };
 
-export const answer = (status: number, headers: Record<string, string> = {}): Answer => response => { response.writeHead(status, headers).end(); };
+export const answer = (status: number, headers: Record<string, string> = {}, body = ""): Answer => response => { response.writeHead(status, headers).end(body); };
 export const neverAnswer: Answer = () => {};
 
 /** A local server standing in for hooks.slack.com. It gives `answers` in turn, then accepts everything. */

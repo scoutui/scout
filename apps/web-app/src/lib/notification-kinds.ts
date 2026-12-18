@@ -10,6 +10,9 @@ export const NOTIFICATION_MESSAGE_NAMES: Record<NotificationMessage, string> = {
 };
 
 /** The kinds of place a notification destination posts to. */
-export const DESTINATION_TYPES = ["slack"] as const;
+export const DESTINATION_TYPES = ["slack", "webhook"] as const;
 
 export type DestinationType = (typeof DESTINATION_TYPES)[number];
+
+/** Each destination type's name, as people read it. */
+export const DESTINATION_TYPE_NAMES: Record<DestinationType, string> = { slack: "Slack", webhook: "Webhook" };

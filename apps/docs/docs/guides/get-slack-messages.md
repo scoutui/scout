@@ -7,6 +7,8 @@ sidebar_label: "Get Slack messages"
 
 Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) components, and about the migrations a repo finishes, when the scan arrives, without opening the dashboard. For example, when a scan of `acme/web` adds 3 uses of `LegacyButton` from `@acme/ui-legacy`, Scout posts a message to `#design-system`. When a later scan of `acme/web` no longer uses `LegacyButton`, Scout posts that `acme/web` finished the migration. Only Admins can add, test, edit, and remove channels.
 
+To get the same messages in a tool of your own, [send them to a webhook](/docs/guides/send-messages-to-a-webhook).
+
 ## What Scout sends
 
 Scout has two messages. You choose which of them each channel gets and which repos they're about.
@@ -71,7 +73,7 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 ## Add the channel in Scout
 
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
-2. Under **Notifications**, press **Add Slack channel**.
+2. Under **Notifications**, press **Add** and select **Slack channel**.
 3. Enter a **Name**, such as `Design system team`, and paste the URL into **Webhook URL**. The name is only how Scout lists the channel. The webhook decides where messages go.
 4. Under **Messages**, tick the messages the channel gets. Both start ticked.
 5. Under **Repos**, keep **All repos**, or select **Only selected repos** and tick the repos the channel gets messages about. To find a repo, type part of its name into **Search repos**. With **All repos**, the channel also gets messages about repos scanned for the first time later.
@@ -97,7 +99,7 @@ When an Admin deletes a repo, it leaves the repos of every channel that chose it
 
 ## Send a test message
 
-Press **Send test** on the channel's row. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears under the row.
+Press **Send test** on the channel's row. Scout posts a test message to the channel, and the button briefly shows a check mark. If the test fails, it shows a warning sign instead, and the reason appears in the row.
 
 The test message is an example of the first message the channel gets, as [Scout sends it](#what-scout-sends): **New deprecated uses** when the channel gets that message, otherwise **Finished migrations**. It has made-up components and files, and no links. In the dialog, the ticked messages decide which example Scout posts.
 
@@ -114,11 +116,11 @@ Removing a channel in Scout leaves the webhook in Slack. If you remove the webho
 
 ## If messages stop arriving
 
-When Scout gives up on a message, the channel's row in **Settings** says when, such as **Couldn't send on 14 Dec, 09:12 UTC**. Scout doesn't send that message again. The line clears once Scout sends a later message to the channel.
+When Scout gives up on a message, the channel's row in **Settings** says when and why, such as **Couldn't send on 14 Dec, 09:12 UTC · HTTP 404**. Scout doesn't send that message again. The line clears once Scout sends a later message to the channel.
 
 **Send test** and **Replace** don't clear the line. **Send test** checks only that the web server can post to Slack. The worker sends the messages about scans, so a test can work while they fail.
 
-The worker's log says why a message wasn't sent. With the Scout chart, this shows the lines:
+The worker's log has a line for every try. With the Scout chart, this shows the lines:
 
 ```bash
 kubectl logs deploy/scout-worker | grep -E '\[worker\] (New deprecated uses|Finished migrations) message'
@@ -126,9 +128,9 @@ kubectl logs deploy/scout-worker | grep -E '\[worker\] (New deprecated uses|Fini
 
 Each line starts with the message's name, such as `[worker] New deprecated uses message to <channel name> about scan <scan id>`, and ends with what happened:
 
-- `not sent (HTTP <status>); Slack won't take it, so it won't be tried again` Slack refused the message, for example because someone removed the webhook or its app. [Create a new webhook](#create-a-webhook-in-slack), then [edit the channel](#edit-a-channel) in Scout and replace its webhook with the new URL.
+- `not sent (HTTP <status>); it won't be tried again`, with Slack's error code after the status when Slack sends one, such as `HTTP 400, invalid_blocks`. Slack refused the message, for example because someone removed the webhook or its app. [Create a new webhook](#create-a-webhook-in-slack), then [edit the channel](#edit-a-channel) in Scout and replace its webhook with the new URL. With `HTTP 400`, the webhook works but Slack couldn't read Scout's message, so [report the line as a bug](https://github.com/scoutui/scout/issues) instead.
 - `not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's` The worker has no `AUTH_SECRET`. With the Scout chart, upgrade it to 0.20.0 or later. With your own chart, give the worker the web server's value, as in [Set the environment](/docs/guides/deploy-with-your-own-chart#3-set-the-environment).
-- `not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook` The worker's `AUTH_SECRET` isn't the one the web server had when an Admin saved the channel's webhook. If the worker's value differs from the web server's, give it the same value. If you changed `AUTH_SECRET` on purpose, edit each channel and replace its webhook. Until you do, **Send test** on the channel's row shows **Couldn't read the webhook URL. Edit the channel and replace it.**
+- `not sent; AUTH_SECRET has changed since this was saved, so an Admin needs to edit it in Settings and replace its URL and any signing secret` The worker's `AUTH_SECRET` isn't the one the web server had when an Admin saved the channel's webhook. If the worker's value differs from the web server's, give it the same value. If you changed `AUTH_SECRET` on purpose, edit each channel and replace its webhook. Until you do, **Send test** on the channel's row shows **Couldn't read the webhook URL. Edit the channel and replace it.**
 - `not sent (<reason>); giving up after 5 tries`, where the reason is an HTTP status, such as `HTTP 503`, or an error, such as `TimeoutError`. The worker couldn't reach Slack, or Slack asked it to slow down, on every try. Check that the worker can reach `https://hooks.slack.com`.
 
 If messages arrive without **View changes**, the worker has no `AUTH_URL`. Give it the web server's value.

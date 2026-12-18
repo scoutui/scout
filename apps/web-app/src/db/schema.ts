@@ -380,24 +380,29 @@ export const usagePing = pgTable("usage_ping", {
   oneRow: check("usage_ping_one_row", sql`${t.id}`),
 }));
 
-const notificationMessageList = sql.raw(NOTIFICATION_MESSAGES.map((message) => `'${message}'`).join(", "));
+const quotedList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+const notificationMessageList = quotedList(NOTIFICATION_MESSAGES);
 
 /**
- * A Slack channel that notifications go to, with its webhook URL encrypted (`lib/secret-encryption.ts`). It gets each
- * of its `messages` about every repo, or with `allRepos` false only about the repos in `notificationDestinationRepos`.
+ * A Slack channel or webhook that notifications go to, with its URL and a webhook's signing secret encrypted
+ * (`lib/secret-encryption.ts`). It gets each of its `messages` about every repo, or with `allRepos` false only about
+ * the repos in `notificationDestinationRepos`. `failureReason` says why the message given up at `failedAt` wasn't sent.
  */
 export const notificationDestinations = pgTable("notification_destinations", {
   id: text("id").primaryKey(),
   type: text("type", { enum: DESTINATION_TYPES }).notNull(),
   name: text("name").notNull().unique(),
   urlEncrypted: text("url_encrypted").notNull(),
+  secretEncrypted: text("secret_encrypted"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
   failedAt: timestamp("failed_at", { withTimezone: true }),
+  failureReason: text("failure_reason"),
   messages: text("messages", { enum: NOTIFICATION_MESSAGES }).array().notNull().default(["new-deprecated-uses"]),
   allRepos: boolean("all_repos").notNull().default(true),
 }, t => ({
-  type: check("notification_destinations_type", sql`${t.type} IN ('slack')`),
+  type: check("notification_destinations_type", sql`${t.type} IN (${quotedList(DESTINATION_TYPES)})`),
+  secret: check("notification_destinations_secret", sql`(${t.type} = 'webhook') = (${t.secretEncrypted} IS NOT NULL)`),
   messages: check("notification_destinations_messages", sql`cardinality(${t.messages}) > 0 AND ${t.messages} <@ ARRAY[${notificationMessageList}]`),
 }));
 
