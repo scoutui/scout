@@ -448,7 +448,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   });
 
   it("focuses its search on / rather than opening the top bar's, except where it has none", async () => {
-    render(<GlobalSearch canEdit={false} />);
+    render(<GlobalSearch person="guest" canEdit={false} />);
     const { unmount } = await show(button.id);
     fireEvent.keyDown(document.body, { key: "/" });
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search files and props" }));

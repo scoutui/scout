@@ -3,6 +3,7 @@ import { resolveGovernance, resolveTags } from "@scoutui/web-shared";
 import { getStorage } from "@/lib/storage";
 import { readModelPage } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
+import { RememberPage } from "@/components/nav/remember-page";
 import { PackageDetailHeader } from "@/components/packages/package-detail-header";
 import { PackageConsumersTable } from "@/components/packages/package-consumers-table";
 import { PackageComponentsTable } from "@/components/packages/package-components-table";
@@ -47,6 +48,7 @@ export default async function PackageDetailPage({
 
   return (
     <div className="space-y-6">
+      <RememberPage type="package" id={decodedName} name={decodedName} />
       <PackageDetailHeader
         detail={detail}
         allTags={tags}

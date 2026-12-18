@@ -1,4 +1,4 @@
-import type { CohortSeries, GovernanceRecord, GovernanceTracking, RecordAuthors, RecordStat } from "@scoutui/web-shared";
+import type { CohortSeries, GovernanceRecord, GovernanceTracking, RecordAuthors, RecordStat, StoredRegistry } from "@scoutui/web-shared";
 import { resolveGovernance, successorDeprecated } from "@scoutui/web-shared/client";
 import { componentHref } from "@/lib/component-href";
 import { formatShortDay } from "@/lib/dashboard-format";
@@ -77,6 +77,13 @@ export function matchesRecordQuery(record: GovernanceRecord, query: string): boo
 
 export function rowName(r: GovernanceRecord): string {
   return r.targetExport ?? r.targetPackage;
+}
+
+/** The stored stats by record id, without those of records edited since the registry was stored. None without a registry. */
+export function currentStats(records: GovernanceRecord[], registry: StoredRegistry | null): Record<string, RecordStat> {
+  if (!registry) return {};
+  const edited = new Set(records.filter((r) => new Date(r.updatedAt) > new Date(registry.snapshotAt)).map((r) => r.id));
+  return Object.fromEntries(Object.entries(registry.stats).filter(([id]) => !edited.has(id)));
 }
 
 function nextHopOf(record: GovernanceRecord, stat: RecordStat | undefined, all: GovernanceRecord[]): Successor | null {

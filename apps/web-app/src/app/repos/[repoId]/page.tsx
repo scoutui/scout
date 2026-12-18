@@ -6,6 +6,7 @@ import { getStorage } from "@/lib/storage";
 import { chartResultsNotice } from "@/lib/read-model-progress";
 import { readModelPage } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
+import { RememberPage } from "@/components/nav/remember-page";
 import { RepoDetailHeader } from "@/components/repos/repo-detail-header";
 import { RepoTabs } from "@/components/repos/repo-tabs";
 import { RepoMigrationsPanel } from "@/components/repos/repo-migrations-panel";
@@ -71,6 +72,7 @@ export default async function RepoDetailPage({
 
   return (
     <div className="space-y-6">
+      <RememberPage type="repo" id={repoId} name={repoId} />
       <RepoDetailHeader detail={detail} recentScans={recentScans} olderScan={olderScan} canOpenSettings={can(identity, "upload", { repoId })} />
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
       <RepoTabs

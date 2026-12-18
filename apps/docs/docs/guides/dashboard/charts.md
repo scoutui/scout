@@ -120,7 +120,7 @@ A chart leaves off any series it has no data for, and its row on the charts list
 
 ## Migration and retirement charts
 
-You don't build these, and they aren't in the charts list. Each comes from a lifecycle record, and you open it from the **Migrations** page. A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a chart once a scan has used what it names.
+You don't build these, and they aren't in the charts list. Each comes from a lifecycle record, and you open it from the **Migrations** page or [search](/docs/guides/dashboard/find-where-a-component-is-used#search-from-any-page). A migration's chart shows uses over time of the deprecated side and its replacement, across the repos that have used the deprecated side. A retirement's chart shows the retired side alone, across every repo. A record only gets a chart once a scan has used what it names.
 
 These charts have no **Edit** or **Delete chart…**, but you can [export](#export-a-chart) them. One goes away when its record is deleted. See [Migrations and retirements](/docs/guides/dashboard/track-a-migration).
 

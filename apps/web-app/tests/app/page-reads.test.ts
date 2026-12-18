@@ -239,6 +239,23 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
     });
   });
 
+  it("adds each repo, package and component page to Recent, with the repo of a component opened in one", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      const { default: repo } = await import("@/app/repos/[repoId]/page");
+      const { default: component } = await import("@/app/repos/[repoId]/components/[componentId]/page");
+      const { default: cross } = await import("@/app/components/[componentId]/page");
+      const { default: pkg } = await import("@/app/packages/[packageName]/page");
+      const trees = [await repo({ ...repoParams, searchParams }), await component(componentParams), await cross(crossParams), await pkg(packageParams)];
+      expect(trees.map(tree => propsFor(tree, "RememberPage"))).toEqual([
+        { type: "repo", id: "repo-a", name: "repo-a" },
+        { type: "component", id: button, name: "Button", repoId: "repo-a" },
+        { type: "component", id: button, name: "Button" },
+        { type: "package", id: "@sample/core", name: "@sample/core" },
+      ]);
+    });
+  });
+
   it("flags the components an older scan has that the latest scan doesn't", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
@@ -598,6 +615,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       const cross = await import("@/app/components/[componentId]/page");
       for (const tree of [await repo.default({ ...repoParams, searchParams }), await repoHistory.default(repoParams), await packageDetail.default(packageParams), await cross.default(crossParams)]) {
         expect(propsFor(tree, "ReadModelState")).toMatchObject({ state });
+        expect(propsFor(tree, "RememberPage")).toBeUndefined();
       }
       expect(await repo.generateMetadata(repoParams)).toEqual({ title: "repo-a" });
       expect(await repoHistory.generateMetadata(repoParams)).toEqual({ title: "Scan history · repo-a" });

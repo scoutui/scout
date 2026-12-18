@@ -33,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Set by the middleware with the page's Content-Security-Policy.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const identity = await identify({ browser: true });
+  const person = identity?.kind === "person" ? identity.userId : "guest";
   return (
     <html lang="en" className={monaSans.variable} suppressHydrationWarning>
       <head>
@@ -47,7 +48,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             showMigrations={can(identity, "view")}
             rightSlot={
               <div className="flex items-center gap-5">
-                <GlobalSearch canEdit={can(identity, "edit")} />
+                <GlobalSearch key={person} person={person} canEdit={can(identity, "edit")} />
                 <AccountMenu identity={identity} />
               </div>
             }
