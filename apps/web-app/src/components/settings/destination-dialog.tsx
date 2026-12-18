@@ -7,7 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { actionErrorMessage } from "@/lib/action-error";
 import { type RepoRow, searchRepos } from "@/lib/identity-search";
-import type { DestinationFieldErrors, DestinationSettings } from "@/lib/notification-destinations";
+import type { Destination, DestinationFieldErrors, DestinationSettings } from "@/lib/notification-destinations";
 import { NOTIFICATION_MESSAGE_NAMES, NOTIFICATION_MESSAGES, type NotificationMessage } from "@/lib/notification-kinds";
 import { cn } from "@/lib/utils";
 import { SendTestButton, useTestResult } from "./send-test-button";
@@ -27,25 +27,29 @@ export type ConnectionFieldProps<C> = {
   inputRef: RefObject<HTMLInputElement | null>;
 };
 
-type DestinationDialogProps<C> = {
+/** What every destination type's own dialog takes. */
+export type TypeDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The button focus goes back to when the dialog closes. */
   openerRef: RefObject<HTMLButtonElement | null>;
-  title: string;
-  submitLabel: string;
-  /** The settings it opens with: the destination's when editing one, or null to add one. */
-  destination: DestinationSettings | null;
+  /** The destination to edit, or null to add one. */
+  destination: Destination | null;
   /** Every repo, for Only selected repos. */
   repoIds: string[];
-  /** What the type's own fields open with. */
-  connection: C;
+  onSaved: () => void;
+};
+
+type DestinationDialogProps<C> = TypeDialogProps & {
+  title: string;
+  submitLabel: string;
+  /** Gives what the type's own fields open with. */
+  connection: () => C;
   /** Draws the type's own fields, after Name. */
   renderConnection: (field: ConnectionFieldProps<C>) => ReactNode;
   save: (settings: DestinationSettings, connection: C) => Promise<DestinationSaveResult>;
   /** Posts the example of the first of `messages` through the type's own fields, saving nothing. */
   test: (messages: NotificationMessage[], connection: C) => Promise<DestinationTestResult>;
-  onSaved: () => void;
 };
 
 /**
@@ -76,7 +80,7 @@ function DestinationForm<C>({
   onOpenChange, title, submitLabel, destination, repoIds, connection: openedWith, renderConnection, save, test, onSaved, nameRef, pending,
   startTransition,
 }: DestinationDialogProps<C> & { nameRef: RefObject<HTMLInputElement | null>; pending: boolean; startTransition: TransitionStartFunction }) {
-  const opened = destination ?? NEW_DESTINATION;
+  const opened: DestinationSettings = destination ?? NEW_DESTINATION;
   const [name, setName] = useState(opened.name);
   const [messages, setMessages] = useState(opened.messages);
   const [allRepos, setAllRepos] = useState(opened.allRepos);

@@ -2,52 +2,48 @@
 import { revalidatePath } from "next/cache";
 import { can, NOTIFICATIONS_REFUSAL } from "@/lib/access";
 import { identify } from "@/lib/identity";
-import type { NotificationMessage } from "@/lib/notification-kinds";
 import {
-  createSlackChannel, type CreateSlackChannelResult, deleteSlackChannel, type NewSlackChannel, type SlackChannelChange,
-  type SlackChannelResult, testSlackChannel, testSlackWebhook, type TestSlackWebhookResult, updateSlackChannel,
-  type UpdateSlackChannelResult,
-} from "@/lib/slack-channels";
+  createDestination, type CreateDestinationResult, deleteDestination, type DestinationChange, type DestinationResult, type DestinationTest,
+  type NewDestination, testConnection, type TestConnectionResult, testSavedDestination, updateSavedDestination, type UpdateDestinationResult,
+} from "@/lib/manage-destinations";
 
-export async function addChannel(input: NewSlackChannel): Promise<CreateSlackChannelResult | { ok: false; error: string }> {
+export async function addDestination(input: NewDestination): Promise<CreateDestinationResult | { ok: false; error: string }> {
   const identity = await identify({ browser: true });
   if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
   if (!can(identity, "manage-notifications")) return { ok: false, error: NOTIFICATIONS_REFUSAL };
-  const result = await createSlackChannel(input);
+  const result = await createDestination(input);
   if (result.ok) revalidatePath("/settings");
   return result;
 }
 
-export async function editChannel(input: SlackChannelChange): Promise<UpdateSlackChannelResult> {
+export async function editDestination(input: DestinationChange): Promise<UpdateDestinationResult> {
   const identity = await identify({ browser: true });
   if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
   if (!can(identity, "manage-notifications")) return { ok: false, error: NOTIFICATIONS_REFUSAL };
-  const result = await updateSlackChannel(input);
+  const result = await updateSavedDestination(input);
   if (result.ok || "error" in result) revalidatePath("/settings");
   return result;
 }
 
-export async function testWebhook(input: {
-  url: string | null; messages: NotificationMessage[]; channelId: string | null;
-}): Promise<TestSlackWebhookResult | { ok: false; error: string }> {
+export async function testDestination(input: DestinationTest): Promise<TestConnectionResult> {
   const identity = await identify({ browser: true });
   if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
   if (!can(identity, "manage-notifications")) return { ok: false, error: NOTIFICATIONS_REFUSAL };
-  return testSlackWebhook(input);
+  return testConnection(input);
 }
 
-export async function sendTest(channelId: string): Promise<SlackChannelResult> {
+export async function sendTest(id: string): Promise<DestinationResult> {
   const identity = await identify({ browser: true });
   if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
   if (!can(identity, "manage-notifications")) return { ok: false, error: NOTIFICATIONS_REFUSAL };
-  return testSlackChannel(channelId);
+  return testSavedDestination(id);
 }
 
-export async function removeChannel(channelId: string): Promise<SlackChannelResult> {
+export async function removeDestination(id: string): Promise<DestinationResult> {
   const identity = await identify({ browser: true });
   if (identity?.kind !== "person") return { ok: false, error: "not_authenticated" };
   if (!can(identity, "manage-notifications")) return { ok: false, error: NOTIFICATIONS_REFUSAL };
-  await deleteSlackChannel(channelId);
+  await deleteDestination(id);
   revalidatePath("/settings");
   return { ok: true };
 }

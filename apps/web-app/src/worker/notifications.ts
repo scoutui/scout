@@ -3,29 +3,21 @@ import type { Pool } from "pg";
 import { ReadModelUnavailableError } from "@scoutui/web-shared";
 import { readFinishedMigrations } from "../lib/finished-migrations";
 import { readFilesWithNewUses, readNewDeprecatedUses } from "../lib/new-deprecated-uses";
-import { NOTIFICATION_MESSAGE_NAMES, type DestinationType } from "../lib/notification-kinds";
+import { NOTIFICATION_MESSAGE_NAMES } from "../lib/notification-kinds";
 import type { NotificationReport } from "../lib/notification-messages";
 import {
   claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS,
   type ClaimedNotification,
 } from "../lib/notifications";
+import { deliveryId, endpointOf, postNotification } from "../lib/post-notification";
+import type { PostResult } from "../lib/post-result";
 import { errorClass } from "../lib/scan-jobs";
-import { decryptSecret } from "../lib/secret-encryption";
-import { slackMessage } from "../lib/slack-message";
-import { postToSlack, type SlackResult } from "../lib/slack-webhook";
+import { readSecret } from "../lib/secret-encryption";
 
-/** `authSecret` decrypts the stored webhook URLs and `dashboardUrl` starts each message's link. Either is null when it isn't set. */
+/** `authSecret` decrypts the stored URLs and signing secrets, and `dashboardUrl` starts each message's link. Either is null when it isn't set. */
 export type NotificationConfig = { authSecret: string | null; dashboardUrl: string | null };
 
-/** How posting a message to a destination went. */
-type PostResult = SlackResult;
-
-type Outcome = PostResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" };
-
-/** How each destination type writes a report and posts it to the destination's URL. */
-const destinationTypes: Record<DestinationType, (url: string, report: NotificationReport, dashboardUrl: string | null) => Promise<PostResult>> = {
-  slack: (url, report, dashboardUrl) => postToSlack(url, slackMessage(report, dashboardUrl)),
-};
+type Outcome = PostResult | { result: "nothing-to-send" | "waiting-for-rebuild" | "auth-secret-missing" | "auth-secret-changed" } | { result: "failed"; error: string };
 
 function log({ message, destinationName, scanId }: ClaimedNotification, event: string): void {
   console.log(`[worker] ${NOTIFICATION_MESSAGE_NAMES[message]} message to ${destinationName} about scan ${scanId} ${event}`);
@@ -34,14 +26,6 @@ function log({ message, destinationName, scanId }: ClaimedNotification, event: s
 function inMinutes(seconds: number): string {
   const minutes = Math.ceil(seconds / 60);
   return minutes === 1 ? "1 minute" : `${minutes} minutes`;
-}
-
-function decryptUrl(notification: ClaimedNotification, authSecret: string): string | null {
-  try {
-    return decryptSecret(notification.urlEncrypted, authSecret);
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -65,21 +49,26 @@ async function send(pool: Pool, notification: ClaimedNotification, config: Notif
   const report = await findReport(pool, notification);
   if (!report) return { result: "nothing-to-send" };
   if (!config.authSecret) return { result: "auth-secret-missing" };
-  const url = decryptUrl(notification, config.authSecret);
-  if (url === null) return { result: "auth-secret-changed" };
-  return destinationTypes[notification.destinationType](url, await report(), config.dashboardUrl);
+  const { destinationType, urlEncrypted, secretEncrypted, uploadedAt } = notification;
+  const endpoint = endpointOf(destinationType, readSecret(urlEncrypted, config.authSecret), readSecret(secretEncrypted, config.authSecret));
+  if (!endpoint) return { result: "auth-secret-changed" };
+  return postNotification(endpoint, {
+    id: deliveryId(notification), at: uploadedAt, report: await report(), test: false, dashboardUrl: config.dashboardUrl,
+  });
 }
 
-async function giveUp(pool: Pool, notification: ClaimedNotification, event: string): Promise<void> {
-  await failNotification(pool, notification);
+/** Gives up on a notification, logging `event` and storing the `reason` its destination's row shows, or null for none. */
+async function giveUp(pool: Pool, notification: ClaimedNotification, event: string, reason: string | null): Promise<void> {
+  await failNotification(pool, notification, reason);
   log(notification, event);
 }
 
-async function tryAgain(pool: Pool, notification: ClaimedNotification, reason: string, seconds: number): Promise<void> {
+/** Leaves a notification that wasn't sent because of `cause` for its next try, or gives up after the last one. */
+async function tryAgain(pool: Pool, notification: ClaimedNotification, cause: string, seconds: number, reason: string | null): Promise<void> {
   if (notification.attempt >= NOTIFICATION_MAX_ATTEMPTS) {
-    await giveUp(pool, notification, `not sent (${reason}); giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`);
+    await giveUp(pool, notification, `not sent (${cause}); giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`, reason);
   } else {
-    log(notification, `not sent (${reason}); trying again in ${inMinutes(seconds)}`);
+    log(notification, `not sent (${cause}); trying again in ${inMinutes(seconds)}`);
   }
 }
 
@@ -87,10 +76,10 @@ async function tryAgain(pool: Pool, notification: ClaimedNotification, reason: s
 async function processNotification(pool: Pool, notification: ClaimedNotification, config: NotificationConfig): Promise<void> {
   if (!notification.wanted) return dropNotification(pool, notification);
   if (notification.attempt > NOTIFICATION_MAX_ATTEMPTS) {
-    return giveUp(pool, notification, `not sent; giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`);
+    return giveUp(pool, notification, `not sent; giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`, null);
   }
   const outcome = await send(pool, notification, config).catch((error: unknown): Outcome =>
-    error instanceof ReadModelUnavailableError ? { result: "waiting-for-rebuild" } : { result: "unreachable", reason: errorClass(error) });
+    error instanceof ReadModelUnavailableError ? { result: "waiting-for-rebuild" } : { result: "failed", error: errorClass(error) });
   switch (outcome.result) {
     case "nothing-to-send":
       return dropNotification(pool, notification);
@@ -103,19 +92,27 @@ async function processNotification(pool: Pool, notification: ClaimedNotification
     case "sent":
       await completeNotification(pool, notification);
       return log(notification, "sent");
-    case "refused":
-      return giveUp(pool, notification, `not sent (${outcome.status === null ? "the stored URL isn't a Slack webhook" : `HTTP ${outcome.status}`}); Slack won't take it, so it won't be tried again`);
-    case "auth-secret-missing":
-      return giveUp(pool, notification, "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's");
-    case "auth-secret-changed":
-      return giveUp(pool, notification, "not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook");
-    case "rate-limited": {
+    case "answered": {
+      const reason = `HTTP ${outcome.status}`;
+      const cause = outcome.detail ? `${reason}, ${outcome.detail}` : reason;
+      if (!outcome.retry) return giveUp(pool, notification, `not sent (${cause}); it won't be tried again`, reason);
       const wait = outcome.retryAfterSeconds ?? 0;
       if (wait > 0) await delayNotifications(pool, notification.destinationId, wait);
-      return tryAgain(pool, notification, "HTTP 429", Math.max(notification.retryInSeconds, wait));
+      return tryAgain(pool, notification, cause, Math.max(notification.retryInSeconds, wait), reason);
     }
-    case "unreachable":
-      return tryAgain(pool, notification, outcome.reason, notification.retryInSeconds);
+    case "no-answer":
+      return tryAgain(pool, notification, outcome.error, notification.retryInSeconds, "No answer");
+    case "not-allowed":
+      return giveUp(pool, notification, `not sent (${outcome.reason}); it won't be tried again`, "Address not allowed");
+    case "failed":
+      return tryAgain(pool, notification, outcome.error, notification.retryInSeconds, null);
+    case "auth-secret-missing":
+      return giveUp(pool, notification, "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's", "The worker has no AUTH_SECRET");
+    case "auth-secret-changed":
+      return giveUp(
+        pool, notification, "not sent; AUTH_SECRET has changed since this was saved, so an Admin needs to edit it in Settings and replace its URL and any signing secret",
+        "AUTH_SECRET has changed",
+      );
   }
 }
 

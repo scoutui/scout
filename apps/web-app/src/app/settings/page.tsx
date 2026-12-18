@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { redirect } from "next/navigation";
+import { Notifications } from "@/components/settings/notifications";
 import { PeopleTable } from "@/components/settings/people-table";
-import { SlackChannels } from "@/components/settings/slack-channels";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getPool } from "@/db/client";
 import { can, ROLE_NAMES, type Role } from "@/lib/access";
@@ -43,7 +43,7 @@ export default async function SettingsPage() {
   if (identity?.kind !== "person" || !can(identity, "manage-people")) {
     return <EmptyState titleAs="h1" title="Only Admins can see settings. Ask an Admin for access." />;
   }
-  const [people, changes, removals, channels, repoIds] = await Promise.all([
+  const [people, changes, removals, destinations, repoIds] = await Promise.all([
     listPeople(identity.userId), listRoleChanges(HISTORY_LENGTH), listRemovals(getPool(), HISTORY_LENGTH), listDestinations(),
     getStorage().listRepoIds(),
   ]);
@@ -70,7 +70,7 @@ export default async function SettingsPage() {
         <p className="max-w-prose text-sm text-muted-foreground">Removing someone signs them out everywhere.</p>
       </section>
 
-      <SlackChannels channels={channels} repoIds={repoIds} />
+      <Notifications destinations={destinations} repoIds={repoIds} />
 
       {history.length > 0 ? (
         <section aria-labelledby="history-title" className="space-y-3">

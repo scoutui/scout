@@ -6,9 +6,8 @@ import type { ComparedScans } from "@/lib/compared-scans";
 import type { FinishedMigrations } from "@/lib/finished-migrations";
 import type { DeprecatedRise, NewDeprecatedUses } from "@/lib/new-deprecated-uses";
 import type { NotificationReport } from "@/lib/notification-messages";
-import { hrefWithQuery } from "@/lib/query-string";
 import { signedCount } from "@/lib/scan-diff-view";
-import { repoScanUrl } from "@/lib/scan-jobs";
+import { changesUrl, dashboardBase } from "@/lib/scan-links";
 import { compareCommitsUrl, sourceFileUrl } from "@/lib/source-link";
 
 const MAX_ROWS = 10;
@@ -63,10 +62,6 @@ function mrkdwnLink(url: string, label: string): string {
   return `<${escapeMrkdwn(url).replaceAll("|", "%7C")}|${label}>`;
 }
 
-function changesUrl(dashboardUrl: string, { repoId, scanId }: ComparedScans): string {
-  return hrefWithQuery(`${dashboardUrl}${repoScanUrl(repoId)}`, [["scan", scanId], ["changed", "true"], ["deprecated", "true"]]);
-}
-
 /** A line with how many `noun`s the table leaves out, then links to the scan's changes and commits; nothing when there's none of them. */
 function contextBlocks(event: ComparedScans, remote: ParsedRemote | null, rows: number, noun: string, dashboardUrl: string | null) {
   const commitsUrl = compareCommitsUrl(remote, event.baselineCommit, event.commit);
@@ -77,11 +72,6 @@ function contextBlocks(event: ComparedScans, remote: ParsedRemote | null, rows: 
     ...(commitsUrl ? [mrkdwnLink(commitsUrl, "View commits")] : []),
   ];
   return context.length > 0 ? [{ type: "context", elements: [{ type: "mrkdwn", text: context.join(" · ") }] }] : [];
-}
-
-/** `dashboardUrl` without the slashes it ends with, or null when it isn't set. */
-function dashboardBase(dashboardUrl: string | null): string | null {
-  return dashboardUrl?.replace(/\/+$/, "") || null;
 }
 
 /**
@@ -196,4 +186,11 @@ export function slackMessage(report: NotificationReport, dashboardUrl: string | 
     case "finished-migrations":
       return finishedMigrationsMessage(report.migrations, dashboardUrl);
   }
+}
+
+/** The Slack message for the example `report`, without links, under a line saying it's a test. */
+export function slackTestMessage(report: NotificationReport) {
+  const { blocks, ...example } = slackMessage(report, null);
+  const heading = { type: "context", elements: [{ type: "mrkdwn", text: "Test message with example data" }] };
+  return { ...example, text: "Test message from Scout", blocks: [heading, ...blocks] };
 }

@@ -136,8 +136,8 @@ auth:
   # Required. The web pods load every key of this Secret as an environment
   # variable, so the session signing key must be stored under AUTH_SECRET.
   # The worker loads only that key. Changing the signing key's value makes
-  # saved Slack channels unreadable, so an Admin must edit each one and
-  # replace its webhook.
+  # saved Slack channels and webhooks unreadable, so an Admin must edit each
+  # one and replace its URL, and a webhook's signing secret too.
   sessionSecretRef:
     name: ""
     key: AUTH_SECRET

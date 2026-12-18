@@ -6470,7 +6470,9 @@ __metadata:
     react: "npm:19.2.5"
     react-dom: "npm:19.2.5"
     recharts: "npm:3.8.0"
+    request-filtering-agent: "npm:3.3.1"
     shadcn: "npm:4.7.0"
+    standardwebhooks: "npm:1.4.2"
     tailwind-merge: "npm:3.6.0"
     tailwindcss: "npm:4.3.0"
     tw-animate-css: "npm:1.4.0"
@@ -13061,6 +13063,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"ipaddr.js@npm:^2.5.0":
+  version: 2.5.0
+  resolution: "ipaddr.js@npm:2.5.0"
+  checksum: 10c0/5cef50d91a14f6388c3b5df3568ee7f8b18e07fa18896debc84d3393b78c1096e1b8e3a4f9fa9020c5ca5b556efc28550432f92a34d23c0cd643bd3194eb439d
+  languageName: node
+  linkType: hard
+
 "is-alphabetical@npm:^2.0.0":
   version: 2.0.1
   resolution: "is-alphabetical@npm:2.0.1"
@@ -18351,6 +18360,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"request-filtering-agent@npm:3.3.1":
+  version: 3.3.1
+  resolution: "request-filtering-agent@npm:3.3.1"
+  dependencies:
+    ipaddr.js: "npm:^2.5.0"
+  checksum: 10c0/c8a3854012d2f05582f3f55b221fee04691d4cb19cf632659d81953bf24f56385d4a7b420fd5e51d8959a39c05b980eee71b0eded579f07e0ca25d0773fdbb17
+  languageName: node
+  linkType: hard
+
 "require-directory@npm:^2.1.1":
   version: 2.1.1
   resolution: "require-directory@npm:2.1.1"
@@ -19407,6 +19425,13 @@ __metadata:
   version: 0.0.2
   resolution: "stackback@npm:0.0.2"
   checksum: 10c0/89a1416668f950236dd5ac9f9a6b2588e1b9b62b1b6ad8dff1bfc5d1a15dbf0aafc9b52d2226d00c28dffff212da464eaeebfc6b7578b9d180cef3e3782c5983
+  languageName: node
+  linkType: hard
+
+"standardwebhooks@npm:1.4.2":
+  version: 1.4.2
+  resolution: "standardwebhooks@npm:1.4.2"
+  checksum: 10c0/f0a24e7cc189fc2c0fed4f40157f819192c900178b3233b4be39ea412513d89df84b0760a24371689e9a253d280e305687dc8a5e0ffc62fb7ee8051d3339918a
   languageName: node
   linkType: hard
 

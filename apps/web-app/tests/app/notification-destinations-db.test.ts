@@ -1,16 +1,18 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import { revalidatePath } from "next/cache";
-import { addChannel, editChannel, removeChannel, sendTest, testWebhook } from "@/app/settings/slack-channel-actions";
+import { addDestination, editDestination, removeDestination, sendTest, testDestination } from "@/app/settings/destination-actions";
 import { getPool } from "@/db/client";
 import { NOTIFICATIONS_REFUSAL } from "@/lib/access";
 import { listDestinations } from "@/lib/notification-destinations";
 import { publishScan } from "@/lib/scan-projection";
+import { newSigningSecret } from "@/lib/signing-secret";
 import { runNotifications } from "@/worker/notifications";
 import { artifact, component, packageExport, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.js";
 import { insertPerson } from "../helpers/people";
 import { openReadModelDatabase } from "../helpers/read-model-db";
 import { answer, startSlack } from "../helpers/slack";
+import { startWebhook } from "../helpers/webhook";
 
 const session = vi.hoisted(() => ({ current: null as { user: { id: string } } | null }));
 vi.mock("@/auth", () => ({ auth: vi.fn(async () => session.current) }));
@@ -24,12 +26,16 @@ const PATH = "/services/T000/B000/design-system-token";
 const WEBHOOK = `https://hooks.slack.com${PATH}`;
 const TEST_TEXT = "Test message from Scout";
 const UNREACHABLE = "Couldn't reach Slack. Try again.";
-const NAME_TAKEN = "Another channel has this name. Enter a different one.";
+const NAME_TAKEN = "This name is taken. Enter a different one.";
 const REFUSED = "Slack refused the test message. Create a new webhook and paste its URL.";
 const TAKEN = "This webhook is already added as #design-system. Edit that channel instead.";
 const BOTH = ["new-deprecated-uses", "finished-migrations"] as const;
 /** What the dialog sends with nothing changed: both messages, about every repo. */
 const SETTINGS = { messages: [...BOTH], allRepos: true, repoIds: [] };
+/** What a Slack channel's dialog sends besides its URL and settings. */
+const SLACK = { type: "slack", secret: null } as const;
+/** What Settings lists for a channel that has sent nothing yet, besides its id, name and settings. */
+const UNSENT = { type: "slack", origin: null, lastSentAt: null, failedAt: null, failureReason: null };
 
 const legacyButton = component(packageExport("@acme/ui", "LegacyButton"));
 
@@ -43,7 +49,7 @@ function scan(scanId: string, day: number, uses: number) {
   return built;
 }
 
-describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 30_000 }, () => {
+describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", { timeout: 30_000 }, () => {
   let pool: Pool;
   let database: ReturnType<typeof openReadModelDatabase>;
   let admin: string;
@@ -60,7 +66,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
 
   /** Adds #design-system as the signed-in person and returns its id. */
   async function addDesignSystem(): Promise<string> {
-    const added = await addChannel({ url: WEBHOOK, name: "#design-system", ...SETTINGS });
+    const added = await addDestination({ ...SLACK, url: WEBHOOK, name: "#design-system", ...SETTINGS });
     if (!added.ok) throw new Error(`The channel wasn't added: ${JSON.stringify(added)}`);
     return added.id;
   }
@@ -123,11 +129,11 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
   });
 
   it("adds a channel without posting to it, and the worker then posts a scan's new deprecated uses there", async () => {
-    const added = await addChannel({ url: ` ${WEBHOOK} `, name: " #design-system ", ...SETTINGS });
+    const added = await addDestination({ ...SLACK, url: ` ${WEBHOOK} `, name: " #design-system ", ...SETTINGS });
     expect(slack.requests).toEqual([]);
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/settings");
     const listed = await listDestinations();
-    expect(listed).toEqual([{ id: expect.any(String), name: "#design-system", ...SETTINGS, lastSentAt: null, failedAt: null }]);
+    expect(listed).toEqual([{ id: expect.any(String), name: "#design-system", ...SETTINGS, ...UNSENT }]);
     expect(added).toEqual({ ok: true, id: listed[0]?.id });
 
     await publishNewDeprecatedUses();
@@ -140,15 +146,16 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
   it("sends a test to a channel from its row or Edit and says when Slack doesn't take it, changing nothing either way", async () => {
     const id = await addDesignSystem();
     const before = await stored();
-    slack.answers.push(answer(200), answer(404), answer(500), answer(429), answer(404));
+    slack.answers.push(answer(200), answer(404), answer(500), answer(429), answer(400, {}, "invalid_blocks"), answer(404));
 
     expect(await sendTest(id)).toEqual({ ok: true });
     expect(await sendTest(id)).toEqual({ ok: false, error: "Slack refused the test message. Edit the channel and replace the webhook." });
     expect(await sendTest(id)).toEqual({ ok: false, error: UNREACHABLE });
     expect(await sendTest(id)).toEqual({ ok: false, error: UNREACHABLE });
-    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id }))
+    expect(await sendTest(id)).toEqual({ ok: false, error: "Slack couldn't read the test message. The problem is in Scout, not your webhook." });
+    expect(await testDestination({ ...SLACK, url: null, messages: [...BOTH], id }))
       .toEqual({ ok: false, urlError: "Slack refused the test message. Replace the webhook with a new one." });
-    expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual(Array.from({ length: 5 }, () => [PATH, TEST_TEXT]));
+    expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual(Array.from({ length: 6 }, () => [PATH, TEST_TEXT]));
     expect(await stored()).toEqual(before);
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
@@ -157,16 +164,16 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     const id = await addDesignSystem();
     vi.stubEnv("AUTH_SECRET", "another-auth-secret");
     expect(await sendTest(id)).toEqual({ ok: false, error: "Couldn't read the webhook URL. Edit the channel and replace it." });
-    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id })).toEqual({ ok: false, urlError: "Couldn't read the saved webhook. Replace it." });
+    expect(await testDestination({ ...SLACK, url: null, messages: [...BOTH], id })).toEqual({ ok: false, urlError: "Couldn't read the saved webhook. Replace it." });
     expect(slack.requests).toEqual([]);
-    expect(await editChannel({ id, url: WEBHOOK, name: "#design-system", ...SETTINGS })).toEqual({ ok: true });
+    expect(await editDestination({ ...SLACK, id, url: WEBHOOK, name: "#design-system", ...SETTINGS })).toEqual({ ok: true });
     expect(await sendTest(id)).toEqual({ ok: true });
     expect(slack.requests.map(({ path }) => path)).toEqual([PATH]);
   });
 
   it("posts nothing and stores nothing without AUTH_SECRET", async () => {
     vi.stubEnv("AUTH_SECRET", undefined);
-    await expect(addChannel({ url: WEBHOOK, name: "#design-system", ...SETTINGS })).rejects.toThrow("AUTH_SECRET is not set");
+    await expect(addDestination({ ...SLACK, url: WEBHOOK, name: "#design-system", ...SETTINGS })).rejects.toThrow("AUTH_SECRET is not set");
     expect(slack.requests).toEqual([]);
     expect(await stored()).toEqual([]);
   });
@@ -187,7 +194,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
   ])("doesn't add a channel given %s", async (_name, { url = WEBHOOK, name = "#design-system", messages = [...BOTH], repoIds, result }) => {
     await pool.query("INSERT INTO notification_destinations (id, type, name, url_encrypted) VALUES ('taken', 'slack', '#taken', 'unreadable')");
     const before = await stored();
-    expect(await addChannel({ url, name, messages, allRepos: repoIds === undefined, repoIds: repoIds ?? [] })).toEqual(result);
+    expect(await addDestination({ ...SLACK, url, name, messages, allRepos: repoIds === undefined, repoIds: repoIds ?? [] })).toEqual(result);
     expect(await stored()).toEqual(before);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
@@ -195,17 +202,17 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
   it("doesn't add a webhook another channel has, and adds a different one", async () => {
     await addDesignSystem();
     const before = await stored();
-    expect(await addChannel({ url: WEBHOOK, name: "#foo", ...SETTINGS })).toEqual(errors(TAKEN, null));
+    expect(await addDestination({ ...SLACK, url: WEBHOOK, name: "#foo", ...SETTINGS })).toEqual(errors(TAKEN, null));
     expect(await stored()).toEqual(before);
-    expect(await addChannel({ url: `${WEBHOOK}-other`, name: "#foo", ...SETTINGS })).toMatchObject({ ok: true });
+    expect(await addDestination({ ...SLACK, url: `${WEBHOOK}-other`, name: "#foo", ...SETTINGS })).toMatchObject({ ok: true });
     expect((await listDestinations()).map(({ name }) => name)).toEqual(["#design-system", "#foo"]);
   });
 
   it("edits a channel's name, messages and repos, keeps its webhook unless it's replaced, and counts only other channels' names and webhooks as taken", async () => {
     await pool.query("INSERT INTO repos (repo_id) VALUES ('acme/web'), ('acme/api')");
     const id = await addDesignSystem();
-    await addChannel({ url: `${WEBHOOK}-other`, name: "#web-team", ...SETTINGS });
-    const edit = (change: Partial<Parameters<typeof editChannel>[0]>) => editChannel({ id, url: null, name: "#design-system", ...SETTINGS, ...change });
+    await addDestination({ ...SLACK, url: `${WEBHOOK}-other`, name: "#web-team", ...SETTINGS });
+    const edit = (change: Partial<Parameters<typeof editDestination>[0]>) => editDestination({ ...SLACK, id, url: null, name: "#design-system", ...SETTINGS, ...change });
     const before = await stored();
 
     const refused = [
@@ -222,26 +229,27 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     expect(saved).toEqual([{ ok: true }, { ok: true }, { ok: true }]);
     expect(revalidatePath).toHaveBeenCalledTimes(5);
     const listed = await listDestinations();
-    expect(listed[0]).toEqual({ id, name: "#platform", messages: ["finished-migrations"], allRepos: false, repoIds: ["acme/api", "acme/web"], lastSentAt: null, failedAt: null });
+    expect(listed[0]).toEqual({ id, name: "#platform", messages: ["finished-migrations"], allRepos: false, repoIds: ["acme/api", "acme/web"], ...UNSENT });
     expect(await sendTest(id)).toEqual({ ok: true });
     expect(slack.requests.map(({ path }) => path)).toEqual([`${PATH}-new`]);
 
     await pool.query("DELETE FROM repos");
     expect((await listDestinations())[0]).toMatchObject({ allRepos: false, repoIds: [] });
-    expect(await removeChannel(id)).toEqual({ ok: true });
+    expect(await removeDestination(id)).toEqual({ ok: true });
     expect(await edit({})).toEqual({ ok: false, error: "This channel has been removed." });
-    expect(await testWebhook({ url: null, messages: [...BOTH], channelId: id })).toEqual({ ok: false, error: "This channel has been removed." });
+    expect(await testDestination({ ...SLACK, url: null, messages: [...BOTH], id })).toEqual({ ok: false, error: "This channel has been removed." });
+    expect(await sendTest(id)).toEqual({ ok: false, error: "This has been removed. Refresh the page." });
     expect(JSON.stringify([refused, saved, listed])).not.toContain("/services/");
   });
 
-  it.each<[string, Partial<Parameters<typeof editChannel>[0]>]>([
+  it.each<[string, Partial<Parameters<typeof editDestination>[0]>]>([
     ["stops getting the message", { messages: ["finished-migrations"] }],
     ["stops getting the scan's repo", { allRepos: false, repoIds: ["acme/api"] }],
   ])("sends nothing waiting to be sent to a channel that %s after the scan arrives", async (_name, change) => {
     await pool.query("INSERT INTO repos (repo_id) VALUES ('acme/api')");
     const id = await addDesignSystem();
     await publishNewDeprecatedUses();
-    expect(await editChannel({ id, url: null, name: "#design-system", ...SETTINGS, ...change })).toEqual({ ok: true });
+    expect(await editDestination({ ...SLACK, id, url: null, name: "#design-system", ...SETTINGS, ...change })).toEqual({ ok: true });
     expect((await pool.query("SELECT message FROM notifications ORDER BY message")).rows).toEqual([{ message: "finished-migrations" }, { message: "new-deprecated-uses" }]);
     await runWorker();
     expect(slack.requests).toEqual([]);
@@ -251,12 +259,12 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
 
   it("sends the example of the first message a channel gets: from its row, those it gets, and from the dialog, those ticked", async () => {
     const id = await addDesignSystem();
-    await editChannel({ id, url: null, name: "#design-system", ...SETTINGS, messages: ["finished-migrations"] });
+    await editDestination({ ...SLACK, id, url: null, name: "#design-system", ...SETTINGS, messages: ["finished-migrations"] });
 
     await sendTest(id);
-    await testWebhook({ url: null, messages: [...BOTH], channelId: id });
-    await testWebhook({ url: null, messages: [], channelId: id });
-    await testWebhook({ url: `${WEBHOOK}-other`, messages: ["finished-migrations"], channelId: null });
+    await testDestination({ ...SLACK, url: null, messages: [...BOTH], id });
+    await testDestination({ ...SLACK, url: null, messages: [], id });
+    await testDestination({ ...SLACK, url: `${WEBHOOK}-other`, messages: ["finished-migrations"], id: null });
     const [finished, newUses] = ["*Finished migrations in acme/web*", "*New deprecated uses in acme/web*"];
     expect(headings()).toEqual([finished, newUses, newUses, finished]);
     expect(slack.requests[0]?.message.blocks[2]).toMatchObject({
@@ -275,7 +283,7 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     const before = await stored();
     slack.answers.push(answer(200), answer(404), answer(500), answer(429, { "retry-after": "30" }));
 
-    const test = (url: string) => testWebhook({ url, messages: [...BOTH], channelId: null });
+    const test = (url: string) => testDestination({ ...SLACK, url, messages: [...BOTH], id: null });
     expect(await test(` ${WEBHOOK}-other `)).toEqual({ ok: true });
     const example = slack.requests[0]?.message;
     expect(example?.text).toBe(TEST_TEXT);
@@ -294,10 +302,10 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
   });
 
   it.each<[string, () => Promise<() => Promise<unknown>>]>([
-    ["added", async () => () => addChannel({ url: WEBHOOK, name: "#web-platform", ...SETTINGS })],
+    ["added", async () => () => addDestination({ ...SLACK, url: WEBHOOK, name: "#web-platform", ...SETTINGS })],
     ["renamed", async () => {
       const id = await addDesignSystem();
-      return () => editChannel({ id, url: null, name: "#web-platform", ...SETTINGS });
+      return () => editDestination({ ...SLACK, id, url: null, name: "#web-platform", ...SETTINGS });
     }],
   ])("doesn't save a channel whose name another Admin takes while it's being %s", async (_name, prepare) => {
     const save = await prepare();
@@ -325,12 +333,87 @@ describe.skipIf(!RUN_DB)("Slack channel actions against PostgreSQL", { timeout: 
     signInAs(await insertPerson(pool, { email: "bo@example.com", role: "editor" }));
     const refused = { ok: false, error: NOTIFICATIONS_REFUSAL };
 
-    expect(await addChannel({ url: WEBHOOK, name: "#web-platform", ...SETTINGS })).toEqual(refused);
-    expect(await editChannel({ id, url: `${WEBHOOK}-other`, name: "#web-platform", ...SETTINGS })).toEqual(refused);
-    expect(await testWebhook({ url: `${WEBHOOK}-other`, messages: [...BOTH], channelId: null })).toEqual(refused);
+    expect(await addDestination({ ...SLACK, url: WEBHOOK, name: "#web-platform", ...SETTINGS })).toEqual(refused);
+    expect(await editDestination({ ...SLACK, id, url: `${WEBHOOK}-other`, name: "#web-platform", ...SETTINGS })).toEqual(refused);
+    expect(await testDestination({ ...SLACK, url: `${WEBHOOK}-other`, messages: [...BOTH], id: null })).toEqual(refused);
     expect(await sendTest(id)).toEqual(refused);
-    expect(await removeChannel(id)).toEqual(refused);
+    expect(await removeDestination(id)).toEqual(refused);
     expect(slack.requests).toEqual([]);
     expect(await stored()).toEqual(before);
+  });
+
+  describe("a webhook", () => {
+    const secret = newSigningSecret();
+    let webhook: Awaited<ReturnType<typeof startWebhook>>;
+    let url: string;
+    beforeEach(async () => {
+      webhook = await startWebhook();
+      url = `${webhook.origin}/hooks/scout?token=hidden`;
+    });
+    afterEach(() => {
+      webhook.close();
+      expect(lines.join("\n")).not.toMatch(/whsec_|token=/);
+    });
+
+    async function addTracker(): Promise<string> {
+      const added = await addDestination({ type: "webhook", url: ` ${url} `, secret, name: "Release tracker", ...SETTINGS });
+      if (!added.ok) throw new Error(`The webhook wasn't added: ${JSON.stringify(added)}`);
+      return added.id;
+    }
+
+    it("is listed with only the start of its URL, and keeps its URL and secret encrypted", async () => {
+      const id = await addTracker();
+      const listed = await listDestinations();
+      expect(listed).toEqual([{ id, name: "Release tracker", ...SETTINGS, ...UNSENT, type: "webhook", origin: webhook.origin }]);
+      expect(webhook.requests).toEqual([]);
+      expect(JSON.stringify([listed, await stored()])).not.toMatch(/whsec_|token=/);
+
+      vi.stubEnv("AUTH_SECRET", "another-auth-secret");
+      expect(await listDestinations()).toEqual([{ ...listed[0], origin: null }]);
+      expect(await sendTest(id)).toEqual({ ok: false, error: "Couldn't read the URL and signing secret. Edit the webhook and replace both." });
+      const test = (change: object) => testDestination({ type: "webhook", url: null, secret: null, messages: [...BOTH], id, ...change });
+      expect(await test({ url })).toEqual({ ok: false, urlError: "Couldn't read the saved URL and signing secret. Replace both." });
+      expect(await test({ url, secret })).toEqual({ ok: true });
+      expect(await test({ ...SLACK, url: WEBHOOK })).toEqual({ ok: false, error: "This channel has been removed." });
+      expect(await editDestination({ ...SLACK, id, url: WEBHOOK, name: "Release tracker", ...SETTINGS })).toEqual({ ok: false, error: "This channel has been removed." });
+    });
+
+    it("gets a test signed with the new secret before it's saved, and signs everything else with the saved one until then", async () => {
+      const next = newSigningSecret();
+      const test = { type: "webhook" as const, messages: [...BOTH] };
+      expect(await testDestination({ ...test, url, secret, id: null })).toEqual({ ok: true });
+      const id = await addTracker();
+      expect(await sendTest(id)).toEqual({ ok: true });
+      expect(webhook.verified(secret)).toEqual(Array.from({ length: 2 }, () => expect.objectContaining({ type: "deprecated_uses.increased", test: true })));
+
+      webhook.requests.length = 0;
+      expect(await testDestination({ ...test, url: null, secret: next, id })).toEqual({ ok: true });
+      expect(webhook.verified(next)).toHaveLength(1);
+
+      webhook.requests.length = 0;
+      const edit = { type: "webhook" as const, id, url: null, name: "Release tracker", ...SETTINGS };
+      expect(await editDestination({ ...edit, secret: null })).toEqual({ ok: true });
+      await sendTest(id);
+      expect(webhook.verified(secret)).toHaveLength(1);
+
+      webhook.requests.length = 0;
+      expect(await editDestination({ ...edit, secret: next })).toEqual({ ok: true });
+      await sendTest(id);
+      expect(webhook.verified(next)).toHaveLength(1);
+    });
+
+    it.each<[string, (origin: string) => { url: string; status?: number; error: string }]>([
+      ["it answers with an error", (origin) => ({ url: `${origin}/hooks`, status: 500, error: "The webhook answered HTTP 500 instead of 2xx." })],
+      ["nothing answers", () => ({ url: "http://127.0.0.1:1/hooks", error: "Couldn't reach the webhook. Check the URL and try again." })],
+      ["its address isn't allowed", () => ({ url: "http://169.254.169.254/", error: "Scout can't send to this address. Use a different URL." })],
+      ["its URL is missing", () => ({ url: " ", error: "Enter a URL." })],
+      ["its URL isn't a web address", () => ({ url: "ftp://tracker.acme.example/hooks", error: "Enter a URL that starts with https:// or http://" })],
+      ["another webhook has its URL", (origin) => ({ url: `${origin}/hooks/scout?token=hidden`, error: "This URL is already added as Release tracker. Edit that webhook instead." })],
+    ])("shows why a test failed when %s", async (_name, given) => {
+      await addTracker();
+      const { url: tested, status, error } = given(webhook.origin);
+      if (status) webhook.answers.push(answer(status));
+      expect(await testDestination({ type: "webhook", url: tested, secret, messages: [...BOTH], id: null })).toEqual({ ok: false, urlError: error });
+    });
   });
 });

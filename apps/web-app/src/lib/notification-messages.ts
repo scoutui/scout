@@ -12,7 +12,10 @@ export function testedMessage(messages: readonly NotificationMessage[]): Notific
   return NOTIFICATION_MESSAGES.find((message) => messages.includes(message)) ?? "new-deprecated-uses";
 }
 
-const exampleScans = { repoId: "acme/web", gitRemote: null, scanId: "after", commit: "b", baselineScanId: "before", baselineCommit: "a" };
+const exampleScans = {
+  repoId: "acme/web", gitRemote: null, scanId: "after", commit: "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+  baselineScanId: "before", baselineCommit: "9f8e7d6c5b4a39281706f5e4d3c2b1a098765432",
+};
 
 /** A report of each message about a made-up scan of acme/web, with no remote to link to. */
 export const EXAMPLE_REPORTS: Record<NotificationMessage, NotificationReport> = {

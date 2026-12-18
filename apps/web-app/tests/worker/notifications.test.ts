@@ -6,6 +6,7 @@ import type { NotificationMessage } from "@/lib/notification-kinds";
 import { claimScanJob, getUploadStatus } from "@/lib/scan-jobs";
 import { publishScan, republishScan } from "@/lib/scan-projection";
 import { encryptSecret } from "@/lib/secret-encryption";
+import { newSigningSecret } from "@/lib/signing-secret";
 import { readWorkerConfig, startWorker } from "@/worker/entry";
 import { runNotifications, type NotificationConfig } from "@/worker/notifications";
 import { processScanJob } from "@/worker/runner";
@@ -13,6 +14,7 @@ import { artifact, component, packageExport, resolvedAt } from "../../../../pack
 import { withReadModelDatabase } from "../helpers/read-model-db";
 import { receiveArtifact } from "../helpers/scan-artifact";
 import { answer, neverAnswer, startSlack } from "../helpers/slack";
+import { startWebhook } from "../helpers/webhook";
 
 const { DATABASE_URL: databaseUrl } = process.env;
 const config = { authSecret: "test-auth-secret", dashboardUrl: "https://scout.acme.example/" };
@@ -72,6 +74,10 @@ async function channels(pool: Pool) {
     FROM notification_destinations ORDER BY name`)).rows;
 }
 
+async function failureReasons(pool: Pool) {
+  return (await pool.query("SELECT failure_reason AS reason FROM notification_destinations ORDER BY name")).rows.map(({ reason }) => reason);
+}
+
 async function queued(pool: Pool) {
   return (await pool.query("SELECT destination_id AS channel, scan_id AS scan, attempts FROM notifications ORDER BY 1, 2")).rows;
 }
@@ -93,7 +99,7 @@ async function runUntilIdle(pool: Pool, settings: NotificationConfig = config): 
   await loop;
 }
 
-describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => {
+describe.skipIf(!databaseUrl)("notifications", { timeout: 30_000 }, () => {
   let slack: Awaited<ReturnType<typeof startSlack>>;
   let lines: string[];
 
@@ -458,6 +464,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       ]);
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
+      expect(await failureReasons(pool)).toEqual(["HTTP 503"]);
     });
   });
 
@@ -484,33 +491,39 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
   });
 
   it.each([
-    ["HTTP 404", answer(404)],
-    ["HTTP 302", answer(302, { location: "/elsewhere" })],
-  ])("marks a channel failing on %s without trying again, until a later message is sent", async (reason, refusal) => {
+    ["HTTP 404", "HTTP 404", answer(404)],
+    ["HTTP 302", "HTTP 302", answer(302, { location: "/elsewhere" })],
+    ["HTTP 400", "HTTP 400, invalid_blocks", answer(400, {}, "invalid_blocks")],
+    ["HTTP 403", "HTTP 403", answer(403, {}, "Blocked by proxy.acme.example")],
+  ])("marks a channel failing with %s without trying again, until a later message is sent", async (reason, logged, refusal) => {
     await withQueuedMessage(async pool => {
       slack.answers.push(refusal);
       await runUntilIdle(pool);
       expect(slack.requests.map(({ path }) => path)).toEqual([DESIGN_SYSTEM]);
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
-      expect(messageLines()).toEqual([`[worker] New deprecated uses message to #design-system about scan after not sent (${reason}); Slack won't take it, so it won't be tried again`]);
+      expect(messageLines()).toEqual([`[worker] New deprecated uses message to #design-system about scan after not sent (${logged}); it won't be tried again`]);
+      expect(await failureReasons(pool)).toEqual([reason]);
 
       await publish(pool, scan("latest", 3, nine));
       await runUntilIdle(pool);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: true, failed: false }]);
+      expect(await failureReasons(pool)).toEqual([null]);
     });
   });
 
-  it.each<[string, { settings?: NotificationConfig; tries?: number; line: string }]>([
+  it.each<[string, { settings?: NotificationConfig; tries?: number; line: string; reason: string | null }]>([
     ["AUTH_SECRET has changed", {
       settings: { ...config, authSecret: "another-auth-secret" },
-      line: "not sent; AUTH_SECRET has changed since the channel's webhook was saved, so an Admin needs to edit the channel and replace its webhook",
+      line: "not sent; AUTH_SECRET has changed since this was saved, so an Admin needs to edit it in Settings and replace its URL and any signing secret",
+      reason: "AUTH_SECRET has changed",
     }],
     ["the worker has no AUTH_SECRET", {
       settings: { authSecret: null, dashboardUrl: null }, line: "not sent; the worker needs AUTH_SECRET, with the same value as the dashboard's",
+      reason: "The worker has no AUTH_SECRET",
     }],
-    ["a worker stopped during the fifth try", { tries: 5, line: "not sent; giving up after 5 tries" }],
-  ])("marks the channel failing without contacting Slack when %s", async (_name, { settings = config, tries = 0, line }) => {
+    ["a worker stopped during the fifth try", { tries: 5, line: "not sent; giving up after 5 tries", reason: null }],
+  ])("marks the channel failing without contacting Slack when %s", async (_name, { settings = config, tries = 0, line, reason }) => {
     await withQueuedMessage(async pool => {
       await pool.query("UPDATE notifications SET attempts = $1", [tries]);
       await runUntilIdle(pool, settings);
@@ -518,6 +531,7 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       expect(await queued(pool)).toEqual([]);
       expect(await channels(pool)).toEqual([{ name: "#design-system", sent: false, failed: true }]);
       expect(messageLines()).toEqual([`[worker] New deprecated uses message to #design-system about scan after ${line}`]);
+      expect(await failureReasons(pool)).toEqual([reason]);
     });
   });
 
@@ -571,6 +585,105 @@ describe.skipIf(!databaseUrl)("Slack notifications", { timeout: 30_000 }, () => 
       await runUntilIdle(pool);
       expect(sentScans()).toEqual(["after", "latest", "after"]);
       expect(await queued(pool)).toEqual([]);
+    });
+  });
+
+  describe("to a webhook", () => {
+    const secret = newSigningSecret();
+    let webhook: Awaited<ReturnType<typeof startWebhook>>;
+    beforeEach(async () => { webhook = await startWebhook(); });
+    afterEach(() => webhook.close());
+
+    /** A webhook that gets both messages, and a repo whose second scan adds uses of one deprecated component and stops using another. */
+    async function withWebhook(run: (pool: Pool) => Promise<void>, url = `${webhook.origin}/hooks/scout`): Promise<void> {
+      await withReadModelDatabase(async pool => {
+        await pool.query(`INSERT INTO notification_destinations (id, type, name, url_encrypted, secret_encrypted, messages)
+          VALUES ('tracker', 'webhook', 'Release tracker', $1, $2, '{new-deprecated-uses,finished-migrations}')`,
+        [encryptSecret(url, config.authSecret), encryptSecret(secret, config.authSecret)]);
+        await deprecate(pool, "LegacyButton", { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } });
+        await deprecate(pool, "LegacyTooltip", { kind: "retired", reason: "Use the title attribute" });
+        const gitRemote = "git@github.com:acme/web.git";
+        await publish(pool, scan("before", 1, { LegacyButton: 1, LegacyTooltip: 2 }, { gitRemote }));
+        await publish(pool, scan("after", 2, { LegacyButton: 3 }, { gitRemote }));
+        await pool.query("UPDATE scans SET created_at = '2026-12-14T09:12:00Z' WHERE scan_id = 'after'");
+        await run(pool);
+      });
+    }
+
+    it("posts each message signed with the webhook's secret", async () => {
+      await withWebhook(async pool => {
+        await runUntilIdle(pool);
+        const scans = {
+          repo: "acme/web", commit: "commit-after", previousCommit: "commit-before",
+          changesUrl: "https://scout.acme.example/repos/acme%2Fweb?scan=after&changed=true&deprecated=true",
+          commitsUrl: "https://github.com/acme/web/compare/commit-before...commit-after",
+        };
+        expect(webhook.requests.map(({ path, headers }) => [path, headers["content-type"]])).toEqual(Array.from({ length: 2 }, () => ["/hooks/scout", "application/json"]));
+        expect(new Set(webhook.requests.map(({ headers }) => headers["webhook-id"])).size).toBe(2);
+        const payloads = webhook.verified(secret) as { type: string }[];
+        expect(payloads.sort((a, b) => a.type.localeCompare(b.type))).toEqual([
+          {
+            type: "deprecated_uses.increased", timestamp: "2026-12-14T09:12:00.000Z",
+            data: {
+              ...scans,
+              migrations: [{
+                id: "LegacyButton", package: "@acme/ui", name: "LegacyButton", uses: 3, newUses: 2, files: ["src/LegacyButton.tsx"], fileCount: 1,
+                status: "superseded", replacement: { package: "@acme/next", name: "Button" },
+              }],
+            },
+          },
+          {
+            type: "migrations.finished", timestamp: "2026-12-14T09:12:00.000Z",
+            data: {
+              ...scans,
+              migrations: [{ id: "LegacyTooltip", package: "@acme/ui", name: "LegacyTooltip", usesBefore: 2, status: "retired", reason: "Use the title attribute" }],
+            },
+          },
+        ]);
+        expect(await channels(pool)).toEqual([{ name: "Release tracker", sent: true, failed: false }]);
+      });
+    });
+
+    it("tries again after any answer that isn't 2xx, with the same id and payload, and follows no redirect", async () => {
+      await withWebhook(async pool => {
+        await pool.query("DELETE FROM notifications WHERE message = 'finished-migrations'");
+        webhook.answers.push(answer(404), answer(302, { location: "/elsewhere" }), answer(503, { "retry-after": "600" }));
+        for (let tries = 0; tries < 4; tries++) {
+          await makeDue(pool);
+          await runUntilIdle(pool);
+        }
+        expect(messageLines().map(line => line.split("about scan after ")[1])).toEqual([
+          "not sent (HTTP 404); trying again in 1 minute", "not sent (HTTP 302); trying again in 2 minutes", "not sent (HTTP 503); trying again in 10 minutes", "sent",
+        ]);
+        expect(webhook.requests.map(({ path }) => path)).toEqual(Array.from({ length: 4 }, () => "/hooks/scout"));
+        expect(new Set(webhook.requests.map(({ headers, body }) => `${headers["webhook-id"]} ${body}`)).size).toBe(1);
+        expect(webhook.verified(secret)).toHaveLength(4);
+      });
+    });
+
+    it.each<[string, { url?: string; answers?: number[]; line: string; reason: string }]>([
+      ["HTTP 410", { answers: [410, 410], line: "not sent (HTTP 410); it won't be tried again", reason: "HTTP 410" }],
+      ["an address Scout doesn't post to", {
+        url: "http://169.254.169.254/latest", line: "not sent (the address is link-local or a cloud metadata service); it won't be tried again", reason: "Address not allowed",
+      }],
+    ])("gives up at once on %s", async (_name, { url, answers = [], line, reason }) => {
+      await withWebhook(async pool => {
+        webhook.answers.push(...answers.map(status => answer(status)));
+        await runUntilIdle(pool);
+        expect(await queued(pool)).toEqual([]);
+        expect(messageLines().map(logged => logged.split("about scan after ")[1])).toEqual([line, line]);
+        expect(await failureReasons(pool)).toEqual([reason]);
+      }, url);
+    });
+
+    it("says there was no answer when nothing listens at the URL", async () => {
+      await withWebhook(async pool => {
+        webhook.close();
+        await pool.query("UPDATE notifications SET attempts = 4");
+        await runUntilIdle(pool);
+        expect(messageLines().map(line => line.split("about scan after ")[1])).toEqual(Array.from({ length: 2 }, () => "not sent (ECONNREFUSED); giving up after 5 tries"));
+        expect(await failureReasons(pool)).toEqual(["No answer"]);
+      });
     });
   });
 });

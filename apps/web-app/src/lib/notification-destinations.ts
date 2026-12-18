@@ -1,19 +1,27 @@
 import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { getDb, schema } from "@/db/client";
 import { NOTIFICATION_MESSAGES, type DestinationType, type NotificationMessage } from "@/lib/notification-kinds";
+import { authSecret, readSecret } from "@/lib/secret-encryption";
 
 const { notificationDestinations, notificationDestinationRepos, repos } = schema;
 
-export const NAME_TAKEN = "Another channel has this name. Enter a different one.";
+export const NAME_TAKEN = "This name is taken. Enter a different one.";
 
 /** What a destination of any type gets: the messages, about every repo or, with `allRepos` false, only `repoIds`. */
 export type DestinationSettings = { name: string; messages: NotificationMessage[]; allRepos: boolean; repoIds: string[] };
 
 /**
  * A destination as Settings lists it, with its messages in the order `NOTIFICATION_MESSAGES` gives and its chosen repos
- * sorted. `failedAt` is when a message was given up, and null again once a later one is sent.
+ * sorted. `origin` is the start of a webhook's URL, up to its path, and null for a Slack channel or a URL that can't be
+ * read. `failedAt` is when a message was given up, and null again once a later one is sent; `failureReason` is why, or
+ * null when that isn't known.
  */
-export type Destination = DestinationSettings & { id: string; lastSentAt: string | null; failedAt: string | null };
+export type Destination = DestinationSettings & {
+  id: string; type: DestinationType; origin: string | null; lastSentAt: string | null; failedAt: string | null; failureReason: string | null;
+};
+
+/** A destination's URL and signing secret, encrypted. Only a webhook has a secret. */
+export type StoredConnection = { urlEncrypted: string; secretEncrypted: string | null };
 
 /** The error to show under each field of a destination that wasn't saved, or null for a field without one. */
 export type DestinationFieldErrors = { name: string | null; url: string | null; messages: string | null; repos: string | null };
@@ -22,14 +30,19 @@ type Transaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]
 
 /** Every destination, in the order they were added. */
 export async function listDestinations(): Promise<Destination[]> {
-  const { id, name, messages, allRepos, lastSentAt, failedAt, createdAt } = notificationDestinations;
+  const { id, type, name, messages, allRepos, urlEncrypted, lastSentAt, failedAt, failureReason, createdAt } = notificationDestinations;
   const repoIds = sql<string[]>`ARRAY(SELECT ${notificationDestinationRepos.repoId} FROM ${notificationDestinationRepos}
     WHERE ${notificationDestinationRepos.destinationId} = ${id} ORDER BY ${notificationDestinationRepos.repoId})`;
   const rows = await getDb()
-    .select({ id, name, messages, allRepos, repoIds, lastSentAt, failedAt })
+    .select({ id, type, name, messages, allRepos, repoIds, urlEncrypted, lastSentAt, failedAt, failureReason })
     .from(notificationDestinations)
     .orderBy(asc(createdAt), asc(id));
-  return rows.map((row) => ({ ...row, lastSentAt: row.lastSentAt?.toISOString() ?? null, failedAt: row.failedAt?.toISOString() ?? null }));
+  return rows.map(({ urlEncrypted: url, ...row }) => ({
+    ...row,
+    origin: row.type === "webhook" ? URL.parse(readSecret(url, authSecret()) ?? "")?.origin ?? null : null,
+    lastSentAt: row.lastSentAt?.toISOString() ?? null,
+    failedAt: row.failedAt?.toISOString() ?? null,
+  }));
 }
 
 async function nameError(name: string, editing: string | null): Promise<string | null> {
@@ -74,7 +87,7 @@ async function replaceRepos(tx: Transaction, id: string, repoIds: string[]): Pro
 
 /** Stores a new destination and its repos. False, storing nothing, when another destination has its name. */
 export async function insertDestination(
-  values: { id: string; type: DestinationType; urlEncrypted: string }, { name, messages, allRepos, repoIds }: DestinationSettings,
+  values: { id: string; type: DestinationType } & StoredConnection, { name, messages, allRepos, repoIds }: DestinationSettings,
 ): Promise<boolean> {
   return getDb().transaction(async (tx) => {
     const { rowCount } = await tx
@@ -92,18 +105,18 @@ function isNameTaken(error: unknown): boolean {
 }
 
 /**
- * Saves `settings`, and `urlEncrypted` unless it's null, to the destination `id`, with its repos. "gone" when the
- * destination has been removed and "name-taken" when another destination has the name; either stores nothing.
+ * Saves `settings` and the parts of its connection in `connection` to the destination with that `id` and `type`,
+ * with its repos. "gone" when it has been removed and "name-taken" when another destination has the name; either stores nothing.
  */
 export async function updateDestination(
-  id: string, urlEncrypted: string | null, { name, messages, allRepos, repoIds }: DestinationSettings,
+  { id, type }: { id: string; type: DestinationType }, connection: Partial<StoredConnection>, { name, messages, allRepos, repoIds }: DestinationSettings,
 ): Promise<"saved" | "gone" | "name-taken"> {
   try {
     return await getDb().transaction(async (tx) => {
       const updated = await tx
         .update(notificationDestinations)
-        .set({ name, messages, allRepos, ...(urlEncrypted === null ? {} : { urlEncrypted }) })
-        .where(eq(notificationDestinations.id, id))
+        .set({ name, messages, allRepos, ...connection })
+        .where(and(eq(notificationDestinations.id, id), eq(notificationDestinations.type, type)))
         .returning({ id: notificationDestinations.id });
       if (updated.length === 0) return "gone";
       await replaceRepos(tx, id, repoIds);
