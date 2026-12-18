@@ -1,15 +1,20 @@
 // @vitest-environment jsdom
-import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsPage from "@/app/settings/page";
 
+const listDestinations = vi.hoisted(() => vi.fn(async (): Promise<{ failedAt: string | null }[]> => []));
+vi.mock("next/navigation", async () => ({
+  ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
+  redirect: vi.fn(),
+}));
 vi.mock("@/lib/identity", () => ({
   identify: async () => ({ kind: "person", userId: "u1", email: "ana@example.com", name: null, role: "admin", roleSource: "people" }),
 }));
 vi.mock("@/db/client", () => ({ getPool: () => ({}) }));
 vi.mock("@/components/settings/people-table", () => ({ PeopleTable: () => null }));
 vi.mock("@/components/settings/notifications", () => ({ Notifications: () => null }));
-vi.mock("@/lib/notification-destinations", () => ({ listDestinations: async () => [] }));
+vi.mock("@/lib/notification-destinations", () => ({ listDestinations }));
 vi.mock("@/lib/storage", () => ({ getStorage: () => ({ listRepoIds: async () => [] }) }));
 vi.mock("@/lib/people", () => ({
   listPeople: async () => [],
@@ -24,12 +29,28 @@ vi.mock("@/lib/scan-removal", () => ({
   ],
 }));
 
-describe("SettingsPage", () => {
-  it("lists role changes, removed scans and deleted repos in one history, newest first", async () => {
-    render(await SettingsPage());
+beforeEach(() => window.history.replaceState(null, "", "/settings"));
 
-    const history = screen.getByRole("region", { name: "History" });
-    expect(within(history).getAllByRole("listitem").map(item => item.textContent?.split(" · ")[0])).toEqual([
+describe("SettingsPage", () => {
+  it.each([["", "People"], ["?tab=notifications", "Notifications"], ["?tab=audit-log", "Audit log"]])("with %j opens %s", async (query, name) => {
+    window.history.replaceState(null, "", `/settings${query}`);
+    render(await SettingsPage());
+    expect(screen.getByRole("tabpanel", { name })).toBeInTheDocument();
+  });
+
+  it.each([[null, "Notifications"], ["2026-10-03T00:00:00.000Z", "Notifications Couldn't send a message"]])(
+    "with a last failure of %j names the tab %j", async (failedAt, name) => {
+      listDestinations.mockResolvedValueOnce([{ failedAt: null }, { failedAt }]);
+      render(await SettingsPage());
+      expect(screen.getByRole("tab", { name: /^Notifications/ })).toHaveAccessibleName(name);
+    });
+
+  it("lists role changes, removed scans and deleted repos in the audit log, newest first", async () => {
+    render(await SettingsPage());
+    fireEvent.click(screen.getByRole("tab", { name: "Audit log" }));
+
+    const auditLog = screen.getByRole("tabpanel", { name: "Audit log" });
+    expect(within(auditLog).getAllByRole("listitem").map(item => item.textContent?.split(" · ")[0])).toEqual([
       "ana@example.com deleted web-app",
       "ana@example.com made bo@example.com an Editor",
       "ana@example.com removed a scan of web-app (1a2b3c4)",

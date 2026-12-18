@@ -123,7 +123,7 @@ It needs `auth.adminGroup` or `auth.editorGroup`, or the upgrade fails with `aut
 ## Change someone's role
 
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**. Only Admins see it.
-2. Under **People**, choose the person's new role in the **Role** column.
+2. On the **People** tab, choose the person's new role in the **Role** column.
 
 The new role counts from their next click in the dashboard or their next upload, without signing in again.
 
@@ -143,4 +143,4 @@ If your sign-in provider still lets them in, they come back the next time they s
 
 ## See who changed what
 
-Once there's been a change or a removal, **History** on the **Settings** page lists the most recent role changes, people removed, scans removed, and repos deleted, newest first. Each entry shows who made it and when. Changes to the role settings and to people's groups aren't in it.
+The **Audit log** tab on the **Settings** page lists the most recent role changes, people removed, scans removed, and repos deleted, newest first. Each entry shows who made it and when. Changes to the role settings and to people's groups aren't in it.

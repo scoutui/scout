@@ -136,7 +136,7 @@ If a page shows **Preparing scan data** instead of its content, the dashboard is
 - **Remove a scan.** On the repo's **Scan history**, press **⋯** at the end of the scan's row, select **Remove scan**, then press **Remove**. If it was the latest scan, the scan before it becomes the latest. This can't be undone. On a repo's only scan the menu offers **Delete repo…** instead.
 - **Delete a repo.** On the repo page, press **Settings**, then **Delete repo…**. Type the repo's id, then press **Delete repo**. The dashboard deletes the repo and all its scans, and opens the repos list. The repo comes back the next time someone uploads a scan of it. It deletes the repo's CI upload token too. To upload from CI again, upload a scan of it while signed in, then [create a new token](/docs/guides/run-in-ci).
 
-Charts leave out what you removed, earlier points included. A saved chart about a deleted repo stays, and its scope reads **storefront · missing**. [**History** on the dashboard's **Settings** page](/docs/guides/manage-people-and-roles#see-who-changed-what) records who removed or deleted what.
+Charts leave out what you removed, earlier points included. A saved chart about a deleted repo stays, and its scope reads **storefront · missing**. [The **Audit log** tab in the dashboard's settings](/docs/guides/manage-people-and-roles#see-who-changed-what) records who removed or deleted what.
 
 ## Next step
 

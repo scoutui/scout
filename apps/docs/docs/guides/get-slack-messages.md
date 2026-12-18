@@ -73,7 +73,7 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 ## Add the channel in Scout
 
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
-2. Under **Notifications**, press **Add** and select **Slack channel**.
+2. On the **Notifications** tab, press **Add** and select **Slack channel**.
 3. Enter a **Name**, such as `Design system team`, and paste the URL into **Webhook URL**. The name is only how Scout lists the channel. The webhook decides where messages go.
 4. Under **Messages**, tick the messages the channel gets. Both start ticked.
 5. Under **Repos**, keep **All repos**, or select **Only selected repos** and tick the repos the channel gets messages about. To find a repo, type part of its name into **Search repos**. With **All repos**, the channel also gets messages about repos scanned for the first time later.

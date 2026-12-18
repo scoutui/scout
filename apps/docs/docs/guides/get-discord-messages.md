@@ -27,7 +27,7 @@ Anyone with the URL can post to the channel. Keep it secret, as you would a pass
 ## Add the channel in Scout
 
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
-2. Under **Notifications**, press **Add** and select **Discord channel**.
+2. On the **Notifications** tab, press **Add** and select **Discord channel**.
 3. Enter a **Name**, such as `#web-platform`, and paste the URL into **Webhook URL**. The name is only how Scout lists the channel. The webhook decides where messages go.
 4. Choose the **Messages** and **Repos** the channel gets.
 5. Press **Send test**. Scout posts an example of **New deprecated uses**, or of **Finished migrations** if you ticked only that, with made-up components and no links. If the test fails, the reason appears under the URL.
