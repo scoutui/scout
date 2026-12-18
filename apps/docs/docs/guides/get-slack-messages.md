@@ -7,7 +7,7 @@ sidebar_label: "Get Slack messages"
 
 Hear about new uses of [deprecated](/docs/reference/glossary#deprecated) components, and about the migrations a repo finishes, when the scan arrives, without opening the dashboard. For example, when a scan of `acme/web` adds 3 uses of `LegacyButton` from `@acme/ui-legacy`, Scout posts a message to `#design-system`. When a later scan of `acme/web` no longer uses `LegacyButton`, Scout posts that `acme/web` finished the migration. Only Admins can add, test, edit, and remove channels.
 
-To get the same messages in a tool of your own, [send them to a webhook](/docs/guides/send-messages-to-a-webhook).
+You can also [get the same messages in Discord](/docs/guides/get-discord-messages), or [send them to a webhook](/docs/guides/send-messages-to-a-webhook) for a tool of your own.
 
 ## What Scout sends
 

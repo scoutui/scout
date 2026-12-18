@@ -1,7 +1,7 @@
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { Webhook } from "standardwebhooks";
-import { type Answer, answer } from "./slack";
+import { type Answer, answer } from "./chat-apps";
 
 /** A local server for a webhook to post to. It gives `answers` in turn, then accepts everything. */
 export async function startWebhook() {

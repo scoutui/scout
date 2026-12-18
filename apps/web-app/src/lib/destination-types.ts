@@ -1,9 +1,11 @@
+import { DISCORD_INVALID_MESSAGE, DISCORD_NEEDS_THREAD, DISCORD_UNKNOWN_THREAD, DISCORD_WEBHOOKS, isDiscordWebhookUrl } from "@/lib/discord-webhook";
 import type { DestinationType } from "@/lib/notification-kinds";
 import type { PostResult } from "@/lib/post-result";
 import { isWebhookUrl } from "@/lib/signed-webhook";
-import { isSlackWebhookUrl } from "@/lib/slack-webhook";
+import { isSlackWebhookUrl, SLACK_WEBHOOKS } from "@/lib/slack-webhook";
 
 type Failure = Exclude<PostResult, { result: "sent" }>;
+type Answered = Extract<PostResult, { result: "answered" }>;
 
 /** Where a test was sent from: the dialog with a new URL, the dialog with the saved one, or the destination's row. */
 export type TestedFrom = "new-url" | "saved-url" | "row";
@@ -21,17 +23,20 @@ type TypeRules = {
   testFailed: (failure: Failure, from: TestedFrom) => string;
 };
 
-const SLACK_REFUSED: Record<TestedFrom, string> = {
-  "new-url": "Slack refused the test message. Create a new webhook and paste its URL.",
-  "saved-url": "Slack refused the test message. Replace the webhook with a new one.",
-  row: "Slack refused the test message. Edit the channel and replace the webhook.",
-};
-
-export const DESTINATION_RULES: Record<DestinationType, TypeRules> = {
-  slack: {
-    isUrl: isSlackWebhookUrl,
+/**
+ * The rules for a channel in the chat app `app`, whose webhook URLs start with `urlStart`. `isUnreadable` says whether a
+ * refusal means the app couldn't read Scout's message.
+ */
+function channelRules(app: string, urlStart: string, isUrl: TypeRules["isUrl"], isUnreadable: (refusal: Answered) => boolean): TypeRules {
+  const refused: Record<TestedFrom, string> = {
+    "new-url": `${app} refused the test message. Create a new webhook and paste its URL.`,
+    "saved-url": `${app} refused the test message. Replace the webhook with a new one.`,
+    row: `${app} refused the test message. Edit the channel and replace the webhook.`,
+  };
+  return {
+    isUrl,
     noUrl: "Enter a webhook URL.",
-    wrongUrl: "Enter a URL that starts with https://hooks.slack.com/services/",
+    wrongUrl: `Enter a URL that starts with ${urlStart}`,
     removed: "This channel has been removed.",
     urlTaken: (name) => `This webhook is already added as ${name}. Edit that channel instead.`,
     unreadable: {
@@ -39,9 +44,24 @@ export const DESTINATION_RULES: Record<DestinationType, TypeRules> = {
       row: "Couldn't read the webhook URL. Edit the channel and replace it.",
     },
     testFailed: (failure, from) => {
-      if (failure.result === "no-answer" || (failure.result === "answered" && failure.retry)) return "Couldn't reach Slack. Try again.";
-      if (failure.result === "answered" && failure.status === 400) return "Slack couldn't read the test message. The problem is in Scout, not your webhook.";
-      return SLACK_REFUSED[from];
+      if (failure.result === "no-answer" || (failure.result === "answered" && failure.retry)) return `Couldn't reach ${app}. Try again.`;
+      if (failure.result === "answered" && isUnreadable(failure)) return `${app} couldn't read the test message. The problem is in Scout, not your webhook.`;
+      return refused[from];
+    },
+  };
+}
+
+const DISCORD_RULES = channelRules("Discord", DISCORD_WEBHOOKS, isDiscordWebhookUrl, ({ detail }) => detail === DISCORD_INVALID_MESSAGE);
+
+export const DESTINATION_RULES: Record<DestinationType, TypeRules> = {
+  slack: channelRules("Slack", SLACK_WEBHOOKS, isSlackWebhookUrl, ({ status }) => status === 400),
+  discord: {
+    ...DISCORD_RULES,
+    testFailed: (failure, from) => {
+      const detail = failure.result === "answered" ? failure.detail : null;
+      if (detail === DISCORD_NEEDS_THREAD) return "This webhook posts to a forum channel. Use one from a text channel.";
+      if (detail === DISCORD_UNKNOWN_THREAD) return "Discord couldn't find the thread. Check the thread_id in the URL.";
+      return DISCORD_RULES.testFailed(failure, from);
     },
   },
   webhook: {

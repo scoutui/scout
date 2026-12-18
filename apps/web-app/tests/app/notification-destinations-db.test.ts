@@ -11,7 +11,7 @@ import { runNotifications } from "@/worker/notifications";
 import { artifact, component, packageExport, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.js";
 import { insertPerson } from "../helpers/people";
 import { openReadModelDatabase } from "../helpers/read-model-db";
-import { answer, startSlack } from "../helpers/slack";
+import { answer, startDiscord, startSlack } from "../helpers/chat-apps";
 import { startWebhook } from "../helpers/webhook";
 
 const session = vi.hoisted(() => ({ current: null as { user: { id: string } } | null }));
@@ -340,6 +340,57 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
     expect(await removeDestination(id)).toEqual(refused);
     expect(slack.requests).toEqual([]);
     expect(await stored()).toEqual(before);
+  });
+
+  describe("a Discord channel", () => {
+    const url = "https://discord.com/api/webhooks/123/discord-token";
+    const connection = { type: "discord", secret: null } as const;
+    const refused = "Discord refused the test message.";
+    let discord: Awaited<ReturnType<typeof startDiscord>>;
+    beforeEach(async () => { discord = await startDiscord(); });
+    afterEach(() => {
+      discord.close();
+      expect(lines.join("\n")).not.toContain("discord-token");
+    });
+
+    it("is added without posting to it, then gets the example message marked as a test", async () => {
+      const added = await addDestination({ ...connection, url: ` ${url} `, name: "#web-platform", ...SETTINGS });
+      if (!added.ok) expect.unreachable(`The channel wasn't added: ${JSON.stringify(added)}`);
+      expect(await listDestinations()).toEqual([{ id: added.id, name: "#web-platform", ...SETTINGS, ...UNSENT, type: "discord" }]);
+      expect((await stored()).join()).not.toContain("discord-token");
+      expect(discord.requests).toEqual([]);
+
+      expect(await sendTest(added.id)).toEqual({ ok: true });
+      expect(discord.requests).toEqual([{
+        path: "/api/webhooks/123/discord-token?wait=true",
+        message: {
+          content: "Test message with example data",
+          embeds: [{
+            title: "New deprecated uses in acme/web", color: 0xfc993b,
+            description: "**LegacyButton** → Button (\\@acme/ui)\n18 uses (+2)\nPay.tsx, Edit.tsx\n\n"
+              + "**LegacyTooltip**: Retired\\: Show the text instead\n1 use (+1)\nRow.tsx",
+          }],
+          allowed_mentions: { parse: [] },
+        },
+      }]);
+    });
+
+    it.each([
+      ["the webhook has gone", 404, 10015, `${refused} Create a new webhook and paste its URL.`],
+      ["Discord can't read the message", 400, 50035, "Discord couldn't read the test message. The problem is in Scout, not your webhook."],
+      ["the webhook is for a forum channel", 400, 220001, "This webhook posts to a forum channel. Use one from a text channel."],
+      ["the URL's thread has gone", 400, 10003, "Discord couldn't find the thread. Check the thread_id in the URL."],
+      ["Discord asks to slow down", 429, 0, "Couldn't reach Discord. Try again."],
+    ])("shows why a test failed when %s", async (_name, status, code, error) => {
+      discord.answers.push(answer(status, {}, JSON.stringify({ message: "No", code })));
+      expect(await testDestination({ ...connection, url, messages: [...BOTH], id: null })).toEqual({ ok: false, urlError: error });
+    });
+
+    it("can't have another app's webhook", async () => {
+      expect(await testDestination({ ...connection, url: WEBHOOK, messages: [...BOTH], id: null }))
+        .toEqual({ ok: false, urlError: "Enter a URL that starts with https://discord.com/api/webhooks/" });
+      expect(slack.requests).toEqual([]);
+    });
   });
 
   describe("a webhook", () => {

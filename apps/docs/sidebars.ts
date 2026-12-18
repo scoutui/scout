@@ -49,6 +49,7 @@ const sidebars: SidebarsConfig = {
             "guides/deploy-with-your-own-chart",
             "guides/manage-people-and-roles",
             "guides/get-slack-messages",
+            "guides/get-discord-messages",
             "guides/send-messages-to-a-webhook",
           ],
         },

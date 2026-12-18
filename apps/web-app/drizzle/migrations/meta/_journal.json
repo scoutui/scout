@@ -120,6 +120,13 @@
       "when": 1797618064996,
       "tag": "0016_webhook_destinations",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797626758518,
+      "tag": "0017_discord_destinations",
+      "breakpoints": true
     }
   ]
 }

@@ -10,11 +10,11 @@ import { formatAbsoluteUtc, formatDayTimeUtc } from "@/lib/format-absolute";
 import type { Destination } from "@/lib/notification-destinations";
 import { DESTINATION_TYPE_NAMES, DESTINATION_TYPES, type DestinationType, NOTIFICATION_MESSAGE_NAMES } from "@/lib/notification-kinds";
 import { relativeTime } from "@/lib/relative-time";
+import { DiscordChannelDialog, SlackChannelDialog } from "./channel-dialog";
 import type { TypeDialogProps } from "./destination-dialog";
 import { DestinationIcon } from "./destination-icon";
 import { SendTestButton, useTestResult } from "./send-test-button";
 import { SettingsRow } from "./settings-row";
-import { SlackChannelDialog } from "./slack-channel-dialog";
 import { WebhookDialog } from "./webhook-dialog";
 
 const ROW_BUTTON = "max-md:h-8 relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2";
@@ -22,12 +22,13 @@ const ROW_BUTTON = "max-md:h-8 relative pointer-coarse:after:absolute pointer-co
 /** What each type of destination is called in the Add menu and when one is saved, and the dialog that adds and edits it. */
 const TYPES: Record<DestinationType, { menuItem: string; noun: string; Dialog: ComponentType<TypeDialogProps> }> = {
   slack: { menuItem: "Slack channel", noun: "Channel", Dialog: SlackChannelDialog },
+  discord: { menuItem: "Discord channel", noun: "Channel", Dialog: DiscordChannelDialog },
   webhook: { menuItem: "Webhook", noun: "Webhook", Dialog: WebhookDialog },
 };
 
 /**
- * The Settings page's Notifications section: the Slack channels and webhooks Scout sends its messages to, with an Add
- * menu of the types, and Send test, Edit and Remove on each. `repoIds` are every repo, for choosing a destination's repos.
+ * The Settings page's Notifications section: the channels and webhooks Scout sends its messages to, with an Add menu of
+ * the types, and Send test, Edit and Remove on each. `repoIds` are every repo, for choosing a destination's repos.
  */
 export function Notifications({ destinations, repoIds }: { destinations: Destination[]; repoIds: string[] }) {
   const [adding, setAdding] = useState<DestinationType | null>(null);
@@ -59,7 +60,7 @@ export function Notifications({ destinations, repoIds }: { destinations: Destina
       </div>
       <p aria-live="polite" className="sr-only">{spoken}</p>
       {destinations.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No Slack channels or webhooks</p>
+        <p className="text-sm text-muted-foreground">No channels or webhooks</p>
       ) : (
         <ul className="space-y-4">
           {destinations.map((destination) => (

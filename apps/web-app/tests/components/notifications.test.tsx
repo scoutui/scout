@@ -143,7 +143,7 @@ describe("Notifications", () => {
       .mockResolvedValueOnce({ ok: false, fieldErrors: { url: null, name: NAME_TAKEN, messages: null, repos: null } })
       .mockResolvedValueOnce({ ok: false, error: "not_authenticated" });
     render(<Notifications destinations={[]} repoIds={REPOS} />);
-    expect(screen.getByText("No Slack channels or webhooks")).toBeInTheDocument();
+    expect(screen.getByText("No channels or webhooks")).toBeInTheDocument();
     const { url, name, add } = await openDialog();
     await waitFor(() => expect(document.activeElement).toBe(name));
 
@@ -330,6 +330,27 @@ describe("Notifications", () => {
     fireEvent.click(add);
     await waitFor(() => expect(document.activeElement).toBe(onlySelected));
     expect(repos).toHaveAccessibleDescription("Tick at least one repo.");
+  });
+
+  it("adds, lists and edits a Discord channel", async () => {
+    const discordWebhook = "https://discord.com/api/webhooks/123/token";
+    actions.addDestination.mockResolvedValue({ ok: true, id: "d1" });
+    actions.testDestination.mockResolvedValue({ ok: true });
+    const { unmount } = render(<Notifications destinations={[]} repoIds={REPOS} />);
+    const { url, name, test, add } = await openDialog("Discord channel", "Add Discord channel");
+    expect(screen.getByRole("link", { name: "Create one in Discord" })).toHaveAttribute("href", "https://scoutui.dev/docs/guides/get-discord-messages#create-a-webhook-in-discord");
+    fireEvent.change(name, { target: { value: "#web-platform" } });
+    fireEvent.change(url, { target: { value: discordWebhook } });
+    fireEvent.click(test);
+    await waitFor(() => expect(actions.testDestination).toHaveBeenCalledExactlyOnceWith({ type: "discord", secret: null, url: discordWebhook, messages: BOTH, id: null }));
+    await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "false"));
+    fireEvent.click(add);
+    await waitFor(() => expect(actions.addDestination).toHaveBeenCalledExactlyOnceWith({ ...ADDED, type: "discord", url: discordWebhook, name: "#web-platform" }));
+    unmount();
+
+    render(<Notifications destinations={[channel({ type: "discord" })]} repoIds={REPOS} />);
+    expect(statusLine().textContent).toBe("Discord · New deprecated uses");
+    await openDialog(null, "Edit Discord channel");
   });
 
   it("adds a webhook with the new signing secret it shows, which Copy copies and a test is signed with", async () => {

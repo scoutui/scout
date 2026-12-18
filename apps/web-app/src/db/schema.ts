@@ -384,7 +384,7 @@ const quotedList = (values: readonly string[]) => sql.raw(values.map((value) => 
 const notificationMessageList = quotedList(NOTIFICATION_MESSAGES);
 
 /**
- * A Slack channel or webhook that notifications go to, with its URL and a webhook's signing secret encrypted
+ * A channel or webhook that notifications go to, with its URL and a webhook's signing secret encrypted
  * (`lib/secret-encryption.ts`). It gets each of its `messages` about every repo, or with `allRepos` false only about
  * the repos in `notificationDestinationRepos`. `failureReason` says why the message given up at `failedAt` wasn't sent.
  */
