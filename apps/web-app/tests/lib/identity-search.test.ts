@@ -4,7 +4,7 @@ import type { GovernanceTarget } from "@scoutui/web-shared";
 import type { CohortSelector } from "@scoutui/web-shared";
 import { cohortKey } from "@scoutui/web-shared/client";
 import type { PickableComponent } from "@/lib/chart-builder-series";
-import { MAX_COMPONENT_ROWS, type SearchGroup, type SearchInput, type SearchRow, type SeriesSearchInput, groupSeries, searchEverything, searchSeries, searchTargets } from "@/lib/identity-search";
+import { MAX_COMPONENT_ROWS, type SearchGroup, type SearchInput, type SearchRow, type SeriesSearchInput, groupSeries, type RecordSummary, searchEverything, searchSeries, searchTargets } from "@/lib/identity-search";
 
 const target = (packageName: string, exportName: string, occurrences: number): GovernanceTarget => ({ packageName, exportName, occurrences });
 const pkg = (packageName: string, occurrences: number): GovernanceTarget => ({ packageName, occurrences });
@@ -280,7 +280,7 @@ describe("searchEverything", () => {
     externalComponentCount: 0, localComponentCount: 0, packageCount: 0, deprecatedCount: 0, totalOccurrences: 0, frameworkCounts: [], delta: null,
   });
   const find = (query: string, over: Partial<Parameters<typeof searchEverything>[0]> = {}) =>
-    searchEverything({ components: [], packages: [], repos: [], query, ...over });
+    searchEverything({ components: [], packages: [], repos: [], records: [], charts: [], query, ...over });
 
   it("lists components by where the term matches their own name, then by use, leaving out those only their package's name matches", () => {
     const components = [
@@ -299,12 +299,37 @@ describe("searchEverything", () => {
     ]);
   });
 
+  it("lists the records whose own name or replacement matches every word, the best match first, with the parts of each that matched", () => {
+    const record = (name: string, packageName: string | null, replacement: RecordSummary["replacement"]): RecordSummary => ({ id: name, name, packageName, replacement, trackingId: null });
+    const records = [
+      record("Action", "@example/old-ui", { name: "Button", packageName: "@example/new-ui" }),
+      record("@example/button-kit", null, { name: "@example/new-ui", packageName: null }),
+      record("Button", "@example/old-ui", { name: "Button", packageName: "@example/new-ui" }),
+      record("Button", "@example/kit", null),
+      record("Avatar", "@example/old-ui", null),
+    ];
+    const found = (query: string) => find(query, { records }).records.map((r) => [r.summary.name, r.summary.packageName, r.matched, r.replacementMatched]);
+    expect(found("button")).toEqual([
+      ["Button", "@example/kit", [[0, 6]], []], ["Button", "@example/old-ui", [[0, 6]], [[0, 6]]],
+      ["@example/button-kit", null, [[9, 15]], []], ["Action", "@example/old-ui", [], [[0, 6]]],
+    ]);
+    expect(found("action new-ui")).toEqual([["Action", "@example/old-ui", [[0, 6]], []]]);
+    expect(found("avatar new-ui")).toEqual([]);
+  });
+
+  it("lists the charts whose name matches every word, the best match first, then by name", () => {
+    const charts = ["Web button share", "Button uptake", "Button by repo", "Icons"].map((name) => ({ id: name, name, chartType: "trend" as const }));
+    expect(find("button", { charts }).charts.map((c) => [c.summary.name, c.matched])).toEqual([
+      ["Button by repo", [[0, 6]]], ["Button uptake", [[0, 6]]], ["Web button share", [[4, 10]]],
+    ]);
+  });
+
   it("lists the repos whose ids match in the order given, and nothing of any kind with nothing typed", () => {
     const repos = [repo("acme/web"), repo("acme/button-playground"), repo("acme/admin")];
     expect(find("butt", { repos }).repos.map((r) => [r.summary.repoId, r.matched])).toEqual([["acme/button-playground", [[5, 9]]]]);
     expect(find("acme", { repos }).repos.map((r) => r.summary.repoId)).toEqual(["acme/web", "acme/button-playground", "acme/admin"]);
     expect(find(" ", { repos, components: [component("Button", "@example/ui", 1)], packages: [pkgSummary("@example/ui", 1)] })).toEqual({
-      components: [], packages: [], repos: [],
+      components: [], packages: [], repos: [], records: [], charts: [],
     });
   });
 });

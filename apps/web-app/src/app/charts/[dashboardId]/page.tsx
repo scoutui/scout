@@ -9,6 +9,7 @@ import { readModelPage, readModelTitle } from "@/lib/read-model-page";
 import { ChartResultsState, ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { ChartTitleLabel } from "@/components/dashboards/chart-title-label";
 import { LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
+import { RememberPage } from "@/components/nav/remember-page";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-badge";
 import { DashboardMetricToggle } from "@/components/dashboards/dashboard-metric-toggle";
@@ -31,11 +32,14 @@ import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+/** What a migration or retirement moves away from, as its page heading reads. */
+function trackingSource({ fromCount, fromLabel }: GovernanceTracking): string {
+  return fromCount ? `${fromCount.components} components${fromCount.packageName ? ` · ${fromCount.packageName}` : ""}` : fromLabel;
+}
+
 /** A migration or retirement's title: what it moves away from, and what to, as its page heading reads. */
 function trackingTitle(entry: GovernanceTracking): string {
-  const counted = entry.fromCount;
-  const from = counted ? `${counted.components} components${counted.packageName ? ` · ${counted.packageName}` : ""}` : entry.fromLabel;
-  return `${entry.kind === "migration" ? "Migration" : "Retirement"}: ${from}${entry.toLabel ? ` → ${entry.toLabel}` : ""}`;
+  return `${entry.kind === "migration" ? "Migration" : "Retirement"}: ${trackingSource(entry)}${entry.toLabel ? ` → ${entry.toLabel}` : ""}`;
 }
 
 /** The scope a migration or retirement page counts in: one repo with `?repo=`, else every repo. */
@@ -190,6 +194,7 @@ export default async function DashboardViewPage({
 
   return (
     <div>
+      <RememberPage type={derivedEntry?.kind ?? "chart"} id={id} name={derivedEntry ? trackingSource(derivedEntry) : dashboard.name} />
       <ChartExportProvider title={title}>
         <PageHeader
           className="mb-5"

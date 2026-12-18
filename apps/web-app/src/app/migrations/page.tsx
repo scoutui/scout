@@ -1,7 +1,7 @@
 import { getPool } from "@/db/client";
 import { getStorage } from "@/lib/storage";
 import { chartResultsNotice } from "@/lib/read-model-progress";
-import { progressLabel } from "@/lib/governance-map";
+import { currentStats, progressLabel } from "@/lib/governance-map";
 import { ChartResultsState } from "@/components/read-model-state";
 import { GovernanceManager } from "@/components/governance/governance-manager";
 import { can } from "@/lib/access";
@@ -19,10 +19,7 @@ export default async function MigrationsPage() {
     tracking: await snapshot.getStoredTracking({ kind: "all" }),
   }));
   const sources = registry?.sources ?? [];
-  const editedSinceResults = new Set(
-    registry ? records.filter((r) => new Date(r.updatedAt) > new Date(registry.snapshotAt)).map((r) => r.id) : [],
-  );
-  const stats = Object.fromEntries(Object.entries(registry?.stats ?? {}).filter(([id]) => !editedSinceResults.has(id)));
+  const stats = currentStats(records, registry);
   const notice = await chartResultsNotice(getPool(), registry !== null);
 
   const countOf = (s: "active" | "complete" | "unseen") =>

@@ -9,7 +9,7 @@ import { genericArtifacts } from "../../../../packages/web-shared/tests/helpers/
 import { processChartResultsJob } from "../../src/lib/chart-results-job.ts";
 import { claimScanJob, enqueueScanJob, failScanJob, SCAN_JOB_PRIORITY } from "../../src/lib/scan-jobs.ts";
 import { publishScan } from "../../src/lib/scan-projection.ts";
-import type { Person } from "../../src/lib/access.ts";
+import type { Identity, Person } from "../../src/lib/access.ts";
 import { withReadModelDatabase } from "../helpers/read-model-db.ts";
 
 const { DATABASE_URL: databaseUrl } = process.env;
@@ -19,7 +19,7 @@ let database: Pool;
 vi.mock("@/lib/storage", () => ({ getStorage: () => driver }));
 vi.mock("@/db/client", () => ({ getPool: () => database }));
 const editor: Person = { kind: "person", userId: "editor", email: "ana@example.com", name: null, role: "editor", roleSource: "people" };
-let reader = editor;
+let reader: Identity | null = editor;
 vi.mock("@/lib/identity", () => ({ identify: async () => reader }));
 vi.mock("next/navigation", async () => ({
   ...(await vi.importActual<typeof import("next/navigation")>("next/navigation")),
@@ -178,6 +178,52 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     });
   });
 
+  it("gives search the charts each person can see, by id, name and kind only", async () => {
+    await withReadModelDatabase(async pool => {
+      const { saved } = await seed(pool);
+      await pool.query(`INSERT INTO "user" (id, name, email) VALUES ('editor', 'Ana Lopez', 'ana@example.com')`);
+      const draft = await driver.upsertDashboard({ visibility: "private", name: "My draft", description: "Kept", config: { ...saved.config, chartType: "bars" }, createdByUserId: "editor" });
+      const { GET } = await import("@/app/api/search/route");
+      const charts = async (identity: Identity | null) => {
+        reader = identity;
+        return (await (await GET()).json()).charts;
+      };
+      const shared = { id: saved.id, name: "Local usage", chartType: "trend" };
+      const mine = { id: draft.id, name: "My draft", chartType: "bars" };
+      expect(await charts(editor)).toEqual([shared, mine]);
+      expect(await charts({ ...editor, userId: "someone-else" })).toEqual([shared]);
+      expect(await charts({ ...editor, userId: "someone-else", role: "admin" })).toEqual([shared, mine]);
+      expect(await charts({ kind: "guest" })).toEqual([shared]);
+      expect(await charts(null)).toEqual([]);
+    });
+  });
+
+  it("gives search each migration record with the page that charts it, and none for a record no scan has a use of or one changed since the results", async () => {
+    await withReadModelDatabase(async pool => {
+      const { retired, unseen } = await seed(pool);
+      const by = { packageName: "@sample/new", exportName: "Button" };
+      const button = await driver.createGovernance({ grain: "component", targetPackage: "@sample/core", targetExport: "Button", disposition: { kind: "superseded", by } });
+      const field = await driver.createGovernance({ grain: "component", targetPackage: "@sample/mixed", targetExport: "Field", disposition: { kind: "superseded", by } });
+      await enqueueChartResults(pool);
+      await storeResults(pool);
+      const { GET } = await import("@/app/api/search/route");
+      const records = async () => (await (await GET()).json()).records;
+      const replacement = { name: "Button", packageName: "@sample/new" };
+      const expected = (retiredPage: string | null) => expect.arrayContaining([
+        { id: button.id, name: "Button", packageName: "@sample/core", replacement, trackingId: `migration:${button.id}` },
+        { id: field.id, name: "Field", packageName: "@sample/mixed", replacement, trackingId: `migration:${button.id}` },
+        { id: retired.id, name: "@sample/core", packageName: null, replacement: null, trackingId: retiredPage },
+        { id: unseen.id, name: "@sample/unused", packageName: null, replacement: null, trackingId: null },
+      ]);
+      expect(await records()).toEqual(expected(`retirement:${retired.id}`));
+      await driver.updateGovernance(retired.id, { grain: "package", targetPackage: "@sample/core", targetExport: null, disposition: { kind: "retired", reason: "Use the new package" } });
+      reader = { kind: "guest" };
+      expect(await records()).toEqual(expected(null));
+      reader = null;
+      expect(await records()).toEqual([]);
+    });
+  });
+
   it("renders the preparing state and an empty sparkline slot on /charts before results are stored", async () => {
     await withReadModelDatabase(async pool => {
       const { saved } = await seed(pool);
@@ -284,9 +330,11 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       expect(allPropsFor(tree, "LinkedDashboardChart")).toEqual([expect.objectContaining({ view: { kind: "series", series: stored?.series, coverage: stored?.coverage }, change: undefined, migration: false })]);
       expect(allPropsFor(tree, "ChartTrackingReadout")).toEqual([{ entry: stored, range: "all" }]);
       expect(allPropsFor(tree, "ChartExportProvider")).toEqual([{ title: "Retirement: @sample/core", children: expect.anything() }]);
+      expect(allPropsFor(tree, "RememberPage")).toEqual([{ type: "retirement", id: `retirement:${retired.id}`, name: "@sample/core" }]);
       expect(allPropsFor(tree, "ChartMenu")).toEqual([{ id: `retirement:${retired.id}`, canDuplicate: false, visibility: null, canDelete: false }]);
       expect(allPropsFor(tree, "ChartVisibilityLabel")).toEqual([]);
-      expect(allPropsFor(await page(trackingParams(`retirement:${added.id}`)), "ReadModelState")).toEqual([preparing]);
+      const waiting = await page(trackingParams(`retirement:${added.id}`));
+      expect([allPropsFor(waiting, "ReadModelState"), allPropsFor(waiting, "RememberPage")]).toEqual([[preparing], []]);
       expect(digests).not.toHaveBeenCalled();
       await expect(page(trackingParams(`retirement:${unseen.id}`))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");
       await expect(page(trackingParams(`migration:${added.id}`))).rejects.toThrow("NEXT_HTTP_ERROR_FALLBACK;404");

@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getStorage } from "@/lib/storage";
 import { readModelPage, readModelTitle } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
+import { RememberPage } from "@/components/nav/remember-page";
 import { CrossRepoHeader } from "@/components/components-tab/cross-repo-header";
 import { CrossRepoUsedInTable } from "@/components/components-tab/cross-repo-used-in-table";
 
@@ -29,6 +30,7 @@ export default async function CrossRepoComponentPage({
 
   return (
     <div className="space-y-6">
+      <RememberPage type="component" id={detail.componentId} name={detail.displayName} />
       <CrossRepoHeader detail={detail} />
       <SkippedScansNotice fallbacks={page.fallbacks} />
       <Section title="Used in">

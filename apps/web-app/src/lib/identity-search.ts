@@ -1,4 +1,4 @@
-import type { CohortSelector, ComponentSummary, GovernanceRecord, GovernanceTarget, PackageSummary, RepoSummary, TagRule } from "@scoutui/web-shared";
+import type { ChartType, CohortSelector, ComponentSummary, GovernanceRecord, GovernanceTarget, PackageSummary, RepoSummary, TagRule } from "@scoutui/web-shared";
 import { cohortKey, tagMatchesPackage, targetConflict } from "@scoutui/web-shared/client";
 import type { PickableComponent } from "@/lib/chart-builder-series";
 
@@ -445,29 +445,69 @@ export function searchRepos(repoIds: string[], query: string): GroupedResult<nev
   return { rows, groups: [], unpackaged: [], total: null };
 }
 
-/** A package or repo the top bar's search lists, with the parts of its name that matched. */
+/** A package, repo or chart the top bar's search lists, with the parts of its name that matched. */
 export type SummaryMatch<S> = { summary: S; matched: Array<[number, number]> };
+
+/** A package or component by name, with a component's package. */
+type Named = { name: string; packageName: string | null };
+export type ChartSummary = { id: string; name: string; chartType: ChartType };
+/** A migration record: what it covers, what replaces that or null when it's retired, and the id of the page that charts it. */
+export type RecordSummary = Named & { id: string; replacement: Named | null; trackingId: string | null };
+/** What `/api/search` answers: the saved charts and migration records the person asking can see. */
+export type SavedLists = { charts: ChartSummary[]; records: RecordSummary[] };
+/** A record the top bar's search lists, with the parts of its replacement's name that matched too. */
+export type RecordMatch = SummaryMatch<RecordSummary> & { replacementMatched: Array<[number, number]> };
 
 /** What the top bar's search finds of each kind, best first: every match, each component row picking its summary. */
 export type EverythingResult = {
   components: ComponentRow<ComponentSummary>[];
   packages: SummaryMatch<PackageSummary>[];
   repos: SummaryMatch<RepoSummary>[];
+  records: RecordMatch[];
+  charts: SummaryMatch<ChartSummary>[];
 };
+
+/** The summaries `match` matches, the best match first, then in `tie`'s order. */
+function matching<S, M extends Match>(summaries: S[], match: (summary: S) => M | null, tie: (a: S, b: S) => number): Array<M & { summary: S }> {
+  return summaries
+    .flatMap((summary) => {
+      const m = match(summary);
+      return m ? [{ ...m, summary }] : [];
+    })
+    .sort((a, b) => a.tier - b.tier || tie(a.summary, b.summary));
+}
+
+/**
+ * A record matches when every term matches what it covers or what replaces it: the name or its package's. One that
+ * needs its replacement to match ranks after every one that doesn't.
+ */
+function matchRecord(terms: string[], { name, packageName, replacement }: RecordSummary) {
+  const own = (term: string) => matchTerm(term, name, packageName);
+  const replacing = (term: string) => {
+    const m = replacement && matchTerm(term, replacement.name, replacement.packageName);
+    return m && { ...m, tier: m.tier + 6 };
+  };
+  const m = matchEvery(terms, (term) => own(term) ?? replacing(term));
+  const ranges = (matchOne: typeof own) => merge(terms.flatMap((term) => matchOne(term)?.matched ?? []));
+  return m && { tier: m.tier, matched: ranges(own), replacementMatched: ranges(replacing) };
+}
 
 /**
  * The top bar's search, which lists nothing with nothing typed. Components match and rank as `groupByPackage` matches
  * and ranks them. A package matches when every word matches its name, as there, the best match first, then the most
- * used. Repos match as `searchRepos` matches them, in the order given.
+ * used. Repos match as `searchRepos` matches them, in the order given. Records match as `matchRecord` matches them, the
+ * best match first, then by name and package. Charts match by name, the best match first, then by name.
  */
 export function searchEverything(input: {
   components: ComponentSummary[];
   packages: PackageSummary[];
   repos: RepoSummary[];
+  records: RecordSummary[];
+  charts: ChartSummary[];
   query: string;
 }): EverythingResult {
   const terms = queryTerms(input.query);
-  if (terms.length === 0) return { components: [], packages: [], repos: [] };
+  if (terms.length === 0) return { components: [], packages: [], repos: [], records: [], charts: [] };
   const candidates = input.components.map((c): Candidate<ComponentSummary> => ({
     row: {
       kind: "component", packageName: c.packageName, exportName: c.displayName, componentId: c.componentId, disambiguator: c.disambiguator,
@@ -477,17 +517,15 @@ export function searchEverything(input: {
     lastSeenAt: null,
   }));
   const components = rank(candidates, (row) => matchComponent(terms, row)).map((r) => r.row);
-  const packages = input.packages
-    .flatMap((summary) => {
-      const m = matchPackage(terms, summary.packageName);
-      return m ? [{ summary, matched: m.matched, tier: m.tier }] : [];
-    })
-    .sort((a, b) => a.tier - b.tier || b.summary.totalOccurrences - a.summary.totalOccurrences || a.summary.packageName.localeCompare(b.summary.packageName))
-    .map(({ summary, matched }) => ({ summary, matched }));
+  const packages = matching(input.packages, (p) => matchPackage(terms, p.packageName),
+    (a, b) => b.totalOccurrences - a.totalOccurrences || a.packageName.localeCompare(b.packageName));
   const repoById = new Map(input.repos.map((r) => [r.repoId, r]));
   const repos = searchRepos([...repoById.keys()], input.query).rows.flatMap((row) => {
     const summary = row.kind === "repo" ? repoById.get(row.repoId) : undefined;
     return summary ? [{ summary, matched: row.matched }] : [];
   });
-  return { components, packages, repos };
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  const records = matching(input.records, (r) => matchRecord(terms, r), (a, b) => byName(a, b) || (a.packageName ?? "").localeCompare(b.packageName ?? ""));
+  const charts = matching(input.charts, (c) => matchAll(terms, c.name, null), byName);
+  return { components, packages, repos, records, charts };
 }

@@ -314,12 +314,14 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       expect(textOf(own)).toContain("Created by Ana Lopez");
       expect(propsOf(own, "ChartVisibilityLabel")).toEqual({ visibility: "private", mine: true });
       expect(propsOf(own, "LinkedDashboardChart")).toBeDefined();
+      expect(propsOf(own, "RememberPage")).toEqual({ type: "chart", id: saved.id, name: "Secret rollout" });
       expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Secret rollout" });
 
       reader = { ...editor, userId: "someone-else" };
       const theirs = await open();
       expect(propsOf(theirs, "LinkedDashboardChart")).toBeUndefined();
       expect(propsOf(theirs, "ChartMenu")).toBeUndefined();
+      expect(propsOf(theirs, "RememberPage")).toBeUndefined();
       expect(propsOf(theirs, "EmptyState")).toEqual({ titleAs: "h1", title: "This chart is private.", description: "Ask Ana Lopez to share it with everyone." });
       expect(textOf(theirs)).not.toContain("Secret rollout");
       expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Private chart" });

@@ -11,19 +11,23 @@ This page assumes the dashboard already has scans uploaded. If it has none, star
 
 ## Search from any page
 
-Search finds components, packages, and repos by name, across every repo.
+Search finds components, packages, repos, [lifecycle records](/docs/reference/glossary#lifecycle-record), and charts by name, across every repo.
 
 1. Select **Search** in the top bar, which is a magnifying glass icon on a phone. From the keyboard, press **⌘K** on a Mac or **Ctrl+K** elsewhere. Those keys work even while you're typing in a field.
-2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, and **Repos**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`.
-3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its [page across repos](#open-a-component-across-repos).
+2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, **Repos**, **Migrations**, and **Charts**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`.
+3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its [page across repos](#open-a-component-across-repos). A lifecycle record opens on [its chart](/docs/guides/dashboard/charts#migration-and-retirement-charts), or on the **Migrations** page if it has none.
+
+**Migrations** also finds a lifecycle record by what replaces it, so `button` lists every record whose replacement is `Button`. **Charts** lists only the charts you can open.
 
 Press **Esc** to close search.
 
 When you're not typing in a field, **/** opens search too, except on a component's **Usage** tab with a search box, where it goes to that box. No key opens search while a dialog or sheet is open.
 
-Before you type, search offers [Editors and Admins](/docs/guides/manage-people-and-roles) two actions: **Add migration record**, which opens a new record on the **Migrations** page, and **New chart**, which opens the chart builder.
+Before you type, **Recent** lists the last five repos, packages, components, charts, migrations, and retirements you opened. The list is kept in your browser, and it's cleared when someone else signs in there.
 
-Search loads its lists the first time you open it, and keeps them until you reload the page. Reload to find anything uploaded since.
+Below it, search offers [Editors and Admins](/docs/guides/manage-people-and-roles) two actions: **Add migration record**, which opens a new record on the **Migrations** page, and **New chart**, which opens the chart builder.
+
+Search loads components, packages, and repos the first time you open it, and keeps them until you reload the page. Reload to find anything uploaded since. Lifecycle records and charts are up to date each time you open search.
 
 ## Open a component across repos
 

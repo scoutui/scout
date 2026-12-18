@@ -4,6 +4,7 @@ import { getStorage } from "@/lib/storage";
 import { readModelPage, readModelTitle } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
+import { RememberPage } from "@/components/nav/remember-page";
 import { ComponentDetailHeader } from "@/components/component-detail/component-detail-header";
 import { DetailTabs } from "@/components/component-detail/detail-tabs";
 
@@ -56,6 +57,7 @@ export default async function ComponentDetailPage({
 
   return (
     <div className="space-y-6">
+      <RememberPage type="component" id={componentId} name={detail.displayName} repoId={repoId} />
       <ComponentDetailHeader detail={detail} />
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
       <DetailTabs detail={detail} graph={graph ?? { nodes: [], edges: [] }} source={source} />
