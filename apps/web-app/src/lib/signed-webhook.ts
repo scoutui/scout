@@ -9,7 +9,7 @@ import { errorClass } from "./scan-jobs.ts";
 const SEND_TIMEOUT_MS = 15_000;
 const GONE = 410;
 
-/** Cloud metadata services outside the link-local ranges: AWS, Google Cloud and Oracle Cloud over IPv6, then Alibaba Cloud and Azure. */
+/** Cloud metadata and platform services outside the link-local ranges: AWS, Google Cloud and Oracle Cloud over IPv6, then Alibaba Cloud and Azure. */
 const metadataServices = new BlockList();
 for (const address of ["fd00:ec2::254", "fd20:ce::254", "fd00:c1::a9fe:a9fe"]) metadataServices.addAddress(address, "ipv6");
 for (const address of ["100.100.100.200", "168.63.129.16"]) metadataServices.addAddress(address, "ipv4");

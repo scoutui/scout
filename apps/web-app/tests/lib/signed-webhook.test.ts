@@ -32,7 +32,9 @@ describe("postToWebhook", () => {
     ["Google Cloud's metadata service over IPv6", "[fd20:ce::254]"],
     ["Oracle Cloud's metadata service over IPv6", "[fd00:c1::a9fe:a9fe]"],
     ["Alibaba Cloud's metadata service", "100.100.100.200"],
-    ["Azure's metadata service", "168.63.129.16"],
+    ["Alibaba Cloud's metadata service written as IPv6", "[::ffff:100.100.100.200]"],
+    ["Azure's platform services", "168.63.129.16"],
+    ["Azure's platform services written as IPv6", "[::ffff:168.63.129.16]"],
   ])("posts nothing to %s", async (_name, host) => {
     expect(await post(host)).toMatchObject({ result: "not-allowed" });
     expect(webhook.requests).toEqual([]);

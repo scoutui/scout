@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.21.2
+
+- The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` also makes saved webhooks and their signing secrets unreadable, so an Admin edits each webhook and replaces both.
+
 ## 0.21.1
 
 - The comment on `auth.sessionSecretRef` now says that after changing the value of `AUTH_SECRET`, an Admin edits each Slack channel and replaces its webhook, rather than removing it and adding it again.
