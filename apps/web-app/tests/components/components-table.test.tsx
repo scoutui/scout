@@ -22,10 +22,9 @@ describe("ComponentsTable", () => {
   it("renders one row per component with the displayed fields", () => {
     render(<ComponentsTable repoId="r1" rows={[row]} />);
     expect(screen.getByText("Button")).toBeInTheDocument();
-    // Package / version / counts each render twice: the column cell and the
+    // Package and counts each render twice: the column cell and the
     // stacked rows' tier.
     expect(screen.getAllByText("@x/lib").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1.0.0").length).toBeGreaterThan(0);
     expect(screen.getAllByText("7").length).toBeGreaterThan(0);
   });
 
@@ -80,9 +79,9 @@ describe("ComponentsTable", () => {
   });
 
   it.each<[string, number, boolean, number]>([
-    ["a short typical name keeps 14rem", 10, false, 16.5 + 14],
-    ["a 29-character typical name, beside a Change column", 29, true, 22.5 + 29 * 0.5425 + 1.5],
-    ["a long typical name stops at 22rem", 47, false, 16.5 + 22],
+    ["a short typical name keeps 14rem", 10, false, 10.5 + 14],
+    ["a 29-character typical name, beside a Change column", 29, true, 16.5 + 29 * 0.5425 + 1.5],
+    ["a long typical name stops at 22rem", 47, false, 10.5 + 22],
   ])("leaves Package the table's width less the fixed columns and Component's room: %s", (_title, nameChars, change, reserved) => {
     render(<ComponentsTable repoId="r1" rows={[row]} nameChars={nameChars} marks={change ? { c1: { kind: "changed", delta: 2 } } : undefined} />);
     const width = screen.getByRole("columnheader", { name: "Package" }).style.width;
@@ -149,21 +148,6 @@ describe("ComponentsTable", () => {
     });
   });
 
-  describe("version sort", () => {
-    const v = (id: string, version: string | null): ComponentRow => ({
-      ...row, componentId: id, displayName: id, version,
-    });
-    const names = () => screen.getAllByRole("link").map((l) => l.textContent);
-
-    it("sorts 1.5.0 before 1.14.11 ascending, and keeps unversioned rows last both ways", () => {
-      render(<ComponentsTable repoId="r1" rows={[v("A", "1.14.11"), v("N", null), v("B", "1.5.0")]} />);
-      fireEvent.click(screen.getByRole("button", { name: /version/i }));
-      expect(names()).toEqual(["B", "A", "N"]);
-      fireEvent.click(screen.getByRole("button", { name: /version/i }));
-      expect(names()).toEqual(["A", "B", "N"]);
-    });
-  });
-
   describe("unused props pill", () => {
     // The pill counts props this repo can drop, so it reads on local components only.
     const local: ComponentRow = { ...row, scope: "local", packageName: null };
@@ -186,7 +170,7 @@ describe("ComponentsTable", () => {
     it("shows nothing about unused props while the filter is off, and adds no column", () => {
       render(<ComponentsTable repoId="r1" rows={[panel]} />);
       expect(screen.queryByText(/unused/)).toBeNull();
-      expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+      expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     });
 
     it("reads `N unused props` beside the name while the filter is on, after the deprecated mark", () => {
@@ -196,7 +180,7 @@ describe("ComponentsTable", () => {
       const nameLine = screen.getByRole("link", { name: "Panel" }).parentElement as HTMLElement;
       expect(nameLine).toContainElement(pill);
       expect(within(nameLine).getByText("deprecated").compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+      expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     });
 
     it("gives no pill to a component with every declared prop passed, or without a declared API", () => {
@@ -290,26 +274,25 @@ describe("ComponentsTable", () => {
 
     const headers = () =>
       screen.getAllByRole("columnheader").map((h) => ({ name: h.textContent, width: /^[\d.]+rem$/.test(h.style.width) ? h.style.width : undefined }));
-    const FIVE = [
+    const FOUR = [
       { name: "Component", width: undefined },
       { name: "Package", width: undefined },
-      { name: "Version", width: "6rem" },
       { name: "Files", width: "4.5rem" },
       { name: "Uses", width: "6rem" },
     ];
     const cells = (tr: HTMLElement) => within(tr).getAllByRole("cell");
-    const usesCell = (tr: HTMLElement) => cells(tr).at(4) as HTMLElement;
-    const changeCell = (tr: HTMLElement) => cells(tr).at(5) as HTMLElement;
+    const usesCell = (tr: HTMLElement) => cells(tr).at(3) as HTMLElement;
+    const changeCell = (tr: HTMLElement) => cells(tr).at(4) as HTMLElement;
 
     it("adds a Change column only when given the diff's marks, keeping the other columns' widths", () => {
       const { unmount } = render(<ComponentsTable repoId="r1" rows={[row]} />);
-      expect(headers()).toEqual(FIVE);
-      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(5);
+      expect(headers()).toEqual(FOUR);
+      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(4);
       unmount();
       render(<ComponentsTable repoId="r1" rows={[row, removed]} marks={{ c1: { kind: "changed", delta: 2 }, gone: { kind: "removed" } }} />);
-      expect(headers()).toEqual([...FIVE, { name: "Change", width: "6rem" }]);
-      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(6);
-      expect(cells(rowOf(screen.getByText("OldModal")))).toHaveLength(6);
+      expect(headers()).toEqual([...FOUR, { name: "Change", width: "6rem" }]);
+      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(5);
+      expect(cells(rowOf(screen.getByText("OldModal")))).toHaveLength(5);
     });
 
     it("keeps the Uses cell the bare medium-weight count beside a Change column", () => {
@@ -359,7 +342,7 @@ describe("ComponentsTable", () => {
       expect(usesCell(tr).className).toMatch(/text-muted-foreground/);
       expect(changeCell(tr).textContent).toBe("−5");
       expect(within(changeCell(tr)).getByText("−5").className).toMatch(/font-medium/);
-      expect(within(tr).getAllByText("—")).toHaveLength(2); // version, files
+      expect(within(tr).getAllByText("—")).toHaveLength(1); // files
       expect(within(tr).queryByText(/^(external|local)$/)).toBeNull(); // no origin word: the table has no Origin column
     });
 

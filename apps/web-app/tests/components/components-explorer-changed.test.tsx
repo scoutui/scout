@@ -35,8 +35,8 @@ const sentence = (t: string) => (_: string, el: Element | null) => el?.tagName =
 const cellOf = (name: string, index: number) =>
   within(screen.getByText(name).closest("tr") as HTMLElement).getAllByRole("cell").at(index)?.textContent;
 // A row's desktop Uses cell, and its Change cell when the table has one.
-const occurrencesOf = (name: string) => cellOf(name, 4);
-const changeOf = (name: string) => cellOf(name, 5);
+const occurrencesOf = (name: string) => cellOf(name, 3);
+const changeOf = (name: string) => cellOf(name, 4);
 // Anchored: the Change header's name also ends in "since previous scan".
 const sinceChip = () => screen.getByRole("button", { name: /^since previous scan/ });
 
@@ -49,7 +49,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.queryByText("Gone")).toBeNull();
     expect(sinceChip()).toHaveAttribute("aria-pressed", "false");
     expect(occurrencesOf("Grew")).toBe("9");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     expect(screen.queryByText("Added")).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Uses" })).toHaveAttribute("aria-sort", "descending");
   });
@@ -63,7 +63,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.getByText("Gone")).toBeInTheDocument();
     expect([occurrencesOf("Grew"), changeOf("Grew")]).toEqual(["9", "+3"]);
     expect([occurrencesOf("Gone"), changeOf("Gone")]).toEqual(["0", "−6"]);
-    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
     expect(screen.getByRole("columnheader", { name: /^Change/ })).toHaveAttribute("aria-sort", "ascending");
     // The chip counts every row the view shows: 1 added + 1 changed + 1 removed.
     const chip = sinceChip();
@@ -84,7 +84,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.getByText("Same")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     // Inert, so the toolbar does not read as filtering: the plain total, not "3 of 3".
     expect(screen.queryByText(sentence("3 of 3 components"))).toBeNull();
     expect(screen.getByText(sentence("3 components"))).toBeInTheDocument();

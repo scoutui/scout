@@ -36,7 +36,7 @@ Press **See N gaps** to see each kind of problem: how many there are, the names 
 
 ## Find components in a repo
 
-The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, **Version**, how many **Files** use it, and its total **Uses**. Select a component's name to open its page for this repo.
+The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, how many **Files** use it, and its total **Uses**. Select a component's name to open its page for this repo.
 
 ![The Components tab of an example repo filtered to a tag for Vue UI kits, with the deprecated chip and the Filter menu open on Package](/img/dashboard/repo-components-tab.png)
 
@@ -62,14 +62,15 @@ The same name can appear on two rows when the repo imports a component through t
 
 Select anywhere on a row except the name to see that component's details beside the table:
 
-- If it's deprecated, its replacement or why it was retired. Select a replacement the repo uses to go to it.
-- **Used in N other repos**, which opens the component across every repo.
+- The package it comes from and, for an installed package, the [version](/docs/reference/glossary#version) the scan found.
+- If it's deprecated, **Replaced by** and its replacement, or **Retired** and the reason. Select a replacement the repo uses to go to it.
+- **Also used in**, with how many other repos use the component. Select the number to open the component across every repo.
 - **Open usage**, and for a component defined in the repo, **View source**, which opens its definition on your git host.
 - A chart of its uses over the last 3 months, or over every scan when fewer than two fall in them, with the change since the chart's first day. For a deprecated component, it shows its migration or retirement the same way, with how many uses are left, and **Open chart** opens the full chart. On a repo's first scan the chart is a single point, with a link to fill in past scans. See [Track a migration](/docs/guides/dashboard/track-a-migration#follow-progress). When the chart's title has **ⓘ**, press it to see what it counts.
+- **Top packages**: in a monorepo, the packages that use the component most. Select one to open usage in that package.
 - **Top props**: the props set most often and their most common values, each with how many uses get it. Select a value to open usage filtered to it. **Expression** stands for a variable or an expression. A prop's default shows as one value, for example `md (default) 28`, counting the uses that set it to `md` and the uses Scout reads in full that leave it out. A default that's a variable shows its name, for example `{defaultIcon} (default)`, and counts the uses Scout reads in full that leave the prop out. For a component with declared props, **Top props** leaves out names the component doesn't declare.
 - **Unused props**: for a component with declared props, the ones no use sets that declare no default, by name. Scout lists a prop here only when it reads every use in full. For a component defined in the repo, Scout reads only defaults declared with the prop. A default set in the component's body, such as `size ?? "md"`, isn't read, so that prop can show as unused. Past five, it names four, and **Show N more** shows the rest. To find the components that have any, pick **Filter** > **Props** > **Has unused props**.
 - **Possibly unused props**: the declared props no use that Scout can read sets, but that something might set or give a default. For example, a use spreads props (`{...rest}`), passes the component to a function (`useModal(Modal)`), or comes through a wrapper that can add props (`withTheme(Card)`), or Scout couldn't read the prop's default, as can happen for props read from an installed package. See [`declared`](/docs/reference/artifact#declared). A use through `memo` or `forwardRef` still counts as read in full, because they pass props through unchanged. When the component has uses Scout can't fully read, select a name to open usage filtered to its **Unknown** uses. Otherwise the names aren't links. Press **ⓘ** beside the heading to see which reasons apply to the component.
-- **Top packages**: in a monorepo, the packages that use the component most. Select one to open usage in that package.
 
 Neither **Unused props** nor **Possibly unused props** appears for a component with no uses, and neither names a prop that declares a default, because every use that leaves it out gets the default. Like **Top props**, they leave out styling props such as `className` and `style`, test IDs, and attributes such as `data-*` and `aria-*`.
 

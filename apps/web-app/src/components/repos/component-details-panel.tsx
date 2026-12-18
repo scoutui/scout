@@ -7,11 +7,11 @@ import { friendlyKind, isWordValue, plural, valueLabel, valueSpeech } from "@sco
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { MigrationLine } from "@/components/governance/migration-line";
+import { ReplacementName } from "@/components/governance/migration-line";
 import { InfoNote } from "@/components/info-note";
 import { Track } from "@/components/component-detail/usage/usage-column";
 import { PackageName } from "@/components/package-name";
-import { ComponentStory } from "@/components/repos/component-story";
+import { ComponentStory, SECTION_HEADING } from "@/components/repos/component-story";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
 import { kindLabel, NO_PACKAGE_TITLE } from "@/lib/component-facets";
 import { changeText } from "@/lib/scan-diff-view";
@@ -44,15 +44,21 @@ const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md bor
 const CHIP_LINK = "hover:border-muted-foreground/70";
 const LINK = "rounded-sm underline decoration-border underline-offset-3 hover:decoration-current";
 const ROW = "grid grid-cols-[minmax(0,1fr)_6rem_3.5rem] items-center gap-x-2.5 gap-y-1.5 text-sm";
-/** A Top props row: the name, with its values on the line below. */
-const PROP_ROW = "space-y-1.5 text-sm";
+/** The panel's sections, with a line between each. */
+const SECTIONS = "divide-y *:py-4.5 *:first:pt-0 *:last:pb-0";
+/** The facts and Top props: names, then their values, which line up across both unless a prop's name needs more room. */
+const FACTS = "grid grid-cols-[5.75rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-xs";
+const PROPS = "grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 gap-y-2";
+const PROP_ROW = "col-span-2 grid grid-cols-subgrid";
+const PROP_NAME = "min-w-23 py-0.5 font-mono text-xs leading-5 text-muted-foreground wrap-anywhere";
 /** The name row sticks to the top of its scroll container and covers the container's padding there. */
 const STICKY: Record<PanelMode, string> = { column: "-top-5 -mx-5 -mt-5 px-5 pt-5", sheet: "-top-3 -mx-4 -mt-3 px-4 pt-3" };
 
 /**
- * The selected component's details: name and status, where else it's used,
- * its replacement or retirement, the way to its usage and source, its story
- * over time, then its most set props and the packages that use it most.
+ * The selected component's details: its name and status, the package and
+ * version it comes from, its replacement or retirement, where else it's used,
+ * the way to its usage and source, its story over time, then the packages that
+ * use it most and its most set props.
  */
 export function ComponentDetailsPanel({
   repoId,
@@ -107,7 +113,7 @@ export function ComponentDetailsPanel({
   // A uses story, or its place while the facts load, says the row's change after its summary, so the facts don't.
   const usesStory = entry === null && facts.state !== "error";
   const change = showChange && !usesStory ? changeText(mark, row.occurrenceCount) : null;
-  const factItems = [
+  const counts = [
     ...(mode !== "column"
       ? [
           <span key="uses"><span className="font-medium tabular-nums text-foreground">{row.occurrenceCount.toLocaleString()}</span> {row.occurrenceCount === 1 ? "use" : "uses"}</span>,
@@ -115,26 +121,38 @@ export function ComponentDetailsPanel({
         ]
       : []),
     ...(change ? [<span key="change" className="text-foreground">{change}</span>] : []),
+  ];
+  const status = row.migration?.status;
+  const details = [
+    ...(status?.status === "superseded" ? [<Fact key="replaced" name="Replaced by"><ReplacementName by={status.by} href={replacementHref} /></Fact>] : []),
+    ...(status?.status === "retired" ? [<Fact key="retired" name="Retired">{status.reason}</Fact>] : []),
     ...(otherRepos !== null && otherRepos > 0
       ? [
-          <span key="repos">
-            Used in{" "}
+          <Fact key="repos" name="Also used in">
             <Link href={`/components/${encodeURIComponent(row.componentId)}`} className={LINK} title={`Opens ${row.displayName} across all repos`}>
               {plural(otherRepos, "other repo")}
             </Link>
-          </span>,
+          </Fact>,
         ]
       : mode === "column" && otherRepos === null
-        ? [<span key="repos" aria-hidden className="h-5" />]
+        ? [<div key="repos" aria-hidden className="col-span-2 h-5" />]
         : []),
   ];
 
   return (
     <div>
       <div className={cn("sticky z-10 flex items-start gap-2 bg-card pb-1.5", STICKY[mode])}>
-        <h2 aria-label={row.displayName} className="min-w-0 flex-1 font-mono text-xl font-medium leading-tight text-balance wrap-anywhere">
-          <WordBreaks text={row.displayName} />
-        </h2>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h2 aria-label={row.displayName} className="min-w-0 font-mono text-xl font-medium leading-tight text-balance wrap-anywhere">
+            <WordBreaks text={row.displayName} />
+          </h2>
+          {row.deprecated ? (
+            <Badge variant="warning">
+              <AlertTriangle aria-hidden />
+              <span className="self-baseline leading-3.5">Deprecated</span>
+            </Badge>
+          ) : null}
+        </div>
         <div className="-mt-0.5 flex shrink-0 items-center gap-1">
           {mode !== "sheet" ? (
             <ButtonGroup>
@@ -152,27 +170,21 @@ export function ComponentDetailsPanel({
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className={SECTIONS}>
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <span className="min-w-0 font-mono" title={row.packageName ? undefined : NO_PACKAGE_TITLE}>
-              {row.packageName ? <SlashSegments text={row.packageName} /> : "—"}
-            </span>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            {row.packageName ? (
+              <span className="min-w-0 font-mono"><SlashSegments text={row.packageName} /></span>
+            ) : (
+              <span title={NO_PACKAGE_TITLE}>{kindLabel(friendlyKind(row.kind))}</span>
+            )}
+            {row.version ? <span className="font-mono tabular-nums">{row.version}</span> : null}
             {row.disambiguator ? <span className="min-w-0 font-mono"><SlashSegments text={row.disambiguator} /></span> : null}
-            <span>{kindLabel(friendlyKind(row.kind))}</span>
-            {row.deprecated ? (
-              <Badge variant="warning">
-                <AlertTriangle aria-hidden />
-                <span className="self-baseline leading-3.5">Deprecated</span>
-              </Badge>
-            ) : null}
           </div>
 
-          {factItems.length > 0 ? (
-            <p className={cn("flex gap-x-4 gap-y-1 text-sm text-muted-foreground", mode === "column" ? "flex-col" : "flex-wrap")}>{factItems}</p>
-          ) : null}
+          {counts.length > 0 ? <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{counts}</p> : null}
 
-          {row.migration ? <MigrationLine status={row.migration.status} replacementHref={replacementHref} /> : null}
+          {details.length > 0 ? <dl className={FACTS}>{details}</dl> : null}
 
           <div className="flex flex-wrap items-center gap-2">
             {linked ? (
@@ -201,10 +213,20 @@ export function ComponentDetailsPanel({
 
         <ComponentStory repoId={repoId} row={row} mark={mark} showChange={showChange} entry={entry} facts={facts} previousUsesStory={previousUsesStory} olderScanAt={olderScanAt} usedIn={usedIn} />
 
-        <TopProps repoId={repoId} row={row} linked={linked} facts={facts} />
         <TopPackages repoId={repoId} row={row} linked={linked} />
+        <TopProps repoId={repoId} row={row} linked={linked} facts={facts} />
       </div>
     </div>
+  );
+}
+
+/** One of the component's facts: what it is, then its value. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{name}</dt>
+      <dd className="flex min-w-0">{children}</dd>
+    </>
   );
 }
 
@@ -230,11 +252,11 @@ function SlashSegments({ text }: { text: string }) {
 
 function ListHead({ id, title, more, uses = true, info }: { id: string; title: string; more?: string | undefined; uses?: boolean; info?: ReactNode }) {
   return (
-    <div className="mb-2 flex items-baseline justify-between gap-2 text-label text-muted-foreground">
+    <div className="mb-2.5 flex items-baseline justify-between gap-2 text-label text-muted-foreground">
       <span className="flex items-center gap-1.5">
-        <h3 id={id}>
+        <h3 id={id} className={SECTION_HEADING}>
           {title}
-          {more ? <span className="font-normal"> · {more}</span> : null}
+          {more ? <span className="font-normal text-muted-foreground"> · {more}</span> : null}
         </h3>
         {info}
       </span>
@@ -254,7 +276,7 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
   if (facts.state === "loading" && facts.previous) {
     return (
       <div aria-busy="true" className="opacity-60">
-        <div className="space-y-6">
+        <div className={SECTIONS}>
           <TopProps repoId={repoId} row={row} linked={false} facts={facts.previous} />
         </div>
       </div>
@@ -264,10 +286,10 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
     return (
       <div aria-hidden className={cn(!facts.slow && "invisible")}>
         <div className="mb-2 h-[0.825rem] w-20 rounded bg-muted" />
-        <ul className="space-y-3">
+        <ul className={PROPS}>
           {["first", "second", "third"].map((key) => (
             <li key={key} className={PROP_ROW}>
-              <span className="block h-5 w-1/3 rounded bg-muted" />
+              <span className="block h-5 min-w-23 rounded bg-muted" />
               <span className="block h-6 w-2/3 rounded-md bg-muted" />
             </li>
           ))}
@@ -285,10 +307,10 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
       {props.top.length > 0 ? (
         <section aria-labelledby="details-props">
           <ListHead id="details-props" title="Top props" uses={false} />
-          <ul className="space-y-3">
+          <ul className={PROPS}>
             {props.top.map((p) => (
               <li key={p.name} className={PROP_ROW}>
-                <span className="block truncate font-mono" title={p.name}>{p.name}</span>
+                <span className={PROP_NAME}><WordBreaks text={p.name} /></span>
                 <span className="flex flex-wrap gap-1.5">
                   {p.values.slice(0, TOP).map((v) => (
                     <ValueChip
