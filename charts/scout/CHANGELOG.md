@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.22.0
+
+- Run web app 0.15.0 by default.
+
 ## 0.21.3
 
 - The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` also makes saved Discord channels unreadable, so an Admin edits each one and replaces its URL.
