@@ -28,7 +28,7 @@ export type DestinationFieldErrors = { name: string | null; url: string | null; 
 
 type Transaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
-/** Every destination, in the order they were added. */
+/** Every destination, those whose last message couldn't be sent first, each in the order they were added. */
 export async function listDestinations(): Promise<Destination[]> {
   const { id, type, name, messages, allRepos, urlEncrypted, lastSentAt, failedAt, failureReason, createdAt } = notificationDestinations;
   const repoIds = sql<string[]>`ARRAY(SELECT ${notificationDestinationRepos.repoId} FROM ${notificationDestinationRepos}
@@ -36,7 +36,7 @@ export async function listDestinations(): Promise<Destination[]> {
   const rows = await getDb()
     .select({ id, type, name, messages, allRepos, repoIds, urlEncrypted, lastSentAt, failedAt, failureReason })
     .from(notificationDestinations)
-    .orderBy(asc(createdAt), asc(id));
+    .orderBy(sql`${failedAt} IS NULL`, asc(createdAt), asc(id));
   return rows.map(({ urlEncrypted: url, ...row }) => ({
     ...row,
     origin: row.type === "webhook" ? URL.parse(readSecret(url, authSecret()) ?? "")?.origin ?? null : null,

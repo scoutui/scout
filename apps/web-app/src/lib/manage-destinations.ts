@@ -1,13 +1,15 @@
 import { eq } from "drizzle-orm";
 import { ulid } from "ulid";
-import { getDb, schema } from "@/db/client";
+import { getDb, getPool, schema } from "@/db/client";
 import { DESTINATION_RULES, type TestedFrom } from "@/lib/destination-types";
 import {
   checkSettings, type DestinationFieldErrors, type DestinationSettings, insertDestination, NAME_TAKEN, updateDestination,
 } from "@/lib/notification-destinations";
+import { recordTest } from "@/lib/notification-history";
 import type { DestinationType, NotificationMessage } from "@/lib/notification-kinds";
 import { EXAMPLE_REPORTS, testedMessage } from "@/lib/notification-messages";
 import { type Endpoint, endpointOf, postNotification } from "@/lib/post-notification";
+import { failureReason } from "@/lib/post-result";
 import { authSecret, encryptSecret, readSecret } from "@/lib/secret-encryption";
 import { isSigningSecret } from "@/lib/signing-secret";
 
@@ -54,17 +56,22 @@ async function savedDestination(id: string, key: string) {
   return row ? { type: row.type, url: readSecret(row.urlEncrypted, key), secret: readSecret(row.secretEncrypted, key), messages: row.messages } : null;
 }
 
-/** Posts the example of the first of `messages` to `endpoint`, and returns the error to show when it isn't taken. */
-async function postTest(endpoint: Endpoint, messages: NotificationMessage[], from: TestedFrom): Promise<string | null> {
+/**
+ * Posts the example of the first of `messages` to `endpoint`, and returns the error to show when it isn't taken. The
+ * test goes into the history of the destination `recordIn`, unless that's null.
+ */
+async function postTest(endpoint: Endpoint, messages: NotificationMessage[], from: TestedFrom, recordIn: string | null): Promise<string | null> {
   const report = EXAMPLE_REPORTS[testedMessage(messages)];
   const result = await postNotification(endpoint, { id: `msg_${ulid()}`, at: new Date(), report, test: true, dashboardUrl: null });
+  if (recordIn !== null) await recordTest(getPool(), recordIn, result.result === "sent" ? null : failureReason(result));
   return result.result === "sent" ? null : DESTINATION_RULES[endpoint.type].testFailed(result, from);
 }
 
 /**
  * Posts the example of the first of `messages`, as the dialog's Send test does: to `url`, checked as saving the
  * destination `id` (or a new one, when null) checks it, and signed with `secret`, with the saved one in place of either
- * that's null. Fails with `error` when the destination has been removed. Stores nothing.
+ * that's null. Fails with `error` when the destination has been removed. Only a test through both the saved URL and
+ * secret goes into the destination's history.
  */
 export async function testConnection({ type, url, secret, messages, id }: DestinationTest): Promise<TestConnectionResult> {
   const key = authSecret();
@@ -75,7 +82,8 @@ export async function testConnection({ type, url, secret, messages, id }: Destin
   const saved = id === null ? null : await savedDestination(id, key);
   if (id !== null && saved?.type !== type) return { ok: false, error: rules.removed };
   const endpoint = endpointOf(type, newUrl ?? saved?.url ?? null, secret ?? saved?.secret ?? null);
-  const error = endpoint ? await postTest(endpoint, messages, newUrl === null ? "saved-url" : "new-url") : rules.unreadable.dialog;
+  const recordIn = newUrl === null && secret === null ? id : null;
+  const error = endpoint ? await postTest(endpoint, messages, newUrl === null ? "saved-url" : "new-url", recordIn) : rules.unreadable.dialog;
   return error === null ? { ok: true } : { ok: false, urlError: error };
 }
 
@@ -119,16 +127,16 @@ export async function updateSavedDestination(input: DestinationChange): Promise<
   return saved === "saved" ? { ok: true } : nameTaken;
 }
 
-/** Posts the example of the first message the destination `id` gets to it. Stores nothing about how it went. */
+/** Posts the example of the first message the destination `id` gets to it, and records it in the destination's history. */
 export async function testSavedDestination(id: string): Promise<DestinationResult> {
   const saved = await savedDestination(id, authSecret());
   if (!saved) return { ok: false, error: "This has been removed. Refresh the page." };
   const endpoint = endpointOf(saved.type, saved.url, saved.secret);
-  const error = endpoint ? await postTest(endpoint, saved.messages, "row") : DESTINATION_RULES[saved.type].unreadable.row;
+  const error = endpoint ? await postTest(endpoint, saved.messages, "row", id) : DESTINATION_RULES[saved.type].unreadable.row;
   return error === null ? { ok: true } : { ok: false, error };
 }
 
-/** Removes the destination `id`, and with it the messages still waiting to be sent there. */
+/** Removes the destination `id`, and with it its history and the messages still waiting to be sent there. */
 export async function deleteDestination(id: string): Promise<void> {
   await getDb().delete(notificationDestinations).where(eq(notificationDestinations.id, id));
 }

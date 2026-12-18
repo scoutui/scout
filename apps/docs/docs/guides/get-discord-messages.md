@@ -47,6 +47,8 @@ The title and **View changes** open the repo's page on that scan, and **View com
 
 When Scout gives up on a message, the channel's row in **Settings** says when and why, and Scout doesn't send that message again. The line clears once Scout sends a later one.
 
+**History** on the row lists the last 30 days of messages and tests, and says what happened to each one. The reasons it and the row give mean:
+
 - **HTTP 404** or **HTTP 401**: Discord no longer takes messages through the URL, usually because someone deleted the webhook. [Create a new one](#create-a-webhook-in-discord), then press **Edit** on the row, replace the URL, and press **Save**.
 - **HTTP 400**: Discord didn't accept the message, and the worker's log gives its error code. With `error 220001`, the webhook is for a forum channel: use one for a text channel, or add a thread to the URL. With `error 10003`, the thread in the URL doesn't exist: check its ID. With any other code, [report the line as a bug](https://github.com/scoutui/scout/issues).
 - **HTTP 429**, or **HTTP 500** and higher: Discord asked Scout to slow down, or had a problem of its own, on the fifth and last try. Scout still sends later messages.

@@ -7,10 +7,10 @@ import { NOTIFICATION_MESSAGE_NAMES } from "../lib/notification-kinds";
 import type { NotificationReport } from "../lib/notification-messages";
 import {
   claimNotification, completeNotification, delayNotifications, dropNotification, failNotification, NOTIFICATION_MAX_ATTEMPTS,
-  type ClaimedNotification,
+  recordFailedTry, type ClaimedNotification,
 } from "../lib/notifications";
 import { deliveryId, endpointOf, postNotification } from "../lib/post-notification";
-import type { PostResult } from "../lib/post-result";
+import { failureReason, type PostResult } from "../lib/post-result";
 import { errorClass } from "../lib/scan-jobs";
 import { readSecret } from "../lib/secret-encryption";
 
@@ -68,6 +68,7 @@ async function tryAgain(pool: Pool, notification: ClaimedNotification, cause: st
   if (notification.attempt >= NOTIFICATION_MAX_ATTEMPTS) {
     await giveUp(pool, notification, `not sent (${cause}); giving up after ${NOTIFICATION_MAX_ATTEMPTS} tries`, reason);
   } else {
+    await recordFailedTry(pool, notification, reason);
     log(notification, `not sent (${cause}); trying again in ${inMinutes(seconds)}`);
   }
 }
@@ -93,7 +94,7 @@ async function processNotification(pool: Pool, notification: ClaimedNotification
       await completeNotification(pool, notification);
       return log(notification, "sent");
     case "answered": {
-      const reason = `HTTP ${outcome.status}`;
+      const reason = failureReason(outcome);
       const cause = outcome.detail ? `${reason}, ${outcome.detail}` : reason;
       if (!outcome.retry) return giveUp(pool, notification, `not sent (${cause}); it won't be tried again`, reason);
       const wait = outcome.retryAfterSeconds ?? 0;
@@ -101,9 +102,9 @@ async function processNotification(pool: Pool, notification: ClaimedNotification
       return tryAgain(pool, notification, cause, Math.max(notification.retryInSeconds, wait), reason);
     }
     case "no-answer":
-      return tryAgain(pool, notification, outcome.error, notification.retryInSeconds, "No answer");
+      return tryAgain(pool, notification, outcome.error, notification.retryInSeconds, failureReason(outcome));
     case "not-allowed":
-      return giveUp(pool, notification, `not sent (${outcome.reason}); it won't be tried again`, "Address not allowed");
+      return giveUp(pool, notification, `not sent (${outcome.reason}); it won't be tried again`, failureReason(outcome));
     case "failed":
       return tryAgain(pool, notification, outcome.error, notification.retryInSeconds, null);
     case "auth-secret-missing":

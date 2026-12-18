@@ -1,10 +1,11 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
 import { revalidatePath } from "next/cache";
-import { addDestination, editDestination, removeDestination, sendTest, testDestination } from "@/app/settings/destination-actions";
+import { addDestination, editDestination, removeDestination, sendTest, showHistory, testDestination } from "@/app/settings/destination-actions";
 import { getPool } from "@/db/client";
 import { NOTIFICATIONS_REFUSAL } from "@/lib/access";
 import { listDestinations } from "@/lib/notification-destinations";
+import type { Delivery } from "@/lib/notification-history";
 import { publishScan } from "@/lib/scan-projection";
 import { newSigningSecret } from "@/lib/signing-secret";
 import { runNotifications } from "@/worker/notifications";
@@ -70,6 +71,18 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
     if (!added.ok) throw new Error(`The channel wasn't added: ${JSON.stringify(added)}`);
     return added.id;
   }
+
+  /** A page of the destination's history, read as the signed-in person. */
+  async function history(id: string, before: Delivery | null = null) {
+    const shown = await showHistory(id, before);
+    if (!shown.ok) throw new Error(shown.error);
+    return shown;
+  }
+  /** The result of each test in the destination's history, newest first, with why one failed. */
+  const testResults = async (id: string) => (await history(id)).deliveries.map(({ message, repoId, result, reason }) => {
+    expect([message, repoId]).toEqual([null, null]);
+    return reason ?? result;
+  });
 
   /** Publishes a scan of acme/web with a deprecated component, then one with two more uses of it. */
   async function publishNewDeprecatedUses(): Promise<void> {
@@ -143,7 +156,7 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
     expect(JSON.stringify([added, listed, await stored()])).not.toContain("/services/");
   });
 
-  it("sends a test to a channel from its row or Edit and says when Slack doesn't take it, changing nothing either way", async () => {
+  it("sends a test to a channel from its row or Edit and says when Slack doesn't take it, changing only its history", async () => {
     const id = await addDesignSystem();
     const before = await stored();
     slack.answers.push(answer(200), answer(404), answer(500), answer(429), answer(400, {}, "invalid_blocks"), answer(404));
@@ -157,6 +170,8 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
       .toEqual({ ok: false, urlError: "Slack refused the test message. Replace the webhook with a new one." });
     expect(slack.requests.map(({ path, message }) => [path, message.text])).toEqual(Array.from({ length: 6 }, () => [PATH, TEST_TEXT]));
     expect(await stored()).toEqual(before);
+    expect(await testDestination({ ...SLACK, url: `${WEBHOOK}-new`, messages: [...BOTH], id })).toEqual({ ok: true });
+    expect(await testResults(id)).toEqual(["HTTP 404", "HTTP 400", "HTTP 429", "HTTP 500", "HTTP 404", "sent"]);
     expect(revalidatePath).toHaveBeenCalledOnce();
   });
 
@@ -327,7 +342,49 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
     expect((await listDestinations()).map(({ name }) => name)).toEqual([...names, "#web-platform"]);
   });
 
-  it("refuses an Editor all five actions, without posting or changing anything", async () => {
+  it("shows the last 30 days of a channel's history in pages, keeps it when the repo is deleted, and removes what's older once a message is sent", async () => {
+    const id = await addDesignSystem();
+    const other = await addDestination({ ...SLACK, url: `${WEBHOOK}-other`, name: "#web-platform", ...SETTINGS });
+    if (!other.ok) throw new Error("The other channel wasn't added");
+    await sendTest(other.id);
+    const older = (days: number, count: number) => pool.query(`INSERT INTO notification_deliveries (id, destination_id, message, repo_id, finished_at, sent, tries)
+      SELECT $2 || '-' || n, $1, 'finished-migrations', 'acme/shop', now() - interval '1 day' * $2::int, true, 1 FROM generate_series(1, $3) AS n`, [id, String(days), count]);
+    await older(31, 2);
+    await older(29, 60);
+    await publishNewDeprecatedUses();
+    slack.answers.push(answer(500), answer(500));
+    await runWorker();
+    expect((await history(other.id)).deliveries.map(({ message, result }) => [message, result])).toEqual([["new-deprecated-uses", "trying-again"], [null, "sent"]]);
+
+    const first = await history(id);
+    expect(first.deliveries).toHaveLength(50);
+    expect(first.more).toBe(true);
+    expect(first.deliveries[0]).toEqual({
+      id: expect.any(String), at: expect.any(String), message: "new-deprecated-uses", repoId: "acme/web", result: "trying-again", reason: "HTTP 500", tries: 1,
+    });
+    const second = await history(id, first.deliveries.at(-1));
+    expect(second.more).toBe(false);
+    const shown = [...first.deliveries, ...second.deliveries];
+    expect(new Set(shown.map((delivery) => delivery.id)).size).toBe(61);
+    expect(shown.filter(({ repoId }) => repoId === "acme/shop")).toHaveLength(60);
+
+    await pool.query("UPDATE notifications SET available_at = now()");
+    await runWorker();
+    await pool.query("DELETE FROM scans");
+    await pool.query("DELETE FROM repos");
+    expect((await history(id)).deliveries[0]).toMatchObject({ repoId: "acme/web", result: "sent", reason: null, tries: 2 });
+    expect((await pool.query("SELECT count(*)::int AS count FROM notification_deliveries WHERE destination_id = $1", [id])).rows).toEqual([{ count: 61 }]);
+  });
+
+  it("lists the channels whose last message couldn't be sent first", async () => {
+    await addDesignSystem();
+    const other = await addDestination({ ...SLACK, url: `${WEBHOOK}-other`, name: "#web-platform", ...SETTINGS });
+    expect((await listDestinations()).map(({ name }) => name)).toEqual(["#design-system", "#web-platform"]);
+    await pool.query("UPDATE notification_destinations SET failed_at = now() WHERE id = $1", [other.ok ? other.id : null]);
+    expect((await listDestinations()).map(({ name }) => name)).toEqual(["#web-platform", "#design-system"]);
+  });
+
+  it("refuses an Editor all six actions, without posting or changing anything", async () => {
     const id = await addDesignSystem();
     const before = await stored();
     signInAs(await insertPerson(pool, { email: "bo@example.com", role: "editor" }));
@@ -338,6 +395,7 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
     expect(await testDestination({ ...SLACK, url: `${WEBHOOK}-other`, messages: [...BOTH], id: null })).toEqual(refused);
     expect(await sendTest(id)).toEqual(refused);
     expect(await removeDestination(id)).toEqual(refused);
+    expect(await showHistory(id, null)).toEqual(refused);
     expect(slack.requests).toEqual([]);
     expect(await stored()).toEqual(before);
   });
@@ -451,6 +509,7 @@ describe.skipIf(!RUN_DB)("notification destination actions against PostgreSQL", 
       expect(await editDestination({ ...edit, secret: next })).toEqual({ ok: true });
       await sendTest(id);
       expect(webhook.verified(next)).toHaveLength(1);
+      expect(await testResults(id)).toEqual(["sent", "sent", "sent"]);
     });
 
     it.each<[string, (origin: string) => { url: string; status?: number; error: string }]>([

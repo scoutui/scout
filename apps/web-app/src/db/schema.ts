@@ -414,14 +414,38 @@ export const notificationDestinationRepos = pgTable("notification_destination_re
   pk: primaryKey({ columns: [t.destinationId, t.repoId] }),
 }));
 
-/** A message about a scan still to be sent to a destination. The row goes once the message is sent or given up. */
+/**
+ * A message about a scan still to be sent to a destination. `failedAt` and `failureReason` are when and why its last try
+ * failed. The row goes once the message is sent or given up.
+ */
 export const notifications = pgTable("notifications", {
   destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
   scanId: text("scan_id").notNull().references(() => scans.scanId, { onDelete: "cascade" }),
   message: text("message", { enum: NOTIFICATION_MESSAGES }).notNull(),
   attempts: integer("attempts").notNull().default(0),
   availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+  failedAt: timestamp("failed_at", { withTimezone: true, precision: 3 }),
+  failureReason: text("failure_reason"),
 }, t => ({
   pk: primaryKey({ columns: [t.destinationId, t.scanId, t.message] }),
   message: check("notifications_message", sql`${t.message} IN (${notificationMessageList})`),
+}));
+
+/**
+ * A message that was sent to a destination or given up after `tries`, or a test, which has no `message` or `repoId`.
+ * `failureReason` says why one that wasn't `sent` failed, when that's known. It outlives its scan and repo.
+ */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: text("id").primaryKey(),
+  destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
+  message: text("message", { enum: NOTIFICATION_MESSAGES }),
+  repoId: text("repo_id"),
+  finishedAt: timestamp("finished_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  sent: boolean("sent").notNull(),
+  failureReason: text("failure_reason"),
+  tries: integer("tries").notNull(),
+}, t => ({
+  latest: index("notification_deliveries_latest").on(t.destinationId, t.finishedAt.desc(), t.id.desc()),
+  message: check("notification_deliveries_message", sql`${t.message} IN (${notificationMessageList})`),
+  test: check("notification_deliveries_test", sql`(${t.message} IS NULL) = (${t.repoId} IS NULL)`),
 }));

@@ -16,3 +16,6 @@ export type DestinationType = (typeof DESTINATION_TYPES)[number];
 
 /** Each destination type's name, as people read it. */
 export const DESTINATION_TYPE_NAMES: Record<DestinationType, string> = { slack: "Slack", discord: "Discord", webhook: "Webhook" };
+
+/** How many days a destination's history goes back. */
+export const HISTORY_DAYS = 30;
