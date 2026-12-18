@@ -23,7 +23,7 @@ Press **Esc** to close search.
 
 When you're not typing in a field, **/** opens search too, except on a component's **Usage** tab with a search box, where it goes to that box. No key opens search while a dialog or sheet is open.
 
-Before you type, **Recent** lists the last five repos, packages, components, charts, migrations, and retirements you opened. The list is kept in your browser, and it's cleared when someone else signs in there.
+Before you type, **Recent** lists the last five repos, packages, components, charts, migrations, and retirements you opened. Your browser keeps the list, and clears it when someone else signs in there.
 
 Below it, search offers [Editors and Admins](/docs/guides/manage-people-and-roles) two actions: **Add migration record**, which opens a new record on the **Migrations** page, and **New chart**, which opens the chart builder.
 
