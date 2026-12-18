@@ -27,7 +27,7 @@ const TYPES: Record<DestinationType, { menuItem: string; noun: string; Dialog: C
 };
 
 /**
- * The Settings page's Notifications section: the channels and webhooks Scout sends its messages to, with an Add menu of
+ * The Settings page's Notifications tab: the channels and webhooks Scout sends its messages to, with an Add menu of
  * the types, and Send test, Edit and Remove on each. `repoIds` are every repo, for choosing a destination's repos.
  */
 export function Notifications({ destinations, repoIds }: { destinations: Destination[]; repoIds: string[] }) {
@@ -36,9 +36,9 @@ export function Notifications({ destinations, repoIds }: { destinations: Destina
   const addRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <section aria-labelledby="notifications-title" className="max-w-4xl space-y-3">
+    <section aria-labelledby="notifications-title" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="notifications-title" className="text-base font-medium">Notifications</h2>
+        <h2 id="notifications-title" className="text-base font-medium">Channels and webhooks</h2>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button ref={addRef} size="sm" className={ROW_BUTTON} />}>
             <Plus aria-hidden data-icon="inline-start" />

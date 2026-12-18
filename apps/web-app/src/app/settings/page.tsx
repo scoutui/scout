@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { redirect } from "next/navigation";
 import { Notifications } from "@/components/settings/notifications";
 import { PeopleTable } from "@/components/settings/people-table";
+import { SettingsTabs } from "@/components/settings/settings-tabs";
 import { EmptyState } from "@/components/ui/empty-state";
 import { getPool } from "@/db/client";
 import { can, ROLE_NAMES, type Role } from "@/lib/access";
@@ -19,7 +20,7 @@ export const metadata = { title: "Settings" };
 
 const ARTICLE: Record<Role, string> = { viewer: "a", editor: "an", admin: "an" };
 
-const HISTORY_LENGTH = 20;
+const AUDIT_LOG_LENGTH = 20;
 
 const ROLE_SUMMARY: ReadonlyArray<readonly [Role, string]> = [
   ["viewer", "Repos, packages, migrations and shared charts"],
@@ -44,39 +45,39 @@ export default async function SettingsPage() {
     return <EmptyState titleAs="h1" title="Only Admins can see settings. Ask an Admin for access." />;
   }
   const [people, changes, removals, destinations, repoIds] = await Promise.all([
-    listPeople(identity.userId), listRoleChanges(HISTORY_LENGTH), listRemovals(getPool(), HISTORY_LENGTH), listDestinations(),
+    listPeople(identity.userId), listRoleChanges(AUDIT_LOG_LENGTH), listRemovals(getPool(), AUDIT_LOG_LENGTH), listDestinations(),
     getStorage().listRepoIds(),
   ]);
-  const history = [
+  const auditLog = [
     ...changes.map((change) => ({ id: change.id, at: change.changedAt, line: changeLine(change) })),
     ...removals.map((removal) => ({ id: removal.id, at: removal.removedAt, line: removalLine(removal) })),
-  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, HISTORY_LENGTH);
+  ].sort((a, b) => b.at.localeCompare(a.at)).slice(0, AUDIT_LOG_LENGTH);
 
   return (
-    <div className="max-w-190 space-y-10">
+    <div className="max-w-190 space-y-6">
       <PageHeader title="Settings" />
-
-      <section aria-labelledby="people-title" className="space-y-3">
-        <h2 id="people-title" className="text-base font-medium">People</h2>
-        <dl className="grid max-w-prose grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-          {ROLE_SUMMARY.map(([role, summary]) => (
-            <Fragment key={role}>
-              <dt className="font-medium">{ROLE_NAMES[role]}</dt>
-              <dd className="text-muted-foreground">{summary}</dd>
-            </Fragment>
-          ))}
-        </dl>
-        <PeopleTable people={people} />
-        <p className="max-w-prose text-sm text-muted-foreground">Removing someone signs them out everywhere.</p>
-      </section>
-
-      <Notifications destinations={destinations} repoIds={repoIds} />
-
-      {history.length > 0 ? (
-        <section aria-labelledby="history-title" className="space-y-3">
-          <h2 id="history-title" className="text-base font-medium">History</h2>
-          <ul className="space-y-1 text-sm">
-            {history.map((entry) => (
+      <SettingsTabs
+        sendFailed={destinations.some(({ failedAt }) => failedAt !== null)}
+        people={
+          <div className="space-y-3">
+            <dl className="grid max-w-prose grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
+              {ROLE_SUMMARY.map(([role, summary]) => (
+                <Fragment key={role}>
+                  <dt className="font-medium">{ROLE_NAMES[role]}</dt>
+                  <dd className="text-muted-foreground">{summary}</dd>
+                </Fragment>
+              ))}
+            </dl>
+            <PeopleTable people={people} />
+            <p className="max-w-prose text-muted-foreground">Removing someone signs them out everywhere.</p>
+          </div>
+        }
+        notifications={<Notifications destinations={destinations} repoIds={repoIds} />}
+        auditLog={auditLog.length === 0 ? (
+          <p className="text-muted-foreground">No changes</p>
+        ) : (
+          <ul className="space-y-2">
+            {auditLog.map((entry) => (
               <li key={entry.id} className="wrap-anywhere">
                 {entry.line}
                 <span className="text-muted-foreground">
@@ -86,8 +87,8 @@ export default async function SettingsPage() {
               </li>
             ))}
           </ul>
-        </section>
-      ) : null}
+        )}
+      />
     </div>
   );
 }
