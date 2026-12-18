@@ -15,6 +15,7 @@ const CHECKED = [
   "packages/tag-actions.ts#saveTag",
   "packages/tag-actions.ts#deleteTag",
   "packages/tag-actions.ts#quickTagPackage",
+  "settings/audit-log-actions.ts#showMoreAuditLog",
   "settings/people-actions.ts#changeRole",
   "settings/people-actions.ts#removeFromPeople",
   "settings/destination-actions.ts#addDestination",

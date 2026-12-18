@@ -16,3 +16,9 @@ export function formatDayTimeUtc(iso: string): string {
   const utc = new Date(iso).toISOString();
   return `${formatDay(utc)}, ${utc.slice(11, 16)} UTC`;
 }
+
+/** A time with its year, in UTC: "14 Dec 2026, 09:12 UTC". */
+export function formatDateTimeUtc(iso: string): string {
+  const utc = new Date(iso).toISOString();
+  return `${formatDay(utc)} ${utc.slice(0, 4)}, ${utc.slice(11, 16)} UTC`;
+}

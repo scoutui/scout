@@ -25,6 +25,7 @@ export const UPLOAD_REFUSAL = {
   code: "upload_not_allowed",
   message: "You can view this dashboard but not upload to it. Ask an Admin to make you an Editor.",
 } as const;
+export const SETTINGS_REFUSAL = "Only Admins can see settings. Ask an Admin for access.";
 export const ADMIN_REFUSAL = "Only Admins can change roles. Ask an Admin for access.";
 export const REPO_ADMIN_REFUSAL = "Only Admins can remove scans and delete repos. Ask an Admin for access.";
 export const NOTIFICATIONS_REFUSAL = "Only Admins can change notifications. Ask an Admin for access.";
