@@ -1,8 +1,7 @@
-import { type PostResult, retryAfterSeconds } from "./post-result.ts";
-import { errorClass } from "./scan-jobs.ts";
+import { postToChat } from "./chat-webhook.ts";
+import type { PostResult } from "./post-result.ts";
 
-const SEND_TIMEOUT_MS = 5000;
-const SLACK_WEBHOOKS = "https://hooks.slack.com/services/";
+export const SLACK_WEBHOOKS = "https://hooks.slack.com/services/";
 
 /** The Slack incoming webhook URL in `text`, rebuilt on `https://hooks.slack.com/services/`, or null when it isn't one. */
 function slackWebhookUrl(text: string): string | null {
@@ -18,40 +17,13 @@ export function isSlackWebhookUrl(text: string): boolean {
 }
 
 /** The error code in Slack's answer, such as `invalid_blocks`, or null when it isn't one. */
-async function slackErrorCode(response: Response): Promise<string | null> {
-  const text = await response.text().catch(() => "");
-  return /^[a-z_]{1,64}$/.test(text) ? text : null;
+function slackErrorCode(body: string): string | null {
+  return /^[a-z_]{1,64}$/.test(body) ? body : null;
 }
 
-/**
- * Posts `message` to a Slack webhook and says how it went. Gives up after 5 seconds and never follows a redirect. Only
- * HTTP 408, 429 and server errors can be tried again.
- */
+/** Posts `message` to a Slack webhook and says how it went, as `postToChat` does. */
 export async function postToSlack(url: string, message: object): Promise<PostResult> {
   const webhook = slackWebhookUrl(url);
   if (webhook === null) return { result: "not-allowed", reason: "the stored URL isn't a Slack webhook" };
-  let response: Response;
-  try {
-    response = await fetch(webhook, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(message),
-      redirect: "manual",
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-    });
-  } catch (error) {
-    return { result: "no-answer", error: errorClass(error) };
-  }
-  const { status } = response;
-  if (response.ok) {
-    response.body?.cancel().catch(() => {});
-    return { result: "sent" };
-  }
-  return {
-    result: "answered",
-    status,
-    retry: status === 408 || status === 429 || status >= 500,
-    retryAfterSeconds: retryAfterSeconds(response.headers.get("retry-after")),
-    detail: await slackErrorCode(response),
-  };
+  return postToChat(webhook, message, { errorCode: slackErrorCode });
 }

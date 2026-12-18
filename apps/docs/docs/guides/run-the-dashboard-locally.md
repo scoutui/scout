@@ -65,7 +65,7 @@ cd apps/web-app
 DATABASE_URL=postgres://scout:scout@localhost:5432/scout yarn worker:start
 ```
 
-The worker doesn't read `.env.local`, so pass `DATABASE_URL` on the command line. To send messages to [Slack](/docs/guides/get-slack-messages) or a [webhook](/docs/guides/send-messages-to-a-webhook), also pass `AUTH_SECRET`, with the same value as in `.env.local`, and `AUTH_URL=http://localhost:3000`. Leave it running once it prints `[worker] started`.
+The worker doesn't read `.env.local`, so pass `DATABASE_URL` on the command line. To send messages to [Slack](/docs/guides/get-slack-messages), [Discord](/docs/guides/get-discord-messages), or a [webhook](/docs/guides/send-messages-to-a-webhook), also pass `AUTH_SECRET`, with the same value as in `.env.local`, and `AUTH_URL=http://localhost:3000`. Leave it running once it prints `[worker] started`.
 
 ## 6. Sign in to the dashboard
 

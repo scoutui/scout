@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.21.3
+
+- The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` also makes saved Discord channels unreadable, so an Admin edits each one and replaces its URL.
+
 ## 0.21.2
 
 - The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` also makes saved webhooks and their signing secrets unreadable, so an Admin edits each webhook and replaces both.

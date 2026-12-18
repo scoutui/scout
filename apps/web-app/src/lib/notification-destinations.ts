@@ -12,8 +12,8 @@ export type DestinationSettings = { name: string; messages: NotificationMessage[
 
 /**
  * A destination as Settings lists it, with its messages in the order `NOTIFICATION_MESSAGES` gives and its chosen repos
- * sorted. `origin` is the start of a webhook's URL, up to its path, and null for a Slack channel or a URL that can't be
- * read. `failedAt` is when a message was given up, and null again once a later one is sent; `failureReason` is why, or
+ * sorted. `origin` is the start of a webhook's URL, up to its path, and null for a channel or a URL that can't be read.
+ * `failedAt` is when a message was given up, and null again once a later one is sent; `failureReason` is why, or
  * null when that isn't known.
  */
 export type Destination = DestinationSettings & {

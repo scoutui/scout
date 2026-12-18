@@ -13,7 +13,7 @@ import { processScanJob } from "@/worker/runner";
 import { artifact, component, packageExport, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.js";
 import { withReadModelDatabase } from "../helpers/read-model-db";
 import { receiveArtifact } from "../helpers/scan-artifact";
-import { answer, neverAnswer, startSlack } from "../helpers/slack";
+import { answer, neverAnswer, startDiscord, startSlack } from "../helpers/chat-apps";
 import { startWebhook } from "../helpers/webhook";
 
 const { DATABASE_URL: databaseUrl } = process.env;
@@ -585,6 +585,76 @@ describe.skipIf(!databaseUrl)("notifications", { timeout: 30_000 }, () => {
       await runUntilIdle(pool);
       expect(sentScans()).toEqual(["after", "latest", "after"]);
       expect(await queued(pool)).toEqual([]);
+    });
+  });
+
+  describe("to a Discord channel", () => {
+    const token = "discord-token";
+    let discord: Awaited<ReturnType<typeof startDiscord>>;
+    beforeEach(async () => { discord = await startDiscord(); });
+    afterEach(() => {
+      discord.close();
+      expect(lines.join("\n")).not.toContain(token);
+    });
+
+    /** A Discord channel that gets both messages, and a repo whose second scan adds uses of one deprecated component and stops using another. */
+    async function withDiscord(run: (pool: Pool) => Promise<void>): Promise<void> {
+      await withReadModelDatabase(async pool => {
+        await pool.query(`INSERT INTO notification_destinations (id, type, name, url_encrypted, messages)
+          VALUES ('web-platform', 'discord', '#web-platform', $1, '{new-deprecated-uses,finished-migrations}')`,
+        [encryptSecret(`https://canary.discord.com/api/webhooks/123/${token}?thread_id=456`, config.authSecret)]);
+        await deprecate(pool, "LegacyButton", { kind: "superseded", by: { packageName: "@acme/next", exportName: "Button" } });
+        await deprecate(pool, "LegacyTooltip", { kind: "retired", reason: "Show the text instead" });
+        const gitRemote = "git@github.com:acme/web.git";
+        await publish(pool, scan("before", 1, { LegacyButton: 1, LegacyTooltip: 1 }, { gitRemote }));
+        await publish(pool, scan("after", 2, { LegacyButton: 3 }, { gitRemote }));
+        await run(pool);
+      });
+    }
+
+    it("posts each message as an embed that pings nobody, and asks Discord to confirm it", async () => {
+      await withDiscord(async pool => {
+        await runUntilIdle(pool);
+        const changes = "https://scout.acme.example/repos/acme%2Fweb?scan=after&changed=true&deprecated=true";
+        const links = `[View changes](${changes}) · [View commits](https://github.com/acme/web/compare/commit-before...commit-after)`;
+        const path = `/api/webhooks/123/${token}?wait=true&thread_id=456`;
+        expect(discord.requests.sort((a, b) => JSON.stringify(b).localeCompare(JSON.stringify(a)))).toEqual([
+          {
+            path, message: {
+              embeds: [{
+                title: "New deprecated uses in acme/web", url: changes, color: 0xfc993b,
+                description: `**LegacyButton** → Button (\\@acme/next)\n3 uses (+2)\n[LegacyButton.tsx](https://github.com/acme/web/blob/commit-after/src/LegacyButton.tsx)\n\n${links}`,
+              }],
+              allowed_mentions: { parse: [] },
+            },
+          },
+          {
+            path, message: {
+              embeds: [{
+                title: "Finished migrations in acme/web", url: changes, color: 0x1cc27c,
+                description: `**LegacyTooltip**: Retired\\: Show the text instead\n1 use before\n\n${links}`,
+              }],
+              allowed_mentions: { parse: [] },
+            },
+          },
+        ]);
+        expect(discord.userAgents).toEqual(Array.from({ length: 2 }, () => expect.stringMatching(/^DiscordBot \(https:\/\/scoutui\.dev, \d+\.\d+\.\d+\)$/)));
+        expect(await channels(pool)).toEqual([{ name: "#web-platform", sent: true, failed: false }]);
+      });
+    });
+
+    it.each([
+      ["gives up on a webhook that has gone", 404, '{"message": "Unknown Webhook", "code": 10015}', "not sent (HTTP 404, error 10015); it won't be tried again", ["HTTP 404"]],
+      ["tries again after a rate limit", 429, '{"message": "You are being rate limited.", "retry_after": 119.2, "global": false}', "not sent (HTTP 429); trying again in 2 minutes", [null]],
+      ["leaves out an answer that isn't Discord's", 403, "Blocked by proxy.acme.example", "not sent (HTTP 403); it won't be tried again", ["HTTP 403"]],
+    ])("%s", async (_name, status, body, line, reasons) => {
+      await withDiscord(async pool => {
+        await pool.query("DELETE FROM notifications WHERE message = 'finished-migrations'");
+        discord.answers.push(answer(status, status === 429 ? { "retry-after": "120" } : {}, body));
+        await runUntilIdle(pool);
+        expect(messageLines().map(logged => logged.split("about scan after ")[1])).toEqual([line]);
+        expect(await failureReasons(pool)).toEqual(reasons);
+      });
     });
   });
 
