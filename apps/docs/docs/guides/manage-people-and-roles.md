@@ -143,4 +143,4 @@ If your sign-in provider still lets them in, they come back the next time they s
 
 ## See who changed what
 
-The **Audit log** tab on the **Settings** page lists the most recent role changes, people removed, scans removed, and repos deleted, newest first. Each entry shows who made it and when. Changes to the role settings and to people's groups aren't in it.
+The **Audit log** tab on the **Settings** page lists role changes, people removed, scans removed, and repos deleted, newest first. Each entry shows who made it and when. Press **Show more** for older ones. Changes to the role settings and to people's groups aren't in it.
