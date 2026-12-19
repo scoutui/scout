@@ -46,14 +46,14 @@ export function useCharWidth(ref: RefObject<HTMLElement | null>): number {
 }
 
 /**
- * Sets `--pin-top` on `root` to the height of the page's sticky top nav, where the file toolbar pins, and `--bar-h` to
+ * Sets `--pin-top` on `root` to the height of the page's sticky top bar, where the file toolbar pins, and `--bar-h` to
  * the toolbar's height while it's sticky, where the table headings pin below it.
  */
 export function usePinTop(root: RefObject<HTMLElement | null>, bar: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const nav = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "sticky") ?? null;
+    const nav = [...document.querySelectorAll("header")].find((n) => getComputedStyle(n).position === "sticky") ?? null;
     const update = () => {
       el.style.setProperty("--pin-top", `${nav?.getBoundingClientRect().height ?? 0}px`);
       const stuck = bar.current && getComputedStyle(bar.current).position === "sticky" ? bar.current : null;
