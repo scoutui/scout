@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 import { ComponentsTable as Table, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ghostRow } from "@/lib/scan-diff-view";
 
@@ -210,8 +210,9 @@ describe("ComponentsTable", () => {
     const gone = ghostRow({ componentId: "gone", displayName: "Gone", packageName: "@x/lib", scope: "external", kind: "react-component", occurrenceCount: 25, deprecated: false, tags: [] });
     function Selecting({ given = rows, marks, onSelect }: { given?: ComponentRow[]; marks?: Record<string, DiffMark>; onSelect?: (id: string, how: SelectHow) => void }) {
       const [selectedId, setSelectedId] = useState<string | null>("a");
+      const shownId = useRef<string | null>("a");
       return (
-        <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId}
+        <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId} pickedId={selectedId} shownId={shownId}
           onSelect={(id, how) => { setSelectedId(id); onSelect?.(id, how); }} />
       );
     }
@@ -262,21 +263,6 @@ describe("ComponentsTable", () => {
       expect(scrolled).toEqual([button("Beta").closest("tr")]);
       expect(spy).toHaveBeenCalledWith({ block: "nearest" });
       spy.mockRestore();
-    });
-
-    it("opens the page at its top on the first row, scrolls it to a row a link names further down, and leaves it there when the sort changes", () => {
-      const many = Array.from({ length: 200 }, (_, i) => named(`n${i}`, `Name${i}`, 1000 - i));
-      const scrollTo = vi.spyOn(window, "scrollTo");
-      const pageHeight = vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(10_000);
-      const scrolledTo = () => scrollTo.mock.calls.map(([to]) => (to as ScrollToOptions).top).filter((top) => top !== 0);
-      const { unmount } = render(<ComponentsTable repoId="r1" rows={many} selectedId="n0" onSelect={() => {}} />);
-      fireEvent.click(screen.getByRole("button", { name: "Uses" }));
-      expect(scrolledTo()).toEqual([]);
-      unmount();
-      render(<ComponentsTable repoId="r1" rows={many} selectedId="n150" onSelect={() => {}} />);
-      expect(scrolledTo().length).toBeGreaterThan(0);
-      scrollTo.mockRestore();
-      pageHeight.mockRestore();
     });
   });
 

@@ -245,6 +245,7 @@ export function ComponentsExplorer({
   // Removed rows have no details, so they can't be selected.
   const selectable = useMemo(() => sort.sorted.filter((r) => marks?.[r.componentId]?.kind !== "removed"), [sort.sorted, marks]);
   const [chosenId, setChosenId] = useSelectedId();
+  const shownId = useRef<string | null>(null);
   const selectedIndex = Math.max(0, selectable.findIndex((r) => r.componentId === chosenId));
   const selected = selectable[selectedIndex] ?? null;
   // The selected row's replacement, when the latest scan holds it: a replacement component's page, in the Used in
@@ -369,6 +370,8 @@ export function ComponentsExplorer({
           usedIn={facets.usedIn}
           showUnusedProps={facets.hasUnusedProps === true}
           selectedId={selected?.componentId ?? null}
+          pickedId={chosenId}
+          shownId={shownId}
           onSelect={select}
           packageChars={packageChars}
           nameChars={nameChars}

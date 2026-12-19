@@ -41,10 +41,10 @@ const PACKAGE_CHAR = 0.5;
 const CELL_PADDING = 1.5;
 /** At least the Package header's width. */
 const PACKAGE_MIN = 6.5;
-/** Where there's room, the column is this wide even for short names, so it doesn't move between repos. */
+/** The column's width, where there's room, for names that need less. */
 const PACKAGE_WIDTH = 20;
 
-/** Reports where the page is scrolled to at once, so a reload part-way down keeps its place. */
+/** Reports where the page is scrolled to at once, then on each scroll. */
 const observePageOffset: typeof observeWindowOffset = (instance, report) => {
   report(window.scrollY, false);
   return observeWindowOffset(instance, report);
@@ -116,6 +116,8 @@ export function ComponentsTable({
   usedIn,
   showUnusedProps = false,
   selectedId,
+  pickedId = null,
+  shownId,
   onSelect,
   packageChars = longestPackageName(sort.sorted),
   nameChars = typicalNameLength(sort.sorted),
@@ -136,6 +138,10 @@ export function ComponentsTable({
   /** The unused props filter is on: each local row says how many of its declared props were never passed (`3 unused props`). */
   showUnusedProps?: boolean;
   selectedId?: string | null | undefined;
+  /** The row someone picked, here or through the URL. It differs from `selectedId` while the filters hide it. */
+  pickedId?: string | null;
+  /** The last picked row scrolled into view. The owner keeps it, since the table unmounts when no row matches. */
+  shownId?: RefObject<string | null>;
   onSelect?: ((componentId: string, how: SelectHow) => void) | undefined;
   /** The longest package name the Package column fits, in characters; the shown rows' longest when not given. */
   packageChars?: number | undefined;
@@ -153,7 +159,7 @@ export function ComponentsTable({
   // first load. initialRect lets the server render the first ones, so the table
   // doesn't flash empty. estimateSize is the measured desktop row height;
   // measureElement corrects taller rows, such as stacked ones, and keeps the
-  // page still as it does, so the browser's own scroll anchoring is off.
+  // page still as it does, in place of the browser's own scroll anchoring.
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const scrollMargin = usePageTop(bodyRef);
   const virtualizer = useWindowVirtualizer({
@@ -178,23 +184,24 @@ export function ComponentsTable({
   const rendered = virtualRows.map((vr) => sorted[vr.index]).filter((row): row is ComponentRow => row !== undefined && selectable(row));
   const tabStop = rendered.some((row) => row.componentId === selectedId) ? selectedId : rendered[0]?.componentId;
 
-  // A newly selected row scrolls into view, so a step from the keyboard or the
-  // details panel, or a link to a row, shows it. The page opens at its top on
-  // the first row, and sorting or filtering leaves it where it is. A row that
-  // wasn't rendered is only close at first, until the rows above it are
-  // measured, so it's brought into view until the page stops.
-  const selectedIndex = sorted.findIndex((row) => row.componentId === selectedId);
-  const shownId = useRef<string | null | undefined>(sorted[0]?.componentId);
+  // The picked row scrolls into view once. One that isn't rendered is first jumped to by its estimated place, then
+  // brought into view when the page stops, with the rows above it measured.
+  const jumping = useRef(false);
   useEffect(() => {
-    if (selectedIndex < 0 || selectedId === shownId.current) return;
-    const row = bodyRef.current?.querySelector(`[data-index="${selectedIndex}"]`);
-    if (row) {
-      row.scrollIntoView({ block: "nearest" });
-      if (!virtualizer.isScrolling) shownId.current = selectedId;
-    } else {
-      const [top] = virtualizer.getOffsetForIndex(selectedIndex, "center") ?? [0];
+    if (pickedId === null || !shownId || pickedId === shownId.current) return;
+    const row = bodyRef.current?.querySelector(`[data-row-id="${CSS.escape(pickedId)}"]`);
+    const index = sorted.findIndex((r) => r.componentId === pickedId);
+    if (!row && index >= 0 && !jumping.current) {
+      jumping.current = true;
+      const [top] = virtualizer.getOffsetForIndex(index, "center") ?? [0];
       window.scrollTo({ top });
+      return;
     }
+    const moving = virtualizer.isScrolling || Math.abs((virtualizer.scrollOffset ?? 0) - window.scrollY) > 1;
+    if (jumping.current && moving) return;
+    jumping.current = false;
+    row?.scrollIntoView({ block: "nearest" });
+    shownId.current = pickedId;
   });
 
   // The button of the row ↑↓ moved to takes focus once it renders.
@@ -282,7 +289,8 @@ export function ComponentsTable({
               data-index={vr.index}
               data-row-id={row.componentId}
               ref={virtualizer.measureElement}
-              data-state={selected ? "selected" : undefined} className="relative scroll-mt-24 data-[state=selected]:[clip-path:inset(0_round_var(--radius-md))]"
+              data-state={selected ? "selected" : undefined}
+              className="relative scroll-mt-24"
             >
               <RowCells
                 r={row}
