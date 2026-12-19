@@ -132,6 +132,30 @@ describe("PackageConsumersTable", () => {
     expect(screen.getAllByText("1.0.0")).toHaveLength(2); // the phone line and the Version column
   });
 
+  it("dates each repo's commit by day, with the year when it isn't this one", () => {
+    const year = new Date().getUTCFullYear();
+    render(
+      <PackageConsumersTable
+        packageName="@x/lib"
+        cells={[
+          { repoId: "r1", version: null, occurrenceCount: 2, committedAt: `${year}-05-15T10:00:00Z` },
+          { repoId: "r2", version: null, occurrenceCount: 1, committedAt: "2024-11-03T10:00:00Z" },
+        ]}
+      />,
+    );
+    expect(screen.getByTitle(`${year}-05-15 10:00 UTC`)).toHaveTextContent(/^15 May$/);
+    expect(screen.getByTitle("2024-11-03 10:00 UTC")).toHaveTextContent(/^3 Nov 2024$/);
+  });
+
+  it("says use or uses after the count, for the phone row that has no heading", () => {
+    render(<PackageConsumersTable packageName="@x/lib" cells={[
+      { repoId: "r1", version: null, occurrenceCount: 2, committedAt: "2026-05-15T10:00:00Z" },
+      { repoId: "r2", version: null, occurrenceCount: 1, committedAt: "2026-05-15T10:00:00Z" },
+    ]} />);
+    expect(screen.getByRole("link", { name: "2 uses" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "1 use" })).toBeInTheDocument();
+  });
+
   it("sorts by occurrences desc by default", () => {
     const cells = [
       { repoId: "low", version: "1.0.0", occurrenceCount: 2, committedAt: "2026-05-15T00:00:00Z" },
@@ -224,10 +248,17 @@ describe("PackageComponentsTable", () => {
 
   it("filters by the name search input", () => {
     render(<PackageComponentsTable components={baseDetail.components} />);
-    const input = screen.getByPlaceholderText(/search .* components by name/i);
+    const input = screen.getByPlaceholderText("Search components…");
     fireEvent.change(input, { target: { value: "addr" } });
     expect(screen.getByRole("link", { name: "Address" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Button/ })).toBeNull();
+  });
+
+  it("counts the components left only while a filter is on", () => {
+    const { container } = render(<PackageComponentsTable components={baseDetail.components} />);
+    expect(container).not.toHaveTextContent(/total|of 2/);
+    fireEvent.change(screen.getByPlaceholderText("Search components…"), { target: { value: "addr" } });
+    expect(container).toHaveTextContent("1 of 2");
   });
 
   it("renders an empty-state when no components are provided", () => {

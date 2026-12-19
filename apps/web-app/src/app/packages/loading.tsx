@@ -7,7 +7,7 @@ export default function PackagesLoading() {
         <div className="h-8 w-32 animate-pulse motion-reduce:animate-none rounded-md bg-muted/40" />
         <div className="h-4 w-64 animate-pulse motion-reduce:animate-none rounded-sm bg-muted/30" />
       </div>
-      <TableSkeleton toolbar rows={8} columns={6} />
+      <TableSkeleton flush toolbar rows={8} columns={6} />
     </div>
   );
 }

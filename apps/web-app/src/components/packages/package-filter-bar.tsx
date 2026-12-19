@@ -1,6 +1,5 @@
 "use client";
 
-import { plural } from "@scoutui/web-shared/client";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { FacetedFilterBar, tagFacet, tagPills, type Facet, type FilterPill } from "@/components/faceted-filter-bar";
 import {
@@ -57,11 +56,12 @@ export function PackageFilterBar({
 
   return (
     <FacetedFilterBar
+      flush
       search={{
         value: facets.text,
         onChange: (text) => onChange({ ...facets, text }),
         label: "Search packages by name",
-        placeholder: `Search ${plural(options.total, "package")} by name…`,
+        placeholder: "Search packages…",
       }}
       chips={
         options.deprecatedMax > 0 || facets.deprecated === true ? (
@@ -80,11 +80,7 @@ export function PackageFilterBar({
           <>
             <span className="font-medium text-foreground">{resultCount.toLocaleString()}</span> of {options.total.toLocaleString()} packages
           </>
-        ) : (
-          <>
-            {options.total.toLocaleString()} {options.total === 1 ? "package" : "packages"}
-          </>
-        )
+        ) : null
       }
       pills={pills}
       onClearAll={() => onChange(emptyPackageFacets())}
