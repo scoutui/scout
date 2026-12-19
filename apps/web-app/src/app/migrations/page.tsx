@@ -1,7 +1,7 @@
 import { getPool } from "@/db/client";
 import { getStorage } from "@/lib/storage";
 import { chartResultsNotice } from "@/lib/read-model-progress";
-import { currentStats, progressLabel } from "@/lib/governance-map";
+import { currentStats, progressLabels } from "@/lib/governance-map";
 import { ChartResultsState } from "@/components/read-model-state";
 import { GovernanceManager } from "@/components/governance/governance-manager";
 import { can } from "@/lib/access";
@@ -35,7 +35,7 @@ export default async function MigrationsPage() {
       sources={sources}
       stats={stats}
       tracking={tracking ?? []}
-      summary={registry ? progressLabel({ inProgress: active, complete, unseen }) : null}
+      summary={registry ? progressLabels({ inProgress: active, complete, unseen }) : []}
       authors={authors}
       notice={notice ? <ChartResultsState notice={notice} besideNumbers={registry !== null} /> : null}
       sourcesUnavailable={registry ? null : (notice?.unavailable?.state ?? "preparing")}

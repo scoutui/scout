@@ -173,7 +173,8 @@ interface GovernanceManagerProps {
   stats: Record<string, RecordStat>;
   /** The migrations and retirements the records make, across every repo. */
   tracking: GovernanceTracking[];
-  summary: string | null;
+  /** How many records are in each state, one label per state, or empty while there are no results to count from. */
+  summary: string[];
   authors: Record<string, RecordAuthors>;
   notice: React.ReactNode;
   /** The stored results' state while there are none to read `sources` from. */
@@ -312,12 +313,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
     <div className="space-y-6">
       <PageHeader
         title="Migrations"
-        meta={records.length > 0 ? (
-          <>
-            <span>{recordCountLabel(records.length)}</span>
-            {summary ? <span>{summary}</span> : null}
-          </>
-        ) : null}
+        meta={records.length > 0 ? (summary.length > 0 ? summary : [recordCountLabel(records.length)]).map((label) => <span key={label}>{label}</span>) : null}
         actions={canEdit ? (
           <Button ref={addRecordRef} onClick={() => openDialog()}>
             <Plus />
@@ -459,6 +455,7 @@ function PickRow({ refusal, onPick, slot }: { refusal: string | null; onPick: ()
         "focus-panel-row flex min-h-8 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-start text-xs",
         refusal === null ? "cursor-pointer" : "cursor-default text-muted-foreground",
         slot.className,
+        "font-sans text-sm",
       )}
     >
       <span aria-hidden className="flex w-3.5 shrink-0 justify-center">
@@ -469,7 +466,7 @@ function PickRow({ refusal, onPick, slot }: { refusal: string | null; onPick: ()
       ) : (
         <span className="grid min-w-0 flex-1 gap-px">
           {slot.children}
-          <span className="font-sans">{refusal}</span>
+          <span className="text-xs">{refusal}</span>
         </span>
       )}
     </button>
@@ -536,23 +533,14 @@ function PickCard({
   const Icon = pick.exportName ? ComponentIcon : PackageIcon;
   return (
     <fieldset aria-labelledby={labelId} className="flex min-w-0 items-center gap-3 rounded-md border bg-muted py-2.5 pr-2.5 pl-3">
-      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-accent text-muted-foreground">
+      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-accent max-sm:hidden text-muted-foreground">
         <Icon strokeWidth={1.5} className="size-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span title={name} className="truncate font-mono text-sm">
-          {name}
+        <span className="text-sm font-medium wrap-anywhere">{name}</span>
+        <span className="text-xs text-muted-foreground wrap-anywhere">
+          {pick.exportName ? `${pick.packageName} · Component` : wholePackageLabel(components)}
         </span>
-        {pick.exportName ? (
-          <span className="flex min-w-0 text-xs text-muted-foreground">
-            <span title={pick.packageName} className="truncate font-mono">
-              {pick.packageName}
-            </span>
-            <span className="shrink-0 whitespace-pre"> · Component</span>
-          </span>
-        ) : (
-          <span className="truncate text-xs text-muted-foreground">{wholePackageLabel(components)}</span>
-        )}
       </span>
       <Button id={changeId} variant="outline" onClick={onChange}>
         Change
@@ -794,7 +782,7 @@ function RecordDialog({
     <div className="flex min-w-0 flex-col gap-1.5">
       {supersededByPick ? (
         <>
-          <span id="gov-by-label" className="text-xs text-muted-foreground">
+          <span id="gov-by-label" className="text-label text-muted-foreground">
             Replacement
           </span>
           <PickCard
@@ -807,7 +795,7 @@ function RecordDialog({
         </>
       ) : (
         <>
-          <label id="gov-by-label" htmlFor="gov-by" className="text-xs text-muted-foreground">
+          <label id="gov-by-label" htmlFor="gov-by" className="text-label text-muted-foreground">
             Replacement
           </label>
           <FieldError id="gov-by-error" message={fieldErrors.supersededBy} />
@@ -828,7 +816,7 @@ function RecordDialog({
 
   const reasonField = (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor="gov-reason" className="text-xs text-muted-foreground">
+      <label htmlFor="gov-reason" className="text-label text-muted-foreground">
         Reason
       </label>
       <Input
@@ -998,13 +986,13 @@ function RecordDialog({
                   <li key={a.n} className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground">
                     <CircleCheck aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-status-ok" />
                     <span className="min-w-0 truncate">
-                      <span className="font-mono text-foreground">{a.name}</span>
-                      {a.packageName ? <span className="font-mono">{` ${a.packageName}`}</span> : null}
+                      <span className="text-foreground">{a.name}</span>
+                      {a.packageName ? <span>{` ${a.packageName}`}</span> : null}
                       {a.by ? (
                         <>
                           {" → "}
-                          <span className="font-mono text-foreground">{a.by.name}</span>
-                          {a.by.packageName ? <span className="font-mono">{` ${a.by.packageName}`}</span> : null}
+                          <span className="text-foreground">{a.by.name}</span>
+                          {a.by.packageName ? <span>{` ${a.by.packageName}`}</span> : null}
                         </>
                       ) : (
                         " · Retired"
@@ -1015,7 +1003,7 @@ function RecordDialog({
               </ul>
             ) : null}
 
-            <div className="flex min-h-7 min-w-0 flex-1 items-center gap-2">
+            <div className="flex min-h-7 min-w-0 flex-auto items-center gap-2">
               {confirmingDiscard ? (
                 <p id={promptId} className="text-xs font-medium">
                   {isEdit ? "Discard changes?" : "Discard this record?"}
@@ -1060,7 +1048,7 @@ function RecordDialog({
                         <span className="min-w-0 truncate">
                           <span className="text-foreground">{`${added.length} added`}</span>
                           {" · last "}
-                          <span className="font-mono text-foreground">{last.name}</span>
+                          <span className="text-foreground">{last.name}</span>
                         </span>
                       </>
                     ) : null}

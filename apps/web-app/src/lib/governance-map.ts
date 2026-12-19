@@ -292,14 +292,13 @@ export function leftText(left: Left): LeftText {
   return { kind: "count", text: left.n.toLocaleString() };
 }
 
-export function progressLabel(p: GroupProgress): string {
+/** The records in each state, one label per state that has any. */
+export function progressLabels(p: GroupProgress): string[] {
   return [
-    p.inProgress > 0 ? `${p.inProgress.toLocaleString()} in progress` : null,
-    p.complete > 0 ? `${p.complete.toLocaleString()} complete` : null,
-    p.unseen > 0 ? `${p.unseen.toLocaleString()} not in any scan` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    ...(p.inProgress > 0 ? [`${p.inProgress.toLocaleString()} in progress`] : []),
+    ...(p.complete > 0 ? [`${p.complete.toLocaleString()} complete`] : []),
+    ...(p.unseen > 0 ? [`${p.unseen.toLocaleString()} not in any scan`] : []),
+  ];
 }
 
 export function countLabel(n: number): string {

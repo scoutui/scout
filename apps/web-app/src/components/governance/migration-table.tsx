@@ -31,20 +31,23 @@ import {
 import { type RowChange, SEARCH_PAST } from "@/lib/tracking-rows";
 import { cn } from "@/lib/utils";
 
-// Where the table is narrow the header hides and each row wraps into lines: the name, where it's going, then the figures.
+// Where the table is narrow the header hides and each row wraps into lines: the name, where it's going and the repos
+// it's used in, then the figures. A row's fill runs into the page's margins, past the lines between packages.
 const COLUMNS = {
-  all: "@3xl:grid @3xl:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_minmax(0,4fr)_4.5rem_4.5rem_7.5rem_1.5rem] @3xl:gap-x-4 @3xl:pr-4 @3xl:pl-8 @6xl:grid-cols-[minmax(0,5fr)_minmax(0,5fr)_minmax(0,4fr)_4.5rem_4.5rem_7.5rem_112px_1.5rem] @6xl:gap-x-6",
-  repo: "@3xl:grid @3xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_4.5rem_4.5rem_7.5rem] @3xl:gap-x-4 @3xl:pr-4 @3xl:pl-8 @6xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)_4.5rem_4.5rem_7.5rem_112px] @6xl:gap-x-6",
+  all: "@3xl:grid @3xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_minmax(0,4fr)_4.5rem_4.5rem_8.5rem_1.5rem] @3xl:gap-x-4 @6xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_minmax(0,4fr)_4.5rem_4.5rem_8.5rem_7rem] @6xl:gap-x-6",
+  repo: "@3xl:grid @3xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_4.5rem_4.5rem_8.5rem] @3xl:gap-x-4 @6xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_4.5rem_4.5rem_8.5rem_7rem] @6xl:gap-x-6",
 } as const;
-const rowClass = (scope: DashboardScope) => cn(COLUMNS[scope.kind], "relative flex flex-wrap items-baseline gap-x-4 gap-y-1 px-4 @max-3xl:pr-14");
-const FULL_LINE = "min-w-0 @max-3xl:basis-full";
-const ONE_LINE = "flex min-w-0 items-baseline gap-x-1.5 @max-3xl:flex-wrap";
-const FIGURE = "text-sm tabular-nums @3xl:text-right";
-const SECOND_LINE = "mt-0.5 text-xs text-muted-foreground @max-3xl:hidden";
+const GUTTERS = "-mx-4 px-4 @3xl:-mr-3 @3xl:-ml-6 @3xl:pr-3 @3xl:pl-6";
+const rowClass = (scope: DashboardScope) =>
+  cn(COLUMNS[scope.kind], GUTTERS, "relative flex flex-wrap items-baseline py-2 text-sm @max-3xl:pr-14 @max-3xl:before:order-1 @max-3xl:before:basis-full");
+const DETAIL = "min-w-0 @max-3xl:text-xs @max-3xl:text-muted-foreground";
+const ONE_LINE = "flex min-w-0 items-baseline gap-x-1.5 @max-3xl:flex-wrap @max-3xl:gap-x-1";
+const FIGURE = "tabular-nums @max-3xl:mr-4 @max-3xl:text-xs @3xl:text-right";
+const SECOND_LINE = "text-xs text-muted-foreground @max-3xl:hidden";
 /** Covers its row, so a click anywhere on the row is a click on it and the focus ring goes round the row. */
 const COVERS_ROW = "focus-row after:absolute after:inset-0";
-const CHEVRON = "size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none";
-const PHONE_MARK = "absolute top-5 right-5 size-4 text-muted-foreground @3xl:hidden";
+const CHEVRON = "absolute top-2.5 left-0.5 size-4 text-muted-foreground transition-transform motion-reduce:transition-none @max-3xl:hidden";
+const PHONE_MARK = "absolute top-2.5 right-4 size-4 text-muted-foreground @3xl:hidden";
 const WARN_TEXT_SELECTED = "text-[color-mix(in_oklab,var(--status-warn-text)_85%,var(--foreground))]";
 
 export const editButtonId = (recordId: string) => `edit-record-${recordId}`;
@@ -97,7 +100,7 @@ export function MigrationTable({
   const groupBody = (group: PackageGroup, complete = false) => {
     const open = isOpen(group, complete);
     return (
-      <tbody key={group.packageName} className={cn("block", open && "@3xl:pb-2")}>
+      <tbody key={group.packageName} className="block border-b py-1">
         <PackageRow
           scope={scope}
           group={group}
@@ -112,47 +115,42 @@ export function MigrationTable({
 
   const completeLabel = (
     <>
-      <ChevronRight
-        aria-hidden
-        strokeWidth={1.5}
-        className={cn(CHEVRON, "group-hover/toggle:text-foreground", completeShown && "rotate-90")}
-      />
-      <span className="text-xs font-medium text-muted-foreground group-hover/toggle:text-foreground">
-        {completeShown
-          ? `${map.completeRecords.toLocaleString()} complete`
-          : `Show ${map.completeRecords.toLocaleString()} complete`}
-      </span>
+      <ChevronRight aria-hidden className={cn(CHEVRON, completeShown && "rotate-90")} />
+      {completeShown
+        ? `${map.completeRecords.toLocaleString()} complete`
+        : `Show ${map.completeRecords.toLocaleString()} complete`}
+      <ChevronDown aria-hidden className={cn(PHONE_MARK, completeShown && "rotate-180")} />
     </>
   );
+  const completeClass = "relative block text-left text-xs/5 text-muted-foreground py-2";
   const headClass = "text-label text-muted-foreground";
 
   return (
-    <table aria-label="Records" className="panel block overflow-clip [&>tbody+tbody]:border-t">
-      <thead className="pin-under-top-bar z-20 block @max-3xl:hidden">
-        <tr className={cn(COLUMNS[scope.kind], "h-9 items-center border-b border-border bg-background")}>
+    <table aria-label="Records" className="block @max-3xl:border-t [&_tbody_:is(a,button)]:scroll-mt-26">
+      <thead className={cn(GUTTERS, "pin-under-top-bar z-20 block bg-background @max-3xl:hidden")}>
+        <tr className={cn(COLUMNS[scope.kind], "h-9 items-center border-b")}>
           <th scope="col" className={cn(headClass, "text-left")}>Name</th>
           <th scope="col" className={cn(headClass, "text-left")}>Replacement</th>
           {scope.kind === "all" ? <th scope="col" className={cn(headClass, "text-left")}>Used in</th> : null}
           <th scope="col" className={cn(headClass, "text-right")}>Migrated</th>
           <th scope="col" className={cn(headClass, "text-right")}>Uses left</th>
           <th scope="col" className={cn(headClass, "text-right")}>{since === null ? "Change" : `Since ${formatShortDay(since)}`}</th>
-          <td className="@max-6xl:hidden" />
-          {scope.kind === "all" ? <th scope="col">{onEdit ? <span className="sr-only">Edit</span> : null}</th> : null}
+          {scope.kind === "all" && onEdit ? <th scope="col"><span className="sr-only">Edit</span></th> : <td className="@max-6xl:hidden" />}
         </tr>
       </thead>
       {map.groups.map((group) => groupBody(group))}
       {map.complete.length > 0 ? (
-        <tbody className="block">
-          <tr className="flex min-h-11">
-            <th scope="row" className="flex-1 text-left font-normal">
+        <tbody className="block border-b py-1">
+          <tr className="block">
+            <th scope="row" className="block font-normal">
               {searching ? (
-                <div className="flex min-h-11 items-center gap-1.5 px-3">{completeLabel}</div>
+                <div className={cn(GUTTERS, completeClass)}>{completeLabel}</div>
               ) : (
                 <button
                   type="button"
                   aria-expanded={completeShown}
                   onClick={onToggleComplete}
-                  className="group/toggle focus-panel-row flex size-full min-h-11 cursor-pointer items-center gap-1.5 px-3 text-left"
+                  className={cn(GUTTERS, completeClass, "focus-panel-row w-[calc(100%+2rem)] cursor-pointer transition-colors hover:text-foreground @3xl:w-[calc(100%+2.25rem)]")}
                 >
                   {completeLabel}
                 </button>
@@ -193,17 +191,18 @@ function PackageRow({
   const { packageName, left, replacementPackage } = group;
   const wholePackage = group.recordCount === 1 && group.rows[0]?.record.grain === "package";
   const count = wholePackage ? "Whole package" : countLabel(group.recordCount);
+  const used = scope.kind === "all" && inUse(left);
   const name = (
-    <span className="flex min-w-0 items-baseline gap-2 text-xs">
-      <span className="min-w-0 font-medium">
+    <span className="flex min-w-0 items-baseline gap-2">
+      <span className="max-w-full shrink-0 font-medium">
         <PackageName name={packageName} />
       </span>{" "}
-      <span className="shrink-0 text-muted-foreground @max-3xl:hidden">{count}</span>
+      <span className="min-w-0 truncate text-xs text-muted-foreground @max-3xl:hidden">{count}</span>
     </span>
   );
   return (
-    <tr className={cn(rowClass(scope), "py-4 @3xl:py-3", onFold && "transition-colors hover:bg-secondary dark:hover:bg-accent")}>
-      <th scope="row" className={cn(FULL_LINE, "text-left font-normal")}>
+    <tr className={cn(rowClass(scope), onFold && "transition-colors hover:bg-secondary dark:hover:bg-accent")}>
+      <th scope="row" className="min-w-0 text-left font-normal @max-3xl:basis-full">
         {onFold ? (
           <button
             type="button"
@@ -212,11 +211,7 @@ function PackageRow({
             onClick={onFold}
             className={cn(COVERS_ROW, "block w-full min-w-0 cursor-pointer text-left")}
           >
-            <ChevronRight
-              aria-hidden
-              strokeWidth={1.5}
-              className={cn(CHEVRON, "absolute top-4.5 left-3 @max-3xl:hidden", open && "rotate-90")}
-            />
+            <ChevronRight aria-hidden className={cn(CHEVRON, open && "rotate-90")} />
             {name}
             <ChevronDown aria-hidden className={cn(PHONE_MARK, "transition-transform motion-reduce:transition-none", open && "rotate-180")} />
           </button>
@@ -224,19 +219,20 @@ function PackageRow({
           name
         )}
       </th>
-      <td className={cn(FULL_LINE, "text-sm @max-3xl:text-muted-foreground")}>
+      <td className={DETAIL}>
         <div className={ONE_LINE}>
           <span className="@3xl:hidden">{count}</span>{" "}
           {replacementPackage ? (
             <>
               <span className="@3xl:hidden">to</span>{" "}
-              <span className="min-w-0 text-xs">
+              <span className="min-w-0">
                 <PackageName name={replacementPackage} />
               </span>
             </>
           ) : group.retired ? (
             <span className="@max-3xl:lowercase">Retired</span>
           ) : null}
+          {used ? <PhoneComma /> : null}
         </div>
       </td>
       {scope.kind === "all" ? <UsedIn left={left} hrefOf={(repoId) => group.repoHrefs[repoId] ?? null} name={packageName} /> : null}
@@ -244,7 +240,6 @@ function PackageRow({
       <UsesLeft left={left} selected={false} />
       <ChangeCell change={inUse(left) ? group.change : null} showDay={!dayInHeading} />
       <TrendCell scope={scope} id={`package-${packageName}`} trend={group.trend} />
-      {scope.kind === "all" ? <td className="@max-3xl:hidden" /> : null}
     </tr>
   );
 }
@@ -270,9 +265,8 @@ function RecordRow({
   const name = rowName(record);
   const left = leftOf(stat);
   const used = inUse(left);
-  const nameClass = "block max-w-full shrink-0 truncate font-mono text-xs";
+  const nameClass = "block max-w-full shrink-0 truncate";
   const wholePackage = record.grain === "package" ? wholePackageLabel(componentCount) : null;
-  const under = wholePackage;
   const successor = disposition.kind === "superseded" ? successorLabel(disposition.by) : null;
   const successorPackage = group.replacementPackage ? null : successor?.packageName;
   return (
@@ -282,14 +276,13 @@ function RecordRow({
       aria-current={highlighted ? "true" : undefined}
       className={cn(
         rowClass(scope),
-        "group/row focus-panel-row scroll-mt-24 py-4 transition-colors motion-reduce:transition-none",
-        "@max-3xl:ml-4 @max-3xl:border-t @3xl:py-2",
+        "group/row focus-panel-row scroll-mt-24 transition-colors motion-reduce:transition-none @max-3xl:pl-8",
         highlighted
           ? "selected shadow-[inset_0_1px_0_var(--selected-edge),inset_0_-1px_0_var(--selected-edge)]"
           : stat?.trackingId && "hover:bg-secondary dark:hover:bg-accent",
       )}
     >
-      <th scope="row" className={cn(FULL_LINE, "text-left font-normal @3xl:pl-5")}>
+      <th scope="row" className="min-w-0 text-left font-normal @max-3xl:basis-full @3xl:pl-6">
         <div className="flex min-w-0 items-baseline gap-2">
           {stat?.trackingId ? (
             <Link href={derivedChartHref(stat.trackingId, scope)} className={cn(nameClass, COVERS_ROW)}>
@@ -300,19 +293,19 @@ function RecordRow({
           ) : (
             <span className={nameClass}>{name}</span>
           )}{" "}
-          {under ? (
+          {wholePackage ? (
             <span className="min-w-0 flex-1 text-xs text-muted-foreground @max-3xl:hidden">
-              {wholePackage ? <span className="block truncate">{wholePackage}</span> : <PackageName name={under} mutedScope={false} />}
+              <span className="block truncate">{wholePackage}</span>
             </span>
           ) : null}
         </div>
       </th>
-      <td className={cn(FULL_LINE, "text-sm @max-3xl:text-muted-foreground")}>
+      <td className={cn(DETAIL, (!successor || stat?.successorDeprecated) && "@max-3xl:basis-full")}>
         <div className={ONE_LINE}>
           {successor ? (
             <>
-              <span className="@3xl:hidden">{wholePackage ? "Whole package " : under ? `from ${under} ` : null}to</span>{" "}
-              <span className="max-w-full shrink-0 truncate font-mono text-xs">{successor.name}</span>{" "}
+              <span className="@3xl:hidden">{wholePackage ? "Whole package " : null}to</span>{" "}
+              <span className="max-w-full shrink-0 truncate">{successor.name}</span>{" "}
               {successorPackage ? (
                 <span className="flex min-w-0 flex-1 items-baseline gap-1 text-xs text-muted-foreground">
                   <span className="@3xl:hidden">·</span> <PackageName name={successorPackage} mutedScope={false} />
@@ -322,20 +315,22 @@ function RecordRow({
           ) : (
             <>
               {group.retired ? <span className="@3xl:sr-only">Retired</span> : <span className="shrink-0">Retired</span>}
-              {under ? <span className="@3xl:hidden">{wholePackage ? ", whole package" : ` from ${under}`}</span> : null}
+              {wholePackage ? <span className="-ml-1 @3xl:hidden">, whole package</span> : null}
             </>
           )}{" "}
           {disposition.kind === "retired" ? (
             <RetiredReason reason={disposition.reason} />
+          ) : scope.kind === "all" && used && !stat?.successorDeprecated ? (
+            <PhoneComma />
           ) : null}
         </div>
         {stat?.successorDeprecated ? (
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs">
+          <div className="flex flex-wrap items-center gap-x-3 text-xs/5">
             <span className={cn("flex items-center gap-1", highlighted ? WARN_TEXT_SELECTED : "text-status-warn-text")}>
               <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3 shrink-0" />
               Replacement deprecated
             </span>
-            {nextHop ? <span className="font-mono text-muted-foreground wrap-anywhere">{`→ ${pickLabel(nextHop)}`}</span> : null}
+            {nextHop ? <span className="text-muted-foreground wrap-anywhere">{`→ ${pickLabel(nextHop)}`}</span> : null}
           </div>
         ) : null}
       </td>
@@ -343,9 +338,8 @@ function RecordRow({
       <Migrated value={used ? (progress?.migrated ?? null) : null} retired={disposition.kind === "retired" && left.kind === "count"} />
       <UsesLeft left={left} selected={highlighted} />
       <ChangeCell change={used ? (progress?.change ?? null) : null} showDay={!dayInHeading && group.change === null} />
-      <TrendCell scope={scope} id={record.id} trend={[]} />
       {scope.kind === "all" ? (
-        <td className="@max-3xl:absolute @max-3xl:right-4 @max-3xl:bottom-3 @3xl:self-center @3xl:justify-self-end">
+        <td className="-my-1 flex self-center justify-self-end @max-3xl:absolute @max-3xl:my-0 @max-3xl:right-3 @max-3xl:bottom-1.5">
           {onEdit ? (
             <Button
               id={editButtonId(record.id)}
@@ -365,14 +359,19 @@ function RecordRow({
   );
 }
 
+/** Ends what a row says of its replacement where the repos it's used in follow on the same line. */
+function PhoneComma() {
+  return <span className="-ml-1 mr-1 @3xl:hidden">,</span>;
+}
+
 /** The share migrated, in ink; a muted dash for a retirement, which has none. */
 function Migrated({ value, retired }: { value: number | null; retired: boolean }) {
   return (
-    <td className={cn(FIGURE, "@max-3xl:order-2", value === null && "@max-3xl:hidden")}>
+    <td className={cn(FIGURE, "@max-3xl:order-3 @max-3xl:text-muted-foreground", value === null && "@max-3xl:hidden")}>
       {value !== null ? (
         <>
           {formatPct(value)}
-          <span className="text-muted-foreground @3xl:hidden"> migrated</span>
+          <span className="@3xl:hidden"> migrated</span>
         </>
       ) : retired ? (
         <span aria-hidden className="text-muted-foreground">–</span>
@@ -391,9 +390,9 @@ function UsesLeft({ left, selected }: { left: Left; selected: boolean }) {
   }[text.kind];
   return (
     // Words wider than the column run back over the empty Migrated cell.
-    <td className={cn(FIGURE, "whitespace-nowrap @max-3xl:order-1 @3xl:flex @3xl:justify-end", tone)}>
+    <td className={cn(FIGURE, "whitespace-nowrap @max-3xl:order-2 @3xl:flex @3xl:justify-end", text.kind === "count" && "@max-3xl:font-medium", tone)}>
       {text.text}
-      {text.kind === "count" ? <span className="text-muted-foreground @3xl:hidden"> left</span> : null}
+      {text.kind === "count" ? <span className="font-normal text-muted-foreground @3xl:hidden"> left</span> : null}
     </td>
   );
 }
@@ -403,7 +402,7 @@ function ChangeCell({ change, showDay }: { change: RowChange; showDay: boolean }
   const read = change !== null && change.delta !== null ? { ...change, delta: change.delta } : null;
   const reposAdded = read ? formatReposAdded(read.reposAdded) : null;
   return (
-    <td className={cn(FIGURE, "@max-3xl:order-3", read === null && "@max-3xl:hidden")}>
+    <td className={cn(FIGURE, "@max-3xl:order-4", read === null && "@max-3xl:hidden")}>
       {read ? (
         <>
           <span className="inline-flex items-baseline gap-3 whitespace-nowrap">
@@ -471,7 +470,7 @@ function Delta({ delta, since }: { delta: number; since: string }) {
 
 function TrendCell({ scope, id, trend }: { scope: DashboardScope; id: string; trend: CohortSeries[] }) {
   return (
-    <td className="self-center @max-6xl:hidden">
+    <td className="-my-1.5 self-center @max-6xl:hidden">
       {trend.length > 0 ? (
         <DashboardSparkline
           uid={id}
@@ -491,16 +490,16 @@ function UsedIn({ left, hrefOf, name }: { left: Left; hrefOf: (repoId: string) =
   const repos = left.kind === "count" ? left.repos : [];
   const [top] = repos;
   return (
-    <td className={cn("min-w-0 text-xs", top ? "@max-3xl:basis-full" : "@max-3xl:hidden")}>
+    <td className={cn("min-w-0 text-xs text-muted-foreground", !top && "@max-3xl:hidden")}>
       {top ? (
-        <div className="flex min-w-0 items-baseline gap-1.5">
-          <span className="text-muted-foreground @3xl:hidden">in</span>{" "}
+        <div className="flex min-w-0 items-baseline gap-1.5 @max-3xl:gap-1">
+          <span className="@3xl:hidden">in</span>{" "}
           <RepoName repo={top} href={hrefOf(top.repoId)} className="relative z-10 min-w-0" count={false} />{" "}
           {repos.length > 1 ? (
             <Popover>
               <PopoverTrigger
                 aria-label={`${(repos.length - 1).toLocaleString()} more ${repos.length === 2 ? "repo" : "repos"} using ${name}`}
-                className="relative z-10 shrink-0 cursor-pointer rounded-sm px-1 tabular-nums text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-accent data-popup-open:text-foreground"
+                className="relative z-10 shrink-0 cursor-pointer rounded-sm px-1 tabular-nums hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-popup-open:bg-accent data-popup-open:text-foreground"
               >
                 +{(repos.length - 1).toLocaleString()}
               </PopoverTrigger>
@@ -539,7 +538,7 @@ function RepoName({
 }: { repo: RepoLeft; href: string | null; className: string; underline?: boolean; count?: boolean }) {
   const content = (
     <>
-      <span className={cn("truncate font-mono", underline && "underline-offset-4 group-hover/repo:underline group-focus-visible/repo:underline")}>
+      <span className={cn("truncate", underline && "underline-offset-4 group-hover/repo:underline group-focus-visible/repo:underline")}>
         {repo.repoId}
       </span>{" "}
       {!count || repo.n === null ? null : (
