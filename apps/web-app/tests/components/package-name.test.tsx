@@ -19,6 +19,7 @@ describe("PackageName", () => {
     const { container } = render(<PackageName name="@acme/very-long-package-name" />);
     const [scope, rest] = [...(container.firstElementChild?.children ?? [])];
     expect(scope).toHaveClass("shrink-0");
+    expect(scope).not.toHaveAttribute("style");
     expect(rest).not.toHaveClass("shrink-0");
   });
 
