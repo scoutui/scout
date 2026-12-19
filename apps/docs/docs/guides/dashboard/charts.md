@@ -100,7 +100,7 @@ The export covers the period picked at the top of the chart and the lines drawn.
 
 ## Change or delete a chart
 
-On a chart's page, except for a **Stacked** chart, the **Uses** and **% of uses** toggle switches the view without changing the saved chart.
+On a **Trend** or **Table** chart's page, press **Uses** or **% of uses** at the top left of the chart to pick the other one. The saved chart doesn't change. A **Stacked** chart shows only **% of uses**, and a **Bars** chart shows both beside each bar.
 
 Only the person who created a chart, or an Admin, can change or delete it, so only they see **Edit**, and **Delete chart…** under **⋯**.
 
