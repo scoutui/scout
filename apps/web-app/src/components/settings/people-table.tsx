@@ -51,66 +51,64 @@ export function PeopleTable({ people, now }: { people: PersonListing[]; now: Dat
 
   return (
     <div className="space-y-2">
-      <div className="panel overflow-hidden">
-        <Table className="max-md:block">
-          <TableHeader className="hidden md:table-header-group">
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Last signed in</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead className="w-44" />
-            </TableRow>
-          </TableHeader>
-          <TableBody className="max-md:block max-md:divide-y">
-            {shown.map((person) => {
-              return (
-                <TableRow
-                  key={person.userId}
-                  className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-3"
-                >
-                  <TableCell className={`${STACKED_CELL} max-md:col-span-2 whitespace-normal font-medium max-md:empty:hidden`}>
-                    {person.name}
-                  </TableCell>
-                  <TableCell className={`${STACKED_CELL} max-md:col-span-2 whitespace-normal wrap-anywhere text-muted-foreground`}>
-                    {person.email}
-                  </TableCell>
-                  <TableCell className={`${STACKED_CELL} max-md:col-span-2 text-muted-foreground max-md:text-xs`}>
-                    <span className="md:hidden">Last signed in </span>
-                    {person.lastSignedInAt ? (
-                      <span title={formatAbsoluteUtc(person.lastSignedInAt)}>{relativeTime(person.lastSignedInAt, now)}</span>
-                    ) : "—"}
-                  </TableCell>
-                  <TableCell className={`${STACKED_CELL} py-0.5 max-md:pt-1`}>
-                    {person.canChangeRole ? (
-                      <Select
-                        value={person.role}
-                        disabled={pending}
-                        onValueChange={(role: Role | null) => { if (role) pickRole(person.userId, role); }}
-                        items={ROLES.map((role) => ({ value: role, label: ROLE_NAMES[role] }))}
-                      >
-                        <SelectTrigger aria-label={`Role for ${person.email}`} className="w-auto">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {ROLES.map((role) => (
-                            <SelectItem key={role} value={role}>{ROLE_NAMES[role]}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : roleLabel(person)}
-                  </TableCell>
-                  <TableCell className={`${STACKED_CELL} max-md:pt-1 whitespace-normal max-md:empty:hidden`}>
-                    {person.canRemove ? (
-                      <RemoveButton email={person.email} pending={pending} onRemove={() => remove(person.userId)} />
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+      <Table flush className="max-md:block">
+        <TableHeader className="hidden md:table-header-group">
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead>Last signed in</TableHead>
+            <TableHead>Role</TableHead>
+            <TableHead className="w-44" />
+          </TableRow>
+        </TableHeader>
+        <TableBody className="max-md:block max-md:divide-y">
+          {shown.map((person) => {
+            return (
+              <TableRow
+                key={person.userId}
+                className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-x-3 max-md:gap-y-1 max-md:px-3 max-md:py-3 max-md:first:pt-0"
+              >
+                <TableCell className={`${STACKED_CELL} max-md:col-span-2 whitespace-normal font-medium max-md:empty:hidden`}>
+                  {person.name}
+                </TableCell>
+                <TableCell className={`${STACKED_CELL} max-md:col-span-2 whitespace-normal wrap-anywhere text-muted-foreground`}>
+                  {person.email}
+                </TableCell>
+                <TableCell className={`${STACKED_CELL} max-md:col-span-2 text-muted-foreground max-md:text-xs`}>
+                  <span className="md:hidden">Last signed in </span>
+                  {person.lastSignedInAt ? (
+                    <span title={formatAbsoluteUtc(person.lastSignedInAt)}>{relativeTime(person.lastSignedInAt, now)}</span>
+                  ) : "—"}
+                </TableCell>
+                <TableCell className={`${STACKED_CELL} py-0.5 max-md:pt-1`}>
+                  {person.canChangeRole ? (
+                    <Select
+                      value={person.role}
+                      disabled={pending}
+                      onValueChange={(role: Role | null) => { if (role) pickRole(person.userId, role); }}
+                      items={ROLES.map((role) => ({ value: role, label: ROLE_NAMES[role] }))}
+                    >
+                      <SelectTrigger aria-label={`Role for ${person.email}`} className="w-auto">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ROLES.map((role) => (
+                          <SelectItem key={role} value={role}>{ROLE_NAMES[role]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : roleLabel(person)}
+                </TableCell>
+                <TableCell className={`${STACKED_CELL} py-1.5 max-md:pt-1 whitespace-normal max-md:empty:hidden`}>
+                  {person.canRemove ? (
+                    <RemoveButton email={person.email} pending={pending} onRemove={() => remove(person.userId)} />
+                  ) : null}
+                </TableCell>
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>
   );

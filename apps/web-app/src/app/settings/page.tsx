@@ -40,7 +40,7 @@ export default async function SettingsPage() {
       <SettingsTabs
         sendFailed={destinations.some(({ failedAt }) => failedAt !== null)}
         people={
-          <div className="space-y-3">
+          <div className="space-y-6">
             <dl className="grid max-w-prose grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
               {ROLE_SUMMARY.map(([role, summary]) => (
                 <Fragment key={role}>
@@ -49,8 +49,10 @@ export default async function SettingsPage() {
                 </Fragment>
               ))}
             </dl>
-            <PeopleTable people={people} now={now} />
-            <p className="max-w-prose text-muted-foreground">Removing someone signs them out everywhere.</p>
+            <div className="space-y-3">
+              <PeopleTable people={people} now={now} />
+              <p className="max-w-prose text-muted-foreground">Removing someone signs them out everywhere.</p>
+            </div>
           </div>
         }
         notifications={<Notifications destinations={destinations} repoIds={repoIds} now={now} />}

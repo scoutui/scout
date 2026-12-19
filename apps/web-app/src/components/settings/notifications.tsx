@@ -40,7 +40,7 @@ export function Notifications({ destinations, repoIds, now }: { destinations: De
   return (
     <section aria-labelledby="notifications-title" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="notifications-title" className="text-base font-medium">Channels and webhooks</h2>
+        <h2 id="notifications-title" className="text-base font-semibold">Channels and webhooks</h2>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button ref={addRef} className={ROW_BUTTON} />}>
             <Plus aria-hidden />

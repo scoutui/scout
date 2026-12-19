@@ -36,8 +36,8 @@ export function AuditLog({ latest }: { latest: AuditLogPage }) {
   if (entries.length === 0) return <p className="text-muted-foreground">No changes</p>;
   return (
     <div className="space-y-2">
-      <div ref={listRef} tabIndex={-1} className="panel overflow-hidden outline-none">
-        <Table className="max-md:block">
+      <div ref={listRef} tabIndex={-1} className="outline-none">
+        <Table flush className="max-md:block">
           <TableHeader className="max-md:hidden">
             <TableRow>
               <TableHead>Time</TableHead>
@@ -47,7 +47,7 @@ export function AuditLog({ latest }: { latest: AuditLogPage }) {
           </TableHeader>
           <TableBody className="max-md:block max-md:divide-y">
             {entries.map((entry) => (
-              <TableRow key={entry.id} className="max-md:flex max-md:flex-wrap max-md:justify-between max-md:gap-x-3 max-md:gap-y-1 max-md:p-3">
+              <TableRow key={entry.id} className="max-md:flex max-md:flex-wrap max-md:justify-between max-md:gap-x-3 max-md:gap-y-1 max-md:p-3 max-md:first:pt-0">
                 <TableCell className={`${STACKED_CELL} text-muted-foreground max-md:order-3 max-md:text-xs`}>
                   {formatDateTimeUtc(entry.at)}
                 </TableCell>
@@ -61,7 +61,7 @@ export function AuditLog({ latest }: { latest: AuditLogPage }) {
             ))}
           </TableBody>
         </Table>
-        {more ? <Button variant="ghost" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={showMore}>Show more</Button> : null}
+        {more ? <Button variant="ghost" className="-ms-3 mt-1.5" disabled={pending} focusableWhenDisabled onClick={showMore}>Show more</Button> : null}
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>
