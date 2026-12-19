@@ -7,7 +7,7 @@ export default function ChartsLoading() {
         <div className="h-8 w-24 animate-pulse motion-reduce:animate-none rounded-md bg-muted/40" />
         <div className="h-4 w-48 animate-pulse motion-reduce:animate-none rounded-sm bg-muted/30" />
       </div>
-      <TableSkeleton rows={6} columns={3} />
+      <TableSkeleton flush rows={6} columns={5} />
     </div>
   );
 }
