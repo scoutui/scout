@@ -113,7 +113,7 @@ describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
   it.each(["", "?tab=composition&pin=up:gone", "?tab=events"])("opens on the uses, with no tabs, at %j", async (search) => {
     await show(button.id, search);
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(document.body).toHaveTextContent("7 uses · 4 files");
+    expect(document.body).toHaveTextContent("7 uses in 4 files");
   });
 
   it("shows one line per call site, naming every component that renders it", async () => {

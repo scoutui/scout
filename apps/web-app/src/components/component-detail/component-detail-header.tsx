@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import type { ComponentDetail } from "@scoutui/web-shared";
 import { friendlyKind } from "@scoutui/web-shared/client";
 import { DeprecatedBadge } from "@/components/deprecated-mark";
+import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { MigrationLine } from "@/components/governance/migration-line";
 import { PageHeader } from "@/components/ui/page-header";
 import { kindLabel, NO_PACKAGE_TITLE, ORIGIN_DESCRIPTION, selectedRowHref } from "@/lib/component-facets";
@@ -38,7 +39,9 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
                 )}
               </span>
               {detail.definedAt ? (
-                <span className="wrap-anywhere font-mono">{detail.definedAt.filePath}:{detail.definedAt.line}:{detail.definedAt.column}</span>
+                <span className="wrap-anywhere font-mono">
+                  <SlashBreaks text={`${detail.definedAt.filePath}:${detail.definedAt.line}:${detail.definedAt.column}`} />
+                </span>
               ) : null}
             </>
           ) : (

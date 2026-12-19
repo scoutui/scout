@@ -1,7 +1,6 @@
 "use client";
 import { useMemo } from "react";
 import type { CrossRepoUsage } from "@scoutui/web-shared";
-import { plural } from "@scoutui/web-shared/client";
 import {
   Table,
   TableBody,
@@ -15,7 +14,6 @@ import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortabl
 import { sortByVersion } from "@/lib/version-order";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 
 type SortKey = "repoId" | "version" | "occurrenceCount" | "deprecated" | "committedAt";
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["occurrenceCount", "committedAt"]);
@@ -37,53 +35,49 @@ export function CrossRepoUsedInTable({
   );
 
   return (
-    <div className="panel overflow-hidden">
-      <Table containerClassName="max-h-[70vh] overflow-y-auto">
-        <TableHeader className="sticky top-0 z-10 hidden sm:table-header-group">
+      <Table flush>
+        <TableHeader className="pin-under-top-bar z-10">
           <TableRow>
             <TableHead className="w-full" aria-sort={ariaSort("repoId", sortKey, sortDir)}>
               <SortButton label="Repo" sortKey="repoId" current={sortKey} dir={sortDir} onClick={toggleSort} />
             </TableHead>
-            <TableHead className="whitespace-nowrap" aria-sort={ariaSort("version", sortKey, sortDir)}>
+            <TableHead className="max-sm:hidden" aria-sort={ariaSort("version", sortKey, sortDir)}>
               <SortButton label="Version" sortKey="version" current={sortKey} dir={sortDir} onClick={toggleSort} />
             </TableHead>
-            <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
+            <TableHead className="text-right max-sm:after:end-3" aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
               <SortButton label="Uses" sortKey="occurrenceCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
             </TableHead>
-            <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("deprecated", sortKey, sortDir)}>
+            <TableHead className="text-right max-sm:hidden" aria-sort={ariaSort("deprecated", sortKey, sortDir)}>
               <SortButton label="Deprecated" sortKey="deprecated" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
             </TableHead>
-            <TableHead className="whitespace-nowrap text-right pr-3" aria-sort={ariaSort("committedAt", sortKey, sortDir)}>
+            <TableHead className="text-right max-sm:hidden" aria-sort={ariaSort("committedAt", sortKey, sortDir)}>
               <SortButton label="Committed" sortKey="committedAt" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody className="max-sm:divide-y">
+        <TableBody>
           {sorted.map(u => {
             const href = `/repos/${encodeURIComponent(u.repoId)}/components/${encodeURIComponent(componentId)}`;
             return (
-              <TableRow key={u.repoId} className="cursor-pointer hover:bg-muted/50">
-                <CellLink href={href} cellClassName="w-full max-w-0" title={u.repoId}>
-                  <span className="block text-code max-sm:whitespace-normal max-sm:wrap-anywhere sm:truncate"><SlashBreaks text={u.repoId} /></span>
-                  <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs tabular-nums text-muted-foreground sm:hidden">
+              <TableRow key={u.repoId}>
+                <CellLink href={href} cellClassName="w-full max-w-0 align-baseline" title={u.repoId}>
+                  <span className="block font-medium max-sm:whitespace-normal max-sm:wrap-anywhere sm:truncate"><SlashBreaks text={u.repoId} /></span>
+                  <span className="flex flex-wrap items-baseline gap-x-4 whitespace-normal text-xs tabular-nums text-muted-foreground sm:hidden">
                     <span className="font-mono">{u.version ?? "unversioned"}</span>
-                    <SeparatorDot />
-                    <span>{plural(u.occurrenceCount, "use")}</span>
-                    {u.deprecated ? (<><SeparatorDot /><span className="font-medium text-status-warn-text">deprecated</span></>) : null}
-                    <SeparatorDot />
+                    {u.deprecated ? <span className="font-medium text-status-warn-text">deprecated</span> : null}
                     <span>{relativeTime(u.committedAt)}</span>
                   </span>
                 </CellLink>
-                <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className="font-mono text-xs tabular-nums text-muted-foreground">
+                <CellLink href={href} tabIndex={-1} cellClassName="align-baseline max-sm:hidden" className="font-mono text-xs tabular-nums text-muted-foreground">
                   {u.version ?? "—"}
                 </CellLink>
-                <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className="text-right tabular-nums">
+                <CellLink href={href} tabIndex={-1} cellClassName="align-baseline" className="text-right font-medium tabular-nums">
                   {u.occurrenceCount.toLocaleString()}
                 </CellLink>
                 <CellLink
                   href={href}
                   tabIndex={-1}
-                  cellClassName="hidden sm:table-cell"
+                  cellClassName="align-baseline max-sm:hidden"
                   className={`text-right text-xs ${u.deprecated ? "font-medium text-status-warn-text" : "text-muted-foreground"}`}
                 >
                   {u.deprecated ? "deprecated" : "—"}
@@ -91,7 +85,7 @@ export function CrossRepoUsedInTable({
                 <CellLink
                   href={href}
                   tabIndex={-1}
-                  cellClassName="hidden pr-1 sm:table-cell"
+                  cellClassName="align-baseline max-sm:hidden"
                   className="text-right text-xs text-muted-foreground"
                   title={formatAbsoluteUtc(u.committedAt)}
                 >
@@ -102,6 +96,5 @@ export function CrossRepoUsedInTable({
           })}
         </TableBody>
       </Table>
-    </div>
   );
 }
