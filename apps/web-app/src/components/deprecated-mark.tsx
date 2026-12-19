@@ -2,7 +2,7 @@ import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 /**
- * A deprecated component's marker in a table row or a render tree chip: the
+ * A deprecated component's marker in a table row: the
  * warning glyph in `--status-warn` right after the name, with the word for
  * screen readers.
  */

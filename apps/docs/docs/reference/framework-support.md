@@ -22,7 +22,7 @@ The scan doesn't read HTML files or Lit templates.
 
 The scan skips files with any other extension, such as `.html` or `.svelte`, even when `include` matches them.
 
-*Renders and rendered by* is what the dashboard's **Composition** tab shows and what `composition` holds in the [scan file](/docs/reference/artifact#composition): which components a component's own code renders, and which components render it. [Composition](/docs/explanation/composition-and-ownership) explains it.
+*Renders and rendered by* is what `composition` holds in the [scan file](/docs/reference/artifact#composition): which components a component's own code renders, and which components render it. The dashboard shows the second as **Rendered by** in a component's list of uses. [Renders and rendered by](/docs/explanation/composition-and-ownership) explains both.
 
 ## React
 
@@ -115,7 +115,7 @@ A native HTML attribute, such as `required`, `maxlength`, or `dir`, never makes 
 
 **Declared props:** a tag linked to a package gets the props that package's manifest declares for it. So does a React or Vue component from any installed package that's exported as a call whose first argument names the tag, such as `createComponent({ tagName: "acme-button", … })`. See [`declared`](/docs/reference/artifact#declared).
 
-**Renders and rendered by:** a web component counts for the React, Vue, or Angular component whose code contains it. On its **Composition** tab it renders nothing, because what a web component draws inside itself isn't read.
+**Renders and rendered by:** a web component counts for the React, Vue, or Angular component whose code contains it. It renders nothing itself, because what a web component draws inside itself isn't read.
 
 **Known gaps:**
 

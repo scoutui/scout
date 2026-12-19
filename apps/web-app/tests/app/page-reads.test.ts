@@ -5,7 +5,7 @@ import { Children, isValidElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { componentKey } from "@scoutui/scan-format";
 import {
-  PostgresDriver, PROJECTION_VERSION, type ComponentRow, type ComponentSummary, type CompositionGraph, type PackageDetail,
+  PostgresDriver, PROJECTION_VERSION, type ComponentRow, type ComponentSummary, type PackageDetail,
   type PackageSummary, type RepoDetail, type RepoSummary, type ScanSummary, type StorageDriver,
 } from "@scoutui/web-shared";
 import { component, packageExport, repoDeclaration } from "../../../../packages/web-shared/tests/helpers/builders.ts";
@@ -183,18 +183,15 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
     });
   });
 
-  it("assembles component head, every Usage row and stored graph without raw archives", async () => {
+  it("assembles component head, and every Usage row without raw archives", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       const { default: page } = await import("@/app/repos/[repoId]/components/[componentId]/page");
       const recorder = recordQueries(true);
       const tree = await recorder.read(() => page(componentParams));
-      const tabs = propsFor(tree, "DetailTabs");
-      expect(tabs?.detail).toMatchObject({ displayName: "Button", occurrences: [{ filePath: "src/z.tsx", line: 3 }] });
-      const graph = tabs?.graph as CompositionGraph | undefined;
-      expect(graph?.nodes.map(node => node.id).sort()).toEqual([button, panel].sort());
-      expect(graph?.edges).toEqual([{ source: panel, target: button, count: 1 }]);
-      expect(tabs?.source).toEqual({ remote: null, commit: "abc" });
+      const usage = propsFor(tree, "UsageTab");
+      expect(usage?.detail).toMatchObject({ displayName: "Button", occurrences: [{ filePath: "src/z.tsx", line: 3 }] });
+      expect(usage?.source).toEqual({ remote: null, commit: "abc" });
       expect(recorder.queries.filter(readsEveryComponent)).toEqual([]);
       expect(recorder.forbiddenRawQueries).toEqual([]);
       expect(recorder.componentHeadOccurrenceQueries).toEqual([]);

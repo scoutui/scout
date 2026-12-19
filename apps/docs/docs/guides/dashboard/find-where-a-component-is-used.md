@@ -21,7 +21,7 @@ Search finds components, packages, repos, [lifecycle records](/docs/reference/gl
 
 Press **Esc** to close search.
 
-When you're not typing in a field, **/** opens search too, except on a component's **Usage** tab with a search box, where it goes to that box. No key opens search while a dialog or sheet is open.
+When you're not typing in a field, **/** opens search too, except on a component's page with a search box, where it goes to that box. No key opens search while a dialog or sheet is open.
 
 Before you type, **Recent** lists the last five repos, packages, components, charts, migrations, and retirements you opened. Your browser keeps the list, and clears it when someone else signs in there.
 
@@ -65,13 +65,13 @@ A line under that names its replacement or reads **Retired**, when a lifecycle r
 
 The page always shows the repo's latest scan, even when the repo page is showing an [older scan](/docs/guides/dashboard/repos#look-at-an-older-scan).
 
-It has two tabs, **Usage** and **Composition**, and opens on **Usage**. The page URL keeps the tab you pick, and the search, filters, and sort on **Usage**, so a copied link opens the same view.
+The page URL keeps the search, filters, and sort, so a copied link opens the same view.
 
 ## See how the repo uses it
 
-![The Usage tab for Button in the Payload repo, with the value secondary picked, its filter pill over the file list, and one file open showing Rendered by](/img/dashboard/component-usage-tab.png)
+![The page for Badge in the cal.diy web app, with the value gray picked, its filter pill over the file list, and one file open showing Rendered by](/img/dashboard/component-usage.png)
 
-The **Usage** tab lists the files that use the component, with filters beside them. On a narrow window, press **Filter** or **Used in and prop values** to show the filters. For a component with no props, that button reads **Used in**.
+The page lists the files that use the component, with filters beside them. On a narrow window, press **Filter** or **Used in and prop values** to show the filters. For a component with no props, that button reads **Used in**.
 
 ### Filter by package or folder
 
@@ -111,7 +111,7 @@ The list has one row per file, the file with most uses first. A long list that s
 
 Press a file's row to open it. It lists one line per use, in line order, with the props written there, such as `:42 variant="secondary" size="sm"`. A line can also show:
 
-- **Rendered by** and the component whose code renders it, or each one when several do. Select a name to draw its route on **Composition**.
+- **Rendered by** and the component whose code renders it, or each one when several do. Select a name to open that component's page and see what uses it in turn. [Renders and rendered by](/docs/explanation/composition-and-ownership) explains how Scout works this out.
 - **Imported as** and the name the file gives the component, as in `import { Button as ShopButton } from "@acme/ui"`.
 - **via** and a name, when the code doesn't render the component by its own name: the function it's passed to, as `makeControl` in `makeControl(Input)`, or a wrapper such as `memo`. The [scan file reference](/docs/reference/artifact#trace) describes each.
 
@@ -124,24 +124,6 @@ Press a column heading, such as **File**, **Uses**, or a prop's name, to sort by
 ### Copy the list
 
 **Copy list** copies the uses in view as text: the component and repo, the filters, each file with its line numbers and a link to its first use, and a link back to this view. When a long list has groups, each package's or folder's heading has its own **Copy**.
-
-## Composition
-
-**Composition** shows what renders this component and what it renders, anywhere in the repo, as a diagram. [Composition and ownership](/docs/explanation/composition-and-ownership) explains how Scout works this out.
-
-### Read the diagram
-
-What renders the component is on its left, and what it renders on its right, with a column for each number of steps away: **Directly · 200**, **2 steps away · 107**, and so on. Each column lists the components with the most uses first. Press a box such as **+190 more** to open the rest as a list you can filter, and pick a row to select it.
-
-### Follow a route
-
-Press a box to select it: the diagram draws its route to this component and shows the components one step further out from it. Press it again to hide them. To select one that isn't on screen, type its name or file into **Find a component or a file…** and pick it.
-
-With a component selected, **Open** and its name, such as **Open ProductCard**, goes to its page. Press Escape or × to clear the selection.
-
-**Reset** closes everything you opened and clears the selection. Scroll or pinch to zoom, and drag to pan. On a phone, the tab opens on a list of the same components: press **Diagram** to see the diagram.
-
-The page's link keeps the selection, so a copied link opens with the same route drawn. A **Rendered by** link on **Usage** opens **Composition** with that component selected.
 
 ## Good to know
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Component, PropValueState } from "@scoutui/scan-format";
@@ -20,7 +20,6 @@ vi.mock("next/navigation", async () => ({
   usePathname: () => window.location.pathname,
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@/components/component-detail/composition/flow-canvas", () => ({ FlowCanvas: () => <div data-testid="canvas-stub" /> }));
 
 const written = (value: string): PropValueState => ({ tier: "written", value });
 const declaredOnly = () => ({ values: [], dynamic: 0, omitted: 0 });
@@ -86,15 +85,15 @@ const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { tex
 const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline];
 const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls];
 
-async function show(componentId: string, search = "") {
-  window.history.replaceState(null, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
+async function show(componentId: string, search = "", state: unknown = null) {
+  window.history.replaceState(state, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
   const { default: page } = await import("@/app/repos/[repoId]/components/[componentId]/page");
   return render(await page({ params: Promise.resolve({ repoId: "shop", componentId: encodeURIComponent(componentId) }) }));
 }
 const query = () => new URLSearchParams(window.location.search);
 const fileButtons = () => screen.getAllByRole("button", { name: /^Uses in / }).map(button => button.getAttribute("aria-label"));
 
-describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, () => {
+describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
   let close: () => Promise<void>;
   beforeAll(async () => {
     // jsdom has no scrolling; the "Rendered by" link scrolls to the top, and F scrolls the filters into view.
@@ -111,30 +110,25 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   });
   afterAll(async () => close?.());
 
-  it("has two tabs, Usage with its call count and Composition", async () => {
-    await show(button.id);
-    expect(screen.getByRole("tab", { name: /Usage/ })).toHaveTextContent("7");
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
-    expect(screen.getByRole("tab", { name: /Composition/ })).toBeInTheDocument();
-  });
-
-  it.each(["events", "props"])("opens Usage for an old ?tab=%s link", async (tab) => {
-    await show(button.id, `?tab=${tab}`);
-    expect(screen.getByRole("tab", { name: /Usage/ })).toHaveAttribute("aria-selected", "true");
+  it.each(["", "?tab=composition&pin=up:gone", "?tab=events"])("opens on the uses, with no tabs, at %j", async (search) => {
+    await show(button.id, search);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(document.body).toHaveTextContent("7 uses · 4 files");
   });
 
   it("shows one line per call site, naming every component that renders it", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
     expect(screen.getAllByText(":6")).toHaveLength(1);
-    const renderers = (line: string) => within(screen.getByText(line).closest("tr") as HTMLElement).getAllByRole("link", { name: /^Show .+ in Composition$/ }).map(link => link.textContent);
-    expect([renderers(":6"), renderers(":12")]).toEqual([["PayForm", "PayDialog"], ["PayForm"]]);
+    const renderers = (line: string) => within(screen.getByText(line).closest("tr") as HTMLElement).getAllByRole("link", { name: /^Pay/ }).map(link => [link.textContent, link.getAttribute("href")]);
+    const href = (c: Component) => `/repos/shop/components/${c.id}`;
+    expect([renderers(":6"), renderers(":12")]).toEqual([[["PayForm", href(payForm)], ["PayDialog", href(payDialog)]], [["PayForm", href(payForm)]]]);
   });
 
   it("names the renderer once for a file one component renders", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));
-    expect(screen.getAllByRole("link", { name: "Show Panel in Composition" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Panel" })).toHaveLength(1);
   });
 
   it("shows no renderer for a call outside any component", async () => {
@@ -144,26 +138,15 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(screen.queryByText(/Rendered by/)).toBeNull();
   });
 
-  it("opens Composition with the renderer pinned, as a new history entry", async () => {
-    await show(button.id);
-    fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
-    const before = window.history.length;
-    fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
-    expect([query().get("tab"), query().get("pin"), window.history.length]).toEqual(["composition", `up:${payDialog.id}`, before + 1]);
-    expect(await screen.findByTestId("canvas-stub")).toBeInTheDocument();
-  });
-
-  it("reopens the rows, props and filter panel the reader left open on Back from Composition, and keeps rows opened later through an empty list", async () => {
-    await show(button.id);
+  it("reopens the rows, props and filter panel the reader left open on Back from a renderer's page, and keeps rows opened later through an empty list", async () => {
+    const left = await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Used in and prop values" }));
     fireEvent.click(screen.getByRole("button", { name: "size" }));
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
-    fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
-    await screen.findByTestId("canvas-stub");
-    await act(() => new Promise(resolve => {
-      window.addEventListener("popstate", resolve, { once: true });
-      window.history.back();
-    }));
+    fireEvent.click(screen.getAllByRole("link", { name: "PayDialog" })[0] as HTMLElement);
+    left.unmount();
+    const state = window.history.state;
+    await show(button.id, "", state);
     const expanded = (name: string | RegExp) => screen.getByRole("button", { name }).getAttribute("aria-expanded");
     expect([expanded("Used in and prop values"), expanded("size"), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));

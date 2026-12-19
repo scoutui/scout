@@ -3,7 +3,7 @@ import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
 import { declaredFacts } from "./usage-column";
 import { LINK } from "./usage-toolbar";
 
-/** The Usage tab of a component the scan found no calls to: a link to its definition and the props it declares. */
+/** The page of a component the scan found no calls to: a link to its definition and the props it declares. */
 export function NoCalls({ detail, source }: { detail: ComponentDetail; source: SourceRef | null }) {
   const at = detail.definedAt;
   const href = at && source ? sourceFileUrl(source.remote, source.commit, at.filePath, at.line) : null;

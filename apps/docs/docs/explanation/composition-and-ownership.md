@@ -1,9 +1,9 @@
 ---
-description: "What \"renders\" and \"rendered by\" mean in Scout, how they differ from how tags nest in your markup, and how they show on a component's Composition tab."
-sidebar_label: "Composition"
+description: "What \"renders\" and \"rendered by\" mean in Scout, how they differ from how tags nest in your markup, and where you can see them."
+sidebar_label: "Renders and rendered by"
 ---
 
-# Composition: renders and rendered by
+# Renders and rendered by
 
 Besides where your code uses each component, a scan records which components render which. If `ProductCard` uses a `Button`, then `ProductCard` *renders* `Button`, and `Button` is *rendered by* `ProductCard`. This page explains what counts, why it isn't the same as how tags nest in your markup, and where you see it.
 
@@ -29,14 +29,16 @@ So if you replace `Button`, the components that render it are the files to edit.
 
 A tag inside a helper function that isn't a component, such as a `renderRow()` that returns JSX, counts for every component that calls the helper.
 
-A [web component](/docs/reference/glossary#web-component) such as `<acme-button>` counts for the component whose code uses it. On its own **Composition** tab it renders nothing: what a web component draws inside itself isn't read.
+A [web component](/docs/reference/glossary#web-component) such as `<acme-button>` counts for the component whose code uses it. It renders nothing itself: what a web component draws inside itself isn't read.
 
-## On the **Composition** tab
+## In the dashboard
 
-In the dashboard, a component's **Composition** tab shows what renders it and what it renders, within one repo. Its caption counts both sides, as in `Rendered directly by 200 components, and by 400 in total.` *Directly* counts the components one step away, and *in total* every component on that side, however many steps away. [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used#composition) shows how to use the tab.
+On a component's page for one repo, open a file to see **Rendered by** and the component whose code holds the uses there. That name links to the component's own page, so you can follow a `Button` up to `ProductCard`, then to whatever renders `ProductCard`. [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used#read-the-file-list) shows where to look.
+
+The dashboard doesn't list what a component renders. That's in the scan file.
 
 :::note
-A component can have uses and still have nothing that renders it. That's expected when every use sits outside a component. For example, an `App` that `main.tsx` mounts with `createRoot(root).render(<App />)` has a use, but no component renders it. Those uses count on the **Usage** tab.
+A component can have uses and still have nothing that renders it. That's expected when every use sits outside a component. For example, an `App` that `main.tsx` mounts with `createRoot(root).render(<App />)` has a use, but no component renders it. Those uses still count, and have no **Rendered by**.
 :::
 
 ## In the JSON

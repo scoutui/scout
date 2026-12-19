@@ -89,13 +89,13 @@ We click the **Migrations** tab. It reads `No migrations or retirements tracked 
 
 ## 4. Open a component and see where it's used
 
-We go back to the **Components** tab and click `Button`'s name. The component page opens on its **Usage** tab, with `2` beside the tab's name. These are `Button`'s two uses.
+We go back to the **Components** tab and click `Button`'s name. The component page lists `Button`'s two uses.
 
-The tab has a column of filters on the left and the list of files on the right:
+The page has a column of filters on the left and the list of files on the right:
 
 - **Used in** has `src/` beside it, and lists two folders, `components` and `src/`, with `1` use each.
 - **Prop values** lists `children`, the content between the component's tags, and `variant`. Both are set on both uses.
-- The list has a row for each file, `src/App.tsx` and `ProductCard.tsx`, and the count at the top of the list reads `2 files`.
+- The list has a row for each file, `src/App.tsx` and `ProductCard.tsx`, and the count at the top of the list reads `2 uses · 2 files`.
 
 `Button` has only two uses, so both files are already open, with one line per use. `src/App.tsx` shows **Rendered by** `App` and `:8 children={…} variant="secondary"`. `ProductCard.tsx` shows **Rendered by** `ProductCard` and `:7 children={…} variant="primary"`. **Rendered by** names the component whose code renders that use.
 
@@ -103,9 +103,9 @@ We press `variant` under **Prop values** to open its values: `primary` and `seco
 
 We select `:7`, which opens line 7 of `ProductCard.tsx` on GitHub, at the commit we scanned.
 
-![The Button component page's Usage tab, with primary picked under variant, the variant = primary pill, and ProductCard.tsx open on line 7](/img/tutorial/component-page.png)
+![The Button component page, with primary picked under variant, the variant = primary pill, and ProductCard.tsx open on line 7](/img/tutorial/component-page.png)
 
-We press the × on the pill to remove the filter, and both files are back. A component with more uses also has a search box at the top of the list. [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used#see-how-the-repo-uses-it) covers the rest of the tab, including search, sorting, and **Copy list**.
+We press the × on the pill to remove the filter, and both files are back. A component with more uses also has a search box at the top of the list. [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used#see-how-the-repo-uses-it) covers the rest of the page, including search, sorting, and **Copy list**.
 
 ## 5. Tag our libraries
 
