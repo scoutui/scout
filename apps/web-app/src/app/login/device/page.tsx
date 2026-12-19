@@ -8,6 +8,8 @@ import { MAIN_HEADING } from "@/components/nav/skip-link";
 
 export const metadata = { title: "Approve device" };
 
+const LAYOUT = "mx-auto flex max-w-sm flex-col items-center gap-6 px-6 pt-8 sm:pt-16";
+
 export default async function DevicePage({
   searchParams,
 }: {
@@ -18,7 +20,7 @@ export default async function DevicePage({
 
   if (!code) {
     return (
-      <div className="mx-auto flex min-h-[calc(100svh-2.75rem)] max-w-sm flex-col items-center justify-center gap-6 px-6 text-center">
+      <div className={`${LAYOUT} text-center`}>
         <h1 {...MAIN_HEADING} className="font-wordmark text-2xl font-semibold">Scout</h1>
         <p className="text-sm text-muted-foreground">
           This page approves a CLI sign-in and needs a device code. Run{" "}
@@ -71,7 +73,7 @@ export default async function DevicePage({
 
   if (approved === "1" || denied === "1") {
     return (
-      <div className="mx-auto flex min-h-[calc(100svh-2.75rem)] max-w-sm flex-col items-center justify-center gap-10 px-6">
+      <div className={LAYOUT}>
         <h1 {...MAIN_HEADING} className="font-wordmark text-2xl font-semibold">Scout</h1>
         <div className="panel flex w-full flex-col gap-4 p-6 text-card-foreground">
           <div className="flex flex-col gap-1.5">
@@ -106,7 +108,7 @@ export default async function DevicePage({
   const codeUnavailable = error === "expired" || error === "invalid_code";
 
   return (
-    <div className="mx-auto flex min-h-[calc(100svh-2.75rem)] max-w-sm flex-col items-center justify-center gap-10 px-6">
+    <div className={LAYOUT}>
       <ClearDeviceSignInAttempt />
       <h1 {...MAIN_HEADING} className="font-wordmark text-2xl font-semibold">Scout</h1>
       <div className="panel flex w-full flex-col gap-4 p-6 text-card-foreground">

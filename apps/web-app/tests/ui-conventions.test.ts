@@ -39,7 +39,6 @@ function expectCounts(pattern: RegExp, { list, allowed, found, use }: { list: st
  * shared component.
  */
 const RAW_BUTTONS: Record<string, number> = {
-  "app/login/device/submit-button.tsx": 1,
   "components/component-detail/usage/file-table.tsx": 1,
   "components/component-detail/usage/usage-column.tsx": 4,
   "components/component-detail/usage/usage-tab.tsx": 2,
@@ -81,7 +80,6 @@ const BASE_UI_IMPORTS: Record<string, number> = {
 const CORNERS: Record<string, number> = {
   "app/charts/loading.tsx": 2,
   "app/components/[componentId]/loading.tsx": 2,
-  "app/login/device/submit-button.tsx": 1,
   "app/migrations/loading.tsx": 2,
   "app/packages/loading.tsx": 2,
   "app/repos/loading.tsx": 2,
