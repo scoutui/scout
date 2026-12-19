@@ -155,7 +155,7 @@ export function UsageColumn({
 export function Track({ share, dim = false }: { share: number; dim?: boolean }) {
   const scale = share > 0 ? Math.min(1, Math.max(0.03, share)) : 0;
   return (
-    <span aria-hidden className="relative h-1.5 overflow-hidden rounded-full bg-border/70">
+    <span aria-hidden className="relative h-1 overflow-hidden rounded-full bg-border">
       <span
         className={cn(
           "absolute inset-0 origin-left rounded-full bg-viz-primary transition-opacity motion-reduce:transition-none",

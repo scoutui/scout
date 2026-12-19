@@ -80,7 +80,8 @@ describe("ComponentDetailsPanel", () => {
       expect(screen.getByText("Deprecated")).toBeInTheDocument();
       const replacement = screen.getByTitle("@some-enterprise-organisation/next-generation-design-system/Button");
       expect(facts()).toEqual([["Replaced by", "@some-enterprise-organisation/next-generation-design-system/Button"]]);
-      expect(replacement).toHaveClass("font-mono", "text-foreground");
+      expect(replacement).toHaveClass("text-foreground");
+      expect(replacement?.querySelector(".font-mono")).toBeNull();
       expect(document.querySelector("a[href^='/migrations']")).toBeNull();
     }],
     ["a retired component with a three-sentence reason", {
