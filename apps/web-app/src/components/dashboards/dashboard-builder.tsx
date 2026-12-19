@@ -495,13 +495,13 @@ export function DashboardBuilder({
                   onValueChange={setScopeRepoId}
                   items={[{ value: null, label: "All repos" }, ...repos.map((r) => ({ value: r, label: r }))]}
                 >
-                  <SelectTrigger id={ids.scope} title={scopeRepoId ?? undefined} className={cn("w-61", scopeRepoId ? "font-mono" : "font-sans")}>
+                  <SelectTrigger id={ids.scope} title={scopeRepoId ?? undefined} className="w-61">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={null}>All repos</SelectItem>
                     {repos.map((r) => (
-                      <SelectItem key={r} value={r} className="font-mono">
+                      <SelectItem key={r} value={r}>
                         {r}
                       </SelectItem>
                     ))}
