@@ -82,7 +82,7 @@ export function DashboardChart({
     return (
       <div>
         {label || presets ? (
-          <div className="mb-2 flex flex-col-reverse gap-4 [reading-flow:flex-visual] sm:mb-4 sm:flex-row sm:items-center">
+          <div className="mb-2 flex flex-col-reverse items-start gap-4 [reading-flow:flex-visual] sm:mb-4 sm:flex-row sm:items-center">
             {label}
             {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
           </div>
@@ -111,9 +111,10 @@ export function DashboardChart({
 }
 
 /**
- * A DashboardChart on a chart's own page, labelled with its metric, or with `pickMetric` a menu to change it. A bar
- * chart has no label, because its columns name both metrics. It opens at `range`, a picked range goes into the page's link, and the chart
- * at the range on screen, narrowed by its table's search or to a line shown on its own, is offered for export.
+ * A DashboardChart on a chart's own page, labelled with its metric, or with `pickMetric` a menu to change it. A stacked
+ * chart always shows shares, so it has no menu, and a bar chart has no label, because its columns name both. It opens
+ * at `range`, a picked range goes into the page's link, and the chart at the range on screen, narrowed by its table's
+ * search or to a line shown on its own, is offered for export.
  */
 export function LinkedDashboardChart({
   title,
@@ -147,7 +148,7 @@ export function LinkedDashboardChart({
     window.history.replaceState(null, "", url);
   };
   const label =
-    config.chartType === "bars" ? null : pickMetric ? (
+    config.chartType === "bars" ? null : pickMetric && config.chartType !== "stacked-share" ? (
       <MetricMenu metric={config.metric} />
     ) : (
       <p className="flex h-8 items-center text-sm font-semibold">{METRIC_LABEL[config.chartType === "stacked-share" ? "share" : config.metric]}</p>

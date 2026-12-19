@@ -241,7 +241,12 @@ export default async function DashboardViewPage({
               />
             </>
           }
-          belowTitle={derivedEntry ? <ChartTrackingReadout entry={derivedEntry} range={range} /> : null}
+          belowTitle={
+            <>
+              {derivedEntry ? <ChartTrackingReadout entry={derivedEntry} range={range} /> : null}
+              {dashboard.description ? <p className="max-w-2xl text-sm">{dashboard.description}</p> : null}
+            </>
+          }
           meta={
             <>
               {config.scope.kind === "repo" && !missingRepo ? (
@@ -255,11 +260,7 @@ export default async function DashboardViewPage({
               {!derived && (mine || dashboard.visibility === "private") ? <ChartVisibilityLabel visibility={dashboard.visibility} mine={mine} /> : null}
             </>
           }
-        >
-          {dashboard.description ? (
-            <p className="max-w-prose text-sm text-muted-foreground">{dashboard.description}</p>
-          ) : null}
-        </PageHeader>
+        />
 
         {notice ? (
           <div className="mb-6">

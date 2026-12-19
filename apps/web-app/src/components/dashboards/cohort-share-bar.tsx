@@ -60,7 +60,7 @@ export function CohortShareBar({
             </svg>
           ))}
       </div>
-      <div className="-mx-2 mt-2 flex flex-wrap text-xs">
+      <div className="-mx-2.25 mt-2 flex flex-wrap text-xs">
         {segs.map((s) =>
           onHover ? (
             <Button
@@ -78,7 +78,7 @@ export function CohortShareBar({
               <span className="tabular-nums">{formatPct(s.share)}</span>
             </Button>
           ) : (
-            <span key={s.key} className="inline-flex min-h-6 max-w-full items-center gap-2 px-2">
+            <span key={s.key} className="inline-flex min-h-6 max-w-full items-center gap-2 px-2.25">
               <CohortSwatch color={s.color} role={s.role} />
               <CohortLabelText label={s.label} deprecatedOnly={s.deprecatedOnly} />
               <span className="font-medium tabular-nums text-foreground">{formatPct(s.share)}</span>

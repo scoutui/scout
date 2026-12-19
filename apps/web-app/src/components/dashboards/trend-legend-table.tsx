@@ -241,7 +241,7 @@ export function TrendLegendTable({
         </TableBody>
       </Table>
       {capped && !searching ? (
-        <Button variant="ghost" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="-ms-2 mt-2 text-muted-foreground">
+        <Button variant="ghost" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="-ms-2.25 mt-2 text-muted-foreground">
           <ChevronDown aria-hidden className={cn("transition-transform", expanded && "rotate-180")} />
           {expanded ? "Show fewer" : `Show all ${series.length.toLocaleString()}`}
         </Button>

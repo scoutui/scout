@@ -120,14 +120,14 @@ describe("lineColors", () => {
     expect(colorsOf([pkg("x", "deprecated"), pkg("y"), tag("t", "orchid")])).toEqual(expected);
   });
 
-  it("colours a drawn cohort that no saved selector names", () => {
+  it("colours a governance chart's replacement teal, though its selectors name no series it draws", () => {
     const saved: CohortSelector[] = [{ kind: "package", packageName: "x", role: "successor" }];
     const drawn: ChartCohort[] = [
       { cohortKey: "deprecated:r", color: "", role: "deprecated" },
       { cohortKey: "successor:r", color: "", role: "successor" },
     ];
     const colors = lineColors(savedChartCohorts(saved, drawn));
-    expect([colors.get("deprecated:r"), colors.get("successor:r")]).toEqual([ORANGE, VIOLET]);
+    expect([colors.get("deprecated:r"), colors.get("successor:r")]).toEqual([ORANGE, TEAL]);
   });
 });
 

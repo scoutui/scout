@@ -269,7 +269,7 @@ export function CohortTrendChart({
             );
           })}
           {beside ? <EndLabels labels={ends} shown={shown} dimmed={(key) => highlighted !== null && highlighted !== key} onHover={setHovered} onToggle={toggleShown} /> : null}
-          {names.length > 0 ? <InsideNames names={names} dimmed={(key) => highlighted !== null && highlighted !== key} /> : null}
+          {names.length > 0 ? <InsideNames names={names} lit={lit !== undefined} dimmed={(key) => highlighted !== null && highlighted !== key} /> : null}
         </AreaChart>
       </ChartContainer>
 
@@ -291,7 +291,7 @@ export function CohortTrendChart({
           onHover={setHovered}
         />
       ) : chips ? (
-        <div className="-mx-2 mt-2 flex flex-wrap items-center">
+        <div className="-mx-2.25 mt-2 flex flex-wrap items-center">
           {allSeries.map((s) => (
             <Button
               key={s.cohortKey}
@@ -464,21 +464,23 @@ type InsideName = { cohortKey: string; role: CohortRole | undefined; color: stri
 
 /**
  * Each name inside the plot by its line's end, above the line, or below one that falls, over a halo in the page's
- * colour. Its package shows while both take half the plot or less. A name that would run into one before it is left out.
+ * colour. Its package shows while both take half the plot or less. Names that would run into each other are left out,
+ * except the first when it's `lit`.
  */
-function InsideNames({ names, dimmed }: { names: InsideName[]; dimmed: (cohortKey: string) => boolean }) {
+function InsideNames({ names, lit, dimmed }: { names: InsideName[]; lit: boolean; dimmed: (cohortKey: string) => boolean }) {
   const scales = usePlotScales();
   if (!scales) return null;
   const { x, y, plot } = scales;
-  const placed: number[] = [];
+  const ats = names.map(({ value, falls }) => {
+    const cy = y(value) ?? 0;
+    const below = (falls && cy + BELOW < plot.y + plot.height) || cy + ABOVE - NAME_TEXT.fontSize < 0;
+    return cy + (below ? BELOW : ABOVE);
+  });
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.area + 2}>
-      {names.map(({ cohortKey, role, color, ts, value, falls, parts: all }) => {
-        const cy = y(value) ?? 0;
-        const below = (falls && cy + BELOW < plot.y + plot.height) || cy + ABOVE - NAME_TEXT.fontSize < 0;
-        const at = cy + (below ? BELOW : ABOVE);
-        if (placed.some((other) => Math.abs(other - at) < LABEL_LINE)) return null;
-        placed.push(at);
+      {names.map(({ cohortKey, role, color, ts, parts: all }, i) => {
+        const at = ats[i] ?? 0;
+        if (!(lit && i === 0) && ats.some((other, n) => n !== i && Math.abs(other - at) < LABEL_LINE)) return null;
         const parts = lineWidth(all, 0) <= plot.width / 2 ? all : all.slice(0, 1);
         const right = (x(ts) ?? 0) + NO_LABELS_MARGIN;
         return (

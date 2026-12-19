@@ -302,7 +302,7 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
     });
   });
 
-  it("names the chart's creator and says whether it's private or shared, and shows anyone else only that a private chart is private", async () => {
+  it("names the chart's creator and marks a private one and your own shared one, and shows anyone else only that a private chart is private", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "trend", metric: "count" };
@@ -341,7 +341,8 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       reader = editor;
       const everyone = await renderSaved(config, { createdByUserId: null });
       expect(textOf(everyone)).not.toContain("Created by");
-      expect(propsOf(everyone, "ChartVisibilityLabel")).toEqual({ visibility: "everyone", mine: false });
+      expect(propsOf(everyone, "ChartVisibilityLabel")).toBeUndefined();
+      expect(propsOf(await renderSaved(config), "ChartVisibilityLabel")).toEqual({ visibility: "everyone", mine: true });
 
       reader = { kind: "guest" };
       const shared = await renderSaved(config);

@@ -13,7 +13,7 @@ export const VALUE_AXIS = 48;
 // The least room from one date to the next, in px.
 const DAY_GAP = 140;
 
-const TICK_TEXT = { ...CHART_TICK_FONT, fill: "var(--muted-foreground)" };
+const TICK_TEXT = { ...CHART_TICK_FONT, fill: "var(--muted-foreground)", className: "tabular-nums" };
 
 type TickProps = { x: number | string; y: number | string; payload: { value: number; coordinate: number } };
 

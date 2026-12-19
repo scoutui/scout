@@ -41,7 +41,7 @@ export function DashboardScopeBadge({
       );
     }
   }
-  return <span className="text-xs text-muted-foreground">{scope.kind === "repo" ? scope.repoId : "All repos"}</span>;
+  return <span className="text-xs/6 text-muted-foreground">{scope.kind === "repo" ? scope.repoId : "All repos"}</span>;
 }
 
 /** Marks a saved chart with a series nothing can name any more: a component no scan holds, or a deleted tag. */
