@@ -1,12 +1,16 @@
 import Link from "next/link";
-import { type Dashboard, type DashboardView, unknownCohortKeys } from "@scoutui/web-shared";
+import { Lock, Plus } from "lucide-react";
+import { type Dashboard, unknownCohortKeys } from "@scoutui/web-shared";
 import { getPool } from "@/db/client";
 import { getStorage } from "@/lib/storage";
 import { chartResultsNotice } from "@/lib/read-model-progress";
 import { ChartResultsState } from "@/components/read-model-state";
 import { relativeTime } from "@/lib/relative-time";
 import { buttonVariants } from "@/components/ui/button";
+import { CellLink } from "@/components/ui/cell-link";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ChartTypeIcon } from "@/components/dashboards/chart-type-icon";
+import { visibilityTitle } from "@/components/dashboards/chart-visibility";
 import { DashboardSparkline } from "@/components/dashboards/dashboard-sparkline";
 import { DashboardScopeBadge, UnknownComponentsBadge } from "@/components/dashboards/dashboard-scope-badge";
 import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
@@ -14,6 +18,7 @@ import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Charts" };
@@ -42,9 +47,6 @@ export default async function DashboardsPage() {
   const stored = rows.some(row => row.view !== null);
   const notice = rows.length > 0 ? await chartResultsNotice(getPool(), stored) : null;
   const userId = identity?.kind === "person" ? identity.userId : null;
-  const shared = rows.filter((row) => row.dashboard.visibility === "everyone");
-  const mine = rows.filter((row) => row.dashboard.visibility === "private" && row.dashboard.createdByUserId === userId);
-  const others = rows.filter((row) => row.dashboard.visibility === "private" && row.dashboard.createdByUserId !== userId);
 
   return (
     <div>
@@ -55,14 +57,13 @@ export default async function DashboardsPage() {
           <>
             <span>{listed.length.toLocaleString()} {listed.length === 1 ? "chart" : "charts"}</span>
             {latestScan ? (
-              <>
-                <span>Latest scan {relativeTime(latestScan)}</span>
-              </>
+              <span>Latest scan {relativeTime(latestScan)}</span>
             ) : null}
           </>
         }
         actions={canEdit ? (
           <Link href="/charts/new" className={cn(buttonVariants())}>
+            <Plus aria-hidden />
             New chart
           </Link>
         ) : null}
@@ -87,49 +88,67 @@ export default async function DashboardsPage() {
           }
         />
       ) : (
-        <>
-          {chartSection("Shared charts", shared, false)}
-          {chartSection("Private", mine, false)}
-          {chartSection("Other people's charts", others, true)}
-        </>
+        <div className="@container">
+          <Table flush aria-label="Charts" className="table-fixed">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="@max-xl:after:end-3!">Name</TableHead>
+                <TableHead className="w-36 @max-5xl:hidden">Type</TableHead>
+                <TableHead className="w-76 @max-5xl:hidden">Repos</TableHead>
+                <TableHead className="w-56 @max-5xl:hidden">Shared with</TableHead>
+                <TableHead className="w-34 @max-xl:hidden">
+                  <span className="sr-only">Preview</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map(({ dashboard, missing, unknown, view }) => {
+                const href = `/charts/${encodeURIComponent(dashboard.id)}`;
+                const type = (
+                  <span className="flex items-center gap-2">
+                    <ChartTypeIcon type={dashboard.config.chartType} />
+                    {CHART_KIND_LABEL[dashboard.config.chartType]}
+                  </span>
+                );
+                const repos = <DashboardScopeBadge scope={dashboard.config.scope} missing={missing} />;
+                const privateTo = dashboard.visibility === "private" ? <PrivateTo dashboard={dashboard} mine={dashboard.createdByUserId === userId} /> : null;
+                return (
+                  <TableRow key={dashboard.id} className="text-muted-foreground">
+                    <CellLink href={href} className="py-3">
+                      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="truncate font-medium text-foreground" title={dashboard.name}>{dashboard.name}</span>
+                        {unknown ? <UnknownComponentsBadge /> : null}
+                      </span>
+                      <span className="flex flex-wrap items-center gap-x-4 text-xs/6 @5xl:hidden">
+                        {type}
+                        {repos}
+                        {privateTo}
+                      </span>
+                    </CellLink>
+                    <CellLink href={href} tabIndex={-1} cellClassName="@max-5xl:hidden" className="py-3">{type}</CellLink>
+                    <CellLink href={href} tabIndex={-1} cellClassName="@max-5xl:hidden" className="truncate py-3">{repos}</CellLink>
+                    <CellLink href={href} tabIndex={-1} cellClassName="@max-5xl:hidden" className="py-3">{privateTo ?? "Everyone"}</CellLink>
+                    <CellLink href={href} tabIndex={-1} cellClassName="@max-xl:hidden" className="py-1.5">
+                      <DashboardSparkline uid={dashboard.id} config={dashboard.config} view={view} />
+                      <span className="sr-only">{dashboard.name}</span>
+                    </CellLink>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </div>
       )}
     </div>
   );
 }
 
-type ChartRow = { dashboard: Dashboard; missing: "scans" | "repo" | undefined; unknown: boolean; view: DashboardView | null };
-
-/** A headed list of saved charts, or nothing when `rows` is empty. */
-function chartSection(heading: string, rows: ChartRow[], showCreator: boolean) {
-  if (rows.length === 0) return null;
+/** A private chart's lock, with its creator's name unless that's the reader. */
+function PrivateTo({ dashboard: { createdBy }, mine }: { dashboard: Dashboard; mine: boolean }) {
   return (
-    <section className="mb-6 last:mb-0">
-      <h2 className="mb-2 text-sm tabular-nums text-muted-foreground">
-        {heading} · {rows.length.toLocaleString()}
-      </h2>
-      <div className="panel divide-y divide-border overflow-hidden">
-        {rows.map(({ dashboard, missing, unknown, view }) => (
-          <Link
-            key={dashboard.id}
-            href={`/charts/${encodeURIComponent(dashboard.id)}`}
-            className="focus-panel-row flex items-center gap-4 px-4 py-2.5 transition-colors hover:bg-secondary dark:hover:bg-accent"
-          >
-            <div className="min-w-0 flex-1">
-              <span className="block truncate font-medium">{dashboard.name}</span>
-              <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                <span>{CHART_KIND_LABEL[dashboard.config.chartType]}</span>
-                <DashboardScopeBadge scope={dashboard.config.scope} missing={missing} />
-                {unknown ? <UnknownComponentsBadge /> : null}
-                {showCreator && dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
-              </div>
-            </div>
-            {/* Hidden on phones: 112px of preview is not worth the name's width. */}
-            <span className="hidden sm:block">
-              <DashboardSparkline uid={dashboard.id} config={dashboard.config} view={view} />
-            </span>
-          </Link>
-        ))}
-      </div>
-    </section>
+    <span className="flex min-w-0 items-center gap-1.5" title={visibilityTitle("private", mine)}>
+      <Lock aria-hidden className="size-3.5 shrink-0" />
+      <span className="truncate">{mine ? "Private" : `Private to ${createdBy ?? "someone else"}`}</span>
+    </span>
   );
 }
