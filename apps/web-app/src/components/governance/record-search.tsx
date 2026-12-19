@@ -14,8 +14,9 @@ export function RecordSearch({
   count: number;
 }) {
   return (
-    <div className="max-w-sm space-y-1">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
       <SearchInput
+        className="w-full max-w-sm"
         type="search"
         value={value}
         onValueChange={onChange}
@@ -25,7 +26,7 @@ export function RecordSearch({
       <p aria-live="polite" className="text-xs tabular-nums text-muted-foreground">
         {value.trim() && count > 0
           ? `${count.toLocaleString()} ${count === 1 ? "record" : "records"} match`
-          : " "}
+          : "\u00a0"}
       </p>
     </div>
   );

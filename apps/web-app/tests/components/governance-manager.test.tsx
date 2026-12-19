@@ -160,7 +160,7 @@ describe("GovernanceManager", () => {
   });
 
   it("shows someone who can't edit the records with no Add record or Edit, and says only Editors can change them", () => {
-    render(<GovernanceManager canEdit={false} records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit={false} records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(row("r1")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(Add record|Edit )/ })).toBeNull();
@@ -168,29 +168,29 @@ describe("GovernanceManager", () => {
   });
 
   it("doesn't open the record form for someone who can't edit when there are no records", () => {
-    render(<GovernanceManager canEdit={false} records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit={false} records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     expect(screen.getByText("No records yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
   });
 
-  it("shows one Records table, each column named, under a count of the records", () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary="4 in progress" authors={{}} notice={null} />);
-    expect(screen.getByText("6 records")).toBeInTheDocument();
-    expect(screen.getByText("4 in progress")).toBeInTheDocument();
+  it("shows one Records table, each column named, under a count of the records in each state", () => {
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={["4 in progress", "1 complete"]} authors={{}} notice={null} />);
+    expect(screen.getByText("4 in progress").parentElement?.childNodes).toHaveLength(2);
+    expect(screen.getByText("1 complete")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Records" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Replacement", "Used in", "Migrated", "Uses left", "Since 31 Jul", "Edit"]);
     expect(screen.getAllByRole("table")).toHaveLength(1);
   });
 
   it("reads a package's replacement, share migrated, uses left and change across its records, with one trend", () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     const header = groupHeader("@acme/old");
-    expect(cells(header).slice(0, 2)).toEqual(["@acme/old 2 components", "2 components"]);
+    expect(cells(header).slice(0, 2)).toEqual(["@acme/old 2 components", "2 components ,"]);
     expect(figures(header)).toEqual(["50% migrated", "23 left", "↓ 10"]);
     expect(spoken(header.children[5])).toBe("10 fewer uses left since 31 Jul");
     expect(trendOf("package-@acme/old")).toEqual([[33, 23]]);
     const moving = records.map((r) => (r.id === "r2" ? { ...r, disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Tag" } } as const } : r));
-    render(<GovernanceManager canEdit records={moving} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={moving} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     expect(screen.getAllByRole("button", { name: "Records in @acme/old" })[1]?.closest("tr")?.children[1]).toHaveTextContent("to @acme/new");
   });
 
@@ -212,7 +212,7 @@ describe("GovernanceManager", () => {
       return this.textContent === "Use a native select" ? 40 : 0;
     });
     try {
-      render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+      render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
       openPackages();
       expect(within(row("r2").children[1] as HTMLElement).queryByRole("button")).toBeNull();
       fireEvent.click(within(row("r4").children[1] as HTMLElement).getByRole("button", { name: "Use a native select" }));
@@ -223,8 +223,18 @@ describe("GovernanceManager", () => {
     }
   });
 
+  it("on a phone, ends a replacement with a comma only where the repos it's used in follow on the same line", () => {
+    const { rerender } = render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
+    openPackages();
+    const comma = (id: string) => within(row(id).children[1] as HTMLElement).queryByText(",") !== null;
+    expect([comma("r1"), comma("r-icons"), comma("r2")]).toEqual([true, true, false]);
+    const deprecated = { ...stats, r1: { ...stats.r1, successorDeprecated: true } as RecordStat };
+    rerender(<GovernanceManager canEdit records={records} sources={sources} stats={deprecated} tracking={tracking} summary={[]} authors={{}} notice={null} />);
+    expect(comma("r1")).toBe(false);
+  });
+
   it("reads each record's replacement or reason, share migrated, uses left and change, and draws trends only on package rows", () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓ 12"]);
     expect(row("r1").children[1]).toHaveTextContent("Button · @acme/new");
@@ -242,14 +252,14 @@ describe("GovernanceManager", () => {
 
   it("names each record's own day when its package's changes count from different ones", () => {
     const apart = tracking.map((t) => (t.recordIds[0] === "r2" ? { ...t, change: { all: { since: `${year}-09-14T00:00:00.000Z`, delta: 2, reposAdded: 0 } } } : t));
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={apart} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={apart} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(screen.getByRole("columnheader", { name: "Change" })).toBeInTheDocument();
     expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "31 Jul ↓ 12", "14 Sep ↑ 2"]);
   });
 
   it("links each record to its trend, and leaves one in no scan plain", () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(screen.getByRole("link", { name: /^Button ?, trend$/ })).toHaveAttribute("href", "/charts/migration%3Ar1");
     expect(screen.getByRole("link", { name: /^Chip ?, trend$/ })).toHaveAttribute("href", "/charts/retirement%3Ar2");
@@ -259,7 +269,7 @@ describe("GovernanceManager", () => {
   });
 
   it("names the repo with the most uses left, and lists every repo with its count, most first, from how many more there are", async () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     const usedIn = (tr: HTMLElement) => tr.children[2] as HTMLElement;
     const links = (element: HTMLElement) => within(element).queryAllByRole("link").map((link) => [spoken(link), link.getAttribute("href")]);
@@ -275,14 +285,14 @@ describe("GovernanceManager", () => {
   });
 
   it("links the repos a package of records is used in to their Migrations tab when its records are in different charts", () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     expect(shown(groupHeader("@acme/old").children[2])).toBe("in repo-b +1");
     expect(within(groupHeader("@acme/old")).getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/repos/repo-b?tab=migrations"]);
   });
 
   it("names the repos without their counts in results built before repos were counted", async () => {
     const uncounted = Object.fromEntries(Object.entries(stats as Record<string, RecordStat>).map(([id, { leftByRepo: _, ...stat }]) => [id, stat]));
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={uncounted} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={uncounted} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(shown(row("r1").children[2])).toBe("in repo-a +1");
     expect(within(row("r1").children[2] as HTMLElement).getByRole("link")).toHaveAttribute("href", "/repos/repo-a/components/c-button");
@@ -291,8 +301,13 @@ describe("GovernanceManager", () => {
     expect(within(list).getAllByRole("link").map(spoken)).toEqual(["repo-a", "repo-b"]);
   });
 
+  it("counts the records while there are no results to say what state they're in", () => {
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
+    expect(screen.getByText("6 records")).toBeInTheDocument();
+  });
+
   it("shows no data in every row while results are rebuilding", () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     const table = screen.getByRole("table", { name: "Records" });
     const rows = [...table.querySelectorAll<HTMLElement>("tbody > tr")];
@@ -303,7 +318,7 @@ describe("GovernanceManager", () => {
 
   it("shows no data for a record saved since the last rebuild, and for its package, keeping the other rows' figures", () => {
     const { r2: _saved, ...rest } = stats;
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={rest} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={rest} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(figures(row("r2"))).toEqual(["", "No data", ""]);
     expect(figures(groupHeader("@acme/old"))).toEqual(["", "No data", ""]);
@@ -315,7 +330,7 @@ describe("GovernanceManager", () => {
   it("folds finished packages behind Show N complete, which opens with each package open, and each still folds from its own button", () => {
     const finished = [...records, rec("r-done2", "@legacy/ui", "OtherThing", { kind: "retired", reason: "Gone" })];
     const finishedStats = { ...stats, "r-done2": { ...stats["r-done"], trackingId: "retirement:r-done2" } };
-    render(<GovernanceManager canEdit records={finished} sources={sources} stats={finishedStats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={finished} sources={sources} stats={finishedStats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     const toggle = screen.getByRole("button", { name: "Show 2 complete" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(row("r-done")).toBeNull();
@@ -331,14 +346,14 @@ describe("GovernanceManager", () => {
   });
 
   it("has a search only past 10 records", () => {
-    const { rerender } = render(<GovernanceManager canEdit records={[...records, ...more.slice(0, 4)]} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    const { rerender } = render(<GovernanceManager canEdit records={[...records, ...more.slice(0, 4)]} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     expect(screen.queryByRole("searchbox")).toBeNull();
-    rerender(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    rerender(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     expect(screen.getByRole("searchbox")).toBeInTheDocument();
   });
 
   it("starts every package folded and opens and folds one from its own button, and a search shows matches in a folded package, without fold buttons, until it's cleared", () => {
-    render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     const fold = screen.getByRole("button", { name: "Records in @acme/old" });
     expect(fold).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByRole("button", { name: "Records in @acme/forms" })).toHaveAttribute("aria-expanded", "false");
@@ -365,7 +380,7 @@ describe("GovernanceManager", () => {
 
   it("opens the package of a record linked from another page, leaving the other packages folded, and keeps it open once the mark clears", () => {
     window.location.hash = "#record-r3";
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     expect(row("r3")).toHaveAttribute("aria-current", "true");
     expect(screen.getByRole("button", { name: "Records in @acme/forms" })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("button", { name: "Records in @acme/old" })).toHaveAttribute("aria-expanded", "false");
@@ -375,7 +390,7 @@ describe("GovernanceManager", () => {
   });
 
   it("opens the complete section, without its toggle, while a search matches a finished package", () => {
-    render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "oldthing" } });
     expect(screen.getByText("1 complete")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /complete/ })).toBeNull();
@@ -386,7 +401,7 @@ describe("GovernanceManager", () => {
 
   it("marks, scrolls to and focuses a record linked from another page, opening the complete section", () => {
     window.location.hash = "#record-r-done";
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     const done = row("r-done");
     expect(done).toHaveAttribute("aria-current", "true");
     expect(done).toHaveClass("selected");
@@ -401,14 +416,14 @@ describe("GovernanceManager", () => {
       { ...(records[0] as GovernanceRecord), id: "b", targetExport: "Input", disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Input" } } },
     ];
     const chainStats = { a: { status: "active", left: 1, leftIn: ["repo-a"], componentIds: [], trackingId: "migration:a", successorDeprecated: true } as RecordStat };
-    render(<GovernanceManager canEdit records={chain} sources={sources} stats={chainStats} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={chain} sources={sources} stats={chainStats} tracking={[]} summary={[]} authors={{}} notice={null} />);
     openPackages();
     expect(screen.getByText("Replacement deprecated")).toBeInTheDocument();
     expect(screen.getByText("→ Input · @acme/new")).toBeInTheDocument();
   });
 
   it("reports every invalid field inline as an alert on submit", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     fireEvent.click(screen.getByRole("button", { name: "Create record" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/choose a package or component/i);
@@ -422,13 +437,13 @@ describe("GovernanceManager", () => {
     [null, "Nothing scanned yet"],
     ["preparing", "Preparing scan data"],
   ] as const)("says why there is nothing to search when the stored results are %s", async (state, text) => {
-    render(<GovernanceManager canEdit records={[]} sources={[]} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} sourcesUnavailable={state} />);
+    render(<GovernanceManager canEdit records={[]} sources={[]} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} sourcesUnavailable={state} />);
     await addRecord();
     expect(within(results("Package or component")).getByText(text).closest("[aria-hidden]")).toBeNull();
   });
 
   it("labels the form's fields in plain words, with hints", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     expect(await addRecord()).toHaveAccessibleDescription("Its uses show as deprecated in every repo.");
     expect(screen.getByText("Package or component")).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "What should teams do instead?" })).toBeNull();
@@ -447,7 +462,7 @@ describe("GovernanceManager", () => {
   });
 
   it("marks both empty pickers invalid on Create", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     fireEvent.click(screen.getByRole("button", { name: "Create record" }));
     await screen.findAllByRole("alert");
@@ -457,13 +472,13 @@ describe("GovernanceManager", () => {
   });
 
   it("names the source search box after its label, empty before a pick", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     expect(searchBox("Package or component")).toHaveValue("");
   });
 
   it("shows a picked component as a card, moves focus to what teams should do instead, and Change searches again keeping the other answers", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     pick("Package or component", "star", /^Star/);
     const card = screen.getByRole("group", { name: "Package or component" });
@@ -486,7 +501,7 @@ describe("GovernanceManager", () => {
   });
 
   it("opens a package's components in place from its count, and picks a component from its row", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     const disclosure = within(results("Package or component")).getByRole("button", { name: "Show the 2 components in old-icons" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
@@ -500,7 +515,7 @@ describe("GovernanceManager", () => {
 
   it("keeps a package or component that already has a record in the list, saying why, and picks nothing from it", async () => {
     const star = rec("r-star", "old-icons", "Star", { kind: "retired", reason: "Gone" });
-    render(<GovernanceManager canEdit records={[star]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[star]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     const whole = within(results("Package or component")).getByRole("button", { name: /^old-icons\s*1 component already recorded$/ });
     expect(whole).toHaveAttribute("aria-disabled", "true");
@@ -514,7 +529,7 @@ describe("GovernanceManager", () => {
   });
 
   it("does nothing on Enter in a search box, and Escape there clears the search before it closes the dialog", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     const source = searchBox("Package or component");
     fireEvent.change(source, { target: { value: "star" } });
@@ -527,7 +542,7 @@ describe("GovernanceManager", () => {
   });
 
   it("says how many results a search lists once typing pauses", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     vi.useFakeTimers();
     try {
@@ -542,7 +557,7 @@ describe("GovernanceManager", () => {
   });
 
   it("opens the dialog only from Add record, with no records showing the empty state, and Cancel closes it", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByText("No records yet.")).toBeInTheDocument();
 
@@ -555,7 +570,7 @@ describe("GovernanceManager", () => {
 
   it("opens a new record for an Editor from ?add=record, and Cancel focuses Add record", async () => {
     window.history.replaceState(null, "", "/migrations?scan=s1&add=record#top");
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     const dialog = await screen.findByRole("dialog", { name: "New record" });
     expect(router.replace.mock.calls).toEqual([["/migrations?scan=s1#top", { scroll: false }]]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -565,13 +580,13 @@ describe("GovernanceManager", () => {
 
   it("takes ?add=record out of the URL for someone who can't edit, and opens nothing", () => {
     window.history.replaceState(null, "", "/migrations?add=record");
-    render(<GovernanceManager canEdit={false} records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit={false} records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     expect(router.replace.mock.calls).toEqual([["/migrations", { scroll: false }]]);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("opens a new record each time ?add=record arrives while the page is open", async () => {
-    const manager = () => <GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />;
+    const manager = () => <GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />;
     const { rerender } = render(manager());
     for (const _ of [1, 2]) {
       expect(screen.queryByRole("dialog")).toBeNull();
@@ -586,7 +601,7 @@ describe("GovernanceManager", () => {
   });
 
   it("opens Edit in a dialog filled in from the record, and Cancel returns focus to its Edit button", async () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     openPackages();
     fireEvent.click(screen.getByRole("button", { name: "Edit Button" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit record" });
@@ -601,7 +616,7 @@ describe("GovernanceManager", () => {
   });
 
   it("asks before closing with unsaved changes, from Esc, Cancel or the close button, and Keep editing or Discard answers", async () => {
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     const dialog = await addRecord();
     fireEvent.keyDown(dialog, { key: "Escape" });
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -636,7 +651,7 @@ describe("GovernanceManager", () => {
         r.id === "r1" ? { ...r, createdAt: "2026-10-02T09:00:00.000Z", updatedAt: "2026-10-03T09:00:00.000Z" } : r,
       );
       const authors = { r1: { createdBy: "Ana", updatedBy: "Sam" } };
-      render(<GovernanceManager canEdit records={changed} sources={sources} stats={{}} tracking={[]} summary={null} authors={authors} notice={null} />);
+      render(<GovernanceManager canEdit records={changed} sources={sources} stats={{}} tracking={[]} summary={[]} authors={authors} notice={null} />);
       openPackages();
       fireEvent.click(screen.getByRole("button", { name: "Edit Button" }));
       expect(await screen.findByRole("dialog", { name: "Edit record" })).toHaveAccessibleDescription(
@@ -652,7 +667,7 @@ describe("GovernanceManager", () => {
   });
 
   it("deletes from the edit form after a confirm, then focuses Add record", async () => {
-    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     openPackages();
     fireEvent.click(screen.getByRole("button", { name: "Edit Button" }));
     fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
@@ -666,22 +681,22 @@ describe("GovernanceManager", () => {
   });
 
   it("keeps the search box while a search is set, even once one record is left", () => {
-    const { rerender } = render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    const { rerender } = render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "button" } });
-    rerender(<GovernanceManager canEdit records={[records[1] as GovernanceRecord]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    rerender(<GovernanceManager canEdit records={[records[1] as GovernanceRecord]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     expect(screen.getByRole("searchbox")).toHaveValue("button");
   });
 
   it("clears the search and highlights the saved record once it appears", async () => {
     const { saveGovernance } = await import("@/app/migrations/governance-actions");
     vi.mocked(saveGovernance).mockResolvedValueOnce({ ok: true, id: "r1" });
-    const { rerender } = render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    const { rerender } = render(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "button" } });
     fireEvent.click(screen.getByRole("button", { name: "Edit Button" }));
     fireEvent.click(await screen.findByRole("button", { name: "Save" }));
     await vi.waitFor(() => expect(screen.queryByRole("heading", { name: "Edit record" })).not.toBeInTheDocument());
     expect(screen.getByRole("searchbox")).toHaveValue("");
-    rerender(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    rerender(<GovernanceManager canEdit records={[...records, ...more]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await vi.waitFor(() => expect(document.getElementById("record-r1")).toHaveAttribute("aria-current", "true"));
     fireEvent.pointerDown(document.body);
     expect(document.getElementById("record-r1")).not.toHaveAttribute("aria-current");
@@ -689,7 +704,7 @@ describe("GovernanceManager", () => {
 
   it("keeps the dialog open after Create, saying what was added, with both search boxes blank and the choice kept", async () => {
     const { saveGovernance } = await import("@/app/migrations/governance-actions");
-    const { rerender } = render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    const { rerender } = render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     pick("Package or component", "star", /^Star/);
     pick("Replacement", "@acme/new", /^Button/);
@@ -712,7 +727,7 @@ describe("GovernanceManager", () => {
     expect(screen.queryByRole("group", { name: "What should teams do instead?" })).toBeNull();
 
     const created = rec("new", "old-icons", "Star", { kind: "superseded", by: { packageName: "@acme/new", exportName: "Button" } });
-    rerender(<GovernanceManager canEdit records={[created]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    rerender(<GovernanceManager canEdit records={[created]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Create record" }));
     expect(await screen.findByText("Choose a package or component.")).toBeInTheDocument();
     expect(saveGovernance).toHaveBeenCalledTimes(1);
@@ -754,7 +769,7 @@ describe("GovernanceManager", () => {
       conflict: { kind: "target_governed", existingId: "r1" },
     });
 
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     pickAcmeOldPackage();
 
@@ -774,7 +789,7 @@ describe("GovernanceManager", () => {
       conflict: { kind: "target_governed", existingId: "r1" },
     });
     const done = { r1: { ...stats.r1, status: "complete", left: 0, leftIn: [] } as RecordStat };
-    render(<GovernanceManager canEdit records={[records[0] as GovernanceRecord]} sources={sources} stats={done} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[records[0] as GovernanceRecord]} sources={sources} stats={done} tracking={[]} summary={[]} authors={{}} notice={null} />);
     expect(document.getElementById("record-r1")).toBeNull();
 
     await addRecord();
@@ -798,7 +813,7 @@ describe("GovernanceManager", () => {
       conflict: { kind: "component_grain_overlap", existingIds: ["r1", "r2"], packageName: "@acme/old" },
     });
 
-    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={null} authors={{}} notice={null} />);
+    render(<GovernanceManager canEdit records={[]} sources={sources} stats={{}} tracking={[]} summary={[]} authors={{}} notice={null} />);
     await addRecord();
     pickAcmeOldPackage();
 

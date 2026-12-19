@@ -276,7 +276,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     });
   });
 
-  it("shows no data for a record changed since the registry was stored, and for its package's total, keeping other packages' counts", async () => {
+  it("shows no data for a record changed since the registry was stored, and for its package's total, keeping other packages' counts, and counts records by state only while every record has one", async () => {
     await withReadModelDatabase(async pool => {
       for (const artifact of genericArtifacts()) await publishScan(pool, artifact, { uploadedByUserId: null });
       await pool.query("UPDATE scans SET artifact = '{}'::json");
@@ -287,18 +287,19 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       await driver.createGovernance({ ...button, targetExport: "InNoScan" });
       const kept = await driver.createGovernance({ ...button, targetPackage: "@sample/mixed", targetExport: "Field" });
       await storeResults(pool);
-      await driver.updateGovernance(changed.id, { ...button, disposition: { kind: "retired", reason: "Use the new button" } });
       const { default: page } = await import("@/app/migrations/page");
+      expect(allPropsFor(await page(), "GovernanceManager")).toEqual([expect.objectContaining({ summary: ["2 in progress", "1 not in any scan"] })]);
+      await driver.updateGovernance(changed.id, { ...button, disposition: { kind: "retired", reason: "Use the new button" } });
       const tree = await page();
       render(tree);
       const header = screen.getByRole("button", { name: "Records in @sample/core" });
       fireEvent.click(header);
       fireEvent.click(screen.getByRole("button", { name: "Records in @sample/mixed" }));
-      const count = (row: Element | null) => [...(row?.closest("tr")?.querySelectorAll("td") ?? [])].at(-4)?.textContent.trim();
+      const count = (row: Element | null) => [...(row?.closest("tr")?.querySelectorAll("td") ?? [])].at(-3)?.textContent.trim();
       expect(count(document.getElementById(`record-${changed.id}`))).toBe("No data");
       expect(count(header)).toBe("No data");
       expect(count(document.getElementById(`record-${kept.id}`))).toMatch(/^2 left/);
-      expect(allPropsFor(tree, "GovernanceManager")).toEqual([expect.objectContaining({ summary: "1 in progress · 1 not in any scan" })]);
+      expect(allPropsFor(tree, "GovernanceManager")).toEqual([expect.objectContaining({ summary: [] })]);
     });
   });
 
