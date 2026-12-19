@@ -21,9 +21,10 @@ const STACKED_CELL = "max-md:block max-md:p-0";
 
 /**
  * Everyone who can sign in, with a role picker on each row whose `canChangeRole` is set and Remove on each row whose
- * `canRemove` is set. Below `md` each person is a stacked block instead of a table row.
+ * `canRemove` is set. Last signed in counts back from `now`, the server's time. Below `md`
+ * each person is a stacked block instead of a table row.
  */
-export function PeopleTable({ people }: { people: PersonListing[] }) {
+export function PeopleTable({ people, now }: { people: PersonListing[]; now: Date }) {
   const [pending, startTransition] = useTransition();
   const [shown, showRole] = useOptimistic(people, (rows, change: { userId: string; role: Role }) =>
     rows.map((row) => (row.userId === change.userId ? { ...row, role: change.role } : row)));
@@ -77,7 +78,7 @@ export function PeopleTable({ people }: { people: PersonListing[] }) {
                   <TableCell className={`${STACKED_CELL} max-md:col-span-2 text-muted-foreground max-md:text-xs`}>
                     <span className="md:hidden">Last signed in </span>
                     {person.lastSignedInAt ? (
-                      <span title={formatAbsoluteUtc(person.lastSignedInAt)}>{relativeTime(person.lastSignedInAt)}</span>
+                      <span title={formatAbsoluteUtc(person.lastSignedInAt)}>{relativeTime(person.lastSignedInAt, now)}</span>
                     ) : "—"}
                   </TableCell>
                   <TableCell className={`${STACKED_CELL} py-0.5 max-md:pt-1`}>

@@ -38,7 +38,7 @@ export default async function ReposPage() {
       ) : (
         /* No key needed: the explorer reads its search from the live URL
            through useQueryParamsState. */
-        <ReposExplorer rows={rows} />
+        <ReposExplorer rows={rows} now={new Date()} />
       )}
     </div>
   );

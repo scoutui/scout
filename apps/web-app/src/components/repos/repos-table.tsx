@@ -37,7 +37,8 @@ function movement(r: RepoSummary): number | null {
   return r.delta === null ? null : r.delta.added + r.delta.removed + r.delta.changed + Math.abs(r.delta.deprecated);
 }
 
-export function ReposTable({ rows }: { rows: RepoSummary[] }) {
+/** The repos list. Its times count back from `now`, the server's time. */
+export function ReposTable({ rows, now }: { rows: RepoSummary[]; now: Date }) {
   // Default: newest commit first. A repo's history filled in later was all
   // scanned at once, so the scan time alone can't order repos by their code.
   const { sortKey, sortDir, toggleSort } = useSort<SortKey>("committedAt", "desc", DESC_KEYS);
@@ -82,14 +83,14 @@ export function ReposTable({ rows }: { rows: RepoSummary[] }) {
       </TableHeader>
       <TableBody className="max-lg:divide-y">
         {visible.map((r) => (
-          <RepoRow key={r.repoId} row={r} />
+          <RepoRow key={r.repoId} row={r} now={now} />
         ))}
       </TableBody>
     </Table>
   );
 }
 
-function RepoRow({ row: r }: { row: RepoSummary }) {
+function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
   const href = `/repos/${encodeURIComponent(r.repoId)}`;
 
   return (
@@ -105,10 +106,10 @@ function RepoRow({ row: r }: { row: RepoSummary }) {
           >
             <span className="block truncate">{r.repoId}</span>
           </Link>
-          <ScanMeta row={r} className="hidden lg:flex" />
+          <ScanMeta row={r} now={now} className="hidden lg:flex" />
           {/* Stacked tiers below lg. */}
           <div className="flex flex-col gap-1 whitespace-normal pt-1 lg:hidden">
-            <ScanMeta row={r} lead />
+            <ScanMeta row={r} now={now} lead />
             <span className="text-xs tabular-nums text-muted-foreground">
               {r.componentCount.toLocaleString()} components
             </span>
@@ -124,10 +125,10 @@ function RepoRow({ row: r }: { row: RepoSummary }) {
         </div>
       </TableCell>
       <TableCell className="hidden align-top lg:table-cell">
-        <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt)}</span>
+        <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt, now)}</span>
       </TableCell>
       <TableCell className="hidden align-top text-muted-foreground lg:table-cell">
-        <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt)}</span>
+        <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt, now)}</span>
       </TableCell>
       <TableCell className="hidden align-top text-right tabular-nums lg:table-cell">
         {r.componentCount.toLocaleString()}
@@ -221,12 +222,12 @@ function provenance(r: RepoSummary): string {
 /** The line under a repo's name: branch · short sha, on one line where a branch
  *  past its cap truncates and the sha never does. With
  *  `lead`, the commit time opens it (the mobile tier has no Committed column). */
-function ScanMeta({ row: r, lead, className }: { row: RepoSummary; lead?: boolean; className?: string }) {
+function ScanMeta({ row: r, now, lead, className }: { row: RepoSummary; now: Date; lead?: boolean; className?: string }) {
   const shortCommit = r.commit.slice(0, 7);
   const parts = [
     lead ? (
       <span key="committed" className="shrink-0 text-foreground" title={formatAbsoluteUtc(r.committedAt)}>
-        Committed {relativeTime(r.committedAt)}
+        Committed {relativeTime(r.committedAt, now)}
       </span>
     ) : null,
     r.branch ? (

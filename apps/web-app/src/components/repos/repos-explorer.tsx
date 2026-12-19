@@ -20,8 +20,10 @@ import { NoMatches } from "@/components/ui/no-matches";
  */
 export function ReposExplorer({
   rows,
+  now,
 }: {
   rows: RepoSummary[];
+  now: Date;
 }) {
   const [query, setQuery] = useQueryParamsState<RepoQuery>(REPO_QUERY_PARAMS, parseRepoQuery, serializeRepoQuery);
   const text = query.text;
@@ -75,7 +77,7 @@ export function ReposExplorer({
           No repos match <span className="font-mono">{text.trim()}</span>.
         </NoMatches>
       ) : (
-        <ReposTable rows={filtered} />
+        <ReposTable rows={filtered} now={now} />
       )}
     </div>
   );

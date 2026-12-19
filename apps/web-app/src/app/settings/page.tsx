@@ -32,6 +32,8 @@ export default async function SettingsPage() {
     listPeople(identity.userId), readAuditLog(0), listDestinations(), getStorage().listRepoIds(),
   ]);
 
+  const now = new Date();
+
   return (
     <div className="max-w-240 space-y-6">
       <PageHeader title="Settings" />
@@ -47,11 +49,11 @@ export default async function SettingsPage() {
                 </Fragment>
               ))}
             </dl>
-            <PeopleTable people={people} />
+            <PeopleTable people={people} now={now} />
             <p className="max-w-prose text-muted-foreground">Removing someone signs them out everywhere.</p>
           </div>
         }
-        notifications={<Notifications destinations={destinations} repoIds={repoIds} />}
+        notifications={<Notifications destinations={destinations} repoIds={repoIds} now={now} />}
         auditLog={<AuditLog key={auditLog.entries[0]?.id} latest={auditLog} />}
       />
     </div>

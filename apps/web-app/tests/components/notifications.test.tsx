@@ -13,6 +13,7 @@ import type { Destination } from "@/lib/notification-destinations";
 import type { Delivery } from "@/lib/notification-history";
 import type { NotificationMessage } from "@/lib/notification-kinds";
 import { isSigningSecret } from "@/lib/signing-secret";
+import { renderAMinuteApart } from "../helpers/render-twice";
 
 const WEBHOOK = "https://hooks.slack.com/services/T000/B000/token";
 const TRACKER = "https://tracker.acme.example/hooks/scout";
@@ -23,7 +24,8 @@ const REPOS = ["acme/api", "acme/web", "acme/web-admin"];
 const BOTH: NotificationMessage[] = ["new-deprecated-uses", "finished-migrations"];
 /** What Add sends with nothing changed but the name and URL. */
 const ADDED = { type: "slack", secret: null, url: WEBHOOK, name: "#design-system", messages: BOTH, allRepos: true, repoIds: [] };
-const twoHoursAgo = new Date(Date.now() - 2 * 3_600_000 - 60_000).toISOString();
+const now = new Date();
+const twoHoursAgo = new Date(now.getTime() - 2 * 3_600_000 - 60_000).toISOString();
 
 const channel = (over: Partial<Destination> = {}): Destination => ({
   id: "c1", type: "slack", name: "#design-system", origin: null, messages: ["new-deprecated-uses"], allRepos: true, repoIds: [],
@@ -70,14 +72,21 @@ describe("Notifications", () => {
       ["Slack · New deprecated uses", "Couldn't send on 4 Jul, 23:12 UTC · HTTP 404"], "2026-07-04 23:12 UTC"],
     ["couldn't send its last message for an unknown reason", FAILED, ["Slack · New deprecated uses", "Couldn't send on 4 Jul, 23:12 UTC"], "2026-07-04 23:12 UTC"],
   ] satisfies [string, Partial<Destination>, string[], string | null][])("says what a destination that %s gets, and how its last message went", (_name, over, lines, title) => {
-    render(<Notifications destinations={[channel(over)]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[channel(over)]} repoIds={REPOS} />);
     expect(statusLines()).toEqual(lines);
     if (title !== null) expect(screen.getByTitle(title)).toBeInTheDocument();
   });
 
+  it("says how long ago the last message was sent as of the server's time, whatever the browser's clock says", () => {
+    const lastSentAt = new Date(now.getTime() - 239_000).toISOString();
+    const [server, browser] = renderAMinuteApart(<Notifications now={now} destinations={[channel({ lastSentAt })]} repoIds={REPOS} />, now);
+    expect(server).toContain("Last sent 3m ago");
+    expect(browser).toBe(server);
+  });
+
   it("asks in the row before removing, and moves focus to Add once it's removed", async () => {
     actions.removeDestination.mockResolvedValue({ ok: true });
-    render(<Notifications destinations={[channel()]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[channel()]} repoIds={REPOS} />);
     const remove = screen.getByRole("button", { name: "Remove" });
     fireEvent.click(remove);
     expect(screen.getByText("Remove #design-system?")).toBeInTheDocument();
@@ -103,7 +112,7 @@ describe("Notifications", () => {
     actions.sendTest
       .mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }))
       .mockResolvedValueOnce({ ok: false, error: REFUSED_ON_ROW });
-    render(<Notifications destinations={[channel({ lastSentAt: twoHoursAgo, failedAt: "2026-07-04T23:12:00.000Z", failureReason: "HTTP 410" })]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[channel({ lastSentAt: twoHoursAgo, failedAt: "2026-07-04T23:12:00.000Z", failureReason: "HTTP 410" })]} repoIds={REPOS} />);
     const send = screen.getByRole("button", { name: "Send test" });
     send.focus();
     fireEvent.click(send);
@@ -150,7 +159,7 @@ describe("Notifications", () => {
       delivery("4", { result: "failed", tries: 5 }),
       delivery("5"),
     ] };
-    render(<Notifications destinations={[channel()]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[channel()]} repoIds={REPOS} />);
     const opener = screen.getByRole("button", { name: "History" });
     fireEvent.click(opener);
     const dialog = await screen.findByRole("dialog", { name: "#design-system history" });
@@ -192,7 +201,7 @@ describe("Notifications", () => {
       .mockResolvedValueOnce({ ok: false, fieldErrors: { url: "Enter a webhook URL.", name: "Enter a name.", messages: null, repos: null } })
       .mockResolvedValueOnce({ ok: false, fieldErrors: { url: null, name: NAME_TAKEN, messages: null, repos: null } })
       .mockResolvedValueOnce({ ok: false, error: "not_authenticated" });
-    render(<Notifications destinations={[]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     expect(screen.getByText("No channels or webhooks")).toBeInTheDocument();
     const { url, name, add } = await openDialog();
     await waitFor(() => expect(document.activeElement).toBe(name));
@@ -223,7 +232,7 @@ describe("Notifications", () => {
 
   it("shows the URL's test result on Send test and to screen readers, keeps focus on Send test, with a failure's reason under the URL, until the URL is edited", async () => {
     actions.testDestination.mockResolvedValueOnce({ ok: false, urlError: REFUSED }).mockResolvedValueOnce({ ok: true });
-    render(<Notifications destinations={[]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const { url, name, test, status } = await openDialog();
     await waitFor(() => expect(document.activeElement).toBe(name));
     fireEvent.change(url, { target: { value: WEBHOOK } });
@@ -251,7 +260,7 @@ describe("Notifications", () => {
   it("ignores a test's answer once the URL has changed", async () => {
     let answer: (result: unknown) => void = () => {};
     actions.testDestination.mockReturnValueOnce(new Promise((resolve) => { answer = resolve; }));
-    render(<Notifications destinations={[]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const { url, name, test, status } = await openDialog();
     await waitFor(() => expect(document.activeElement).toBe(name));
     fireEvent.change(url, { target: { value: WEBHOOK } });
@@ -269,7 +278,7 @@ describe("Notifications", () => {
   it("can't be closed while adding, then closes cleared, gives focus back to Add and says the channel was added", async () => {
     let answer: (result: unknown) => void = () => {};
     actions.addDestination.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-    const { rerender } = render(<Notifications destinations={[]} repoIds={REPOS} />);
+    const { rerender } = render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const opener = screen.getByRole("button", { name: "Add" });
     const { dialog, url, name, add, cancel } = await openDialog();
     fireEvent.change(url, { target: { value: WEBHOOK } });
@@ -281,7 +290,7 @@ describe("Notifications", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
 
     await act(async () => answer({ ok: true, id: "c1" }));
-    rerender(<Notifications destinations={[channel()]} repoIds={REPOS} />);
+    rerender(<Notifications now={now} destinations={[channel()]} repoIds={REPOS} />);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(opener);
     expect(statusLines()[0]).toBe("Slack · New deprecated uses");
@@ -295,7 +304,7 @@ describe("Notifications", () => {
   it("opens Edit with the channel's settings and its webhook hidden, tests and keeps the webhook until Replace, and gives focus back to Edit once saved", async () => {
     actions.editDestination.mockResolvedValue({ ok: true });
     actions.testDestination.mockResolvedValue({ ok: true });
-    render(<Notifications destinations={[channel({ messages: ["finished-migrations"], allRepos: false, repoIds: ["acme/web"] })]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[channel({ messages: ["finished-migrations"], allRepos: false, repoIds: ["acme/web"] })]} repoIds={REPOS} />);
     const edit = screen.getByRole("button", { name: "Edit" });
     expect(edit).toHaveAccessibleDescription("#design-system");
     const { dialog, url, name, add: save } = await openDialog(null, "Edit Slack channel");
@@ -331,7 +340,7 @@ describe("Notifications", () => {
 
   it("lists every repo under Only selected repos, narrows them by search, and adds the channel with the ticked ones", async () => {
     actions.addDestination.mockResolvedValue({ ok: true, id: "c1" });
-    render(<Notifications destinations={[]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const { dialog, url, name, add } = await openDialog();
     expect(within(dialog).getByLabelText("All repos")).toBeChecked();
     expect(within(dialog).queryByRole("searchbox")).toBeNull();
@@ -355,7 +364,7 @@ describe("Notifications", () => {
   it("shows each fieldset's error under its legend, focuses where Tab enters the first fieldset with one, and clears an error once its fieldset changes", async () => {
     const errors = { url: null, name: null, messages: "Tick at least one message.", repos: "Tick at least one repo." };
     actions.addDestination.mockResolvedValueOnce({ ok: false, fieldErrors: errors }).mockResolvedValueOnce({ ok: false, fieldErrors: { ...errors, messages: null } });
-    render(<Notifications destinations={[]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const { dialog, name, add } = await openDialog();
     await waitFor(() => expect(document.activeElement).toBe(name));
     const messages = within(dialog).getByRole("group", { name: "Messages" });
@@ -386,7 +395,7 @@ describe("Notifications", () => {
     const discordWebhook = "https://discord.com/api/webhooks/123/token";
     actions.addDestination.mockResolvedValue({ ok: true, id: "d1" });
     actions.testDestination.mockResolvedValue({ ok: true });
-    const { unmount } = render(<Notifications destinations={[]} repoIds={REPOS} />);
+    const { unmount } = render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const { url, name, test, add } = await openDialog("Discord channel", "Add Discord channel");
     expect(screen.getByRole("link", { name: "Create one in Discord" })).toHaveAttribute("href", "https://scoutui.dev/docs/guides/get-discord-messages#create-a-webhook-in-discord");
     fireEvent.change(name, { target: { value: "#web-platform" } });
@@ -398,7 +407,7 @@ describe("Notifications", () => {
     await waitFor(() => expect(actions.addDestination).toHaveBeenCalledExactlyOnceWith({ ...ADDED, type: "discord", url: discordWebhook, name: "#web-platform" }));
     unmount();
 
-    render(<Notifications destinations={[channel({ type: "discord" })]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[channel({ type: "discord" })]} repoIds={REPOS} />);
     expect(statusLines()[0]).toBe("Discord · New deprecated uses");
     await openDialog(null, "Edit Discord channel");
   });
@@ -408,7 +417,7 @@ describe("Notifications", () => {
     vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
     actions.testDestination.mockResolvedValue({ ok: true });
     actions.addDestination.mockResolvedValue({ ok: true, id: "w1" });
-    render(<Notifications destinations={[]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[]} repoIds={REPOS} />);
     const { dialog, url, name, test, add } = await openDialog("Webhook", "Add webhook");
     const shown = within(dialog).getByLabelText<HTMLInputElement>("Signing secret");
     const secret = shown.value;
@@ -436,7 +445,7 @@ describe("Notifications", () => {
   it("opens Edit on a webhook with only the start of its URL, and keeps its signing secret until Regenerate", async () => {
     actions.editDestination.mockResolvedValue({ ok: true });
     const tracker = channel({ id: "w1", type: "webhook", name: "Release tracker", origin: "https://tracker.acme.example" });
-    render(<Notifications destinations={[tracker]} repoIds={REPOS} />);
+    render(<Notifications now={now} destinations={[tracker]} repoIds={REPOS} />);
     const { dialog, url, add: save } = await openDialog(null, "Edit webhook");
     expect(url).toHaveValue("https://tracker.acme.example/••••••••");
     expect(within(dialog).getByLabelText("Signing secret")).toHaveValue("••••••••••••");
