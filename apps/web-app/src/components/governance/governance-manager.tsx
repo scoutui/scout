@@ -173,7 +173,7 @@ interface GovernanceManagerProps {
   stats: Record<string, RecordStat>;
   /** The migrations and retirements the records make, across every repo. */
   tracking: GovernanceTracking[];
-  /** How many records are in each state, one label per state, or empty while there are no results to count from. */
+  /** How many records are in each state, one label per state, or empty until every record has one. */
   summary: string[];
   authors: Record<string, RecordAuthors>;
   notice: React.ReactNode;
@@ -452,7 +452,7 @@ function PickRow({ refusal, onPick, slot }: { refusal: string | null; onPick: ()
       aria-disabled={refusal !== null || undefined}
       onClick={refusal === null ? onPick : undefined}
       className={cn(
-        "focus-panel-row flex min-h-8 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-start text-xs",
+        "focus-panel-row flex min-h-8 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-start",
         refusal === null ? "cursor-pointer" : "cursor-default text-muted-foreground",
         slot.className,
         "font-sans text-sm",
@@ -987,12 +987,12 @@ function RecordDialog({
                     <CircleCheck aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-status-ok" />
                     <span className="min-w-0 truncate">
                       <span className="text-foreground">{a.name}</span>
-                      {a.packageName ? <span>{` ${a.packageName}`}</span> : null}
+                      {a.packageName ? ` ${a.packageName}` : null}
                       {a.by ? (
                         <>
                           {" → "}
                           <span className="text-foreground">{a.by.name}</span>
-                          {a.by.packageName ? <span>{` ${a.by.packageName}`}</span> : null}
+                          {a.by.packageName ? ` ${a.by.packageName}` : null}
                         </>
                       ) : (
                         " · Retired"

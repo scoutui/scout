@@ -223,6 +223,16 @@ describe("GovernanceManager", () => {
     }
   });
 
+  it("on a phone, ends a replacement with a comma only where the repos it's used in follow on the same line", () => {
+    const { rerender } = render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
+    openPackages();
+    const comma = (id: string) => within(row(id).children[1] as HTMLElement).queryByText(",") !== null;
+    expect([comma("r1"), comma("r-icons"), comma("r2")]).toEqual([true, true, false]);
+    const deprecated = { ...stats, r1: { ...stats.r1, successorDeprecated: true } as RecordStat };
+    rerender(<GovernanceManager canEdit records={records} sources={sources} stats={deprecated} tracking={tracking} summary={[]} authors={{}} notice={null} />);
+    expect(comma("r1")).toBe(false);
+  });
+
   it("reads each record's replacement or reason, share migrated, uses left and change, and draws trends only on package rows", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();

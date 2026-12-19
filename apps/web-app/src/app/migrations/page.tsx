@@ -27,6 +27,7 @@ export default async function MigrationsPage() {
   const active = countOf("active");
   const complete = countOf("complete");
   const unseen = countOf("unseen");
+  const counted = active + complete + unseen === records.length;
 
   return (
     <GovernanceManager
@@ -35,7 +36,7 @@ export default async function MigrationsPage() {
       sources={sources}
       stats={stats}
       tracking={tracking ?? []}
-      summary={registry ? progressLabels({ inProgress: active, complete, unseen }) : []}
+      summary={counted ? progressLabels({ inProgress: active, complete, unseen }) : []}
       authors={authors}
       notice={notice ? <ChartResultsState notice={notice} besideNumbers={registry !== null} /> : null}
       sourcesUnavailable={registry ? null : (notice?.unavailable?.state ?? "preparing")}

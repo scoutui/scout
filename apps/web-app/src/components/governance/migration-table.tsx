@@ -32,7 +32,7 @@ import { type RowChange, SEARCH_PAST } from "@/lib/tracking-rows";
 import { cn } from "@/lib/utils";
 
 // Where the table is narrow the header hides and each row wraps into lines: the name, where it's going and the repos
-// it's used in, then the figures. A row's fill runs into the page's margins, past the lines between packages.
+// it's used in, then the figures.
 const COLUMNS = {
   all: "@3xl:grid @3xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_minmax(0,4fr)_4.5rem_4.5rem_8.5rem_1.5rem] @3xl:gap-x-4 @6xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_minmax(0,4fr)_4.5rem_4.5rem_8.5rem_7rem] @6xl:gap-x-6",
   repo: "@3xl:grid @3xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_4.5rem_4.5rem_8.5rem] @3xl:gap-x-4 @6xl:grid-cols-[minmax(0,8fr)_minmax(0,7fr)_4.5rem_4.5rem_8.5rem_7rem] @6xl:gap-x-6",
@@ -193,11 +193,11 @@ function PackageRow({
   const count = wholePackage ? "Whole package" : countLabel(group.recordCount);
   const used = scope.kind === "all" && inUse(left);
   const name = (
-    <span className="flex min-w-0 items-baseline gap-2">
+    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
       <span className="max-w-full shrink-0 font-medium">
         <PackageName name={packageName} />
       </span>{" "}
-      <span className="min-w-0 truncate text-xs text-muted-foreground @max-3xl:hidden">{count}</span>
+      <span className="text-xs text-muted-foreground @max-3xl:hidden">{count}</span>
     </span>
   );
   return (
@@ -348,7 +348,7 @@ function RecordRow({
               onClick={onEdit}
               aria-label={`Edit ${name}`}
               title="Edit"
-              className="relative z-10 text-muted-foreground opacity-0 transition-opacity pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+              className="relative z-10 text-muted-foreground opacity-0 transition-opacity pointer-coarse:after:absolute pointer-coarse:after:-inset-x-2.5 pointer-coarse:after:-inset-y-1.5 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground motion-reduce:transition-none [@media(hover:none)]:opacity-100"
             >
               <Pencil strokeWidth={1.5} className="size-3.5" />
             </Button>
@@ -361,7 +361,7 @@ function RecordRow({
 
 /** Ends what a row says of its replacement where the repos it's used in follow on the same line. */
 function PhoneComma() {
-  return <span className="-ml-1 mr-1 @3xl:hidden">,</span>;
+  return <span aria-hidden className="-ml-1 mr-1 @3xl:hidden">,</span>;
 }
 
 /** The share migrated, in ink; a muted dash for a retirement, which has none. */
