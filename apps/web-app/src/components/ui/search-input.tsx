@@ -27,7 +27,8 @@ export function SearchInput({ value, onValueChange, className, inputClassName, .
         value={value}
         onChange={(e) => onValueChange(e.target.value)}
         className={cn(
-          "ps-9 pe-9 [&::-webkit-search-cancel-button]:hidden",
+          "ps-9 text-ellipsis [&::-webkit-search-cancel-button]:hidden",
+          value && "pe-9",
           inputClassName,
         )}
       />

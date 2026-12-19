@@ -53,7 +53,7 @@ export function CohortTable({
           <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
             <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
-          <TableHead aria-hidden className="w-[22%]" />
+          <TableHead aria-hidden className="w-[22%] max-sm:hidden" />
           <TableHead className="text-right" aria-sort={ariaSort("value", sortKey, sortDir)}>
             <SortButton
               label={METRIC_LABEL[metric]}
@@ -110,7 +110,7 @@ export function CohortTable({
                   label
                 )}
               </TableCell>
-              <TableCell>
+              <TableCell className="max-sm:hidden">
                 <CohortBar fraction={(p.value ?? 0) / maxValue} color={p.seriesColor} />
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">{p.value === null ? "—" : formatMetric(p.value, metric)}</TableCell>

@@ -36,7 +36,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
     <thead
       data-slot="table-header"
       className={cn(
-        "relative bg-background after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border [&_tr]:hover:bg-transparent!",
+        "bg-background [&_th]:relative [&_th]:after:absolute [&_th]:after:inset-x-0 [&_th]:after:bottom-0 [&_th]:after:h-px [&_th]:after:bg-border [&_tr]:hover:bg-transparent!",
         className,
       )}
       {...props}

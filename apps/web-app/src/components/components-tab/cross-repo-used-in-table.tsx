@@ -58,7 +58,7 @@ export function CrossRepoUsedInTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="max-sm:divide-y">
           {sorted.map(u => {
             const href = `/repos/${encodeURIComponent(u.repoId)}/components/${encodeURIComponent(componentId)}`;
             return (

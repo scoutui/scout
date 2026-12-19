@@ -177,7 +177,7 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={(e) => show(e.currentTarget)}
-        className="font-normal text-muted-foreground md:w-44 md:justify-start md:border-control md:ps-3 md:pe-1.5 lg:w-60"
+        className="font-normal text-muted-foreground md:w-44 md:justify-start md:gap-2 md:border-control md:ps-3 md:pe-1.5 lg:w-60"
       >
         <Search aria-hidden strokeWidth={1.75} />
         <span className="flex-1 text-start max-md:hidden">Search</span>

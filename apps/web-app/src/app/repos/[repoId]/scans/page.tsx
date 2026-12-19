@@ -87,7 +87,7 @@ export default async function RepoScansPage({
                 <TableHead className="text-right">{/* view link */}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="max-sm:divide-y">
               {scans.map((s, i) => {
                 const isLatest = i === 0;
                 const state = states.get(s.scanId);

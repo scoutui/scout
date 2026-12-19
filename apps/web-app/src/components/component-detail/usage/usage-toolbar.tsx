@@ -65,7 +65,7 @@ export function UsageToolbar({
             aria-keyshortcuts="f"
             title="Filter (F)"
             onClick={onFilter}
-            className="shrink-0 cursor-pointer font-normal motion-reduce:transition-none lg:hidden"
+            className="shrink-0 cursor-pointer font-normal motion-reduce:transition-none max-sm:px-2 lg:hidden"
           >
             <ListFilter aria-hidden />
             Filter
@@ -110,7 +110,7 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
   };
 
   return (
-    <label className="@container focus-field flex h-8 min-w-0 flex-1 cursor-text items-center gap-2 rounded-md border border-control bg-background px-3 sm:max-w-64">
+    <label className="@container focus-field flex h-8 min-w-0 flex-1 cursor-text items-center gap-1.5 rounded-md border border-control bg-background px-2 sm:max-w-64 sm:gap-2 sm:px-3">
       <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <input
         ref={inputRef}
@@ -192,7 +192,7 @@ export function CopyListButton({ files, folder, disabled = false, outcome, onCop
       disabled={disabled}
       aria-label={label}
       title={label}
-      className={cn("cursor-pointer motion-reduce:transition-none", folder !== null && "text-muted-foreground", outcome === "failed" && "text-status-err hover:text-status-err")}
+      className={cn("cursor-pointer motion-reduce:transition-none", folder === null ? "max-sm:w-8 max-sm:px-0" : "text-muted-foreground", outcome === "failed" && "text-status-err hover:text-status-err")}
     >
       <SwapIcon shown={outcome ?? "ready"} icons={{ ready: <Copy />, copied: <Check />, failed: <CircleX /> }} />
       <span className={folder === null ? "max-sm:sr-only" : "max-md:sr-only"}>

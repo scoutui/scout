@@ -95,7 +95,7 @@ export function TagsPanel({
                 </th>
               </tr>
             </thead>
-            <tbody className="max-md:block">
+            <tbody className="max-md:block max-md:divide-y">
               {creating ? (
                 <TagEditor
                   allTags={allTags}

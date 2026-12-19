@@ -82,7 +82,7 @@ export function DashboardChart({
     return (
       <div>
         {label || presets ? (
-          <div className="mb-2 flex flex-col-reverse items-start gap-4 [reading-flow:flex-visual] sm:mb-4 sm:flex-row sm:items-center">
+          <div className="mb-4 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
             {label}
             {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
           </div>

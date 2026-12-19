@@ -96,7 +96,7 @@ function DeliveryTable({ deliveries }: { deliveries: Delivery[] }) {
           <TableHead>Result</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody className="max-md:block">
+      <TableBody className="max-md:block max-md:divide-y">
         {deliveries.map((delivery) => (
           <TableRow key={delivery.id} className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:gap-x-3 max-md:gap-y-1 max-md:py-3">
             <TableCell className={`${STACKED_CELL} text-muted-foreground max-md:col-start-2 max-md:row-start-2 max-md:text-xs/5`}>

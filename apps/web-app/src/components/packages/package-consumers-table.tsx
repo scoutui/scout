@@ -59,7 +59,7 @@ export function PackageConsumersTable({
             </TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="max-sm:divide-y">
           {sorted.map(c => {
             const href = packageFilterHref(c.repoId, packageName);
             return (

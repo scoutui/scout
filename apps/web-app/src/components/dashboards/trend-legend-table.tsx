@@ -24,8 +24,8 @@ const FIRST_ROWS = 10;
 const DRAG = 4;
 
 /** A chart page's table: its text starts and ends where the chart does, with the row's hover fill a cell's padding wider. */
-export const FLUSH_TABLE = "-mx-3 w-auto overflow-x-clip";
-export const FLUSH_HEADER = "after:inset-x-3";
+export const FLUSH_TABLE = "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1";
+export const FLUSH_HEADER = "[&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3";
 
 /** Each series' change by `cohortKey`, since `since` in epoch ms. With `byRole`, each is coloured by the way its series' role should move. */
 export type SeriesChange = { since: number; byKey: Readonly<Record<string, number | null>>; byRole?: boolean | undefined };
@@ -141,7 +141,7 @@ export function TrendLegendTable({
             {used ? (
               <>
                 <TableHead className="text-right @max-md:hidden">Files</TableHead>
-                <TableHead>
+                <TableHead className="@max-md:px-0">
                   <span className="sr-only">Usage</span>
                 </TableHead>
               </>
@@ -265,7 +265,7 @@ function UsageCells({ repoId, component }: { repoId: string; component: UsedComp
   return (
     <>
       <TableCell className="text-right tabular-nums @max-md:hidden">{component?.fileCount.toLocaleString()}</TableCell>
-      <TableCell className="w-px py-0 text-right">
+      <TableCell className="w-px py-0 text-right @max-md:px-0">
         {component ? (
           <Link
             href={componentHref(repoId, component.componentId)}

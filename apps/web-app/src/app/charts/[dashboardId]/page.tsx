@@ -244,7 +244,7 @@ export default async function DashboardViewPage({
           belowTitle={
             <>
               {derivedEntry ? <ChartTrackingReadout entry={derivedEntry} range={range} /> : null}
-              {dashboard.description ? <p className="max-w-2xl text-sm">{dashboard.description}</p> : null}
+              {dashboard.description ? <p className="mb-1 max-w-2xl text-sm">{dashboard.description}</p> : null}
             </>
           }
           meta={

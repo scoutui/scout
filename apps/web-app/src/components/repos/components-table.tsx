@@ -242,7 +242,7 @@ export function ComponentsTable({
           ) : null}
         </TableRow>
       </TableHeader>
-      <TableBody onKeyDown={onKeyDown}>
+      <TableBody className="@max-[43rem]:divide-y" onKeyDown={onKeyDown}>
         {paddingTop > 0 ? (
           <tr key="pad-top" aria-hidden>
             <td colSpan={columnCount} style={{ height: paddingTop }} />

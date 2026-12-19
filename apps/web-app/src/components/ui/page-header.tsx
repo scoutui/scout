@@ -33,9 +33,9 @@ type PageHeaderProps = {
 export function PageHeader({ title, crumbs = [], chips, actions, belowTitle, meta, warnings, children, className }: PageHeaderProps) {
   return (
     <header className={cn("space-y-2", className)}>
-      <div className="flex min-h-8 flex-wrap items-center gap-x-2 sm:gap-y-2">
+      <div className="flex min-h-8 flex-wrap items-center gap-2">
         {crumbs.length > 0 ? (
-          <nav aria-label="Breadcrumbs" className="min-w-0 max-sm:basis-full">
+          <nav aria-label="Breadcrumbs" className="min-w-0 max-sm:-mb-2 max-sm:basis-full">
             <ol className="flex flex-wrap items-center gap-x-2">
               {crumbs.map((crumb) => (
                 <li
@@ -51,7 +51,7 @@ export function PageHeader({ title, crumbs = [], chips, actions, belowTitle, met
             </ol>
           </nav>
         ) : null}
-        <div className="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex min-h-8 min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1">
           <h1 {...MAIN_HEADING} className="min-w-0 scroll-mt-(--top-bar-height) text-xl font-semibold tracking-headline wrap-anywhere">
             {title}
           </h1>

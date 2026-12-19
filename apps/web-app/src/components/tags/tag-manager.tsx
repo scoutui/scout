@@ -132,7 +132,7 @@ export function TagEditor({
   }
 
   return (
-    <tr className="max-md:block">
+    <tr className="max-md:block md:not-first:border-t md:not-last:border-b">
       <td colSpan={4} className="p-0 max-md:block">
         <div className={cn("flex flex-col gap-4 p-3 md:items-start md:gap-x-0 md:gap-y-3 md:px-0", FORM_GRID)}>
           <div className={FIELD}>

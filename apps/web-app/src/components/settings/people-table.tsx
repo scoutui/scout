@@ -61,7 +61,7 @@ export function PeopleTable({ people }: { people: PersonListing[] }) {
               <TableHead className="w-44" />
             </TableRow>
           </TableHeader>
-          <TableBody className="max-md:block">
+          <TableBody className="max-md:block max-md:divide-y">
             {shown.map((person) => {
               return (
                 <TableRow

@@ -80,7 +80,7 @@ export function ReposTable({ rows }: { rows: RepoSummary[] }) {
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="max-lg:divide-y">
         {visible.map((r) => (
           <RepoRow key={r.repoId} row={r} />
         ))}
