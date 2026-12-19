@@ -17,6 +17,11 @@ if (typeof Element !== "undefined" && typeof Element.prototype.scrollIntoView !=
   Element.prototype.scrollIntoView = () => {};
 }
 
+// jsdom's window.scrollTo only logs that it isn't implemented. The components table calls it to keep its place on the page.
+if (typeof globalThis.window !== "undefined") {
+  globalThis.window.scrollTo = () => {};
+}
+
 if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = class {
     callback: ResizeObserverCallback;

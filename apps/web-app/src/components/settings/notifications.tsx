@@ -29,9 +29,10 @@ const TYPES: Record<DestinationType, { menuItem: string; noun: string; Dialog: C
 
 /**
  * The Settings page's Notifications tab: the channels and webhooks Scout sends its messages to, with an Add menu of
- * the types, and Send test, Edit and Remove on each. `repoIds` are every repo, for choosing a destination's repos.
+ * the types, and Send test, Edit and Remove on each. `repoIds` are every repo, for choosing a destination's repos. Last
+ * sent counts back from `now`, the server's time.
  */
-export function Notifications({ destinations, repoIds }: { destinations: Destination[]; repoIds: string[] }) {
+export function Notifications({ destinations, repoIds, now }: { destinations: Destination[]; repoIds: string[]; now: Date }) {
   const [adding, setAdding] = useState<DestinationType | null>(null);
   const [spoken, setSpoken] = useState("");
   const addRef = useRef<HTMLButtonElement>(null);
@@ -39,7 +40,7 @@ export function Notifications({ destinations, repoIds }: { destinations: Destina
   return (
     <section aria-labelledby="notifications-title" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="notifications-title" className="text-base font-medium">Channels and webhooks</h2>
+        <h2 id="notifications-title" className="text-base font-semibold">Channels and webhooks</h2>
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button ref={addRef} className={ROW_BUTTON} />}>
             <Plus aria-hidden />
@@ -66,7 +67,7 @@ export function Notifications({ destinations, repoIds }: { destinations: Destina
         <ul className="space-y-4">
           {destinations.map((destination) => (
             <li key={destination.id}>
-              <DestinationRow destination={destination} repoIds={repoIds} announce={setSpoken} onRemoved={() => addRef.current?.focus()} />
+              <DestinationRow destination={destination} repoIds={repoIds} now={now} announce={setSpoken} onRemoved={() => addRef.current?.focus()} />
             </li>
           ))}
         </ul>
@@ -90,8 +91,8 @@ export function Notifications({ destinations, repoIds }: { destinations: Destina
 }
 
 /** A destination's icon, name and what it gets, with Send test, Edit and Remove. Remove asks in the row first. */
-function DestinationRow({ destination, repoIds, announce, onRemoved }: {
-  destination: Destination; repoIds: string[]; announce: (text: string) => void; onRemoved: () => void;
+function DestinationRow({ destination, repoIds, now, announce, onRemoved }: {
+  destination: Destination; repoIds: string[]; now: Date; announce: (text: string) => void; onRemoved: () => void;
 }) {
   const { id, type, name } = destination;
   const { noun, Dialog } = TYPES[type];
@@ -181,7 +182,7 @@ function DestinationRow({ destination, repoIds, announce, onRemoved }: {
           <DestinationIcon type={type} className="mt-0.5" />
           <div className="min-w-0">
             <p id={nameId} className="font-medium wrap-anywhere">{asking ? `Remove ${name}?` : name}</p>
-            <DestinationStatus destination={destination} testError={testError} nameId={nameId} />
+            <DestinationStatus destination={destination} testError={testError} nameId={nameId} now={now} />
           </div>
         </div>
       </SettingsRow>
@@ -209,7 +210,9 @@ function reposLabel({ allRepos, repoIds }: Destination): string | null {
  * The lines under a destination's name: its type, messages and repos, then why the test just sent failed, when a message
  * last couldn't be sent and why, or when one last was, with its History.
  */
-function DestinationStatus({ destination, testError, nameId }: { destination: Destination; testError: string | null; nameId: string }) {
+function DestinationStatus({ destination, testError, nameId, now }: {
+  destination: Destination; testError: string | null; nameId: string; now: Date;
+}) {
   const { type, messages, lastSentAt, failedAt, failureReason } = destination;
   const details = [DESTINATION_TYPE_NAMES[type], messages.map((message) => NOTIFICATION_MESSAGE_NAMES[message]).join(", "), reposLabel(destination)];
   return (
@@ -224,7 +227,7 @@ function DestinationStatus({ destination, testError, nameId }: { destination: De
             {failureReason !== null ? ` · ${failureReason}` : null}
           </FailureLine>
         ) : lastSentAt !== null ? (
-          <p title={formatAbsoluteUtc(lastSentAt)} className="text-muted-foreground">{`Last sent ${relativeTime(lastSentAt)}`}</p>
+          <p title={formatAbsoluteUtc(lastSentAt)} className="text-muted-foreground">{`Last sent ${relativeTime(lastSentAt, now)}`}</p>
         ) : null}
         <HistoryButton destination={destination} describedBy={nameId} />
       </div>

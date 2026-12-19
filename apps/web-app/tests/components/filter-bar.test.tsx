@@ -330,12 +330,9 @@ describe("FilterBar pills", () => {
 });
 
 describe("FilterBar count placement", () => {
-  it("ends the row with the search box when no pills show, and the pills row, after Clear all, when pills show", () => {
+  it("leaves the count to the tab until something filters the list, then puts it after Clear all in the pills row", () => {
     renderBar();
-    const alone = screen.getByText(sentence("4 components"));
-    const controls = alone.parentElement as HTMLElement;
-    expect(within(controls).getByRole("textbox", { name: "Search components by name" })).toBeInTheDocument();
-    expect(controls.lastElementChild).toBe(alone);
+    expect(screen.queryByText(/components$/)).toBeNull();
     cleanup();
 
     renderBar(options, { ...emptyFacets(), tags: ["icons"] });
@@ -509,7 +506,7 @@ describe("FilterBar result count in the changed view", () => {
   it("from sm up the search is capped and the count is pushed to the end of its row", () => {
     renderCount(filtered, { filtering: true, resultCount: 12 });
     const search = screen.getByRole("textbox", { name: "Search components by name" }).parentElement as HTMLElement;
-    expect(search.className).toBe("relative min-w-0 grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md");
+    expect(search.className).toBe("relative min-w-0 grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-70 xl:max-w-70");
     expect(screen.getByText(sentence("12 of 29 changes · 2 removed · 10 changed")).className).toMatch(/(^|\s)sm:ms-auto(\s|$)/);
   });
 });

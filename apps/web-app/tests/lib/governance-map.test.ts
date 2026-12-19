@@ -6,7 +6,7 @@ import {
   groupRecords,
   leftOf,
   leftText,
-  progressLabel,
+  progressLabels,
   recordCountLabel,
   recordRepoHref,
   repoRecordStats,
@@ -382,12 +382,12 @@ describe("repoRecordStats", () => {
 
 describe("wording", () => {
   it.each([
-    [{ inProgress: 5, complete: 1, unseen: 0 }, "5 in progress · 1 complete"],
-    [{ inProgress: 0, complete: 6, unseen: 0 }, "6 complete"],
-    [{ inProgress: 1, complete: 0, unseen: 2 }, "1 in progress · 2 not in any scan"],
-    [{ inProgress: 0, complete: 0, unseen: 0 }, ""],
-  ])("progressLabel(%o) is %s", (p, expected) => {
-    expect(progressLabel(p)).toBe(expected);
+    [{ inProgress: 5, complete: 1, unseen: 0 }, ["5 in progress", "1 complete"]],
+    [{ inProgress: 0, complete: 6, unseen: 0 }, ["6 complete"]],
+    [{ inProgress: 1, complete: 0, unseen: 2 }, ["1 in progress", "2 not in any scan"]],
+    [{ inProgress: 0, complete: 0, unseen: 0 }, []],
+  ])("progressLabels(%o) is %j", (p, expected) => {
+    expect(progressLabels(p)).toEqual(expected);
   });
 
   it.each([[1, "1 component"], [7, "7 components"]])("countLabel(%i) is %s", (n, expected) => {

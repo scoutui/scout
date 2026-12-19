@@ -67,7 +67,7 @@ function expectOneDotAtTheEnd(name: string, day: string) {
   const chart = screen.getByRole("img");
   expect(chart).toHaveAccessibleName(name);
   expect(chart.querySelector("polyline")).toBeNull();
-  expect([...chart.querySelectorAll("circle")].map((dot) => dot.getAttribute("cx"))).toEqual(["392"]);
+  expect([...chart.querySelectorAll("circle")].map((dot) => dot.getAttribute("cx"))).toEqual(["396"]);
   expect(chart.getAttribute("viewBox")).toBe("0 0 400 56");
   expect(screen.getByText(day)).toBeInTheDocument();
 }
@@ -80,7 +80,8 @@ describe("ComponentDetailsPanel", () => {
       expect(screen.getByText("Deprecated")).toBeInTheDocument();
       const replacement = screen.getByTitle("@some-enterprise-organisation/next-generation-design-system/Button");
       expect(facts()).toEqual([["Replaced by", "@some-enterprise-organisation/next-generation-design-system/Button"]]);
-      expect(replacement).toHaveClass("font-mono", "text-foreground");
+      expect(replacement).toHaveClass("text-foreground");
+      expect(replacement?.querySelector(".font-mono")).toBeNull();
       expect(document.querySelector("a[href^='/migrations']")).toBeNull();
     }],
     ["a retired component with a three-sentence reason", {

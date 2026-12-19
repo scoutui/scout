@@ -38,7 +38,7 @@ export function TableSkeleton({
   return (
     <div className={cn(flush ? "*:px-0" : "panel overflow-hidden", className)} aria-hidden>
       {toolbar ? (
-        <div className="flex items-center gap-2 border-b px-3 py-2">
+        <div className={cn("flex items-center gap-2", flush ? "pb-2" : "border-b px-3 py-2")}>
           <div className="h-8 w-64 animate-pulse motion-reduce:animate-none rounded-md bg-muted/50" />
           <div className="h-8 w-20 animate-pulse motion-reduce:animate-none rounded-md bg-muted/50" />
           <div className="ml-auto h-3 w-24 animate-pulse motion-reduce:animate-none rounded-sm bg-muted/40" />

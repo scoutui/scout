@@ -20,7 +20,7 @@ const rows: ComponentRow[] = [
   { ...base, componentId: "fresh", displayName: "Fresh", occurrenceCount: 2, packageName: "@y/lib" },
 ];
 
-const explorer = () => render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={rows} deprecatedTotal={0} diff={null} packages={[]} canEdit />);
+const explorer = (given = rows) => render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={given} deprecatedTotal={0} diff={null} packages={[]} canEdit />);
 const details = () => screen.getByRole("complementary", { name: /^Details for/ });
 const rowButton = (name: string) => screen.getByRole("button", { name: `Details for ${name}` });
 const selectedParam = () => new URLSearchParams(window.location.search).get("selected");
@@ -59,6 +59,43 @@ describe("ComponentsExplorer ?selected=", () => {
     at("?selected=gone");
     explorer();
     expect(details()).toHaveAccessibleName("Details for Grew");
+  });
+
+  describe("scrolling the page", () => {
+    const many = Array.from({ length: 200 }, (_, i) => ({ ...base, componentId: `n${i}`, displayName: `Name${i}`, occurrenceCount: 1000 - i }));
+    const search = () => screen.getByRole("textbox", { name: "Search components by name" });
+    function scrolls() {
+      vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(10_000);
+      const page = vi.spyOn(window, "scrollTo");
+      const row = vi.spyOn(Element.prototype, "scrollIntoView");
+      return () => {
+        act(() => vi.advanceTimersByTime(1000));
+        const made = [...page.mock.calls.map(([to]) => (to as ScrollToOptions).top), ...row.mock.contexts.map((el) => (el as Element).getAttribute("data-row-id"))];
+        page.mockClear();
+        row.mockClear();
+        return made;
+      };
+    }
+
+    it("goes to a row the URL names further down once, and stays put when it's sorted, or filtered out and back", () => {
+      at("?selected=n150");
+      const made = scrolls();
+      explorer(many);
+      expect(made().some((to) => typeof to === "number" && to > 1000)).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Component" }));
+      expect(made()).toEqual([]);
+      for (const text of ["Name1990", "Name19", ""]) fireEvent.change(search(), { target: { value: text } });
+      expect(made().filter((to) => to !== 0)).toEqual([]);
+    });
+
+    it("stays put when a new sort puts another row first and no row was picked", () => {
+      const made = scrolls();
+      explorer(many);
+      made();
+      fireEvent.click(screen.getByRole("button", { name: "Uses" }));
+      expect(made()).toEqual([]);
+      expect(details()).toHaveAccessibleName("Details for Name199");
+    });
   });
 
   it("writes a clicked row to the URL with replaceState, keeping the other params and adding no history entry", () => {

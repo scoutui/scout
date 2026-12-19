@@ -71,7 +71,7 @@ export default async function RepoDetailPage({
   const olderScan = isOlderScan(scanId, recentScans[0]?.scanId, detail.scanId);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <RememberPage type="repo" id={repoId} name={repoId} />
       <RepoDetailHeader detail={detail} recentScans={recentScans} olderScan={olderScan} canOpenSettings={can(identity, "upload", { repoId })} />
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />

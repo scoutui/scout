@@ -32,13 +32,15 @@ export default async function SettingsPage() {
     listPeople(identity.userId), readAuditLog(0), listDestinations(), getStorage().listRepoIds(),
   ]);
 
+  const now = new Date();
+
   return (
     <div className="max-w-240 space-y-6">
       <PageHeader title="Settings" />
       <SettingsTabs
         sendFailed={destinations.some(({ failedAt }) => failedAt !== null)}
         people={
-          <div className="space-y-3">
+          <div className="space-y-6">
             <dl className="grid max-w-prose grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1">
               {ROLE_SUMMARY.map(([role, summary]) => (
                 <Fragment key={role}>
@@ -47,11 +49,13 @@ export default async function SettingsPage() {
                 </Fragment>
               ))}
             </dl>
-            <PeopleTable people={people} />
-            <p className="max-w-prose text-muted-foreground">Removing someone signs them out everywhere.</p>
+            <div className="space-y-3">
+              <PeopleTable people={people} now={now} />
+              <p className="max-w-prose text-muted-foreground">Removing someone signs them out everywhere.</p>
+            </div>
           </div>
         }
-        notifications={<Notifications destinations={destinations} repoIds={repoIds} />}
+        notifications={<Notifications destinations={destinations} repoIds={repoIds} now={now} />}
         auditLog={<AuditLog key={auditLog.entries[0]?.id} latest={auditLog} />}
       />
     </div>

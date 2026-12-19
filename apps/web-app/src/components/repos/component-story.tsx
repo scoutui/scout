@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 const TITLE: Record<Story["kind"], string> = { migration: "Migration", retirement: "Retirement", uses: "Uses" };
 /** The heading of each of the details panel's sections. */
-export const SECTION_HEADING = "text-sm leading-tight font-semibold text-foreground";
+export const SECTION_HEADING = "text-label text-muted-foreground";
 const FILL_IN_GUIDE = "https://scoutui.dev/docs/guides/fill-in-a-repos-history";
 /** The note beside a story's single point, the same for uses, migrations and retirements. "one-scan" also covers
  *  the first of many scans, shown from the scan switcher, so it names the first scan rather than a count. */
@@ -44,6 +44,8 @@ function storyDays(series: CohortSeries[]): { first: string; last: string } | nu
 }
 const W = 400;
 const PAD = 8;
+/** Where a line ends, so its end dot fits. */
+const END = W - 4;
 /** The chart's height in viewBox units for `lines` lines. */
 const heightOf = (lines: number) => (lines > 1 ? 64 : 56);
 /** The chart's y for a value, on one axis from 0 at the bottom to `max` near the top of a chart `h` high. */
@@ -83,7 +85,7 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
   const days = storyDays(story.series);
   const colors = lineColors(story.series.map((s) => ({ cohortKey: s.cohortKey, color: s.color, role: s.role })));
   const section = (
-    <section aria-labelledby="details-story" className="space-y-1.5">
+    <section aria-labelledby="details-story" className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1">
           <h3 id="details-story" className={SECTION_HEADING}>
@@ -93,12 +95,12 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
             <InfoNote label="How this is counted">
               {usedIn ? (
                 <p>
-                  Counts the whole repo, not just <span className="font-mono wrap-anywhere">{usedIn}</span>.
+                  Counts the whole repo, not just <span className="wrap-anywhere">{usedIn}</span>.
                 </p>
               ) : null}
               {story.wholePackages.map((packageName) => (
                 <p key={packageName}>
-                  Counts the whole <span className="font-mono wrap-anywhere">{packageName}</span> package.
+                  Counts the whole <span className="wrap-anywhere">{packageName}</span> package.
                 </p>
               ))}
               {story.components !== null ? <p>Counts the {story.components} components that share this replacement.</p> : null}
@@ -203,7 +205,7 @@ function StoryChart({ series, colors, names }: { series: CohortSeries[]; colors:
   const first = Math.min(...times);
   const last = Math.max(...times);
   const max = Math.max(1, ...series.flatMap((s) => s.points.map((p) => p.value)));
-  const x = (t: number) => (last === first ? W / 2 : PAD + ((t - first) / (last - first)) * (W - 2 * PAD));
+  const x = (t: number) => (last === first ? END : ((t - first) / (last - first)) * END);
   const y = scaleY(H, max);
   const days = storyDays(series);
   const label = series
@@ -213,8 +215,8 @@ function StoryChart({ series, colors, names }: { series: CohortSeries[]; colors:
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="block h-auto w-full overflow-visible">
-        <line x1={PAD} x2={W - PAD} y1={y(max)} y2={y(max)} stroke="var(--border)" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
-        <line x1={PAD} x2={W - PAD} y1={y(0)} y2={y(0)} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
+        <line x1={0} x2={W} y1={y(max)} y2={y(max)} stroke="var(--border)" strokeDasharray="2 4" vectorEffect="non-scaling-stroke" />
+        <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
         {series.map((s) => {
           const end = s.points.at(-1);
           const stroke = colors.get(s.cohortKey);
@@ -229,7 +231,7 @@ function StoryChart({ series, colors, names }: { series: CohortSeries[]; colors:
                 strokeLinecap="round"
                 vectorEffect="non-scaling-stroke"
               />
-              {end ? <circle cx={x(Date.parse(end.t))} cy={y(end.value)} r={3.5} fill={stroke} stroke="var(--card)" strokeWidth={2} /> : null}
+              {end ? <circle cx={x(Date.parse(end.t))} cy={y(end.value)} r={3.5} fill={stroke} stroke="var(--background)" strokeWidth={2} /> : null}
             </g>
           );
         })}
@@ -260,9 +262,9 @@ function FirstPointChart({ series, colors, names, note }: { series: CohortSeries
     <div>
       <div className="relative">
         <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={label} className="block h-auto w-full overflow-visible">
-          <line x1={PAD} x2={W - PAD} y1={y(0)} y2={y(0)} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
+          <line x1={0} x2={W} y1={y(0)} y2={y(0)} stroke="var(--border)" vectorEffect="non-scaling-stroke" />
           {points.map((p) => (
-            <circle key={p.key} cx={W - PAD} cy={y(p.value)} r={3.5} fill={colors.get(p.key)} stroke="var(--card)" strokeWidth={2} />
+            <circle key={p.key} cx={END} cy={y(p.value)} r={3.5} fill={colors.get(p.key)} stroke="var(--background)" strokeWidth={2} />
           ))}
         </svg>
         <div className="absolute inset-0 flex items-center pe-10">
