@@ -193,6 +193,7 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
         }}
       >
         <DialogContent
+          instant
           ref={popup}
           aria-label="Search"
           initialFocus={input}

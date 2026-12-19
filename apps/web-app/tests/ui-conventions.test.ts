@@ -60,7 +60,7 @@ const RAW_BUTTONS: Record<string, number> = {
 const RAW_FIELDS: Record<string, number> = {
   "components/component-detail/usage/usage-toolbar.tsx": 1,
   "components/governance/governance-manager.tsx": 1,
-  "components/grouped-search.tsx": 2,
+  "components/grouped-search.tsx": 1,
   "components/settings/destination-dialog.tsx": 1,
   "components/tags/tag-manager.tsx": 1,
 };
@@ -95,7 +95,7 @@ const CORNERS: Record<string, number> = {
   "components/faceted-filter-bar.tsx": 2,
   "components/governance/governance-manager.tsx": 7,
   "components/governance/migration-table.tsx": 3,
-  "components/grouped-search.tsx": 3,
+  "components/grouped-search.tsx": 2,
   "components/nav/global-search.tsx": 3,
   "components/nav/skip-link.tsx": 1,
   "components/nav/top-tabs.tsx": 2,
