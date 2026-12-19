@@ -12,7 +12,10 @@ describe("DashboardScopeBadge", () => {
 
   it("marks a repo scope that no longer exists as missing", () => {
     render(<DashboardScopeBadge scope={{ kind: "repo", repoId: "old-name" }} missing="repo" />);
-    expect(screen.getByText(/old-name · missing/)).toHaveAttribute(
+    const badge = screen.getByText("· missing").parentElement;
+    expect(badge).toHaveTextContent("old-name · missing");
+    expect(screen.getByText("old-name")).toHaveAttribute("title", "old-name");
+    expect(badge).toHaveAttribute(
       "title",
       "There are no scans for this repo any more. It may have been renamed or deleted.",
     );
@@ -20,7 +23,9 @@ describe("DashboardScopeBadge", () => {
 
   it("says a repo scope has no scans yet when the repo exists without scans", () => {
     render(<DashboardScopeBadge scope={{ kind: "repo", repoId: "acme-web" }} missing="scans" />);
-    expect(screen.getByText(/acme-web · no scans yet/)).toHaveAttribute(
+    const badge = screen.getByText("· no scans yet").parentElement;
+    expect(badge).toHaveTextContent("acme-web · no scans yet");
+    expect(badge).toHaveAttribute(
       "title",
       "This repo has no scans yet. Its charts fill in after its first scan is uploaded.",
     );

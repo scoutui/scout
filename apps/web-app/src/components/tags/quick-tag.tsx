@@ -88,7 +88,7 @@ export function QuickTag({
                     className="size-2 shrink-0 rounded-full"
                     style={{ backgroundColor: paletteToken(tag.color) }}
                   />
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">{tag.value}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm">{tag.value}</span>
                   {viaRule ? <span className="shrink-0 text-xs text-muted-foreground">via rule</span> : null}
                 </button>
               </li>

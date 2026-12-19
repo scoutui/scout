@@ -97,7 +97,7 @@ function renderPackageBar(
   facets: Partial<React.ComponentProps<typeof PackageFilterBar>["facets"]>,
   canEdit = true,
 ) {
-  render(
+  return render(
     <PackageFilterBar
       facets={{ ...emptyPackageFacets(), ...facets }}
       onChange={vi.fn()}
@@ -304,14 +304,12 @@ describe("PackageFilterBar deprecated chip and count line", () => {
     },
   );
 
-  // The bar shows 4 rows in every case.
-  it.each([
-    { when: "unfiltered", total: 162, facets: {}, text: "162 packages" },
-    { when: "unfiltered with one package", total: 1, facets: {}, text: "1 package" },
-    { when: "a tag narrows the list", total: 162, facets: { tags: ["icons"] }, text: "4 of 162 packages" },
-  ])("$when, the count reads $text", ({ total, facets, text }) => {
-    renderPackageBar({ total }, facets);
-    expect(screen.getByText(sentence(text))).toBeInTheDocument();
+  it("counts the packages left only while a filter is on", () => {
+    const { unmount } = renderPackageBar({ total: 162 }, { tags: ["icons"] });
+    expect(screen.getByText(sentence("4 of 162 packages"))).toBeInTheDocument();
+    unmount();
+    renderPackageBar({ total: 162 }, {});
+    expect(screen.queryByText(/162/)).toBeNull();
   });
 });
 

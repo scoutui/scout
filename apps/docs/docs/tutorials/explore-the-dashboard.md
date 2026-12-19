@@ -95,11 +95,11 @@ The page has a column of filters on the left and the list of files on the right:
 
 - **Used in** has `src/` beside it, and lists two folders, `components` and `src/`, with `1` use each.
 - **Prop values** lists `children`, the content between the component's tags, and `variant`. Both are set on both uses.
-- The list has a row for each file, `src/App.tsx` and `ProductCard.tsx`, and the count at the top of the list reads `2 uses · 2 files`.
+- The list has a row for each file, `src/App.tsx` and `ProductCard.tsx`, and the count at the top of the list reads `2 uses in 2 files`.
 
 `Button` has only two uses, so both files are already open, with one line per use. `src/App.tsx` shows **Rendered by** `App` and `:8 children={…} variant="secondary"`. `ProductCard.tsx` shows **Rendered by** `ProductCard` and `:7 children={…} variant="primary"`. **Rendered by** names the component whose code renders that use.
 
-We press `variant` under **Prop values** to open its values: `primary` and `secondary`, each with `1`. We press `primary`. A pill reading `variant = primary` appears at the top of the list, the count changes to `1 of 2 uses · 1 file`, and only `ProductCard.tsx` remains.
+We press `variant` under **Prop values** to open its values: `primary` and `secondary`, each with `1`. We press `primary`. A pill reading `variant = primary` appears at the top of the list, the count changes to `1 of 2 uses in 1 file`, and only `ProductCard.tsx` remains.
 
 We select `:7`, which opens line 7 of `ProductCard.tsx` on GitHub, at the commit we scanned.
 
