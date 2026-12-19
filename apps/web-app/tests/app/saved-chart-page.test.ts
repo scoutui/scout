@@ -27,6 +27,12 @@ vi.mock("@/lib/identity", () => ({
   requireEditor: async () => session ? { ok: true, userId: session.user.id } : { ok: false, error: "not_authenticated" },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", async () => ({
+  ...(await vi.importActual<typeof import("next/navigation")>("next/navigation")),
+  useRouter: () => ({ replace: () => {} }),
+  usePathname: () => "/charts/chart-1",
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 /** An element's element-valued props other than `children`, such as PageHeader's `meta` and `actions`. */
 function elementProps(props: object): ReactNode[] {

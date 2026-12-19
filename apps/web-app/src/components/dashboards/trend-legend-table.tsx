@@ -23,10 +23,6 @@ const FIRST_ROWS = 10;
 // How far the pointer moves between press and release, in px, before a click on a row counts as the end of a drag.
 const DRAG = 4;
 
-/** A chart page's table: its text starts and ends where the chart does, with the row's hover fill a cell's padding wider. */
-export const FLUSH_TABLE = "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1";
-export const FLUSH_HEADER = "[&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3";
-
 /** A table name's label: where the table is narrow its package goes under its name, and both wrap. */
 export const STACKED_LABEL = "@max-2xl:flex-col @max-2xl:items-stretch @max-2xl:gap-0 @max-2xl:*:whitespace-normal @max-2xl:*:first:wrap-anywhere";
 
@@ -108,7 +104,7 @@ export function TrendLegendTable({
   );
 
   return (
-    <div className={cn("@container", added ? "mt-3" : "mt-4 sm:mt-8")}>
+    <div className={"@container mt-4 sm:mt-8"}>
       {capped ? (
         <SearchInput
           type="search"
@@ -119,8 +115,8 @@ export function TrendLegendTable({
           className="mb-2 max-w-sm"
         />
       ) : null}
-      <Table containerClassName={added ? cn("overflow-x-clip", ADDED_SCROLL) : FLUSH_TABLE}>
-        <TableHeader className={cn(added ? "sticky top-0" : ["pin-under-top-bar", FLUSH_HEADER], "z-20")}>
+      <Table flush containerClassName={added && ADDED_SCROLL}>
+        <TableHeader className={cn(added ? "sticky top-0" : "pin-under-top-bar", "z-20")}>
           <TableRow>
             <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
               <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />

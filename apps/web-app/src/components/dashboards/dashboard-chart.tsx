@@ -1,7 +1,7 @@
 "use client";
 import { type ReactNode, useState } from "react";
-import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { METRIC_LABEL } from "@/lib/dashboard-format";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import type { ChangeByRange, ChartRange, DashboardConfig, DashboardMetric, DashboardView } from "@scoutui/web-shared";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
 import { Switcher } from "@/components/ui/switcher";
 import { barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
@@ -10,7 +10,7 @@ import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
 import { CohortTable } from "./cohort-table";
 import { CohortTrendChart } from "./cohort-trend-chart";
-import { MetricMenu } from "./metric-menu";
+import { MetricLabel } from "./metric-menu";
 import type { SeriesComponents } from "./trend-legend-table";
 
 const RANGES: Array<{ value: ChartRange; label: string }> = [
@@ -111,8 +111,7 @@ export function DashboardChart({
 }
 
 /**
- * A DashboardChart on a chart's own page, labelled with its metric, or with `pickMetric` a menu to change it. A stacked
- * chart always shows shares, so it has no menu, and a bar chart has no label, because its columns name both. It opens
+ * A DashboardChart on a chart's own page, labelled as `MetricLabel` says, with a menu to change it under `pickMetric`. It opens
  * at `range`, a picked range goes into the page's link, and the chart at the range on screen, narrowed by its table's
  * search or to a line shown on its own, is offered for export.
  */
@@ -137,6 +136,9 @@ export function LinkedDashboardChart({
   paths?: Readonly<Record<string, string>> | undefined;
   used?: SeriesComponents | undefined;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [range, setRange] = useState(initial);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState<string | null>(null);
@@ -147,12 +149,13 @@ export function LinkedDashboardChart({
     url.searchParams.set("range", next);
     window.history.replaceState(null, "", url);
   };
-  const label =
-    config.chartType === "bars" ? null : pickMetric && config.chartType !== "stacked-share" ? (
-      <MetricMenu metric={config.metric} />
-    ) : (
-      <p className="flex h-8 items-center text-sm font-semibold">{METRIC_LABEL[config.chartType === "stacked-share" ? "share" : config.metric]}</p>
-    );
+  // Count and share are normalised differently, so the server renders the page again for a picked metric. The saved chart stays as it is.
+  const setMetric = (next: DashboardMetric) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("metric", next);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+  const label = <MetricLabel chartType={config.chartType} metric={config.metric} onMetricChange={pickMetric ? setMetric : undefined} />;
   return <DashboardChart title={title} label={label} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
 }
 
