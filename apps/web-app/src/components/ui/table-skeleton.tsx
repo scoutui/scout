@@ -36,7 +36,7 @@ export function TableSkeleton({
   const cKeys = columnKeys(columns)
 
   return (
-    <div className={cn(flush ? "-mx-3" : "panel overflow-hidden", className)} aria-hidden>
+    <div className={cn(flush ? "*:px-0" : "panel overflow-hidden", className)} aria-hidden>
       {toolbar ? (
         <div className="flex items-center gap-2 border-b px-3 py-2">
           <div className="h-8 w-64 animate-pulse motion-reduce:animate-none rounded-md bg-muted/50" />

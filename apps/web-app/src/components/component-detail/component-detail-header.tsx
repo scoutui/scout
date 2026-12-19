@@ -7,12 +7,12 @@ import { MigrationLine } from "@/components/governance/migration-line";
 import { PageHeader } from "@/components/ui/page-header";
 import { kindLabel, NO_PACKAGE_TITLE, ORIGIN_DESCRIPTION, selectedRowHref } from "@/lib/component-facets";
 
-/** Each file or package that claims the component, in monospace, joined by "or". */
+/** Each package or file that claims the component, joined by "or". Only a file has a slash and no scope. */
 function Claimants({ names }: { names: string[] }) {
   return names.map((claimant, i) => (
     <Fragment key={claimant}>
       {i > 0 ? " or " : null}
-      <span className="font-mono">{claimant}</span>
+      <span className={claimant.includes("/") && !claimant.startsWith("@") ? "font-mono" : undefined}>{claimant}</span>
     </Fragment>
   ));
 }
@@ -31,7 +31,7 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
             <>
               <span>
                 {detail.packageName ? (
-                  <>Defined in <span className="font-mono">{detail.packageName}</span> in this repo</>
+                  <>Defined in {detail.packageName} in this repo</>
                 ) : detail.claimedBy.length > 0 ? (
                   <>Defined in <Claimants names={detail.claimedBy} /> in this repo</>
                 ) : (
@@ -50,7 +50,7 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
               {detail.claimedBy.length > 0 ? (
                 <Claimants names={detail.claimedBy} />
               ) : (
-                <span className="font-mono" title={detail.packageName ? undefined : NO_PACKAGE_TITLE}>{detail.packageName ?? "—"}</span>
+                <span title={detail.packageName ? undefined : NO_PACKAGE_TITLE}>{detail.packageName ?? "—"}</span>
               )}
             </span>
           )}

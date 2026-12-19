@@ -305,13 +305,11 @@ describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
     expect(screen.getByRole("button", { name: "Remove the filter package @example/admin" })).toBeInTheDocument();
   });
 
-  it("keeps a package's whole name in its row, its scope cut first where the row is too narrow", async () => {
+  it("shows a package's whole name in its row, breaking after its scope where the row is too narrow", async () => {
     await show(link.id);
-    const name = screen.getByRole("button", { name: /^Package @example\/admin,/ }).firstElementChild?.firstElementChild as HTMLElement;
-    expect([...name.children].map(part => [part.textContent, (part as HTMLElement).style.minWidth])).toEqual([
-      ["@example", "calc(6ch + 0.1px)"],
-      ["/admin", "min(6ch + 0.5px, 100% - 6ch)"],
-    ]);
+    const row = screen.getByRole("button", { name: /^Package @example\/admin,/ });
+    expect([...row.querySelectorAll(".inline-block")].map(part => part.textContent)).toEqual(["@example/", "admin"]);
+    expect(row.querySelector(".font-mono")).toBeNull();
   });
 
   it("names the one package its calls are in above their folders", async () => {

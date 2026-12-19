@@ -11,7 +11,7 @@ export function NoCalls({ detail, source }: { detail: ComponentDetail; source: S
     <div className="space-y-6">
       <div className="py-12 text-center text-sm text-muted-foreground">
         <p className="text-foreground">
-          This scan found no uses of <span className="font-mono">{detail.displayName}</span> in <span className="font-mono">{detail.repoId}</span>.
+          This scan found no uses of <span className="font-medium">{detail.displayName}</span> in <span className="font-medium">{detail.repoId}</span>.
         </p>
         {href ? (
           <p className="mt-1.5">

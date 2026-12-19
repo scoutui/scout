@@ -72,6 +72,7 @@ describe("ComponentDetailHeader", () => {
     const { unmount } = render(<ComponentDetailHeader detail={makeDetail({ packageName: null, publicEntry: null, kind: "custom-element", claimedBy: ["@example/ui", "src/badge.ts"] })} />);
     expect(identityLine("Web component")).toBe("Web component | From @example/ui or src/badge.ts");
     expect(screen.getByText("src/badge.ts")).toHaveClass("font-mono");
+    expect(screen.getByText("@example/ui")).not.toHaveClass("font-mono");
     expect(screen.queryByText("—")).toBeNull();
     unmount();
     render(<ComponentDetailHeader detail={makeDetail({ scope: "local", packageName: null, publicEntry: null, kind: "custom-element", claimedBy: ["src/badge.ts", "src/old-badge.ts"] })} />);
@@ -106,6 +107,8 @@ describe("ComponentDetailHeader", () => {
     expect(screen.getByText("Replaced by").closest("p")).toHaveClass("text-xs");
     expect(screen.getByText("Replaced by").closest("p")).not.toHaveClass("text-sm");
     expect(screen.getByText("@example")).not.toHaveClass("text-muted-foreground");
+    expect(screen.getByTitle("@example/new-ui/Button").closest(".font-mono")).toBeNull();
+    expect(screen.getByTitle("@example/new-ui/Button").querySelector(".font-mono")).toBeNull();
     expect(screen.getByTitle("@example/new-ui/Button").closest("a")).toBeNull();
     expect(screen.queryByRole("link", { name: /Replaced by|@example\/new-ui/ })).toBeNull();
     expect(document.querySelector("a[href^='/migrations']")).toBeNull();

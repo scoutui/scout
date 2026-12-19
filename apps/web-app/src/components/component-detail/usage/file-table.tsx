@@ -506,7 +506,7 @@ function Owners({ owners, repoId }: { owners: readonly UsageOwner[]; repoId: str
       <Link
         href={componentHref(repoId, owner.componentId)}
         onClick={keepPlace}
-        className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+        className="cursor-pointer rounded-sm text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
       >
         {owner.displayName}
       </Link>

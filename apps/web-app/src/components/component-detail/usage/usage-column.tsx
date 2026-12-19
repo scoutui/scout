@@ -32,7 +32,7 @@ const POSSIBLY_UNUSED = "possibly-unused";
 
 /** A row's hover and selected fill, wider than its text, with room for its filter cue after the count. */
 const ROW =
-  "group/row focus-inset relative -ms-2 grid h-7 w-[calc(100%+1.75rem)] cursor-pointer items-center gap-x-4 rounded-sm border border-transparent ps-[calc(0.5rem-1px)] pe-[calc(1.25rem-1px)] text-left transition-colors hover:bg-muted active:bg-accent";
+  "group/row focus-inset relative -ms-2 grid min-h-7 w-[calc(100%+1.75rem)] cursor-pointer items-center gap-x-4 rounded-sm border border-transparent ps-[calc(0.5rem-1px)] pe-[calc(1.25rem-1px)] text-left transition-colors hover:bg-muted active:bg-accent";
 /** A folder, package or value row: label, bar and count. */
 const ROW_GRID = "grid-cols-[minmax(0,1fr)_4rem_2rem]";
 /** A prop line or a group's heading: its chevron, in the space before the text, and its name. */
@@ -230,7 +230,7 @@ function FolderRows({ view, onArea }: { view: UsageView; onArea: (area: string |
         <li key={area.key}>
           <FilterRow
             filterKey={areaFilterKey(area.key)}
-            label={view.byPackage ? <PackageName name={area.label} /> : <span className="text-sm">{area.label}</span>}
+            label={view.byPackage ? <span className="block py-[3px] text-sm/5 whitespace-normal"><PackageName name={area.label} wrap /></span> : <span className="text-sm">{area.label}</span>}
             count={area.count}
             share={area.count / inView}
             selected={area.picked}

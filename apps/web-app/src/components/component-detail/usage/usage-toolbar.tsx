@@ -210,7 +210,7 @@ export function FilterPills({
           }}
         >
           <span className="text-muted-foreground">Used in</span>
-          <span className="truncate font-mono font-medium">{area.label}</span>
+          <span className="truncate font-medium">{area.label}</span>
         </Pill>
       ) : null}
       <Button variant="ghost" size="xs" onClick={onClearFilters} className="cursor-pointer text-muted-foreground motion-reduce:transition-none sm:hidden">
