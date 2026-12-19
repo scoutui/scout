@@ -209,18 +209,6 @@
   }
 }
 
-/* Keyboard focus for a bordered box around a text field, such as a search box
-   with an icon. */
-@utility focus-field {
-  &:has(input:focus-visible) {
-    outline: 2px solid var(--ring);
-    outline-offset: -1px;
-  }
-  & input:focus-visible {
-    outline: none;
-  }
-}
-
 /* 1 while a truncate-reveal element's text overflows it. */
 @property --truncated {
   syntax: "<integer>";

@@ -8,10 +8,10 @@ export function NoCalls({ detail, source }: { detail: ComponentDetail; source: S
   const at = detail.definedAt;
   const href = at && source ? sourceFileUrl(source.remote, source.commit, at.filePath, at.line) : null;
   return (
-    <div className="panel overflow-clip">
-      <div className="px-4 py-10 text-center text-sm text-muted-foreground">
+    <div className="space-y-6">
+      <div className="py-12 text-center text-sm text-muted-foreground">
         <p className="text-foreground">
-          This scan found no uses of <span className="font-mono">{detail.displayName}</span> in <span className="font-mono">{detail.repoId}</span>.
+          This scan found no uses of <span className="font-medium">{detail.displayName}</span> in <span className="font-medium">{detail.repoId}</span>.
         </p>
         {href ? (
           <p className="mt-1.5">
@@ -22,7 +22,7 @@ export function NoCalls({ detail, source }: { detail: ComponentDetail; source: S
         ) : null}
       </div>
       {detail.props.length > 0 ? (
-        <section aria-labelledby="usage-declared" className="border-t px-4 py-3">
+        <section aria-labelledby="usage-declared" className="border-t pt-4">
           <h2 id="usage-declared" className="text-label mb-2 flex items-baseline gap-1.5 text-muted-foreground">
             Props <span className="tabular-nums">{detail.props.length.toLocaleString()}</span>
           </h2>
