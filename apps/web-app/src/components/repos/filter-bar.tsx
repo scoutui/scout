@@ -326,7 +326,7 @@ function OccurrencePicker({ facets, onChange }: { facets: FacetState; onChange: 
             apply(op, v);
           }}
           placeholder="count"
-          className="h-7 flex-1 text-base tabular-nums sm:text-xs"
+          className="flex-1 tabular-nums"
         />
       </div>
     </div>

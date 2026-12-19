@@ -197,7 +197,7 @@ function FilterMenu({ facets }: { facets: Facet[] }) {
     >
       <PopoverTrigger
         render={
-          <Button variant="outline" size="sm" className="shrink-0 gap-1.5 font-normal">
+          <Button variant="outline" className="shrink-0 font-normal">
             <ListFilter aria-hidden />
             Filter
             {count > 0 ? (
@@ -273,7 +273,7 @@ function ValueList({ facet }: { facet: ListFacet }) {
     <div className="flex flex-col">
       {offered.length > 8 ? (
         <div className="border-b p-1.5">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={facet.searchPlaceholder} className="h-7 text-base sm:text-xs" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={facet.searchPlaceholder} />
         </div>
       ) : null}
       <ul className="flex max-h-64 flex-col overflow-y-auto py-1">

@@ -130,7 +130,7 @@ export function MigrationTable({
   return (
     <table aria-label="Records" className="panel block overflow-clip [&>tbody+tbody]:border-t">
       <thead className="pin-under-top-bar z-20 block @max-3xl:hidden">
-        <tr className={cn(COLUMNS[scope.kind], "h-9 items-center border-b border-border bg-muted")}>
+        <tr className={cn(COLUMNS[scope.kind], "h-9 items-center border-b border-border bg-background")}>
           <th scope="col" className={cn(headClass, "text-left")}>Name</th>
           <th scope="col" className={cn(headClass, "text-left")}>Replacement</th>
           {scope.kind === "all" ? <th scope="col" className={cn(headClass, "text-left")}>Used in</th> : null}

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { BackLink } from "@/components/ui/back-link";
 import { notFound, redirect } from "next/navigation";
 import { getStorage } from "@/lib/storage";
 import { readModelPage } from "@/lib/read-model-page";
@@ -40,7 +39,7 @@ export default async function EditDashboardPage({ params }: { params: Promise<{ 
         titleAs="h1"
         title={CHART_REFUSAL}
         action={
-          <Link href={`/charts/new?from=${encodeURIComponent(dashboard.id)}`} className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+          <Link href={`/charts/new?from=${encodeURIComponent(dashboard.id)}`} className={cn(buttonVariants({ variant: "outline" }))}>
             Duplicate
           </Link>
         }
@@ -49,16 +48,9 @@ export default async function EditDashboardPage({ params }: { params: Promise<{ 
   }
 
   return (
-    <div>
-      <div className="mb-2">
-        <BackLink href={`/charts/${encodeURIComponent(dashboard.id)}`}>
-          <span className="max-w-[24rem] truncate">{dashboard.name}</span>
-        </BackLink>
-      </div>
-      <DashboardBuilder
-        {...options}
-        saved={{ id: dashboard.id, name: dashboard.name, description: dashboard.description, config: dashboard.config, visibility: dashboard.visibility }}
-      />
-    </div>
+    <DashboardBuilder
+      {...options}
+      saved={{ id: dashboard.id, name: dashboard.name, description: dashboard.description, config: dashboard.config, visibility: dashboard.visibility }}
+    />
   );
 }

@@ -25,7 +25,6 @@ import { chartSkippedNotices, loadChartDigests } from "@/lib/dashboard-load";
 import { chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
@@ -198,9 +197,9 @@ export default async function DashboardViewPage({
       <ChartExportProvider title={title}>
         <PageHeader
           className="mb-5"
-          back={derivedEntry && trackingScope.kind === "repo"
-            ? { href: `/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`, label: trackingScope.repoId, code: true }
-            : derived ? { href: "/migrations", label: "Migrations" } : { href: "/charts", label: "Charts" }}
+          crumbs={derivedEntry && trackingScope.kind === "repo"
+            ? [{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`, label: trackingScope.repoId }]
+            : [derived ? { href: "/migrations", label: "Migrations" } : { href: "/charts", label: "Charts" }]}
           title={derivedEntry ? (
             <>
               {derivedEntry.kind === "migration" ? "Migration: " : "Retirement: "}
@@ -234,7 +233,7 @@ export default async function DashboardViewPage({
             <>
               {showMetricToggle ? <DashboardMetricToggle metric={metric} /> : null}
               {canChange ? (
-                <Link href={`/charts/${encodeURIComponent(dashboard.id)}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                <Link href={`/charts/${encodeURIComponent(dashboard.id)}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
                   Edit
                 </Link>
               ) : null}
@@ -250,17 +249,13 @@ export default async function DashboardViewPage({
           meta={
             <>
               <span>{CHART_KIND_LABEL[config.chartType]}</span>
-              <SeparatorDot />
               <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
-              {dashboard.createdBy ? (<><SeparatorDot /><span>Created by {dashboard.createdBy}</span></>) : null}
+              {dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
               {derived ? null : (
-                <>
-                  <SeparatorDot />
-                  <ChartVisibilityLabel
-                    visibility={dashboard.visibility}
-                    mine={identity?.kind === "person" && identity.userId === dashboard.createdByUserId}
-                  />
-                </>
+                <ChartVisibilityLabel
+                  visibility={dashboard.visibility}
+                  mine={identity?.kind === "person" && identity.userId === dashboard.createdByUserId}
+                />
               )}
             </>
           }

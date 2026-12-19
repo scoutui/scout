@@ -5,7 +5,6 @@ import { DeprecatedBadge } from "@/components/deprecated-mark";
 import { MigrationLine } from "@/components/governance/migration-line";
 import { PageHeader } from "@/components/ui/page-header";
 import { kindLabel, NO_PACKAGE_TITLE, ORIGIN_DESCRIPTION, selectedRowHref } from "@/lib/component-facets";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 
 /** Each file or package that claims the component, in monospace, joined by "or". */
 function Claimants({ names }: { names: string[] }) {
@@ -20,15 +19,13 @@ function Claimants({ names }: { names: string[] }) {
 export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
   return (
     <PageHeader
-      // Back to the repo's components table with this component's row selected.
-      back={{ href: selectedRowHref(detail.repoId, detail.componentId), label: detail.repoId, code: true }}
+      // The repo crumb goes back to the repo's components table with this component's row selected.
+      crumbs={[{ href: "/repos", label: "Repos" }, { href: selectedRowHref(detail.repoId, detail.componentId), label: detail.repoId }]}
       title={detail.displayName}
-      code
       chips={detail.deprecated ? <DeprecatedBadge /> : null}
       meta={
         <>
           <span>{kindLabel(friendlyKind(detail.kind))}</span>
-          <SeparatorDot />
           {detail.scope === "local" ? (
             <>
               <span>
@@ -41,10 +38,7 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
                 )}
               </span>
               {detail.definedAt ? (
-                <>
-                  <SeparatorDot />
-                  <span className="wrap-anywhere font-mono">{detail.definedAt.filePath}:{detail.definedAt.line}:{detail.definedAt.column}</span>
-                </>
+                <span className="wrap-anywhere font-mono">{detail.definedAt.filePath}:{detail.definedAt.line}:{detail.definedAt.column}</span>
               ) : null}
             </>
           ) : (
@@ -57,8 +51,8 @@ export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
               )}
             </span>
           )}
-          {detail.publicEntry ? (<><SeparatorDot /><span className="font-mono">{detail.publicEntry}</span></>) : null}
-          {detail.version ? (<><SeparatorDot /><span className="font-mono">v{detail.version}</span></>) : null}
+          {detail.publicEntry ? <span className="font-mono">{detail.publicEntry}</span> : null}
+          {detail.version ? <span className="font-mono">v{detail.version}</span> : null}
         </>
       }
       warnings={<MigrationLine status={detail.migrationStatus} className="text-xs" />}

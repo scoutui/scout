@@ -231,7 +231,7 @@ describe("ChartMenu export", () => {
   it("copies the table of a range picked after the chart shows as tab-separated text, and says so", async () => {
     clipboard.writeText.mockResolvedValue(undefined);
     const config = renderChart("trend", "all");
-    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    fireEvent.click(screen.getByRole("radio", { name: "3 months" }));
     open();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy table" }));
     expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith(toTsv(chartExportTable(config, views.trend, "3m")));
@@ -270,7 +270,7 @@ describe("ChartMenu export", () => {
 
   it("downloads an image of a range picked after the chart shows, named after the chart", async () => {
     const config = renderChart("trend", "all");
-    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    fireEvent.click(screen.getByRole("radio", { name: "3 months" }));
     open();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Download PNG" }));
     await waitFor(() => expect(saved).toEqual([{ download: "Button adoption.png", href: "blob:export", onPage: true }]));

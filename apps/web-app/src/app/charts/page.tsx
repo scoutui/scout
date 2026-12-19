@@ -14,7 +14,6 @@ import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Charts" };
@@ -57,14 +56,13 @@ export default async function DashboardsPage() {
             <span>{listed.length.toLocaleString()} {listed.length === 1 ? "chart" : "charts"}</span>
             {latestScan ? (
               <>
-                <SeparatorDot />
-                <span>latest scan {relativeTime(latestScan)}</span>
+                <span>Latest scan {relativeTime(latestScan)}</span>
               </>
             ) : null}
           </>
         }
         actions={canEdit ? (
-          <Link href="/charts/new" className={cn(buttonVariants({ size: "sm" }))}>
+          <Link href="/charts/new" className={cn(buttonVariants())}>
             New chart
           </Link>
         ) : null}
@@ -82,7 +80,7 @@ export default async function DashboardsPage() {
           description={canEdit ? "Compare libraries, packages or components across scans." : undefined}
           action={
             canEdit ? (
-              <Link href="/charts/new" className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+              <Link href="/charts/new" className={cn(buttonVariants({ variant: "outline" }))}>
                 New chart
               </Link>
             ) : undefined

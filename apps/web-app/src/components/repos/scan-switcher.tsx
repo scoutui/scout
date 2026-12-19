@@ -60,7 +60,7 @@ export function ScanSwitcher({
           ) : null}
           <PopoverTrigger
             title={scanTimes(detail)}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "group font-normal")}
+            className={cn(buttonVariants({ variant: "outline" }), "group font-normal")}
           >
             Committed {labels.get(currentScanId)}
             <ChevronDown
@@ -185,7 +185,7 @@ function Step({ label, scan, day, repoId, latestScanId, children }: {
       href={scanHref(repoId, scan.scanId, latestScanId)}
       aria-label={label}
       title={`${label}, committed ${day}`}
-      className={cn(buttonVariants({ variant: "outline", size: "icon-sm" }), "text-muted-foreground")}
+      className={cn(buttonVariants({ variant: "outline", size: "icon" }), "text-muted-foreground")}
     >
       {children}
     </Link>
@@ -194,7 +194,7 @@ function Step({ label, scan, day, repoId, latestScanId, children }: {
 
 /** A missing step's width, outside the group at either end of the history, so the right-aligned trigger doesn't move. Not shown on a phone, where the control sits on the left edge. */
 function StepSpacer() {
-  return <span aria-hidden className="invisible block w-7 shrink-0" />;
+  return <span aria-hidden className="invisible block w-8 shrink-0" />;
 }
 
 /** A scan's commit: linked to the forge when the remote is a known host

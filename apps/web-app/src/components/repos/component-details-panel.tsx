@@ -156,15 +156,15 @@ export function ComponentDetailsPanel({
         <div className="-mt-0.5 flex shrink-0 items-center gap-1">
           {mode !== "sheet" ? (
             <ButtonGroup>
-              <Button variant="outline" size="icon-sm" aria-label="Previous component" disabled={!onPrevious} onClick={onPrevious}>
+              <Button variant="outline" size="icon" aria-label="Previous component" disabled={!onPrevious} onClick={onPrevious}>
                 <ChevronUp aria-hidden />
               </Button>
-              <Button variant="outline" size="icon-sm" aria-label="Next component" disabled={!onNext} onClick={onNext}>
+              <Button variant="outline" size="icon" aria-label="Next component" disabled={!onNext} onClick={onNext}>
                 <ChevronDown aria-hidden />
               </Button>
             </ButtonGroup>
           ) : null}
-          <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={onClose}>
+          <Button variant="ghost" size="icon" aria-label="Close details" onClick={onClose}>
             <X aria-hidden />
           </Button>
         </div>
@@ -188,7 +188,7 @@ export function ComponentDetailsPanel({
 
           <div className="flex flex-wrap items-center gap-2">
             {linked ? (
-              <Link href={usage} className={cn(buttonVariants({ size: "sm" }))}>
+              <Link href={usage} className={cn(buttonVariants())}>
                 Open usage
                 <ArrowRight aria-hidden />
               </Link>
@@ -202,7 +202,7 @@ export function ComponentDetailsPanel({
                 rel="noopener noreferrer"
                 title={ready.source.line === null ? ready.source.filePath : `${ready.source.filePath}:${ready.source.line}`}
                 aria-label={`View ${row.displayName} source`}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                className={cn(buttonVariants({ variant: "outline" }))}
               >
                 <Code aria-hidden />
                 View source

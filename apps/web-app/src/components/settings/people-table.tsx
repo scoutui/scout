@@ -80,7 +80,7 @@ export function PeopleTable({ people }: { people: PersonListing[] }) {
                       <span title={formatAbsoluteUtc(person.lastSignedInAt)}>{relativeTime(person.lastSignedInAt)}</span>
                     ) : "—"}
                   </TableCell>
-                  <TableCell className={`${STACKED_CELL} max-md:pt-1`}>
+                  <TableCell className={`${STACKED_CELL} py-0.5 max-md:pt-1`}>
                     {person.canChangeRole ? (
                       <Select
                         value={person.role}
@@ -88,7 +88,7 @@ export function PeopleTable({ people }: { people: PersonListing[] }) {
                         onValueChange={(role: Role | null) => { if (role) pickRole(person.userId, role); }}
                         items={ROLES.map((role) => ({ value: role, label: ROLE_NAMES[role] }))}
                       >
-                        <SelectTrigger aria-label={`Role for ${person.email}`} className="h-7 w-auto">
+                        <SelectTrigger aria-label={`Role for ${person.email}`} className="w-auto">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -126,7 +126,7 @@ function RemoveButton({ email, pending, onRemove }: { email: string; pending: bo
         <Button
           ref={removeRef}
           variant={confirming ? "destructive" : "ghost"}
-          size="sm"
+          size="xs"
           disabled={pending}
           aria-describedby={confirming ? promptId : undefined}
           onClick={confirming ? onRemove : () => setConfirming(true)}
@@ -137,7 +137,7 @@ function RemoveButton({ email, pending, onRemove }: { email: string; pending: bo
         {confirming ? (
           <Button
             variant="ghost"
-            size="sm"
+            size="xs"
             disabled={pending}
             onClick={() => {
               setConfirming(false);

@@ -4,6 +4,7 @@ import { Check, Copy } from "lucide-react";
 import { createToken, regenerateToken, revokeToken } from "@/app/repos/repo-actions";
 import { SettingsRow } from "@/components/settings/settings-row";
 import { Button } from "@/components/ui/button";
+import { SwapIcon } from "@/components/ui/swap-icon";
 import { actionErrorMessage } from "@/lib/action-error";
 import type { TokenResult } from "@/lib/repo-upload-tokens";
 import { DeleteRepoDialog } from "./delete-repo-dialog";
@@ -111,7 +112,7 @@ export function UploadTokenSection({ repoId, created }: { repoId: string; create
               {token}
             </code>
             <Button ref={copyRef} onClick={() => void copy(token)}>
-              {copied ? <Check aria-hidden data-icon="inline-start" /> : <Copy aria-hidden data-icon="inline-start" />}
+              <SwapIcon shown={copied ? "copied" : "ready"} icons={{ ready: <Copy />, copied: <Check /> }} />
               {copied ? "Copied" : "Copy"}
             </Button>
           </div>

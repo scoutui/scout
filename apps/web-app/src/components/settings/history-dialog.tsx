@@ -53,7 +53,7 @@ export function HistoryButton({ destination: { id, name }, describedBy }: { dest
         <DialogContent finalFocus={openerRef} className="flex max-h-[calc(100dvh-2rem)] max-w-180 flex-col gap-4 max-md:p-4">
           <div className="flex items-start justify-between gap-3">
             <DialogTitle id={titleId} className="min-w-0 wrap-anywhere">{`${name} history`}</DialogTitle>
-            <DialogClose render={<Button variant="ghost" size="icon-sm" aria-label="Close history" className="-my-0.5 shrink-0" />}>
+            <DialogClose render={<Button variant="ghost" size="icon" aria-label="Close history" className="-my-0.5 shrink-0" />}>
               <X aria-hidden />
             </DialogClose>
           </div>
@@ -71,7 +71,7 @@ export function HistoryButton({ destination: { id, name }, describedBy }: { dest
             >
               <DeliveryTable deliveries={history.deliveries} />
               {history.more ? (
-                <Button variant="ghost" size="sm" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={() => load(history.deliveries)}>
+                <Button variant="ghost" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={() => load(history.deliveries)}>
                   Show more
                 </Button>
               ) : null}

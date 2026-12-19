@@ -122,7 +122,7 @@ export function TrendLegendTable({
       ) : null}
       <Table containerClassName={cn("@container overflow-x-clip", added && ADDED_SCROLL)} className="@max-md:[&_td]:px-2 @max-md:[&_th]:px-2 @max-2xl:[&_th]:align-bottom @max-2xl:[&_th]:pb-1.5 @max-2xl:[&_th_button]:items-end">
         <TableHeader className={cn(added ? "sticky top-0" : "pin-under-top-bar", "z-20")}>
-          <TableRow className={cn(hasDelta && "@max-md:border-b-0!")}>
+          <TableRow>
             <TableHead rowSpan={hasDelta ? 2 : undefined} aria-sort={ariaSort("label", sortKey, sortDir)}>
               <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
             </TableHead>

@@ -152,7 +152,7 @@ export function ComponentsTable({
   const virtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 37,
+    estimateSize: () => 36,
     overscan: 12,
     scrollPaddingEnd: HEAD_HEIGHT,
     initialRect: { width: 1200, height: 600 },

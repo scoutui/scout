@@ -43,11 +43,12 @@ export default async function RepoScansPage({
   const { repoId: rawRepoId } = await params;
   // repoIds can contain "/" (monorepo per-app ids); decode the %2F-encoded param.
   const repoId = decodeURIComponent(rawRepoId);
+  const crumbs = [{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId }];
   const page = await readModelPage(getStorage(), async snapshot => ({
     detail: await snapshot.getRepo(repoId), scans: await snapshot.listScans(repoId),
   }));
   if (page.state !== "ready") return (
-    <ReadModelState {...page} heading={{ title: "Scan history", back: { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId, code: true } }} />
+    <ReadModelState {...page} heading={{ title: "Scan history", crumbs }} />
   );
   const { detail, scans } = page.value;
   if (!detail) notFound();
@@ -58,7 +59,7 @@ export default async function RepoScansPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        back={{ href: `/repos/${encodeURIComponent(repoId)}`, label: repoId, code: true }}
+        crumbs={crumbs}
         title={
           <>
             Scan history

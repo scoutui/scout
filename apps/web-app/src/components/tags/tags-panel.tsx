@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { tagColourName } from "@/lib/chart-palette";
 import { cn } from "@/lib/utils";
 
-const TH = "h-9 bg-muted px-3 text-left text-label text-muted-foreground";
+const TH = "h-9 px-3 text-left text-label text-muted-foreground";
 const CELL = "px-3 py-2.5 align-middle max-md:py-0";
 
 const editButtonId = (tagId: string) => `edit-tag-${tagId}`;
@@ -63,7 +63,6 @@ export function TagsPanel({
           <Button
             ref={addTagRef}
             variant="outline"
-            size="sm"
             onClick={openNew}
             disabled={creating || editingId !== null}
             className="ml-auto"
@@ -96,7 +95,7 @@ export function TagsPanel({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border max-md:block">
+            <tbody className="max-md:block">
               {creating ? (
                 <TagEditor
                   allTags={allTags}

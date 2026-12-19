@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import type { ScanFallbackNotice, UnavailableScan } from "@/lib/read-model-state";
@@ -23,13 +23,13 @@ afterEach(() => { vi.useRealTimers(); });
 
 describe("read model availability", () => {
   it("keeps the page heading and reloads the page on its own while preparing, only while the tab is visible", () => {
-    render(<ReadModelState state="preparing" scans={[]} retryable heading={{ title: "react-app", code: true, back: { href: "/repos", label: "Repos" } }} />);
+    render(<ReadModelState state="preparing" scans={[]} retryable heading={{ title: "react-app", crumbs: [{ href: "/repos", label: "Repos" }] }} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("react-app");
     expect(screen.getByRole("link", { name: "Repos" })).toHaveAttribute("href", "/repos");
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Preparing scan data");
     expect(status).toHaveTextContent("This page loads on its own when it's ready.");
-    expect(screen.queryByRole("list")).toBeNull();
+    expect(within(status).queryByRole("list")).toBeNull();
 
     act(() => { vi.advanceTimersByTime(5_000); });
     expect(router.refresh).toHaveBeenCalledTimes(1);

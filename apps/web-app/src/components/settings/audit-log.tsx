@@ -61,7 +61,7 @@ export function AuditLog({ latest }: { latest: AuditLogPage }) {
             ))}
           </TableBody>
         </Table>
-        {more ? <Button variant="ghost" size="sm" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={showMore}>Show more</Button> : null}
+        {more ? <Button variant="ghost" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={showMore}>Show more</Button> : null}
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>

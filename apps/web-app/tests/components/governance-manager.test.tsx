@@ -175,7 +175,8 @@ describe("GovernanceManager", () => {
 
   it("shows one Records table, each column named, under a count of the records", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary="4 in progress" authors={{}} notice={null} />);
-    expect(screen.getByText("6 records · 4 in progress")).toBeInTheDocument();
+    expect(screen.getByText("6 records")).toBeInTheDocument();
+    expect(screen.getByText("4 in progress")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Records" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Replacement", "Used in", "Migrated", "Uses left", "Since 31 Jul", "Edit"]);
     expect(screen.getAllByRole("table")).toHaveLength(1);

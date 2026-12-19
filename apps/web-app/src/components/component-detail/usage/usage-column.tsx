@@ -19,7 +19,7 @@ import {
 import { useKept } from "@/lib/usage-url";
 import { PackageName } from "@/components/package-name";
 import { cn } from "@/lib/utils";
-import { SWAP, SWAP_OFF, SWAP_ON } from "./usage-toolbar";
+import { SWAP, SWAP_OFF, SWAP_ON } from "@/components/ui/swap-icon";
 
 type Section = UsagePropSections["groups"][number]["group"];
 type Declared = NonNullable<UsagePropRow["declared"]>;
@@ -217,7 +217,7 @@ function FilterRow({
 function FilterCue({ selected }: { selected: boolean }) {
   return (
     <span aria-hidden className="grid justify-items-end text-muted-foreground">
-      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
+      <span className={cn(SWAP, selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
         <ListFilter className="size-3" />
       </span>
       <span className={cn(SWAP, selected ? SWAP_ON : SWAP_OFF)}>

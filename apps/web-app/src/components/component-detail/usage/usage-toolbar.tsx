@@ -3,6 +3,7 @@ import { AlertTriangle, Check, CircleX, Copy, ListFilter, Search, X } from "luci
 import { type ReactNode, type RefObject, useState, useSyncExternalStore } from "react";
 import { countText, filterText, isWordValue, pickGroups, pickVerb, plural, type UsageDue, type UsagePick, type UsageView, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Button } from "@/components/ui/button";
+import { SwapIcon } from "@/components/ui/swap-icon";
 import { cn } from "@/lib/utils";
 
 /** From this file list width the search box's placeholder says what it searches. */
@@ -60,14 +61,13 @@ export function UsageToolbar({
           <SearchBox inputRef={searchRef} find={find} onFind={onFind} wide={width >= WIDE_PX} />
           <Button
             variant="outline"
-            size="sm"
             aria-controls="usage-column-body"
             aria-keyshortcuts="f"
             title="Filter (F)"
             onClick={onFilter}
-            className="shrink-0 cursor-pointer gap-1.5 font-normal motion-reduce:transition-none lg:hidden"
+            className="shrink-0 cursor-pointer font-normal motion-reduce:transition-none lg:hidden"
           >
-            <ListFilter aria-hidden data-icon="inline-start" />
+            <ListFilter aria-hidden />
             Filter
             {view.active > 0 ? (
               <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold tabular-nums text-foreground">
@@ -110,7 +110,7 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
   };
 
   return (
-    <label className="@container focus-field flex h-8 min-w-0 flex-1 cursor-text items-center gap-2 rounded-md border border-control bg-background px-2.5 sm:max-w-64">
+    <label className="@container focus-field flex h-8 min-w-0 flex-1 cursor-text items-center gap-2 rounded-md border border-control bg-background px-3 sm:max-w-64">
       <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <input
         ref={inputRef}
@@ -127,7 +127,7 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
         aria-label="Search files and props"
         aria-keyshortcuts="/"
         placeholder={wide ? "Search files and props…" : "Search…"}
-        className="w-full min-w-0 bg-transparent font-mono text-base placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground @max-[4.5rem]:placeholder:text-transparent sm:text-xs"
+        className="w-full min-w-0 bg-transparent text-base placeholder:text-sm placeholder:text-muted-foreground @max-[4.5rem]:placeholder:text-transparent sm:text-sm"
       />
       {draft ? (
         <button
@@ -186,35 +186,18 @@ export function CopyListButton({ files, folder, disabled = false, outcome, onCop
   return (
     <Button
       variant={folder === null ? "outline" : "ghost"}
-      size={folder === null ? "sm" : "xs"}
+      size={folder === null ? "default" : "xs"}
       onClick={onCopy}
       disabled={disabled}
       aria-label={label}
       title={label}
       className={cn("cursor-pointer motion-reduce:transition-none", folder !== null && "text-muted-foreground", outcome === "failed" && "text-status-err hover:text-status-err")}
     >
-      <SwapIcon shown={outcome ?? "ready"} icons={{ ready: <Copy className="size-3.5" />, copied: <Check className="size-3.5" />, failed: <CircleX className="size-3.5" /> }} />
+      <SwapIcon shown={outcome ?? "ready"} icons={{ ready: <Copy />, copied: <Check />, failed: <CircleX /> }} />
       <span className={folder === null ? "max-sm:sr-only" : "max-md:sr-only"}>
         {outcome === "copied" ? "Copied" : outcome === "failed" ? "Couldn't copy" : folder === null ? "Copy list" : "Copy"}
       </span>
     </Button>
-  );
-}
-
-export const SWAP = "col-start-1 row-start-1 flex items-center justify-center transition-[opacity,scale] duration-250 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
-export const SWAP_ON = "scale-100 opacity-100";
-export const SWAP_OFF = "scale-[0.25] opacity-0";
-
-/** Icons in one slot that cross-fade when `shown` changes, so none pops in or out. */
-function SwapIcon<K extends string>({ shown, icons }: { shown: K; icons: Record<K, ReactNode> }) {
-  return (
-    <span aria-hidden data-icon="inline-start" className="inline-grid">
-      {(Object.keys(icons) as K[]).map((key) => (
-        <span key={key} className={cn(SWAP, key === shown ? SWAP_ON : SWAP_OFF)}>
-          {icons[key]}
-        </span>
-      ))}
-    </span>
   );
 }
 

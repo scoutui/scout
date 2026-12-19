@@ -18,7 +18,7 @@ import { SendTestButton, useTestResult } from "./send-test-button";
 import { SettingsRow } from "./settings-row";
 import { WebhookDialog } from "./webhook-dialog";
 
-const ROW_BUTTON = "max-md:h-8 relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2";
+const ROW_BUTTON = "relative pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-2";
 
 /** What each type of destination is called in the Add menu and when one is saved, and the dialog that adds and edits it. */
 const TYPES: Record<DestinationType, { menuItem: string; noun: string; Dialog: ComponentType<TypeDialogProps> }> = {
@@ -41,10 +41,10 @@ export function Notifications({ destinations, repoIds }: { destinations: Destina
       <div className="flex items-center justify-between gap-3">
         <h2 id="notifications-title" className="text-base font-medium">Channels and webhooks</h2>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button ref={addRef} size="sm" className={ROW_BUTTON} />}>
-            <Plus aria-hidden data-icon="inline-start" />
+          <DropdownMenuTrigger render={<Button ref={addRef} className={ROW_BUTTON} />}>
+            <Plus aria-hidden />
             Add
-            <ChevronDown aria-hidden data-icon="inline-end" />
+            <ChevronDown aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
             {DESTINATION_TYPES.map((type) => (
@@ -147,7 +147,6 @@ function DestinationRow({ destination, repoIds, announce, onRemoved }: {
                 <Button
                   ref={editRef}
                   variant="ghost"
-                  size="sm"
                   className={ROW_BUTTON}
                   disabled={pending}
                   focusableWhenDisabled
@@ -166,7 +165,6 @@ function DestinationRow({ destination, repoIds, announce, onRemoved }: {
             <Button
               ref={removeRef}
               variant={asking ? "destructive" : "ghost"}
-              size="sm"
               className={asking ? ROW_BUTTON : `${ROW_BUTTON} text-muted-foreground hover:text-destructive`}
               disabled={pending}
               focusableWhenDisabled
@@ -175,7 +173,7 @@ function DestinationRow({ destination, repoIds, announce, onRemoved }: {
             >
               Remove
             </Button>
-            {asking ? <Button variant="ghost" size="sm" className={ROW_BUTTON} disabled={pending} onClick={() => ask(false)}>Cancel</Button> : null}
+            {asking ? <Button variant="ghost" className={ROW_BUTTON} disabled={pending} onClick={() => ask(false)}>Cancel</Button> : null}
           </>
         }
       >

@@ -166,11 +166,11 @@ describe("editing a saved chart", () => {
     actions.preview.mockResolvedValue({ state: "ready", value: { kind: "series", series, coverage: { total: 1, repoIds: ["checkout"], points: months.map((t) => ({ t, repos: 1 })) } } });
     const config = { scope: { kind: "all" as const }, cohorts: [{ kind: "local" as const }], chartType: "trend" as const, metric: "count" as const, range: "6m" as const };
     render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Local", description: null, config, visibility: "private" }} />);
-    expect(await screen.findByRole("button", { name: "6 months" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    expect(await screen.findByRole("radio", { name: "6 months" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "3 months" }));
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: { ...config, range: "3m" } })));
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     const { range: _, ...all } = config;
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: all })));
@@ -288,7 +288,7 @@ describe("chart details and saving", () => {
 
   it("starts a new chart private, opens a saved chart on its own visibility, and saves the one picked", async () => {
     const { unmount } = builder();
-    expect(within(screen.getByRole("group", { name: "Visibility" })).getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(within(screen.getByRole("radiogroup", { name: "Visibility" })).getByRole("radio", { name: "Private" })).toBeChecked();
     unmount();
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={[]} packages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config, visibility: "everyone" }} />);
     expect(screen.getByRole("radio", { name: "Shared" })).toBeChecked();
@@ -302,11 +302,11 @@ describe("chart details and saving", () => {
   it("keeps Metric on % of uses with Count unavailable while Stacked is chosen", () => {
     builder();
     expect(screen.getByText("Share of these series")).not.toBeVisible();
-    fireEvent.click(within(screen.getByRole("group", { name: "Chart type" })).getByRole("radio", { name: "Stacked" }));
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Chart type" })).getByRole("radio", { name: "Stacked" }));
     expect(screen.getByRole("radio", { name: "% of uses" })).toBeChecked();
     expect(screen.getByRole("radio", { name: "Uses" })).toBeDisabled();
     expect(screen.getByText("Share of these series")).toBeVisible();
-    expect(screen.getByRole("group", { name: "Metric" })).toHaveAccessibleDescription("Share of these series");
+    expect(screen.getByRole("radiogroup", { name: "Metric" })).toHaveAccessibleDescription("Share of these series");
     fireEvent.click(screen.getByRole("radio", { name: "Trend" }));
     expect(screen.getByRole("radio", { name: "Uses" })).toBeChecked();
     expect(screen.getByText("Share of these series")).not.toBeVisible();

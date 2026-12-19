@@ -15,9 +15,7 @@ import { CopyListButton, type CopyOutcome } from "./usage-toolbar";
 /** The most of a prop's JSX a call line shows before cutting its value short. */
 const PROP_MAX = 40;
 
-const TH = "h-9 border-b bg-muted px-3 text-left align-middle font-medium text-muted-foreground";
-const SORT_TH =
-  "[&_button]:min-h-6 [&_button]:cursor-pointer [&_button]:rounded-sm [&_button]:transition-colors [&_button]:duration-150 [&_button]:ease-out [&_button]:motion-reduce:transition-none [&_button:hover]:text-foreground";
+const TH = "h-9 border-b bg-background px-3 text-left align-middle text-label text-muted-foreground";
 const HEAD_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem))" };
 const SECTION_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem) + var(--head-h, 0px))" };
 
@@ -92,23 +90,23 @@ export function FileTable({
               }}
               aria-label={base ? "Collapse all rows" : "Expand all rows"}
               title={base ? "Collapse all rows" : "Expand all rows"}
-              className="flex size-6 cursor-pointer items-center justify-center rounded-sm transition-colors duration-150 ease-out hover:bg-card hover:text-foreground motion-reduce:transition-none"
+              className="flex size-6 cursor-pointer items-center justify-center rounded-sm transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none"
             >
               <ChevronsUpDown aria-hidden className="size-3.5" />
             </button>
           </th>
-          <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={cn(th, SORT_TH)} style={headTop}>
+          <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={th} style={headTop}>
             <SortButton label="File" sortKey="file" current={sortKey} dir={dir} onClick={onSort} />
           </TableHead>
           {columns.map((c) => {
             const key: UsageSortKey = `prop:${c.prop}`;
             return (
-              <th key={c.prop} scope="col" aria-sort={ariaSort(key, sortKey, dir)} className={cn(th, "font-mono text-xs font-normal", SORT_TH)} style={headTop}>
+              <th key={c.prop} scope="col" aria-sort={ariaSort(key, sortKey, dir)} className={cn(th, "font-mono")} style={headTop}>
                 <SortButton label={c.prop} sortKey={key} current={sortKey} dir={dir} onClick={onSort} title={c.prop.length > 14 ? c.prop : undefined} />
               </th>
             );
           })}
-          <TableHead scope="col" aria-sort={ariaSort("uses", sortKey, dir)} className={cn(th, "pl-3 pr-4 text-right", SORT_TH)} style={headTop}>
+          <TableHead scope="col" aria-sort={ariaSort("uses", sortKey, dir)} className={cn(th, "pl-3 pr-4 text-right")} style={headTop}>
             <SortButton label="Uses" sortKey="uses" current={sortKey} dir={dir} onClick={onSort} align="right" />
           </TableHead>
         </tr>

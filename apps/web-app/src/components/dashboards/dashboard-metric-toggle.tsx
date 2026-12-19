@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { DashboardMetric } from "@scoutui/web-shared";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Switcher } from "@/components/ui/switcher";
 
 /**
  * Switching between count and share needs a server re-projection (share is
@@ -13,26 +13,21 @@ export function DashboardMetricToggle({ metric }: { metric: DashboardMetric }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const setMetric = (next: string) => {
-    if (next !== "count" && next !== "share") return;
+  const setMetric = (next: DashboardMetric) => {
     const params = new URLSearchParams(searchParams.toString());
     params.set("metric", next);
     router.replace(`${pathname}?${params.toString()}`);
   };
 
   return (
-    <ToggleGroup
-      value={[metric]}
-      onValueChange={(v) => {
-        if (v[0]) setMetric(v[0]);
-      }}
-      variant="outline"
-      size="sm"
-      multiple={false}
+    <Switcher
       aria-label="Metric"
-    >
-      <ToggleGroupItem value="count">Uses</ToggleGroupItem>
-      <ToggleGroupItem value="share">% of uses</ToggleGroupItem>
-    </ToggleGroup>
+      value={metric}
+      onValueChange={setMetric}
+      options={[
+        { value: "count", label: "Uses" },
+        { value: "share", label: "% of uses" },
+      ]}
+    />
   );
 }

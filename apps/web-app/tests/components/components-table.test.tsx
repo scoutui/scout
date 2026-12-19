@@ -71,7 +71,7 @@ describe("ComponentsTable", () => {
     const mark = word.parentElement as HTMLElement;
     expect(mark.className).toBe("inline-flex shrink-0 text-status-warn");
     expect(mark.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(mark.closest("tr")?.querySelector(".rounded-4xl")).toBeNull();
+    expect(mark.closest("tr")?.querySelector("[data-slot=badge]")).toBeNull();
     const name = screen.getByRole("link", { name: "Button" });
     expect(name).toHaveAttribute("title", "Button (deprecated)");
     expect(name.className).not.toMatch(/status-err|status-warn|destructive/);
@@ -327,7 +327,7 @@ describe("ComponentsTable", () => {
       // `removed` is an outline Badge (a metadata chip), a word rather than a colour
       // cue, with a border that reads on the dark panel and a muted word.
       const marker = within(tr).getByText("Removed");
-      expect(marker.className).toMatch(/rounded-4xl/);
+      expect(marker).toHaveAttribute("data-slot", "badge");
       expect(marker.className).toMatch(/border-muted-foreground\/70/);
       expect(marker.className).not.toMatch(/border-border/);
       expect(marker.className).toMatch(/text-muted-foreground/);

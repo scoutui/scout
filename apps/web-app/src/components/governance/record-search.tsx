@@ -1,6 +1,5 @@
 "use client";
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 
 /**
  * In-panel record filter. Filters on the client and isn't kept in the URL.
@@ -16,17 +15,13 @@ export function RecordSearch({
 }) {
   return (
     <div className="max-w-sm space-y-1">
-      <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder="Search records…"
-          aria-label="Search records by package, component or replacement"
-          className="pl-8"
-        />
-      </div>
+      <SearchInput
+        type="search"
+        value={value}
+        onValueChange={onChange}
+        placeholder="Search records…"
+        aria-label="Search records by package, component or replacement"
+      />
       <p aria-live="polite" className="text-xs tabular-nums text-muted-foreground">
         {value.trim() && count > 0
           ? `${count.toLocaleString()} ${count === 1 ? "record" : "records"} match`

@@ -2,7 +2,7 @@
 import { useState } from "react";
 import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Switcher } from "@/components/ui/switcher";
 import { chartColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
 import { useShowChart } from "./chart-export-context";
 import { CohortBarChart } from "./cohort-bar-chart";
@@ -79,23 +79,7 @@ export function DashboardChart({
       <div>
         {presets ? (
           <div className="mb-3 flex justify-end">
-            <ToggleGroup
-              value={[range]}
-              onValueChange={(v) => {
-                const next = RANGES.find((r) => r.value === v[0]);
-                if (next) onRangeChange(next.value);
-              }}
-              variant="outline"
-              size="sm"
-              multiple={false}
-              aria-label="Date range"
-            >
-              {RANGES.map((r) => (
-                <ToggleGroupItem key={r.value} value={r.value}>
-                  {r.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+            <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} />
           </div>
         ) : null}
         {config.chartType === "trend" ? (

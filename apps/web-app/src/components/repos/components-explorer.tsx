@@ -328,11 +328,10 @@ export function ComponentsExplorer({
   const detailsToggle = (
     <Toggle
       variant="outline"
-      size="sm"
       pressed={open}
       onPressedChange={setOpen}
       title="Show or hide details"
-      className="shrink-0 gap-1.5 font-normal not-aria-pressed:border-border not-aria-pressed:bg-background max-sm:hidden dark:not-aria-pressed:border-input dark:not-aria-pressed:bg-input/30"
+      className="shrink-0 font-normal max-sm:hidden"
     >
       <PanelRight aria-hidden />
       Details

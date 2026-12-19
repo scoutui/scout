@@ -149,7 +149,7 @@ export function TagEditor({
               aria-labelledby={TAG_COLUMN_ID.name}
               aria-describedby={nameMissing ? "tag-name-error" : undefined}
               aria-invalid={nameMissing || undefined}
-              className="h-8 font-mono text-base sm:text-xs md:text-xs"
+              className="font-mono"
               autoFocus
             />
             {nameMissing ? (
@@ -239,7 +239,6 @@ export function TagEditor({
                 <Button
                   ref={deleteRef}
                   variant={confirmingDelete ? "destructive" : "ghost"}
-                  size="sm"
                   onClick={confirmingDelete ? remove : () => setConfirmingDelete(true)}
                   disabled={pending}
                   aria-describedby={confirmingDelete ? "tag-delete-prompt" : undefined}
@@ -251,7 +250,6 @@ export function TagEditor({
                 {confirmingDelete ? (
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => {
                       setConfirmingDelete(false);
                       deleteRef.current?.focus();
@@ -264,10 +262,10 @@ export function TagEditor({
               </div>
             ) : null}
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={onDone} disabled={pending}>
+              <Button variant="ghost" onClick={onDone} disabled={pending}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={submit} disabled={pending}>
+              <Button onClick={submit} disabled={pending}>
                 {tag ? "Save" : "Create"}
               </Button>
             </div>

@@ -312,10 +312,14 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
     <div className="space-y-6">
       <PageHeader
         title="Migrations"
-        className="space-y-3"
-        meta={records.length > 0 ? <p>{[recordCountLabel(records.length), summary].filter(Boolean).join(" · ")}</p> : null}
+        meta={records.length > 0 ? (
+          <>
+            <span>{recordCountLabel(records.length)}</span>
+            {summary ? <span>{summary}</span> : null}
+          </>
+        ) : null}
         actions={canEdit ? (
-          <Button ref={addRecordRef} size="sm" onClick={() => openDialog()}>
+          <Button ref={addRecordRef} onClick={() => openDialog()}>
             <Plus />
             Add record
           </Button>
@@ -435,7 +439,7 @@ function ButtonSlot({ labels, children }: { labels: string[]; children: React.Re
   return (
     <span className="grid *:col-start-1 *:row-start-1">
       {labels.map((label) => (
-        <span key={label} aria-hidden className={cn(buttonVariants({ size: "sm" }), "invisible")}>
+        <span key={label} aria-hidden className={cn(buttonVariants(), "invisible")}>
           {label}
         </span>
       ))}
@@ -550,7 +554,7 @@ function PickCard({
           <span className="truncate text-xs text-muted-foreground">{wholePackageLabel(components)}</span>
         )}
       </span>
-      <Button id={changeId} variant="outline" size="sm" onClick={onChange}>
+      <Button id={changeId} variant="outline" onClick={onChange}>
         Change
       </Button>
     </fieldset>
@@ -867,7 +871,7 @@ function RecordDialog({
           </div>
           <DialogClose
             render={
-              <Button variant="ghost" size="icon-sm" aria-label="Close" className="-mt-1 -mr-2 text-muted-foreground hover:text-foreground" />
+              <Button variant="ghost" size="icon" aria-label="Close" className="-mt-1 -mr-2 text-muted-foreground hover:text-foreground" />
             }
           >
             <X strokeWidth={1.5} />
@@ -1026,11 +1030,10 @@ function RecordDialog({
                   <Button
                     ref={deleteRef}
                     variant={confirmingDelete ? "destructive" : "ghost"}
-                    size="sm"
                     onClick={confirmingDelete ? remove : () => setConfirmingDelete(true)}
                     disabled={pending}
                     aria-describedby={confirmingDelete ? "gov-delete-prompt" : undefined}
-                    className={confirmingDelete ? undefined : "-ml-2.5 text-muted-foreground hover:text-destructive"}
+                    className={confirmingDelete ? undefined : "-ml-3 text-muted-foreground hover:text-destructive"}
                   >
                     {confirmingDelete ? null : <Trash2 />}
                     Delete
@@ -1038,7 +1041,6 @@ function RecordDialog({
                   {confirmingDelete ? (
                     <Button
                       variant="ghost"
-                      size="sm"
                       onClick={() => {
                         setConfirmingDelete(false);
                         deleteRef.current?.focus();
@@ -1082,14 +1084,13 @@ function RecordDialog({
             <div className="ml-auto flex items-center gap-2">
               <ButtonSlot labels={[KEEP_EDITING]}>
                 {confirmingDiscard ? (
-                  <Button ref={keepEditingRef} variant="ghost" size="sm" onClick={keepEditing} aria-describedby={promptId}>
+                  <Button ref={keepEditingRef} variant="ghost" onClick={keepEditing} aria-describedby={promptId}>
                     {KEEP_EDITING}
                   </Button>
                 ) : (
                   <Button
                     ref={cancelRef}
                     variant="ghost"
-                    size="sm"
                     onClick={() => requestClose()}
                     disabled={pending}
                     className="justify-self-end"
@@ -1100,11 +1101,11 @@ function RecordDialog({
               </ButtonSlot>
               <ButtonSlot labels={[isEdit ? "Save" : "Create record", DISCARD]}>
                 {confirmingDiscard ? (
-                  <Button variant="destructive" size="sm" onClick={onClose}>
+                  <Button variant="destructive" onClick={onClose}>
                     {DISCARD}
                   </Button>
                 ) : (
-                  <Button type="submit" size="sm" disabled={pending}>
+                  <Button type="submit" disabled={pending}>
                     {isEdit ? "Save" : "Create record"}
                   </Button>
                 )}

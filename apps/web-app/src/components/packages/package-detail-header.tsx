@@ -6,7 +6,6 @@ import { kindLabel } from "@/lib/component-facets";
 import { TagChips } from "@/components/tags/tag-chip";
 import { QuickTag } from "@/components/tags/quick-tag";
 import { versionRangeLabel } from "@/lib/version-order";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 import { PageHeader } from "@/components/ui/page-header";
 import { MigrationLine } from "@/components/governance/migration-line";
 
@@ -31,9 +30,8 @@ export function PackageDetailHeader({
 
   return (
     <PageHeader
-      back={{ href: "/packages", label: "Packages" }}
+      crumbs={[{ href: "/packages", label: "Packages" }]}
       title={detail.packageName}
-      code
       chips={detail.tags?.length || canEdit ? (
         <span className="flex items-center gap-1.5">
           {detail.tags?.length ? <TagChips tags={detail.tags} max={4} /> : null}
@@ -42,12 +40,10 @@ export function PackageDetailHeader({
       ) : null}
       meta={
         <>
-          {frameworks ? (<><span>{frameworks}</span><SeparatorDot /></>) : null}
+          {frameworks ? <span>{frameworks}</span> : null}
           <span className="tabular-nums">{detail.consumerCount.toLocaleString()} {detail.consumerCount === 1 ? "repo" : "repos"}</span>
-          <SeparatorDot />
-          {versions ? (<><span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span><SeparatorDot /></>) : null}
+          {versions ? <span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span> : null}
           <span className="tabular-nums">{detail.componentCount.toLocaleString()} components</span>
-          <SeparatorDot />
           <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
         </>
       }

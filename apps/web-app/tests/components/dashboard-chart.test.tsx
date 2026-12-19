@@ -171,14 +171,14 @@ describe("DashboardChart date range", () => {
   it("offers 3 months, 6 months, 1 year and All once the scans span more than 3 months", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={() => {}} />);
-    const group = screen.getByRole("group", { name: "Date range" });
-    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["3 months", "6 months", "1 year", "All"]);
+    const group = screen.getByRole("radiogroup", { name: "Date range" });
+    expect(within(group).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["3 months", "6 months", "1 year", "All"]);
   });
 
   it("offers no range while the scans span 3 months or less", () => {
     const [config] = trendOf([oldUi, newUi]);
     render(<DashboardChart title="Uses over time" config={config} view={{ kind: "series", series, coverage }} range="all" onRangeChange={() => {}} />);
-    expect(screen.queryByRole("group", { name: "Date range" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Date range" })).toBeNull();
   });
 
   it("rescales the y-axis to the scans inside the range", () => {
@@ -193,7 +193,7 @@ describe("DashboardChart date range", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     const onRangeChange = vi.fn();
     render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={onRangeChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "6 months" }));
+    fireEvent.click(screen.getByRole("radio", { name: "6 months" }));
     expect(onRangeChange).toHaveBeenCalledWith("6m");
   });
 
@@ -201,9 +201,9 @@ describe("DashboardChart date range", () => {
     window.history.replaceState(null, "", "http://localhost:3000/charts/c1?metric=count");
     const [config, view] = trendOf([oldUi, newUi], "3m");
     const { container } = render(<LinkedDashboardChart title="Uses over time" config={config} view={view} range="3m" />);
-    expect(screen.getByRole("button", { name: "3 months" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "3 months" })).toBeChecked();
     expect(yTop(container)).toBeLessThan(100);
-    fireEvent.click(screen.getByRole("button", { name: "1 year" }));
+    fireEvent.click(screen.getByRole("radio", { name: "1 year" }));
     expect(new URLSearchParams(window.location.search).get("range")).toBe("1y");
     expect(new URLSearchParams(window.location.search).get("metric")).toBe("count");
     expect(yTop(container)).toBeGreaterThanOrEqual(600);
