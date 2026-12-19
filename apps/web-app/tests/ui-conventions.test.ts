@@ -65,7 +65,7 @@ describe("UI conventions", () => {
         .filter(([, n, unit]) => (unit === "px" ? Number(n) : Number(n) * 16) < 12)
         .map(([match]) => `${f.path}: ${match}`),
     );
-    expect(tooSmall, "use text-xs (13px) or text-label (12px), the smallest sizes in the type scale").toEqual([]);
+    expect(tooSmall, "use text-xs (13px), the smallest size in the type scale").toEqual([]);
   });
 
   it("draws the separator dot with SeparatorDot rather than a local copy", () => {

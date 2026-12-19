@@ -47,13 +47,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <TopTabs
             showMigrations={can(identity, "view")}
             rightSlot={
-              <div className="flex items-center gap-5">
+              <div className="flex items-center gap-2 sm:gap-4">
                 <GlobalSearch key={person} person={person} canEdit={can(identity, "edit")} />
                 <AccountMenu identity={identity} />
               </div>
             }
           />
-          <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
+          <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-8 sm:py-6 lg:px-10">
             {/* Lets the page wait for its code inside a boundary while it hydrates, so React 19.2
                 doesn't fail to hydrate <main> (facebook/react#35494). */}
             <Suspense>{children}</Suspense>
