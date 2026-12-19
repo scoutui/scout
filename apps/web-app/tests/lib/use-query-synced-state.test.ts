@@ -119,7 +119,7 @@ describe("usage URL", () => {
   });
 
   it("builds a link to the same page with params set and removed, keeping the rest", () => {
-    expect(hrefFrom("/repos/shop/components/abc", "?scan=s1&sel=a~value~x&find=q", { tab: "composition", pin: "up:p1", find: null }))
-      .toBe("/repos/shop/components/abc?scan=s1&sel=a~value~x&tab=composition&pin=up:p1");
+    expect(hrefFrom("/repos/shop/components/abc", "?scan=s1&sel=a~value~x&find=q", { tab: "migrations", pin: "up:p1", find: null }))
+      .toBe("/repos/shop/components/abc?scan=s1&sel=a~value~x&tab=migrations&pin=up:p1");
   });
 });

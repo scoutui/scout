@@ -1,12 +1,14 @@
 "use client";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { OccurrencePropChip } from "@scoutui/web-shared";
 import { callJsx, cellTitle, type UsageCallLine, type UsageCell, type UsageCellValue, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
 import { ariaSort, SortButton } from "@/components/ui/sortable";
 import { TableHead } from "@/components/ui/table";
+import { componentHref } from "@/lib/component-href";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
-import { pushQuery, useHrefWith, useKeepPlace, useKept } from "@/lib/usage-url";
+import { useKeepPlace, useKept } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
 import { CopyListButton, type CopyOutcome } from "./usage-toolbar";
 
@@ -19,8 +21,6 @@ const SORT_TH =
 const HEAD_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem))" };
 const SECTION_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem) + var(--head-h, 0px))" };
 
-type HrefWith = ReturnType<typeof useHrefWith>;
-
 /**
  * The files in view, one row each, grouped into the view's sections. A row opens to one line per call site. Rows start
  * open while few calls are in view; a row the reader opens or closes stays that way. From md each of `columns` shows a
@@ -32,6 +32,7 @@ type HrefWith = ReturnType<typeof useHrefWith>;
 export function FileTable({
   view,
   few,
+  repoId,
   source,
   columns,
   onSort,
@@ -40,13 +41,13 @@ export function FileTable({
 }: {
   view: UsageView;
   few: boolean;
+  repoId: string;
   source: SourceRef | null;
   columns: readonly UsageValueColumn[];
   onSort: (key: UsageSortKey) => void;
   copied: { folder: string | null; outcome: CopyOutcome } | null;
   onCopyFolder: (section: UsageSection) => void;
 }) {
-  const hrefWith = useHrefWith();
   const [allOpen, setAllOpen] = useKept<boolean | null>("allOpen", null);
   const [toggled, setToggled] = useKept<ReadonlyMap<string, boolean>>("toggled", new Map());
   const base = allOpen ?? view.rowsOpen;
@@ -125,7 +126,7 @@ export function FileTable({
               columns={columns}
               cols={cols}
               source={source}
-              hrefWith={hrefWith}
+              repoId={repoId}
             />
           ))}
         </tbody>
@@ -192,7 +193,7 @@ function FileRow({
   columns,
   cols,
   source,
-  hrefWith,
+  repoId,
 }: {
   file: UsageFile;
   first: boolean;
@@ -201,7 +202,7 @@ function FileRow({
   columns: readonly UsageValueColumn[];
   cols: number;
   source: SourceRef | null;
-  hrefWith: HrefWith;
+  repoId: string;
 }) {
   const firstLine = file.lines[0];
   const href = firstLine && source ? sourceFileUrl(source.remote, source.commit, file.path, firstLine.line) : null;
@@ -271,7 +272,7 @@ function FileRow({
           <td />
           <td colSpan={cols - 1} className="px-3 pb-0.5 md:pr-4">
             <p className="break-words text-xs leading-5 text-muted-foreground">
-              Rendered by <Owners owners={owners} hrefWith={hrefWith} />
+              Rendered by <Owners owners={owners} repoId={repoId} />
             </p>
           </td>
         </tr>
@@ -286,7 +287,7 @@ function FileRow({
               owners={owners ? [] : line.owners}
               columns={columns}
               source={source}
-              hrefWith={hrefWith}
+              repoId={repoId}
             />
           ))
         : null}
@@ -425,7 +426,7 @@ function CallRow({
   owners,
   columns,
   source,
-  hrefWith,
+  repoId,
 }: {
   path: string;
   line: UsageCallLine;
@@ -433,7 +434,7 @@ function CallRow({
   owners: readonly UsageOwner[];
   columns: readonly UsageValueColumn[];
   source: SourceRef | null;
-  hrefWith: HrefWith;
+  repoId: string;
 }) {
   const href = source ? sourceFileUrl(source.remote, source.commit, path, line.line) : null;
   const chips = line.props.filter((c) => !columns.some((col) => col.prop === c.name));
@@ -480,7 +481,7 @@ function CallRow({
             ) : null}
             {owners.length > 0 ? (
               <span className="min-w-0 break-words font-sans">
-                Rendered by <Owners owners={owners} hrefWith={hrefWith} />
+                Rendered by <Owners owners={owners} repoId={repoId} />
               </span>
             ) : null}
           </span>
@@ -500,33 +501,20 @@ function CallRow({
 }
 
 /**
- * Each owner as a link to Composition with that owner pinned, joined by commas. A plain click opens it without a page
- * load, after keeping the reader's place for Back.
+ * Each owner as a link to its own page, joined by commas. Following one keeps the reader's place, for Back.
  */
-function Owners({ owners, hrefWith }: { owners: readonly UsageOwner[]; hrefWith: HrefWith }) {
+function Owners({ owners, repoId }: { owners: readonly UsageOwner[]; repoId: string }) {
   const keepPlace = useKeepPlace();
-  return owners.map((owner, i) => {
-    const params = { tab: "composition", pin: `up:${owner.componentId}` };
-    const label = `Show ${owner.displayName} in Composition`;
-    return (
-      <Fragment key={owner.componentId}>
-        {i > 0 ? ", " : null}
-        <a
-          href={hrefWith(params)}
-          aria-label={label}
-          title={label}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            e.preventDefault();
-            keepPlace();
-            pushQuery(params);
-            window.scrollTo({ top: 0 });
-          }}
-          className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
-        >
-          {owner.displayName}
-        </a>
-      </Fragment>
-    );
-  });
+  return owners.map((owner, i) => (
+    <Fragment key={owner.componentId}>
+      {i > 0 ? ", " : null}
+      <Link
+        href={componentHref(repoId, owner.componentId)}
+        onClick={keepPlace}
+        className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+      >
+        {owner.displayName}
+      </Link>
+    </Fragment>
+  ));
 }

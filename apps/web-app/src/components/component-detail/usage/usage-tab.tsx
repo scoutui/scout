@@ -43,7 +43,7 @@ function filterRow(root: HTMLElement | null, key: string): HTMLElement | null {
 }
 
 /**
- * The Usage tab: where a component is called, or for one with no calls, what it declares. Back after "Rendered by"
+ * The component page: where a component is called, or for one with no calls, what it declares. Back after "Rendered by"
  * returns to the rows, props and scroll position the reader left.
  */
 export function UsageTab({ detail, source }: { detail: ComponentDetail; source: SourceRef | null }) {
@@ -286,6 +286,7 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
             <FileTable
               view={view}
               few={index.few}
+              repoId={detail.repoId}
               source={source}
               columns={columns}
               onSort={(key) => setSort(nextUsageSort(view.sort, key))}

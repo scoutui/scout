@@ -20,15 +20,13 @@ const outsideUi = files.filter((f) => !f.path.startsWith("components/ui/"));
 
 /**
  * Files that still render a raw `<button>`, and how many. Most are
- * intentionally custom (canvas nodes, tree rows, a row link stretched over a
+ * intentionally custom (tree rows, a row link stretched over a
  * table row); the rest are waiting to move onto Button, SearchInput or another
  * shared component. The count can only go down: when you remove one, lower the
  * number here, and delete the line once it reaches 0.
  */
 const RAW_BUTTONS: Record<string, number> = {
   "app/login/device/submit-button.tsx": 1,
-  "components/component-detail/composition/flow-canvas.tsx": 8,
-  "components/component-detail/detail-tabs.tsx": 1,
   "components/component-detail/usage/file-table.tsx": 2,
   "components/component-detail/usage/usage-column.tsx": 4,
   "components/component-detail/usage/usage-tab.tsx": 2,

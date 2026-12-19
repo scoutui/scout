@@ -126,7 +126,7 @@ export function ComponentsTable({
   notInLatest?: ReadonlySet<string> | undefined;
   /** The search box text: a row it finds only by a written name says which. */
   search?: string;
-  /** The Used in package: a row used in more than one package links to its Usage tab with this package picked. */
+  /** The Used in package: a row used in more than one package links to its page with this package picked. */
   usedIn?: string | null;
   /** The unused props filter is on: each local row says how many of its declared props were never passed (`3 unused props`). */
   showUnusedProps?: boolean;

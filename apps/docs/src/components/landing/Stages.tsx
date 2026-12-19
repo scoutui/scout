@@ -2,7 +2,6 @@ import type React from "react";
 import clsx from "clsx";
 import ChartBuilder from "./ChartBuilder";
 import MigrationChart from "./MigrationChart";
-import RenderTreeFigure from "./RenderTreeFigure";
 import RetirementFigure from "./RetirementFigure";
 import Stage, { StageHead } from "./Stage";
 import UsageFigure from "./UsageFigure";
@@ -32,25 +31,6 @@ function Usage(): React.ReactElement {
           Every use, with the values it passes, linked to its line of code.
         </p>
         <UsageFigure />
-      </div>
-    </Stage>
-  );
-}
-
-function Impact(): React.ReactElement {
-  return (
-    <Stage id="impact" word="Impact" joined>
-      <div className={styles.impactRow}>
-        <div className={styles.impactText}>
-          <StageHead id="impact" title="See everything that depends on a component" />
-          <p className={clsx(shared.body, styles.lead)}>
-            Every component that renders it, directly or further up, so you know which screens a change will
-            reach.
-          </p>
-        </div>
-        <div className={styles.impactFigure}>
-          <RenderTreeFigure />
-        </div>
       </div>
     </Stage>
   );
@@ -91,7 +71,6 @@ export default function Stages(): React.ReactElement {
     <>
       <Adoption />
       <Usage />
-      <Impact />
       <Migration />
       <Retirement />
     </>

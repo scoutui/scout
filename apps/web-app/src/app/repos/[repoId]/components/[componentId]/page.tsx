@@ -1,12 +1,11 @@
 import { notFound } from "next/navigation";
-import { compositionNeighbourhood } from "@scoutui/web-shared";
 import { getStorage } from "@/lib/storage";
 import { readModelPage, readModelTitle } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
 import { RememberPage } from "@/components/nav/remember-page";
 import { ComponentDetailHeader } from "@/components/component-detail/component-detail-header";
-import { DetailTabs } from "@/components/component-detail/detail-tabs";
+import { UsageTab } from "@/components/component-detail/usage/usage-tab";
 
 export const dynamic = "force-dynamic";
 
@@ -41,12 +40,11 @@ export default async function ComponentDetailPage({
     if (!head) return null;
     const occurrences = await snapshot.getComponentUsage(repoId, componentId);
     const repo = await snapshot.getRepoHead(repoId);
-    const graph = await snapshot.getCompositionGraph(repoId);
-    return { detail: { ...head, occurrences }, repo, graph: graph && compositionNeighbourhood(graph, componentId) };
+    return { detail: { ...head, occurrences }, repo };
   });
   if (page.state !== "ready") return <ReadModelState {...page} />;
   if (!page.value) notFound();
-  const { detail, repo, graph } = page.value;
+  const { detail, repo } = page.value;
   if (!detail) notFound();
 
   // Repo remote + commit let occurrences deep-link to the exact source line.
@@ -60,7 +58,7 @@ export default async function ComponentDetailPage({
       <RememberPage type="component" id={componentId} name={detail.displayName} repoId={repoId} />
       <ComponentDetailHeader detail={detail} />
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
-      <DetailTabs detail={detail} graph={graph ?? { nodes: [], edges: [] }} source={source} />
+      <UsageTab detail={detail} source={source} />
     </div>
   );
 }

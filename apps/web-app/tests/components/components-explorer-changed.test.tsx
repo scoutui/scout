@@ -299,7 +299,7 @@ describe("ComponentsExplorer ?used-in", () => {
     expect(screen.getByText(sentence("1 of 2 components"))).toBeInTheDocument();
   });
 
-  it("links a component used in more than one package to its Usage tab with the package picked", () => {
+  it("links a component used in more than one package to its page with the package picked", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?used-in=@example/web");
     const onlyWeb: ComponentRow = { ...base, componentId: "d", displayName: "Card", occurrenceCount: 3, fileCount: 2, usedIn: { "@example/web": counts(3, 2) } };
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={[...usedInRows, onlyWeb]} deprecatedTotal={0} diff={usedInDiff} packages={packages} canEdit />);

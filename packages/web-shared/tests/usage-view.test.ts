@@ -242,7 +242,7 @@ describe("count and empty-list text", () => {
   const calls = input([call("src/a/Pay.tsx", 1, [lit("size", "large")]), call("src/a/Pay.tsx", 2), call("src/b/Panel.tsx", 1, [lit("size", "small")])]);
 
   it.each<[string, Partial<UsageFilters>, UsageDue | null, ReturnType<typeof countText>]>([
-    ["the files without filters", {}, null, { short: "2 files", long: "2 files" }],
+    ["the calls and files without filters", {}, null, { short: "3 uses", long: "3 uses · 2 files" }],
     ["the calls in view of every call under a filter", { picks: [pick("size", "value", "large")] }, null, { short: "1 of 3 uses", long: "1 of 3 uses · 1 file" }],
     ["the calls in view of every call under a folder filter", { area: "src/b" }, null, { short: "1 of 3 uses", long: "1 of 3 uses · 1 file" }],
     ["a deprecated component's calls as still to migrate", {}, "to migrate", { short: "3 to migrate", long: "3 uses still to migrate · 2 files" }],

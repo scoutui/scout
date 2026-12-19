@@ -46,7 +46,7 @@ function describeRow(r: Row): string {
   return `${r.name} from ${r.pkg}${r.deprecated ? " (deprecated)" : ""}, ${state}, ${change}`;
 }
 
-const SUMMARY = `Example repo page for partner-portal, showing what changed since the previous scan: 6 deprecated components in use; 2 added, 4 removed and 11 changed since the previous scan. The table lists the 17 components added, removed or changed: ${ROWS.map(describeRow).join("; ")}; and more. Lifted out of the first row, the top of the Button's page in partner-portal: an external React component from @acme/ui version 4.2.0, open on its Usage tab with 38 uses.`;
+const SUMMARY = `Example repo page for partner-portal, showing what changed since the previous scan: 6 deprecated components in use; 2 added, 4 removed and 11 changed since the previous scan. The table lists the 17 components added, removed or changed: ${ROWS.map(describeRow).join("; ")}; and more. Lifted out of the first row, the top of the Button's page in partner-portal: an external React component from @acme/ui version 4.2.0, with 38 uses in 17 files.`;
 
 function Sep({ className }: { className?: string }): React.ReactElement {
   return <span className={clsx(styles.sep, className)}>·</span>;
@@ -134,12 +134,8 @@ function ComponentHeader(): React.ReactElement {
         <Sep className={styles.liftSep} />
         <Code>v4.2.0</Code>
       </p>
-      <p className={styles.liftTabs}>
-        <span className={clsx(styles.liftTab, styles.liftTabActive)}>
-          <span className={styles.liftTabLabel}>Usage</span>
-          <span className={clsx(styles.liftTabCount, shared.num)}>38</span>
-        </span>
-        <span className={styles.liftTab}>Composition</span>
+      <p className={clsx(styles.liftUses, shared.num)}>
+        38 uses · 17 files
       </p>
     </div>
   );

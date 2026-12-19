@@ -253,7 +253,7 @@ For a component defined in the repo, the scan reads only defaults declared with 
 
 ### `composition` {#composition}
 
-Which components this one renders and which render it. Component A *renders* component B when a use of B sits inside A's own code, so A is that use's `ownerComponentId`. Unmatched uses don't count. [Composition: renders and rendered by](/docs/explanation/composition-and-ownership) explains it.
+Which components this one renders and which render it. Component A *renders* component B when a use of B sits inside A's own code, so A is that use's `ownerComponentId`. Unmatched uses don't count. [Renders and rendered by](/docs/explanation/composition-and-ownership) explains it.
 
 | Field | Type | Description |
 | --- | --- | --- |
