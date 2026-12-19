@@ -21,27 +21,35 @@ export function DashboardScopeBadge({
     if (missing === "repo") {
       return (
         <span
-          className={cn(badgeVariants({ variant: "warning" }), "font-normal")}
+          className={cn(badgeVariants({ variant: "warning" }), "max-w-full shrink font-normal")}
           title="There are no scans for this repo any more. It may have been renamed or deleted."
         >
           <AlertTriangle aria-hidden />
-          {scope.repoId} · missing
+          <RepoId id={scope.repoId} /> <span className="shrink-0">· missing</span>
         </span>
       );
     }
     if (missing === "scans") {
       return (
         <span
-          className={cn(badgeVariants({ variant: "secondary" }), "font-normal")}
+          className={cn(badgeVariants({ variant: "secondary" }), "max-w-full shrink font-normal")}
           title="This repo has no scans yet. Its charts fill in after its first scan is uploaded."
         >
           <Clock aria-hidden />
-          {scope.repoId} · no scans yet
+          <RepoId id={scope.repoId} /> <span className="shrink-0">· no scans yet</span>
         </span>
       );
     }
   }
-  return <span className="text-xs/6 text-muted-foreground">{scope.kind === "repo" ? scope.repoId : "All repos"}</span>;
+  return <span className="truncate text-muted-foreground" title={scope.kind === "repo" ? scope.repoId : undefined}>{scope.kind === "repo" ? scope.repoId : "All repos"}</span>;
+}
+
+function RepoId({ id }: { id: string }) {
+  return (
+    <span className="truncate" title={id}>
+      {id}
+    </span>
+  );
 }
 
 /** Marks a saved chart with a series nothing can name any more: a component no scan holds, or a deleted tag. */

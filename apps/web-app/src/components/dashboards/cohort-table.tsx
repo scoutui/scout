@@ -7,7 +7,7 @@ import { NO_KEYS } from "@/lib/dashboard-chart-data";
 import { cn } from "@/lib/utils";
 import { CohortLabelText } from "@/components/dashboards/cohort-label";
 import { CohortBar } from "@/components/dashboards/cohort-bar";
-import { ADDED_SCROLL, FLUSH_HEADER, FLUSH_TABLE, STACKED_LABEL, type AddedRows } from "@/components/dashboards/trend-legend-table";
+import { ADDED_SCROLL, STACKED_LABEL, type AddedRows } from "@/components/dashboards/trend-legend-table";
 
 type Key = "label" | "value" | "delta" | "componentCount";
 const NUMERIC: ReadonlySet<Key> = new Set(["value", "delta", "componentCount"]);
@@ -21,8 +21,9 @@ type Row = Omit<CohortPoint, "value" | "componentCount"> & { value: number | nul
  * ink (whether up is good depends on the cohort), and the count of distinct used
  * components across the cohort's repos (a component used in N repos counts once).
  * A row with no value reads "—". With `added`, the rows start in the order given
- * with no column sorted, each row ends with the actions `added` gives it, and the
- * table scrolls on its own as ADDED_SCROLL says.
+ * with no column sorted, each row ends with the actions `added` gives it, the
+ * table scrolls on its own as ADDED_SCROLL says, and where it is narrow the
+ * component count sits under the name.
  */
 export function CohortTable({
   points,
@@ -48,8 +49,8 @@ export function CohortTable({
 
   return (
     <div className="@container">
-      <Table containerClassName={added ? ADDED_SCROLL : FLUSH_TABLE}>
-        <TableHeader className={added ? "sticky top-0 z-10" : FLUSH_HEADER}>
+      <Table flush containerClassName={added && ADDED_SCROLL}>
+        <TableHeader className={added && "sticky top-0 z-10"}>
           <TableRow>
             <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
               <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
@@ -78,7 +79,7 @@ export function CohortTable({
                 />
               </TableHead>
             ) : null}
-            <TableHead className="text-right" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
+            <TableHead className={cn("text-right", added && "@max-lg:hidden")} aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
               <SortButton
                 label="Components"
                 sortKey="componentCount"
@@ -104,6 +105,11 @@ export function CohortTable({
                 <TableCell className="w-full max-w-0 sm:w-1/2">
                   <span className="flex min-w-0 flex-col">
                     {label}
+                    {extra && p.componentCount !== null ? (
+                      <span className="text-xs tabular-nums text-muted-foreground @lg:hidden">
+                        {p.componentCount.toLocaleString()} {p.componentCount === 1 ? "component" : "components"}
+                      </span>
+                    ) : null}
                     {extra?.note}
                   </span>
                 </TableCell>
@@ -116,7 +122,7 @@ export function CohortTable({
                     {formatDelta(p.delta, metric)}
                   </TableCell>
                 ) : null}
-                <TableCell className="text-right tabular-nums">{p.componentCount === null ? "—" : p.componentCount.toLocaleString()}</TableCell>
+                <TableCell className={cn("text-right tabular-nums", added && "@max-lg:hidden")}>{p.componentCount === null ? "—" : p.componentCount.toLocaleString()}</TableCell>
                 {extra ? <TableCell className="w-px py-0 whitespace-nowrap">{extra.actions}</TableCell> : null}
               </TableRow>
             );

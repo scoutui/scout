@@ -1010,14 +1010,12 @@ export function usageDue(deprecated: boolean, status: ComponentDetail["migration
 }
 
 /**
- * The toolbar's count: the uses, or `n of N uses` under filters, then in the long form the files they're in. With `due`, the short form reads `N to migrate` or `n of N to migrate` and the long form
- * `… uses still to migrate` then the files, or the same with `to remove`.
+ * The toolbar's count: `N uses in N files`, or `n of N uses in n files` under filters. With `due`, the uses read
+ * `N uses still to migrate` or `N uses still to remove`.
  */
-export function countText(view: UsageView, due: UsageDue | null): { short: string; long: string } {
-  const files = plural(view.files, "file");
-  const calls = view.filtered ? `${view.shown.toLocaleString()} of ${plural(view.total, "use")}` : plural(view.total, "use");
-  const short = due ? `${view.filtered ? `${view.shown.toLocaleString()} of ${view.total.toLocaleString()}` : view.total.toLocaleString()} ${due}` : calls;
-  return { short, long: `${calls}${due ? ` still ${due}` : ""} · ${files}` };
+export function countText(view: UsageView, due: UsageDue | null): string {
+  const uses = view.filtered ? `${view.shown.toLocaleString()} of ${plural(view.total, "use")}` : plural(view.total, "use");
+  return `${uses}${due ? ` still ${due}` : ""} in ${plural(view.files, "file")}`;
 }
 
 /** The heading over the packages or the folders the calls are in. */

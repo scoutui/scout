@@ -10,13 +10,13 @@ const SCOPE_KEPT = 6;
  *
  * With `wrap`, the whole name always shows, in two parts that each keep to one line where they fit, so a name that wraps
  * breaks after its scope: for lists to pick a package from, where the scope is what tells `@acme/remix` from
- * `@sentry/remix`.
+ * `@sentry/remix`. It takes its typeface from where it sits.
  */
 export function PackageName({ name, mutedScope = true, wrap = false }: { name: string; mutedScope?: boolean; wrap?: boolean }) {
   const slash = name.startsWith("@") ? name.indexOf("/") : -1;
   if (wrap) {
     return (
-      <span className="block min-w-0 font-mono [overflow-wrap:anywhere]">
+      <span className="block min-w-0 [overflow-wrap:anywhere]">
         {slash < 0 ? (
           name
         ) : (

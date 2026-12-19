@@ -38,8 +38,8 @@ The interface is black, white, and grey, so any other colour on screen carries d
 | 13px | `text-label` | Column headings, field labels, and small section headings |
 | 12px | `text-code` | A path or version under a name, in mono. Nothing is smaller |
 
-- Mona Sans is for words, including the names of charts and of the series in them.
-- `font-mono` is for what comes from code: package, component, and repo names in lists, plus versions, branches, commits, paths, props, and values.
+- Mona Sans is for words, including the names of packages, components, repos, charts, and series.
+- `font-mono` is for commits, branches, versions, props, values, and file paths.
 - Numbers that line up or change take `tabular-nums`, and number columns align right.
 
 ## Corners
@@ -73,7 +73,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Move between views of one page | `Tabs` |
 | Show or hide part of a page | `Toggle` |
 | Take text, or filter a list | `Input`, `SearchInput` |
-| List data | `Table`, with `SortButton` in headings that sort |
+| List data | `Table`, with `SortButton` in headings that sort, and `flush` when it sits straight on the page |
 | Make a whole table row a link or a button | `CellLink`, `TableRowButton` |
 | Box a list, form, or table | The `panel` class. A saved chart and its table sit straight on the page |
 | Ask for input or confirmation over the page | `Dialog` |

@@ -19,7 +19,7 @@ export function TagChip({
     <Badge
       variant="secondary"
       aria-label={tag.category ? `${tag.category}: ${tag.value}` : tag.value}
-      className={cn("gap-1.5 border-border font-mono", className)}
+      className={cn("gap-1.5 border-border", className)}
     >
       <span
         aria-hidden
@@ -52,7 +52,7 @@ export function TagChips({ tags, max = 2 }: { tags: TagRef[]; max?: number }) {
           variant="secondary"
           title={hidden.map((t) => t.value).join(", ")}
           aria-label={`${hidden.length} more: ${hidden.map((t) => t.value).join(", ")}`}
-          className="border-border font-mono text-muted-foreground"
+          className="border-border text-muted-foreground"
         >
           +{hidden.length.toLocaleString()}
         </Badge>

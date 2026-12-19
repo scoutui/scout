@@ -5,7 +5,7 @@ import { METRIC_LABEL, formatPct } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { CohortBar } from "./cohort-bar";
 import { CohortLabelText } from "./cohort-label";
-import { ADDED_SCROLL, type AddedRows, FLUSH_HEADER, FLUSH_TABLE } from "./trend-legend-table";
+import { ADDED_SCROLL, STACKED_LABEL, type AddedRows } from "./trend-legend-table";
 
 /**
  * One horizontal bar per cohort at the latest scans, largest first, with its uses and their share of the chart's total
@@ -31,8 +31,8 @@ export function CohortBarChart({
   const total = points.reduce((sum, p) => sum + (p.value ?? 0), 0) || 1;
   return (
     <div className="@container">
-      <Table aria-label={title} containerClassName={added ? ADDED_SCROLL : FLUSH_TABLE}>
-        <TableHeader className={added ? "sticky top-0 z-10" : FLUSH_HEADER}>
+      <Table aria-label={title} flush containerClassName={added && ADDED_SCROLL}>
+        <TableHeader className={added && "sticky top-0 z-10"}>
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead aria-hidden className="@max-2xl:hidden" />
@@ -52,7 +52,7 @@ export function CohortBarChart({
             return (
               <TableRow key={p.cohortKey}>
                 <TableCell className="w-86 max-w-86 @max-2xl:w-full @max-2xl:max-w-0">
-                  <CohortLabelText label={p.label} deprecated={p.role === "deprecated"} deprecatedOnly={deprecatedOnly.has(p.cohortKey)} className={cn("max-w-full", extra?.muted && "font-normal text-muted-foreground")} />
+                  <CohortLabelText label={p.label} deprecated={p.role === "deprecated"} deprecatedOnly={deprecatedOnly.has(p.cohortKey)} className={cn("max-w-full", STACKED_LABEL, extra?.muted && "font-normal text-muted-foreground")} />
                   {extra?.note}
                   <div className="mt-1 @2xl:hidden">{bar}</div>
                 </TableCell>

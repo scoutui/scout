@@ -1,7 +1,6 @@
 "use client";
 import { type ReactNode, useState } from "react";
 import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { METRIC_LABEL } from "@/lib/dashboard-format";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
 import { Switcher } from "@/components/ui/switcher";
 import { barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
@@ -10,7 +9,7 @@ import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
 import { CohortTable } from "./cohort-table";
 import { CohortTrendChart } from "./cohort-trend-chart";
-import { MetricMenu } from "./metric-menu";
+import { LinkedMetricLabel, MetricLabel } from "./metric-menu";
 import type { SeriesComponents } from "./trend-legend-table";
 
 const RANGES: Array<{ value: ChartRange; label: string }> = [
@@ -76,17 +75,11 @@ export function DashboardChart({
     if (view.kind !== "series") return <ChartFallback />;
     const colors = lineColors(cohorts);
     const { view: visible, from } = visibleView(config, view, range);
-    const presets = onRangeChange && rangeStart(view.series, "3m") !== null;
     const since = chartStart(view.series, range);
     const shownChange = change?.[range];
     return (
       <div>
-        {label || presets ? (
-          <div className="mb-4 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-            {label}
-            {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
-          </div>
-        ) : null}
+        <ChartHeading label={label} view={view} range={range} onRangeChange={onRangeChange} />
         {config.chartType === "trend" ? (
           <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} used={used} />
         ) : (
@@ -110,9 +103,20 @@ export function DashboardChart({
   return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} /> : <ChartFallback />;
 }
 
+/** The row above a chart: its `label`, and with `onRangeChange` the range presets once its scans span more than the shortest one. */
+export function ChartHeading({ label, view, range, onRangeChange }: { label?: ReactNode; view?: DashboardView | undefined; range: ChartRange; onRangeChange?: ((range: ChartRange) => void) | undefined }) {
+  const presets = onRangeChange && view?.kind === "series" && rangeStart(view.series, "3m") !== null;
+  if (!label && !presets) return null;
+  return (
+    <div className="mb-4 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+      {label}
+      {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
+    </div>
+  );
+}
+
 /**
- * A DashboardChart on a chart's own page, labelled with its metric, or with `pickMetric` a menu to change it. A stacked
- * chart always shows shares, so it has no menu, and a bar chart has no label, because its columns name both. It opens
+ * A DashboardChart on a chart's own page, labelled as `MetricLabel` says, with a menu to change it under `pickMetric`. It opens
  * at `range`, a picked range goes into the page's link, and the chart at the range on screen, narrowed by its table's
  * search or to a line shown on its own, is offered for export.
  */
@@ -147,12 +151,8 @@ export function LinkedDashboardChart({
     url.searchParams.set("range", next);
     window.history.replaceState(null, "", url);
   };
-  const label =
-    config.chartType === "bars" ? null : pickMetric && config.chartType !== "stacked-share" ? (
-      <MetricMenu metric={config.metric} />
-    ) : (
-      <p className="flex h-8 items-center text-sm font-semibold">{METRIC_LABEL[config.chartType === "stacked-share" ? "share" : config.metric]}</p>
-    );
+  const Label = pickMetric && (config.chartType === "trend" || config.chartType === "table") ? LinkedMetricLabel : MetricLabel;
+  const label = config.chartType === "bars" ? null : <Label chartType={config.chartType} metric={config.metric} />;
   return <DashboardChart title={title} label={label} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
 }
 

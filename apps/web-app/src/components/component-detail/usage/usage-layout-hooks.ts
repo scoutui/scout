@@ -159,9 +159,11 @@ export function useStickyColumn(
       place(held ? top + step : top);
     };
 
-    // The row or field about to change the column, and where it is on screen, before the change renders.
+    // The row or field about to change the column, and where it is on screen, before the change renders. Show all adds
+    // its rows above itself, so its prop's line is kept in place instead.
     const remember = (e: Event) => {
-      const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, input");
+      const pressed = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, input");
+      const el = pressed?.matches("[data-show-all]") ? (pressed.closest("ul")?.previousElementSibling as HTMLElement | null) : pressed;
       anchor = el ? { el, top: el.getBoundingClientRect().top, y: window.scrollY, at: performance.now(), focused: document.activeElement } : null;
     };
 

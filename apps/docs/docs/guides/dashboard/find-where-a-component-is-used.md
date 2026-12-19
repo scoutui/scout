@@ -59,7 +59,7 @@ A **Deprecated** badge sits beside the name when a lifecycle record covers the c
 The line under the name starts with its type: **React**, **Vue**, **Web component**, or **Undefined element**. Then it says where the component comes from:
 
 - For an [external](/docs/reference/glossary#external) component, **From** names its package and the installed version. When the code imports the component from a subpath, the entry point follows the package name, such as `button` for `@acme/ui/button`.
-- For a [local](/docs/reference/glossary#local) component, **Defined in this repo** names the workspace package it's in, if any, then the file and line it's defined at, such as `Defined in @acme/ui in this repo · packages/ui/src/Button.tsx:4:16`.
+- For a [local](/docs/reference/glossary#local) component, **Defined in this repo** names the workspace package it's in, if any, as in `Defined in @acme/ui in this repo`. The file and line it's defined at come next, such as `packages/ui/src/Button.tsx:4:16`.
 
 A line under that names its replacement or reads **Retired**, when a lifecycle record covers it.
 
@@ -81,7 +81,7 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 ### Filter by prop value
 
-**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its values, each with its number of uses:
+**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its first three values, each with its number of uses, and **Show all** for the rest. A value can be:
 
 - `primary`: a value written in the code, as in `variant="primary"`.
 - `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout reads in full that leave the prop out. A default that's a variable shows its name, as in `{defaultIcon} (default)`.
@@ -89,7 +89,7 @@ Press a folder or package to keep only its uses, and press it again to remove th
 - **Unknown**: uses that leave the prop out but might set it another way. They spread props (`{...rest}`), pass the component to a function (`useModal(Modal)`), or come through a wrapper that can add props (`withTheme(Card)`).
 - **Not set**: uses Scout reads in full that leave out a prop with no known default.
 
-Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, type part of a name into **Find a prop** to narrow the list.
+Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, press the magnifying glass beside **Prop values** and type part of a name to narrow the list.
 
 Up to five more groups sit below **Prop values**. Press a group's heading to open it. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details). Of those two, you can press only the names under **Possibly unused props**. Names under **Styling**, **Events**, and **Attributes** open to their values:
 
