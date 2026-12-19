@@ -73,7 +73,7 @@ export default async function DevicePage({
     return (
       <div className="mx-auto flex min-h-[calc(100svh-2.75rem)] max-w-sm flex-col items-center justify-center gap-10 px-6">
         <h1 {...MAIN_HEADING} className="font-wordmark text-2xl font-semibold">Scout</h1>
-        <div className="flex w-full flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
+        <div className="panel flex w-full flex-col gap-4 p-6 text-card-foreground">
           <div className="flex flex-col gap-1.5">
             <span className="text-label text-muted-foreground">
               Device code
@@ -109,7 +109,7 @@ export default async function DevicePage({
     <div className="mx-auto flex min-h-[calc(100svh-2.75rem)] max-w-sm flex-col items-center justify-center gap-10 px-6">
       <ClearDeviceSignInAttempt />
       <h1 {...MAIN_HEADING} className="font-wordmark text-2xl font-semibold">Scout</h1>
-      <div className="flex w-full flex-col gap-4 rounded-lg border bg-card p-6 text-card-foreground">
+      <div className="panel flex w-full flex-col gap-4 p-6 text-card-foreground">
         <div className="flex flex-col gap-1.5">
           <span className="text-label text-muted-foreground">
             Signed in as

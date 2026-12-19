@@ -285,11 +285,11 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
   if (facts.state === "loading") {
     return (
       <div aria-hidden className={cn(!facts.slow && "invisible")}>
-        <div className="mb-2 h-[0.825rem] w-20 rounded bg-muted" />
+        <div className="mb-2 h-[0.825rem] w-20 rounded-sm bg-muted" />
         <ul className={PROPS}>
           {["first", "second", "third"].map((key) => (
             <li key={key} className={PROP_ROW}>
-              <span className="block h-5 min-w-23 rounded bg-muted" />
+              <span className="block h-5 min-w-23 rounded-sm bg-muted" />
               <span className="block h-6 w-2/3 rounded-md bg-muted" />
             </li>
           ))}

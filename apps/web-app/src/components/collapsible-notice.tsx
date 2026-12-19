@@ -8,7 +8,7 @@ export function CollapsibleNotice({ icon, summary, children }: { icon: ReactNode
       <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-3 py-2 [&::-webkit-details-marker]:hidden">
         {icon}
         <span className="flex flex-wrap items-baseline gap-x-1.5">{summary}</span>
-        <ChevronDown aria-hidden className="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out group-open:rotate-180 motion-reduce:transition-none" />
+        <ChevronDown aria-hidden className="ml-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" />
       </summary>
       <ul className="divide-y divide-border border-t border-border">{children}</ul>
     </details>

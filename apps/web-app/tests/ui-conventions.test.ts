@@ -40,15 +40,14 @@ function expectCounts(pattern: RegExp, { list, allowed, found, use }: { list: st
  */
 const RAW_BUTTONS: Record<string, number> = {
   "app/login/device/submit-button.tsx": 1,
-  "components/component-detail/usage/file-table.tsx": 2,
+  "components/component-detail/usage/file-table.tsx": 1,
   "components/component-detail/usage/usage-column.tsx": 4,
   "components/component-detail/usage/usage-tab.tsx": 2,
-  "components/component-detail/usage/usage-toolbar.tsx": 2,
   "components/dashboards/cohort-trend-chart.tsx": 1,
-  "components/faceted-filter-bar.tsx": 4,
+  "components/faceted-filter-bar.tsx": 3,
   "components/governance/governance-manager.tsx": 1,
   "components/governance/migration-table.tsx": 2,
-  "components/grouped-search.tsx": 3,
+  "components/grouped-search.tsx": 2,
   "components/repos/component-details-panel.tsx": 1,
   "components/repos/components-table.tsx": 1,
   "components/repos/filter-bar.tsx": 2,
@@ -59,7 +58,6 @@ const RAW_BUTTONS: Record<string, number> = {
 
 /** Hidden inputs draw nothing, so they aren't counted. */
 const RAW_FIELDS: Record<string, number> = {
-  "components/component-detail/usage/usage-column.tsx": 1,
   "components/component-detail/usage/usage-toolbar.tsx": 1,
   "components/governance/governance-manager.tsx": 1,
   "components/grouped-search.tsx": 2,
@@ -83,22 +81,21 @@ const BASE_UI_IMPORTS: Record<string, number> = {
 const CORNERS: Record<string, number> = {
   "app/charts/loading.tsx": 2,
   "app/components/[componentId]/loading.tsx": 2,
-  "app/login/device/page.tsx": 2,
   "app/login/device/submit-button.tsx": 1,
   "app/migrations/loading.tsx": 2,
   "app/packages/loading.tsx": 2,
-  "app/repos/[repoId]/scans/page.tsx": 3,
+  "app/repos/[repoId]/scans/page.tsx": 2,
   "app/repos/loading.tsx": 2,
   "components/collapsible-notice.tsx": 2,
-  "components/component-detail/usage/file-table.tsx": 5,
-  "components/component-detail/usage/usage-column.tsx": 4,
+  "components/component-detail/usage/file-table.tsx": 4,
+  "components/component-detail/usage/usage-column.tsx": 3,
   "components/component-detail/usage/usage-tab.tsx": 1,
-  "components/component-detail/usage/usage-toolbar.tsx": 6,
+  "components/component-detail/usage/usage-toolbar.tsx": 4,
   "components/dashboards/left-out-series-notice.tsx": 1,
-  "components/faceted-filter-bar.tsx": 3,
+  "components/faceted-filter-bar.tsx": 2,
   "components/governance/governance-manager.tsx": 7,
-  "components/governance/migration-table.tsx": 4,
-  "components/grouped-search.tsx": 4,
+  "components/governance/migration-table.tsx": 3,
+  "components/grouped-search.tsx": 3,
   "components/nav/global-search.tsx": 3,
   "components/nav/skip-link.tsx": 1,
   "components/nav/top-tabs.tsx": 2,
@@ -114,21 +111,11 @@ const CORNERS: Record<string, number> = {
   "components/settings/connection-fields.tsx": 1,
   "components/settings/history-dialog.tsx": 1,
   "components/status-filter-chip.tsx": 1,
-  "components/tags/tag-chip.tsx": 2,
   "components/tags/tag-manager.tsx": 1,
   "components/tags/tags-panel.tsx": 1,
 };
 
-const SPEEDS: Record<string, number> = {
-  "components/collapsible-notice.tsx": 2,
-  "components/component-detail/usage/file-table.tsx": 16,
-  "components/component-detail/usage/usage-column.tsx": 10,
-  "components/component-detail/usage/usage-toolbar.tsx": 6,
-  "components/governance/migration-table.tsx": 6,
-  "components/repos/scan-gaps.tsx": 2,
-  "components/tags/tag-manager.tsx": 2,
-  "components/tags/tags-panel.tsx": 4,
-};
+const SPEEDS: Record<string, number> = {};
 
 describe("UI conventions", () => {
   it("adds no raw <button> outside components/ui", () => {

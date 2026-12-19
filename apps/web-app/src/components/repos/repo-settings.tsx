@@ -108,7 +108,7 @@ export function UploadTokenSection({ repoId, created }: { repoId: string; create
       {token !== null ? (
         <>
           <div className="flex items-start gap-2">
-            <code className="min-h-8 min-w-0 flex-1 rounded-lg border border-control px-2.5 py-1.5 font-mono text-xs leading-5 break-all select-all">
+            <code className="min-h-8 min-w-0 flex-1 rounded-md border border-control px-2.5 py-1.5 font-mono text-xs leading-5 break-all select-all">
               {token}
             </code>
             <Button ref={copyRef} onClick={() => void copy(token)}>

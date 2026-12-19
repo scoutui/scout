@@ -74,7 +74,7 @@ export default async function RepoScansPage({
       {scans.length === 0 ? (
         <p className="text-sm text-muted-foreground">No scans found for this repo.</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
+        <div className="panel overflow-hidden">
           <Table>
             <TableHeader className="hidden sm:table-header-group">
               <TableRow>

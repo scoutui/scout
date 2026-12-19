@@ -1,5 +1,6 @@
 import type { TagRef } from "@scoutui/web-shared"
 
+import { Badge } from "@/components/ui/badge"
 import { paletteToken } from "@/lib/chart-palette"
 import { cn } from "@/lib/utils"
 
@@ -15,12 +16,10 @@ export function TagChip({
   className?: string
 }) {
   return (
-    <span
+    <Badge
+      variant="secondary"
       aria-label={tag.category ? `${tag.category}: ${tag.value}` : tag.value}
-      className={cn(
-        "inline-flex h-5 w-fit shrink-0 items-center gap-1.5 rounded-4xl border border-border bg-secondary px-2 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-secondary-foreground",
-        className
-      )}
+      className={cn("gap-1.5 border-border font-mono", className)}
     >
       <span
         aria-hidden
@@ -28,7 +27,7 @@ export function TagChip({
         style={{ backgroundColor: paletteToken(tag.color) }}
       />
       {tag.value}
-    </span>
+    </Badge>
   )
 }
 
@@ -49,13 +48,14 @@ export function TagChips({ tags, max = 2 }: { tags: TagRef[]; max?: number }) {
         <TagChip key={tag.id} tag={tag} />
       ))}
       {hidden.length > 0 ? (
-        <span
+        <Badge
+          variant="secondary"
           title={hidden.map((t) => t.value).join(", ")}
           aria-label={`${hidden.length} more: ${hidden.map((t) => t.value).join(", ")}`}
-          className="inline-flex h-5 shrink-0 items-center rounded-4xl border border-border bg-secondary px-2 font-mono text-xs font-medium whitespace-nowrap text-muted-foreground"
+          className="border-border font-mono text-muted-foreground"
         >
           +{hidden.length.toLocaleString()}
-        </span>
+        </Badge>
       ) : null}
     </span>
   )

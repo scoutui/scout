@@ -18,7 +18,7 @@ const canWriteClipboard = () => typeof navigator.clipboard?.writeText === "funct
 
 /** A text link, or a button that reads as one. */
 export const LINK =
-  "cursor-pointer rounded-sm text-foreground underline decoration-muted-foreground/60 underline-offset-2 transition-colors duration-150 ease-out hover:decoration-foreground motion-reduce:transition-none";
+  "cursor-pointer rounded-sm text-foreground underline decoration-muted-foreground/60 underline-offset-2 transition-colors hover:decoration-foreground motion-reduce:transition-none";
 
 /**
  * The file list's toolbar, pinned under the top nav on one line: the search, the Filter button below lg, Clear filters
@@ -130,19 +130,20 @@ function SearchBox({ inputRef, find, onFind, wide }: { inputRef: RefObject<HTMLI
         className="w-full min-w-0 bg-transparent text-base placeholder:text-sm placeholder:text-muted-foreground @max-[4.5rem]:placeholder:text-transparent sm:text-sm"
       />
       {draft ? (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           aria-label="Clear search"
           onClick={() => {
             change("");
             inputRef.current?.focus();
           }}
-          className="-mr-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-xs text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none"
+          className="-mr-1 text-muted-foreground"
         >
           <X aria-hidden className="size-3.5" />
-        </button>
+        </Button>
       ) : (
-        <kbd aria-hidden title="Press / to search" className="hidden h-5 min-w-5 items-center justify-center rounded border px-1 font-sans text-xs text-muted-foreground sm:inline-flex">
+        <kbd aria-hidden title="Press / to search" className="hidden h-5 min-w-5 items-center justify-center rounded-sm border px-1 font-sans text-xs text-muted-foreground sm:inline-flex">
           /
         </kbd>
       )}
@@ -277,16 +278,17 @@ function Pill({ label, title, onRemove, children }: { label: string; title?: str
       <span className="flex min-w-0 items-center gap-1.5 truncate" title={title}>
         {children}
       </span>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="icon-xs"
         data-pill
         onClick={onRemove}
         aria-label={label}
         title="Remove filter"
-        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground active:bg-accent motion-reduce:transition-none"
+        className="text-muted-foreground"
       >
         <X aria-hidden className="size-3.5" />
-      </button>
+      </Button>
     </span>
   );
 }

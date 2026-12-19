@@ -42,9 +42,8 @@ const ONE_LINE = "flex min-w-0 items-baseline gap-x-1.5 @max-3xl:flex-wrap";
 const FIGURE = "text-sm tabular-nums @3xl:text-right";
 const SECOND_LINE = "mt-0.5 text-xs text-muted-foreground @max-3xl:hidden";
 /** Covers its row, so a click anywhere on the row is a click on it and the focus ring goes round the row. */
-const COVERS_ROW =
-  "after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:rounded-[calc(var(--radius)-1px)] focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring";
-const CHEVRON = "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none";
+const COVERS_ROW = "focus-row after:absolute after:inset-0";
+const CHEVRON = "size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none";
 const PHONE_MARK = "absolute top-5 right-5 size-4 text-muted-foreground @3xl:hidden";
 const WARN_TEXT_SELECTED = "text-[color-mix(in_oklab,var(--status-warn-text)_85%,var(--foreground))]";
 
@@ -283,7 +282,7 @@ function RecordRow({
       aria-current={highlighted ? "true" : undefined}
       className={cn(
         rowClass(scope),
-        "group/row focus-panel-row scroll-mt-24 py-4 transition-colors duration-150 ease-out motion-reduce:transition-none",
+        "group/row focus-panel-row scroll-mt-24 py-4 transition-colors motion-reduce:transition-none",
         "@max-3xl:ml-4 @max-3xl:border-t @3xl:py-2",
         highlighted
           ? "selected shadow-[inset_0_1px_0_var(--selected-edge),inset_0_-1px_0_var(--selected-edge)]"
@@ -355,7 +354,7 @@ function RecordRow({
               onClick={onEdit}
               aria-label={`Edit ${name}`}
               title="Edit"
-              className="relative z-10 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground motion-reduce:transition-none [@media(hover:none)]:opacity-100"
+              className="relative z-10 text-muted-foreground opacity-0 transition-opacity pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 group-focus-within/row:opacity-100 group-hover/row:opacity-100 hover:text-foreground motion-reduce:transition-none [@media(hover:none)]:opacity-100"
             >
               <Pencil strokeWidth={1.5} className="size-3.5" />
             </Button>

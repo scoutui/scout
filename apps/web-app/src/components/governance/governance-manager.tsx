@@ -535,8 +535,8 @@ function PickCard({
   const name = pick.exportName ?? pick.packageName;
   const Icon = pick.exportName ? ComponentIcon : PackageIcon;
   return (
-    <fieldset aria-labelledby={labelId} className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted py-2.5 pr-2.5 pl-3">
-      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-muted-foreground">
+    <fieldset aria-labelledby={labelId} className="flex min-w-0 items-center gap-3 rounded-md border bg-muted py-2.5 pr-2.5 pl-3">
+      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-accent text-muted-foreground">
         <Icon strokeWidth={1.5} className="size-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -921,7 +921,7 @@ function RecordDialog({
             {sourcePick ? (
               <fieldset className="min-w-0">
                 <legend className="mb-2 text-label text-muted-foreground">What should teams do instead?</legend>
-                <div className="divide-y overflow-clip rounded-lg border">
+                <div className="divide-y overflow-clip rounded-md border">
                   {DISPOSITION_KINDS.map((kind) => {
                     const checked = form.dispositionKind === kind;
                     return (

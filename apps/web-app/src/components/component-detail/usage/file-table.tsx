@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { OccurrencePropChip } from "@scoutui/web-shared";
 import { callJsx, cellTitle, type UsageCallLine, type UsageCell, type UsageCellValue, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
+import { Button } from "@/components/ui/button";
 import { ariaSort, SortButton } from "@/components/ui/sortable";
 import { TableHead } from "@/components/ui/table";
 import { componentHref } from "@/lib/component-href";
@@ -82,18 +83,18 @@ export function FileTable({
       <thead ref={headRef} className="hidden md:table-header-group">
         <tr>
           <th scope="col" className={cn(th, "pl-4 pr-0")} style={headTop}>
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="icon-xs"
               onClick={() => {
                 setAllOpen(!base);
                 setToggled(new Map());
               }}
               aria-label={base ? "Collapse all rows" : "Expand all rows"}
               title={base ? "Collapse all rows" : "Expand all rows"}
-              className="flex size-6 cursor-pointer items-center justify-center rounded-sm transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none"
             >
               <ChevronsUpDown aria-hidden className="size-3.5" />
-            </button>
+            </Button>
           </th>
           <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={th} style={headTop}>
             <SortButton label="File" sortKey="file" current={sortKey} dir={dir} onClick={onSort} />
@@ -164,7 +165,7 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
           {section.label !== null ? (
             <span
               className={cn(
-                "ml-auto opacity-0 transition-opacity duration-150 ease-out group-focus-within/g:opacity-100 group-hover/g:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100",
+                "ml-auto opacity-0 transition-opacity group-focus-within/g:opacity-100 group-hover/g:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100",
                 outcome !== null && "opacity-100",
               )}
             >
@@ -216,7 +217,7 @@ function FileRow({
           if (window.getSelection()?.toString()) return;
           onToggle();
         }}
-        className={cn("cursor-pointer transition-colors duration-150 ease-out hover:bg-muted/50 active:bg-muted motion-reduce:transition-none", open && "bg-muted/30")}
+        className={cn("cursor-pointer transition-colors hover:bg-muted/50 active:bg-muted motion-reduce:transition-none", open && "bg-muted/30")}
       >
         <td className={cn(td, "pl-3 pr-0 md:pl-4")}>
           <button
@@ -224,9 +225,9 @@ function FileRow({
             onClick={onToggle}
             aria-expanded={open}
             aria-label={`Uses in ${file.path}`}
-            className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none"
+            className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-reduce:transition-none"
           >
-            <ChevronRight aria-hidden className={cn("size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-90")} />
+            <ChevronRight aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
           </button>
         </td>
         <td className={cn(td, "px-3 md:pr-0")}>
@@ -241,7 +242,7 @@ function FileRow({
               <FileName file={file} />
               <ArrowUpRight
                 aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out group-hover/link:opacity-100 group-focus-visible/link:opacity-100 motion-reduce:transition-none"
+                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/link:opacity-100 group-focus-visible/link:opacity-100 motion-reduce:transition-none"
               />
             </a>
           ) : (
@@ -450,7 +451,7 @@ function CallRow({
               rel="noopener noreferrer"
               aria-label={`Open ${path} at line ${line.line}`}
               title={`Open ${path} at line ${line.line}`}
-              className="w-[5ch] shrink-0 cursor-pointer rounded-sm py-0.5 tabular-nums text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+              className="w-[5ch] shrink-0 cursor-pointer rounded-sm py-0.5 tabular-nums text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
             >
               :{line.line}
             </a>
@@ -509,7 +510,7 @@ function Owners({ owners, repoId }: { owners: readonly UsageOwner[]; repoId: str
       <Link
         href={componentHref(repoId, owner.componentId)}
         onClick={keepPlace}
-        className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+        className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
       >
         {owner.displayName}
       </Link>

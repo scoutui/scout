@@ -21,7 +21,7 @@ export function ScanGaps({ gapCount, gaps }: { gapCount: number; gaps: ReactNode
         </span>
         <Button variant="outline" size="xs" aria-expanded={open} aria-controls={listId} onClick={() => setOpen(!open)} className="group font-normal">
           See {gapCount.toLocaleString()} {gapCount === 1 ? "gap" : "gaps"}
-          <ChevronDown aria-hidden className="text-muted-foreground transition-transform duration-150 ease-out group-aria-expanded:rotate-180 motion-reduce:transition-none" />
+          <ChevronDown aria-hidden className="text-muted-foreground transition-transform group-aria-expanded:rotate-180 motion-reduce:transition-none" />
         </Button>
       </span>
       <ul id={listId} hidden={!open} aria-label="What this scan couldn't see" className="basis-full divide-y divide-border rounded-md border border-border bg-accent/40 text-xs text-foreground">

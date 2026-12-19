@@ -94,7 +94,7 @@ export function ScanSwitcher({
               <li
                 key={s.scanId}
                 className={cn(
-                  "flex items-center gap-2 rounded-md px-2 py-1.5 text-xs transition-colors",
+                  "flex items-center gap-2 rounded-sm px-2 py-1.5 text-xs transition-colors",
                   "hover:bg-accent/50 has-[a:focus-visible]:bg-accent/50",
                   isCurrent && "selected",
                 )}
@@ -127,7 +127,7 @@ export function ScanSwitcher({
           <li>
             <Link
               href={`/repos/${encodeURIComponent(repoId)}/scans`}
-              className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs text-foreground hover:bg-accent/50"
+              className="flex items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-xs text-foreground hover:bg-accent/50"
             >
               All {scanCountLabel(detail.scanCount)}
               <ChevronRight aria-hidden className="size-3 text-muted-foreground" />
