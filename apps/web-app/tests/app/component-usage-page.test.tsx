@@ -81,9 +81,11 @@ const tagline = component(repoDeclaration("shop", "src/Tagline.tsx", "Tagline"),
   props: { text: { values: [{ provenance: "written", value: "Hi", count: 1 }], dynamic: 0, omitted: 0 }, grid: { values: [{ provenance: "written", value: true, count: 1 }], dynamic: 0, omitted: 0 } },
 });
 const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { text: written("Hi"), grid: { tier: "written", value: true } } })];
+const icon = component(packageExport("@example/ui", "Icon"), { props: { name: declaredOnly() } });
+const iconCalls = ["add", "add", "add", "edit", "edit", "edit", "copy", "copy", "move", "undo"].map((name, n) => resolvedAt(icon, `src/icons/Use${n}.tsx`, 1, { props: { name: written(name) } }));
 /** Every component the page tests open. */
-const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline];
-const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls];
+const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline, icon];
+const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls, ...iconCalls];
 
 async function show(componentId: string, search = "", state: unknown = null) {
   window.history.replaceState(state, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
@@ -349,6 +351,23 @@ describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
   });
 
+  it("shows a prop's first three values and any filtered one, each with its share of the uses, until Show all", async () => {
+    await show(icon.id, "?sel=name~value~undo");
+    const values = () => screen.getAllByRole("button", { name: /^name \w+, / }).map(b => [b.getAttribute("aria-label"), b.querySelector<HTMLElement>("[style*=scaleX]")?.style.transform]);
+    const first = [["name add, 3 uses", "scaleX(0.3)"], ["name edit, 3 uses", "scaleX(0.3)"], ["name copy, 2 uses", "scaleX(0.2)"]];
+    const undo = ["name undo, 1 use", "scaleX(0.1)"];
+    expect(values()).toEqual([...first, undo]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all values of name" }));
+    expect(values()).toEqual([...first, ["name move, 1 use", "scaleX(0.1)"], undo]);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer values of name" }));
+    expect(values()).toEqual([...first, undo]);
+  });
+
+  it("offers no Show all for a prop with three values or fewer", async () => {
+    await show(button.id, "?sel=size~value~large");
+    expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
+  });
+
   it("lists styling, events and attributes in their own sections, each name opening to its values, with no count of uses", async () => {
     await show(button.id);
     for (const section of ["Styling", "Events", "Attributes"]) fireEvent.click(screen.getByRole("button", { name: section }));
@@ -478,7 +497,7 @@ describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
 
   it("counts a deprecated component's calls as still to migrate", async () => {
     await show(oldButton.id);
-    expect(document.body).toHaveTextContent("still to migrate");
+    expect(document.body).toHaveTextContent("6 uses still to migrate in 6 files");
     expect(screen.getByRole("heading", { name: "Still used in" })).toBeInTheDocument();
   });
 

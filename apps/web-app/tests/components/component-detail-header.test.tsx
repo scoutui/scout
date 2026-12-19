@@ -65,6 +65,7 @@ describe("ComponentDetailHeader", () => {
       />,
     );
     expect(identityLine()).toBe("React | Defined in @example/ui in this repo | src/components/Button.tsx:4:16");
+    expect(document.querySelector(".font-mono:has(wbr)")?.innerHTML).toBe("src/<wbr>components/<wbr>Button.tsx:4:16");
   });
 
   it("names each claimant of a tag that several definitions claim", () => {

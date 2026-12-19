@@ -315,7 +315,7 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
               title="Find a prop (F)"
               placeholder="Find a prop…"
               className="-me-1 ms-auto w-8 focus-within:w-full has-[input:not(:placeholder-shown)]:w-full"
-              inputClassName="not-focus:placeholder-shown:cursor-pointer not-focus:placeholder-shown:border-transparent not-focus:placeholder-shown:placeholder:text-transparent"
+              inputClassName="not-focus:placeholder-shown:cursor-pointer not-focus:placeholder-shown:px-0 not-focus:placeholder-shown:border-transparent not-focus:placeholder-shown:placeholder:text-transparent"
               style={BELOW_PIN}
             />
           ) : null}

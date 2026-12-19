@@ -35,7 +35,7 @@ export function CrossRepoUsedInTable({
   );
 
   return (
-      <Table flush>
+      <Table flush containerClassName="max-sm:[&_th:nth-child(3)]:after:end-3">
         <TableHeader className="pin-under-top-bar z-10">
           <TableRow>
             <TableHead className="w-full" aria-sort={ariaSort("repoId", sortKey, sortDir)}>
@@ -44,7 +44,7 @@ export function CrossRepoUsedInTable({
             <TableHead className="max-sm:hidden" aria-sort={ariaSort("version", sortKey, sortDir)}>
               <SortButton label="Version" sortKey="version" current={sortKey} dir={sortDir} onClick={toggleSort} />
             </TableHead>
-            <TableHead className="text-right max-sm:after:end-3" aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
+            <TableHead className="text-right" aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
               <SortButton label="Uses" sortKey="occurrenceCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
             </TableHead>
             <TableHead className="text-right max-sm:hidden" aria-sort={ariaSort("deprecated", sortKey, sortDir)}>
