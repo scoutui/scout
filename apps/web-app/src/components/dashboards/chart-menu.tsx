@@ -155,8 +155,8 @@ export function ChartMenu({
       </output>
       {exportItems ? (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="sm" />}>
-            <Download aria-hidden data-icon="inline-start" />
+          <DropdownMenuTrigger render={<Button variant="outline" />}>
+            <Download aria-hidden />
             Export
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44">
@@ -166,16 +166,16 @@ export function ChartMenu({
       ) : null}
       {confirming ? (
         <span className="inline-flex items-center gap-1.5">
-          <Button ref={deleteRef} variant="destructive" size="sm" disabled={pending} onClick={remove}>
+          <Button ref={deleteRef} variant="destructive" disabled={pending} onClick={remove}>
             {pending ? "Deleting…" : "Delete chart"}
           </Button>
-          <Button variant="ghost" size="sm" disabled={pending} onClick={cancelDelete}>
+          <Button variant="ghost" disabled={pending} onClick={cancelDelete}>
             Cancel
           </Button>
         </span>
       ) : sharing || canDuplicate || canDelete ? (
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button ref={triggerRef} variant="ghost" size="icon-sm" aria-label="More actions" />}>
+          <DropdownMenuTrigger render={<Button ref={triggerRef} variant="ghost" size="icon" aria-label="More actions" />}>
             <Ellipsis aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-44" finalFocus={() => !deleteChosen.current}>

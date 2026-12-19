@@ -6,7 +6,7 @@ export function SkipLink() {
   return (
     <a
       href={`#${MAIN_HEADING.id}`}
-      className="absolute top-2.5 left-2.5 z-40 inline-flex h-9 items-center rounded-lg bg-primary px-3.5 text-sm font-medium text-primary-foreground not-focus:sr-only"
+      className="absolute top-2.5 left-2.5 z-40 inline-flex h-8 items-center rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground not-focus:sr-only"
     >
       Skip to content
     </a>

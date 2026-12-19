@@ -25,7 +25,7 @@ export default async function RepoSettingsPage({ params }: { params: Promise<{ r
   const created = token ? { when: relativeTime(token.createdAt), at: formatAbsoluteUtc(token.createdAt), by: token.createdByEmail } : null;
   return (
     <div className="flex max-w-190 flex-col gap-10">
-      <PageHeader back={{ href: `/repos/${encodeURIComponent(repoId)}`, label: repoId, code: true }} title="Settings" />
+      <PageHeader crumbs={[{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId }]} title="Settings" />
       <UploadTokenSection repoId={repoId} created={created} />
       {can(identity, "manage-repos", { repoId }) ? <DeleteRepoSection repoId={repoId} scanCount={settings.scanCount} hasToken={created !== null} /> : null}
     </div>

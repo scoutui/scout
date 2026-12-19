@@ -1,5 +1,4 @@
 
-import { BackLink } from "@/components/ui/back-link";
 import { notFound, redirect } from "next/navigation";
 import { getStorage } from "@/lib/storage";
 import { readModelPage } from "@/lib/read-model-page";
@@ -38,20 +37,13 @@ export default async function NewDashboardPage({
   if (from !== undefined && !source) notFound();
   if (source && !can(identity, "view", { chart: source })) return privateChart(source);
 
-  return (
-    <div>
-      <div className="mb-2">
-        <BackLink href="/charts">Charts</BackLink>
-      </div>
-      {source ? (
-        <DashboardBuilder
-          {...options}
-          saved={{ id: source.id, name: `Copy of ${source.name}`, description: source.description, config: source.config, visibility: "private" }}
-          duplicate
-        />
-      ) : (
-        <DashboardBuilder {...options} />
-      )}
-    </div>
+  return source ? (
+    <DashboardBuilder
+      {...options}
+      saved={{ id: source.id, name: `Copy of ${source.name}`, description: source.description, config: source.config, visibility: "private" }}
+      duplicate
+    />
+  ) : (
+    <DashboardBuilder {...options} />
   );
 }

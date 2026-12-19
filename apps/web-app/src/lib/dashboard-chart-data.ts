@@ -1,4 +1,4 @@
-import type { ChartRange, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardView, RepoCoverage } from "@scoutui/web-shared";
+import type { ChartRange, ChartType, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardMetric, DashboardView, RepoCoverage } from "@scoutui/web-shared";
 import { ChartRangeSchema, cohortKey, rangeStart } from "@scoutui/web-shared/client";
 import { CHART_ORDER, looksAlike, paletteToken } from "@/lib/chart-palette";
 import { formatReposAdded } from "@/lib/dashboard-format";
@@ -204,7 +204,7 @@ export function expandRowShares(
 
 /**
  * ChartConfig keyed by cohortKey, labels only. Charts set each stroke and fill to
- * its `chartColors` value directly, not through `var(--color-<key>)`, because
+ * its `lineColors` or `barColors` value directly, not through `var(--color-<key>)`, because
  * cohort keys contain `:` and `/`, which break generated CSS custom properties.
  */
 export function cohortChartConfig(cohorts: Array<{ cohortKey: string; label: string }>): ChartConfig {
@@ -221,11 +221,19 @@ export function deprecatedOnlyKeys(selectors: CohortSelector[]): ReadonlySet<str
 
 export const NO_KEYS: ReadonlySet<string> = new Set();
 
+/** The metric a chart counts: a stacked chart always shows shares, and a bar chart counts uses and gives each bar's share beside them. */
+export function chartMetric(chartType: ChartType, metric: DashboardMetric): DashboardMetric {
+  if (chartType === "stacked-share") return "share";
+  return chartType === "bars" ? "count" : metric;
+}
+
+const DEPRECATED = "var(--viz-deprecated)";
+
 export type ChartCohort = { cohortKey: string; color: string; role?: CohortRole | undefined };
 
 /** Bars in the order the bar chart draws them: largest value first. */
-export function barOrder<T extends { value: number }>(bars: T[]): T[] {
-  return [...bars].sort((a, b) => b.value - a.value);
+export function barOrder<T extends { value: number | null }>(bars: T[]): T[] {
+  return [...bars].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 }
 
 /** The cohorts a view draws, in the view's order. */
@@ -236,11 +244,12 @@ export function drawnChartCohorts(view: DashboardView): Array<ChartCohort & { la
 /**
  * A chart's saved cohorts in saved order, each with the colour and role of its
  * drawn cohort. A saved cohort the view doesn't draw keeps its place with no colour.
- * Drawn cohorts that no selector names, such as a governance chart's deprecated
- * and successor series, follow in drawn order.
+ * A governance chart's selectors name none of the series it draws, so those come
+ * alone, in drawn order.
  */
 export function savedChartCohorts(selectors: CohortSelector[], drawn: ChartCohort[]): ChartCohort[] {
   const byKey = new Map(drawn.map((c) => [c.cohortKey, c]));
+  if (!selectors.some((selector) => byKey.has(cohortKey(selector)))) return drawn;
   const saved = selectors.map((selector) => {
     const key = cohortKey(selector);
     return byKey.get(key) ?? { cohortKey: key, color: "" };
@@ -249,42 +258,20 @@ export function savedChartCohorts(selectors: CohortSelector[], drawn: ChartCohor
   return [...saved, ...drawn.filter((c) => !named.has(c.cohortKey))];
 }
 
-/**
- * Each cohort's line colour, by cohortKey. Fixed meanings and tags come first, as
- * `ownColors` gives them. Every other cohort takes the first chart colour that
- * looks like none already placed or, when none is left, the first that looks like
- * neither neighbour.
- */
-export function chartColors(cohorts: ChartCohort[]): Map<string, string> {
-  const colors = ownColors(cohorts);
-  const isFree = (color: string) => ![...colors.values()].some((placed) => looksAlike(placed, color));
-  for (const c of cohorts) {
-    if (colors.has(c.cohortKey)) continue;
-    const free = CHART_ORDER.find(isFree);
-    if (free) colors.set(c.cohortKey, free);
-  }
-  cohorts.forEach((c, i) => {
-    if (colors.has(c.cohortKey)) return;
-    const neighbours = [cohorts[i - 1], cohorts[i + 1]].flatMap((n) => {
-      const color = n ? colors.get(n.cohortKey) : undefined;
-      return color ? [color] : [];
-    });
-    const pick = CHART_ORDER.find((o) => !neighbours.some((n) => looksAlike(n, o))) ?? CHART_ORDER[0];
-    if (pick) colors.set(c.cohortKey, pick);
-  });
-  return colors;
+/** Each bar's colour in a chart of the latest scans, by cohortKey: teal, or orange for a deprecated cohort. */
+export function barColors(cohorts: ChartCohort[]): Map<string, string> {
+  return new Map(cohorts.map((c) => [c.cohortKey, c.role === "deprecated" ? DEPRECATED : "var(--viz-primary)"]));
 }
 
 /**
- * Each line's colour in a chart over time, by cohortKey, from `cohorts` in saved order. Fixed meanings and tags come
- * first, as `ownColors` gives them. Every other line takes the chart colours none of those wears, in turn, starting
- * again past the last; when tags wear every chart colour, it takes those no fixed meaning looks like.
+ * Each line's colour in a chart over time, by cohortKey, from `cohorts` in saved order. Deprecated, Local and
+ * tags come first, as `ownColors` gives them. The other lines take the chart colours none of those wears, then the
+ * rest, in turn, so beside deprecated and Local lines a colour repeats only from the sixth line.
  */
 export function lineColors(cohorts: ChartCohort[]): Map<string, string> {
   const colors = ownColors(cohorts);
   const free = CHART_ORDER.filter((color) => ![...colors.values()].some((placed) => looksAlike(placed, color)));
-  const fixed = cohorts.flatMap((c) => fixedColor(c) ?? []);
-  const turn = free.length > 0 ? free : CHART_ORDER.filter((color) => !fixed.some((role) => looksAlike(role, color)));
+  const turn = [...free, ...CHART_ORDER.filter((color) => !free.includes(color))];
   cohorts
     .filter((c) => !colors.has(c.cohortKey))
     .forEach((c, n) => {
@@ -295,8 +282,8 @@ export function lineColors(cohorts: ChartCohort[]): Map<string, string> {
 }
 
 /**
- * The colours cohorts own, by cohortKey. Fixed meanings come first: deprecated is orange, successor teal and Local
- * grey. Then each tag, in order, keeps its colour unless a colour already placed looks like it.
+ * The colours cohorts own, by cohortKey: deprecated is orange and Local grey, then each tag, in order, keeps its
+ * colour unless a colour already placed looks like it.
  */
 function ownColors(cohorts: ChartCohort[]): Map<string, string> {
   const colors = new Map<string, string>();
@@ -313,23 +300,7 @@ function ownColors(cohorts: ChartCohort[]): Map<string, string> {
 }
 
 function fixedColor(c: ChartCohort): string | undefined {
-  if (c.role === "deprecated") return "var(--viz-deprecated)";
-  if (c.role === "successor") return "var(--viz-primary)";
+  if (c.role === "deprecated") return DEPRECATED;
   if (c.cohortKey === "local") return "var(--viz-local)";
   return undefined;
-}
-
-/**
- * Which series get the gradient wash under their trend line, in both the overlay
- * chart and the row mini chart. A lone series always does. At 4 or more series
- * none do: overlapping washes turn to mud and look like a stacked area. In
- * between, a deprecated-role series gets none, because over its successor's
- * teal wash it would read as a stacked band of a value nobody plotted.
- */
-export function seriesWashes(
-  series: Array<{ cohortKey: string; color: string; role?: CohortRole | undefined }>,
-): boolean[] {
-  if (series.length === 1) return [true];
-  if (series.length >= 4) return series.map(() => false);
-  return series.map((s) => s.role !== "deprecated");
 }

@@ -10,7 +10,6 @@ import { PackagesTabs } from "@/components/packages/packages-tabs";
 import { TagsPanel } from "@/components/tags/tags-panel";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 import { PageHeader } from "@/components/ui/page-header";
 
 export const dynamic = "force-dynamic";
@@ -45,7 +44,6 @@ export default async function PackagesPage() {
             <span>{decorated.length.toLocaleString()} {decorated.length === 1 ? "package" : "packages"}</span>
             {multiVersion > 0 ? (
               <>
-                <SeparatorDot />
                 <span>{multiVersion.toLocaleString()} on multiple versions</span>
               </>
             ) : null}

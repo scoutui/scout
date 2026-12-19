@@ -177,9 +177,9 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={(e) => show(e.currentTarget)}
-        className="font-normal text-muted-foreground md:w-44 md:justify-start md:gap-2 md:ps-2.5 md:pe-1.5 lg:w-60"
+        className="font-normal text-muted-foreground md:w-44 md:justify-start md:gap-2 md:border-control md:ps-3 md:pe-1.5 lg:w-60"
       >
-        <Search aria-hidden strokeWidth={1.75} className="size-3.5" />
+        <Search aria-hidden strokeWidth={1.75} />
         <span className="flex-1 text-start max-md:hidden">Search</span>
         {commandKey ? <Key className="max-md:hidden">{commandKey}K</Key> : null}
       </Button>
@@ -193,11 +193,12 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
         }}
       >
         <DialogContent
+          instant
           ref={popup}
           aria-label="Search"
           initialFocus={input}
           finalFocus={returnFocus}
-          className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none p-0 [--dialog-top:clamp(1rem,8dvh,4.5rem)] sm:top-(--dialog-top) sm:left-1/2 sm:h-auto sm:max-h-[calc(100dvh-2*var(--dialog-top))] sm:w-[calc(100%-2rem)] sm:max-w-160 sm:-translate-x-1/2 sm:rounded-xl"
+          className="top-0 left-0 flex h-dvh w-full max-w-none translate-x-0 translate-y-0 flex-col overflow-hidden rounded-none p-0 [--dialog-top:clamp(1rem,8dvh,4.5rem)] sm:top-(--dialog-top) sm:left-1/2 sm:h-auto sm:max-h-[calc(100dvh-2*var(--dialog-top))] sm:w-[calc(100%-2rem)] sm:max-w-160 sm:-translate-x-1/2 sm:rounded-md"
         >
           <SearchWindow
             inputRef={input}
@@ -303,7 +304,7 @@ function SearchWindow({ inputRef, scanned, saved, recent, canEdit, commandKey, o
                         e.preventBaseUIHandler();
                         onRowClick(e, row.href);
                       }}
-                      className="flex min-h-10 flex-wrap items-center gap-x-2.5 rounded-lg px-3 py-1.5 outline-none data-highlighted:focus-current data-highlighted:bg-muted sm:flex-nowrap"
+                      className="flex min-h-10 flex-wrap items-center gap-x-2.5 rounded-md px-3 py-1.5 outline-none data-highlighted:focus-current data-highlighted:bg-muted sm:flex-nowrap"
                     />
                   )}
                 </Autocomplete.Collection>
@@ -331,7 +332,7 @@ function SearchWindow({ inputRef, scanned, saved, recent, canEdit, commandKey, o
 
 function Key({ children, className }: { children: ReactNode; className?: string | undefined }) {
   return (
-    <kbd aria-hidden className={cn("inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded border bg-card px-1 font-sans text-label text-muted-foreground", className)}>
+    <kbd aria-hidden className={cn("inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-sm border bg-card px-1 font-sans text-label text-muted-foreground", className)}>
       {children}
     </kbd>
   );

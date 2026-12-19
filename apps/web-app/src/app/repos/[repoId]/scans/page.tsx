@@ -43,11 +43,12 @@ export default async function RepoScansPage({
   const { repoId: rawRepoId } = await params;
   // repoIds can contain "/" (monorepo per-app ids); decode the %2F-encoded param.
   const repoId = decodeURIComponent(rawRepoId);
+  const crumbs = [{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId }];
   const page = await readModelPage(getStorage(), async snapshot => ({
     detail: await snapshot.getRepo(repoId), scans: await snapshot.listScans(repoId),
   }));
   if (page.state !== "ready") return (
-    <ReadModelState {...page} heading={{ title: "Scan history", back: { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId, code: true } }} />
+    <ReadModelState {...page} heading={{ title: "Scan history", crumbs }} />
   );
   const { detail, scans } = page.value;
   if (!detail) notFound();
@@ -58,7 +59,7 @@ export default async function RepoScansPage({
   return (
     <div className="space-y-6">
       <PageHeader
-        back={{ href: `/repos/${encodeURIComponent(repoId)}`, label: repoId, code: true }}
+        crumbs={crumbs}
         title={
           <>
             Scan history
@@ -73,7 +74,7 @@ export default async function RepoScansPage({
       {scans.length === 0 ? (
         <p className="text-sm text-muted-foreground">No scans found for this repo.</p>
       ) : (
-        <div className="overflow-hidden rounded-lg border bg-card shadow-xs">
+        <div className="panel overflow-hidden">
           <Table>
             <TableHeader className="hidden sm:table-header-group">
               <TableRow>
@@ -86,7 +87,7 @@ export default async function RepoScansPage({
                 <TableHead className="text-right">{/* view link */}</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="max-sm:divide-y">
               {scans.map((s, i) => {
                 const isLatest = i === 0;
                 const state = states.get(s.scanId);

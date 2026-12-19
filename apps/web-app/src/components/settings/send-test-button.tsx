@@ -20,7 +20,7 @@ export function useTestResult() {
 /** Send test, showing a green check or a red warning sign in place of its label while `result` is set. */
 export function SendTestButton({ result, className, ...props }: Omit<ComponentProps<typeof Button>, "children"> & { result: TestResult | undefined }) {
   return (
-    <Button variant="outline" size="sm" {...props} className={cn("relative", className)}>
+    <Button variant="outline" {...props} className={cn("relative", className)}>
       <span className={cn("transition-opacity", result && "opacity-0")}>Send test</span>
       {result ? (
         <span aria-hidden className="absolute inset-0 grid place-items-center">

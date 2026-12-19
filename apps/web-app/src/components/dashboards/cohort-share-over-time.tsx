@@ -1,14 +1,15 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, YAxis } from "recharts";
+import { useMemo, useState } from "react";
+import { Area, AreaChart, CartesianGrid } from "recharts";
 import type { CohortSeries, RepoCoverage } from "@scoutui/web-shared";
-import { CHART_TICK_FONT, ChartContainer, ChartTooltip } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { NO_KEYS, cohortChartConfig, expandRowShares, seriesToRows } from "@/lib/dashboard-chart-data";
 import { formatPct, sharedPackage } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { CohortShareBar, type ShareSegment } from "./cohort-share-bar";
 import { ScanTooltip } from "./cohort-trend-chart";
-import { DayAxis } from "./day-axis";
+import { CHART_HEIGHT, DayAxis, ValueAxis } from "./day-axis";
+import { useLineMotion } from "./use-line-motion";
 import { usePinnedTooltip } from "./use-pinned-tooltip";
 
 /**
@@ -36,10 +37,7 @@ export function CohortShareOverTime({
   showLegend?: boolean;
   from?: number | null;
 }) {
-  const [animate, setAnimate] = useState(false);
-  useEffect(() => {
-    setAnimate(!window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
+  const motion = useLineMotion(String(from));
   const [hovered, setHovered] = useState<string | null>(null);
   const pin = usePinnedTooltip();
 
@@ -67,19 +65,11 @@ export function CohortShareOverTime({
     <div className="space-y-4">
       <CohortShareBar points={latest} colors={colors} hovered={hovered} {...(showLegend ? { onHover: setHovered } : {})} />
 
-      <ChartContainer ref={pin.ref} onKeyDown={pin.onKeyDown} config={config} className={cn("h-[240px] w-full", pin.className)}>
-        <AreaChart title={title} data={shareRows} margin={{ left: 8, right: 8, top: 6, bottom: 4 }} onClick={pin.onClick}>
-          <CartesianGrid vertical={false} stroke="var(--border)" strokeOpacity={0.6} />
+      <ChartContainer ref={pin.ref} onKeyDown={pin.onKeyDown} config={config} className={cn(CHART_HEIGHT, "w-full", pin.className)}>
+        <AreaChart title={title} data={shareRows} margin={{ left: 0, right: 4, top: 8, bottom: 0 }} onClick={pin.onClick}>
+          <CartesianGrid vertical={false} stroke="var(--border)" />
           <DayAxis rows={rows} from={from} />
-          <YAxis
-            tickLine={false}
-            axisLine={false}
-            width={40}
-            domain={[0, 1]}
-            ticks={[0, 0.25, 0.5, 0.75, 1]}
-            tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
-            tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
-          />
+          <ValueAxis ticks={[0, 0.25, 0.5, 0.75, 1]} format={(v) => `${Math.round(v * 100)}%`} />
           <ChartTooltip
             cursor={{ stroke: "var(--border)", strokeWidth: 1 }}
             isAnimationActive={false}
@@ -106,7 +96,7 @@ export function CohortShareOverTime({
             return (
               <Area
                 key={s.cohortKey}
-                type="monotone"
+                type="linear"
                 dataKey={s.cohortKey}
                 stackId="share"
                 stroke={color}
@@ -115,11 +105,9 @@ export function CohortShareOverTime({
                 fill={color}
                 fillOpacity={dimmed ? 0.08 : 0.3}
                 strokeOpacity={dimmed ? 0.25 : 1}
-                className="transition-opacity duration-200"
-                activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--card)" }}
-                isAnimationActive={animate}
-                animationDuration={400}
-                animationEasing="ease-out"
+                className="transition-opacity"
+                activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--background)" }}
+                {...motion}
               />
             );
           })}

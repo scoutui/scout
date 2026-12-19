@@ -33,9 +33,8 @@ export function RepoDetailHeader({
 
   return (
     <PageHeader
-      back={{ href: "/repos", label: "Repos" }}
+      crumbs={[{ href: "/repos", label: "Repos" }]}
       title={detail.repoId}
-      code
       actions={
         <>
           {olderScan ? <BackToLatest repoId={repoId} className="max-sm:hidden" /> : null}
@@ -43,7 +42,7 @@ export function RepoDetailHeader({
           {canOpenSettings ? (
             <Link
               href={`/repos/${encodeURIComponent(detail.repoId)}/settings`}
-              className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "text-muted-foreground")}
+              className={cn(buttonVariants({ variant: "ghost" }), "text-muted-foreground")}
             >
               <Settings aria-hidden />
               Settings
@@ -111,7 +110,7 @@ function HostLink({ href, title, className, children }: { href: string; title?: 
 /** The link from an older scan to the repo's latest. */
 function BackToLatest({ repoId, className }: { repoId: string; className: string }) {
   return (
-    <Link href={`/repos/${encodeURIComponent(repoId)}`} className={cn(buttonVariants({ variant: "outline", size: "sm" }), "w-fit", className)}>
+    <Link href={`/repos/${encodeURIComponent(repoId)}`} className={cn(buttonVariants({ variant: "outline" }), "w-fit", className)}>
       <History aria-hidden />
       Back to latest
     </Link>

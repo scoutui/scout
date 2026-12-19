@@ -45,7 +45,7 @@ export function AuditLog({ latest }: { latest: AuditLogPage }) {
               <TableHead>Change</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody className="max-md:block">
+          <TableBody className="max-md:block max-md:divide-y">
             {entries.map((entry) => (
               <TableRow key={entry.id} className="max-md:flex max-md:flex-wrap max-md:justify-between max-md:gap-x-3 max-md:gap-y-1 max-md:p-3">
                 <TableCell className={`${STACKED_CELL} text-muted-foreground max-md:order-3 max-md:text-xs`}>
@@ -61,7 +61,7 @@ export function AuditLog({ latest }: { latest: AuditLogPage }) {
             ))}
           </TableBody>
         </Table>
-        {more ? <Button variant="ghost" size="sm" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={showMore}>Show more</Button> : null}
+        {more ? <Button variant="ghost" className="my-1.5" disabled={pending} focusableWhenDisabled onClick={showMore}>Show more</Button> : null}
       </div>
       {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
     </div>

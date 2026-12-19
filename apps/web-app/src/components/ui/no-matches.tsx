@@ -8,7 +8,7 @@ export function NoMatches({ children, clearLabel, onClear }: { children: React.R
   return (
     <div className="flex flex-col items-center gap-2 px-3 py-12 text-center">
       <p className="text-sm text-muted-foreground">{children}</p>
-      <Button variant="ghost" size="sm" onClick={onClear}>
+      <Button variant="ghost" onClick={onClear}>
         {clearLabel}
       </Button>
     </div>

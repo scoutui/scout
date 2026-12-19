@@ -9,8 +9,8 @@ import { cn } from "@/lib/utils"
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
 
-/** Axis tick text for every chart: 12px, the dashboard's smallest size. */
-const CHART_TICK_FONT = { fontSize: 12, fontFamily: "var(--font-sans)" } as const
+/** Axis tick text for every chart: 13px, the size of secondary text. */
+const CHART_TICK_FONT = { fontSize: 13, fontFamily: "var(--font-sans)" } as const
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const
 type TooltipNameType = number | string
@@ -195,7 +195,7 @@ function ChartTooltipContent({
   return (
     <div
       className={cn(
-        "grid min-w-32 items-start gap-1.5 rounded-lg border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
+        "grid min-w-32 items-start gap-1.5 rounded-md border border-border/50 bg-background px-2.5 py-1.5 text-xs shadow-xl",
         className
       )}
     >

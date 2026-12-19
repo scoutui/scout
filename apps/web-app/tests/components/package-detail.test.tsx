@@ -49,11 +49,11 @@ const rowsWithDeadLocal: PackageDetail["components"] = [
 ];
 
 describe("PackageDetailHeader", () => {
-  it("renders the package name in monospace", () => {
+  it("titles the page with the package name, under Packages", () => {
     render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     const heading = screen.getByRole("heading", { level: 1 });
     expect(heading).toHaveTextContent("@x/lib");
-    expect(heading.className).toMatch(/font-mono/);
+    expect(screen.getByRole("link", { name: "Packages" })).toHaveAttribute("href", "/packages");
   });
 
   it("renders identity counts in the meta line: repos, components, uses", () => {
@@ -207,7 +207,7 @@ describe("PackageComponentsTable", () => {
     const mark = within(buttonLink).getByText("deprecated").parentElement as HTMLElement;
     expect(mark.className).toBe("inline-flex shrink-0 text-status-warn");
     expect(mark.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(buttonLink.querySelector(".rounded-4xl")).toBeNull();
+    expect(buttonLink.querySelector("[data-slot=badge]")).toBeNull();
     // …Address does not.
     expect(screen.getByRole("link", { name: "Address" })).toHaveAttribute("title", "Address");
   });

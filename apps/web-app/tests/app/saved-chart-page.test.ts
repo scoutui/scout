@@ -1,9 +1,11 @@
 import type { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, type ComponentProps, createElement, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { componentKey } from "@scoutui/scan-format";
 import { PostgresDriver, type DashboardConfig, type DashboardInput, type StorageDriver } from "@scoutui/web-shared";
 import type { Component } from "@scoutui/scan-format";
+import { LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
 import type { PickableComponent } from "@/lib/chart-builder-series";
 import { artifact, component, packageExport, repoDeclaration, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { genericArtifacts } from "../../../../packages/web-shared/tests/helpers/fixtures.ts";
@@ -126,6 +128,16 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
         points: [{ cohortKey: `component:${retired.id}`, label: "RetiredBadge · @sample/core", color: "", value: 0, componentCount: 0 }],
       } });
       expect(digests.mock.calls).toEqual([[undefined, { latestOnly: true }], [undefined, { componentIds: [retired.id] }]]);
+    });
+  });
+
+  it("shows a Bars chart saved as shares with both its uses and their share", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      const tree = await renderSaved({ scope: { kind: "all" }, cohorts: [{ kind: "local" }, { kind: "package", packageName: "@sample/core" }], chartType: "bars", metric: "share" });
+      const html = renderToStaticMarkup(createElement(LinkedDashboardChart, propsOf(tree, "LinkedDashboardChart") as ComponentProps<typeof LinkedDashboardChart>));
+      expect([...html.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(([, heading]) => heading)).toEqual(["Name", "Uses", "% of uses"]);
+      expect([...html.matchAll(/<td[^>]*tabular-nums[^>]*>([^<]+)<\/td>/g)].map(([, cell]) => cell)).toEqual(["6", "75%", "2", "25%"]);
     });
   });
 
@@ -302,7 +314,7 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
     });
   });
 
-  it("names the chart's creator and says whether it's private or shared, and shows anyone else only that a private chart is private", async () => {
+  it("names the chart's creator and marks a private one and your own shared one, and shows anyone else only that a private chart is private", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "trend", metric: "count" };
@@ -341,7 +353,8 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       reader = editor;
       const everyone = await renderSaved(config, { createdByUserId: null });
       expect(textOf(everyone)).not.toContain("Created by");
-      expect(propsOf(everyone, "ChartVisibilityLabel")).toEqual({ visibility: "everyone", mine: false });
+      expect(propsOf(everyone, "ChartVisibilityLabel")).toBeUndefined();
+      expect(propsOf(await renderSaved(config), "ChartVisibilityLabel")).toEqual({ visibility: "everyone", mine: true });
 
       reader = { kind: "guest" };
       const shared = await renderSaved(config);

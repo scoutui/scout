@@ -68,7 +68,7 @@ export function SeriesPicker({
   }
 
   const swatch = (sel: CohortSelector, fallback = "") => (
-    <CohortSwatch cohortKey={cohortKey(sel)} color={colors.get(cohortKey(sel)) ?? fallback} role={roles.get(cohortKey(sel))} />
+    <CohortSwatch color={colors.get(cohortKey(sel)) ?? fallback} role={roles.get(cohortKey(sel))} />
   );
 
   return (

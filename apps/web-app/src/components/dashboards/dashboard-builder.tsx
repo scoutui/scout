@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CircleAlert, CircleX } from "lucide-react";
 import type { ChartRange, ChartType, ChartVisibility, CohortSelector, Dashboard, DashboardConfig, DashboardMetric, DashboardView } from "@scoutui/web-shared";
@@ -8,16 +8,20 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { type LibraryTag, type PickableComponent, deprecatedShare, deprecatedShareText, offersDeprecatedOnly, tagsInUse } from "@/lib/chart-builder-series";
 import { searchSeries } from "@/lib/identity-search";
 import type { ReadModelUnavailable, SkippedNotices } from "@/lib/read-model-state";
-import { type ChartCohort, chartColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, barColors, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { METRIC_LABEL } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
 import { SeriesPicker } from "@/components/dashboards/series-picker";
 import { type AddedRows, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
+import { CohortBarChart } from "@/components/dashboards/cohort-bar-chart";
 import { CohortTable } from "@/components/dashboards/cohort-table";
 import { SeriesEmptyState } from "@/components/dashboards/series-empty-state";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { toggleVariants } from "@/components/ui/toggle";
+import { PageHeader } from "@/components/ui/page-header";
+import { Switcher } from "@/components/ui/switcher";
+import { CHART_HEIGHT } from "@/components/dashboards/day-axis";
 import { DashboardChart } from "@/components/dashboards/dashboard-chart";
 import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-badge";
 import { VISIBILITY, visibilityTitle } from "@/components/dashboards/chart-visibility";
@@ -201,8 +205,7 @@ export function DashboardBuilder({
   }, [scopeRepoId, pickerRetry]);
   const pickable = scopedPickable?.components ?? components;
 
-  // stacked-share is inherently a share view; force the metric so preview + save agree.
-  const effectiveMetric: DashboardMetric = chartType === "stacked-share" ? "share" : metric;
+  const effectiveMetric = chartMetric(chartType, metric);
 
   // Under a repo scope, the search offers only the tags the repo's components use.
   const pickerTags = useMemo(
@@ -277,7 +280,7 @@ export function DashboardBuilder({
   // A series in the last landed view takes its label, colour and role from there; any
   // other tag series brings its tag's colour, and any other series but an unknown one takes
   // the role `selectorRole` gives it from the picker lists. They take colours as the chart gives them:
-  // `lineColors` for a chart over time, `chartColors` for any other. An unknown series reads by
+  // `lineColors` for a chart over time, `barColors` for any other. An unknown series reads by
   // any name the lists or the saved chart hold, and shows no colour.
   const legend = useMemo<LegendSeries[]>(() => {
     const seen = new Map<string, number>();
@@ -302,11 +305,7 @@ export function DashboardBuilder({
       };
       return { sel, key, drawn, cohort, role, unknown };
     });
-    const view = landed?.view;
-    const colors =
-      (chartType === "trend" || chartType === "stacked-share") && view?.kind === "series"
-        ? lineColors(rows.map((r) => r.cohort))
-        : chartColors(rows.map((r) => r.cohort));
+    const colors = (chartType === "trend" || chartType === "stacked-share" ? lineColors : barColors)(rows.map((r) => r.cohort));
     return rows.map(({ sel, key, drawn, role, unknown }) => {
       const saved = unknown && sel.kind === "component" ? sel.label : undefined;
       const label = drawn?.label ?? cohortLabel(sel, components, libraryTags) ?? saved ?? "";
@@ -383,8 +382,9 @@ export function DashboardBuilder({
     if (row) revealRow(row);
   }, [cohorts]);
 
-  // The series table takes the form of the chart on screen: a Trend or Stacked chart's legend table, or the table of a
-  // Bars or Table chart. Its rows are the series in the order added, with the values the preview on screen gives them.
+  // The series table takes the form of the chart on screen: a Trend or Stacked chart's legend table, or the Bars or Table
+  // chart itself. Its rows are the series in the order added, or largest first for Bars, with the values the preview on
+  // screen gives them.
   const previewType = preview?.config.chartType ?? chartType;
   const lineChart = previewType === "trend" || previewType === "stacked-share";
   const lines = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
@@ -429,6 +429,9 @@ export function DashboardBuilder({
       const point = drawn.get(key);
       return { cohortKey: key, label: legendNames(s).label, color: s.color, role: s.role, value: point?.value ?? null, componentCount: point?.componentCount ?? null };
     });
+    if (previewType === "bars") {
+      return <CohortBarChart title={name.trim() || "Chart preview"} points={points} colors={legendColors} deprecatedOnly={narrowedKeys} added={addedRows} />;
+    }
     return (
       <CohortTable
         points={points}
@@ -472,20 +475,22 @@ export function DashboardBuilder({
 
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 {...MAIN_HEADING} className="scroll-mt-(--top-bar-height) text-2xl font-semibold tracking-headline">
-          {saved && !duplicate ? "Edit chart" : "New chart"}
-        </h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          <Link href={saved ? `/charts/${encodeURIComponent(saved.id)}` : "/charts"} className={cn(buttonVariants({ variant: "ghost" }))}>
-            Cancel
-          </Link>
-          <Button type="submit" form={ids.form} disabled={saving}>
-            {saving ? "Saving…" : "Save chart"}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        className="mb-6"
+        crumbs={[{ href: "/charts", label: "Charts" }, ...(saved && !duplicate ? [{ href: `/charts/${encodeURIComponent(saved.id)}`, label: saved.name }] : [])]}
+        title={saved && !duplicate ? "Edit chart" : "New chart"}
+        actions={
+          <>
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            <Link href={saved ? `/charts/${encodeURIComponent(saved.id)}` : "/charts"} className={cn(buttonVariants({ variant: "ghost" }))}>
+              Cancel
+            </Link>
+            <Button type="submit" form={ids.form} disabled={saving}>
+              {saving ? "Saving…" : "Save chart"}
+            </Button>
+          </>
+        }
+      />
 
       <form id={ids.form} aria-labelledby={MAIN_HEADING.id} noValidate onSubmit={submit} className="panel space-y-4 p-4">
         {/* Controls strip */}
@@ -534,44 +539,43 @@ export function DashboardBuilder({
               </Select>
             </div>
 
-            <Segments
-              legend="Chart type"
-              name={`${ids.form}-type`}
+            <LabelledSwitcher
+              label="Chart type"
               value={chartType}
-              onChange={setChartType}
+              onValueChange={setChartType}
               options={CHART_TYPES.map((c) => ({ value: c.value, label: c.label, icon: c.glyph }))}
             />
 
-            <Segments
-              legend="Metric"
-              hint={
-                <span
-                  id={ids.metricHint}
-                  aria-hidden
-                  className="ms-2 whitespace-nowrap text-xs leading-none font-normal"
-                  style={effectiveMetric === "share" ? undefined : { visibility: "hidden" }}
-                >
-                  Share of these series
-                </span>
-              }
-              describedBy={effectiveMetric === "share" ? ids.metricHint : undefined}
-              name={`${ids.form}-metric`}
-              value={effectiveMetric}
-              onChange={setMetric}
-              options={[
-                { value: "count", label: "Uses", disabled: chartType === "stacked-share" },
-                { value: "share", label: "% of uses" },
-              ]}
-            />
+            {chartType === "bars" ? null : (
+              <LabelledSwitcher
+                label="Metric"
+                hint={
+                  <span
+                    id={ids.metricHint}
+                    aria-hidden
+                    className="ms-2 whitespace-nowrap text-xs leading-none font-normal"
+                    style={effectiveMetric === "share" ? undefined : { visibility: "hidden" }}
+                  >
+                    Share of these series
+                  </span>
+                }
+                describedBy={effectiveMetric === "share" ? ids.metricHint : undefined}
+                value={effectiveMetric}
+                onValueChange={setMetric}
+                options={[
+                  { value: "count", label: METRIC_LABEL.count, disabled: chartType === "stacked-share" },
+                  { value: "share", label: METRIC_LABEL.share },
+                ]}
+              />
+            )}
 
-            <Segments
-              legend="Visibility"
-              name={`${ids.form}-visibility`}
+            <LabelledSwitcher
+              label="Visibility"
               value={visibility}
-              onChange={setVisibility}
+              onValueChange={setVisibility}
               options={(["private", "everyone"] as const).map((v) => {
                 const { label, icon: Icon } = VISIBILITY[v];
-                return { value: v, label, icon: <Icon aria-hidden className="size-3.5" />, title: visibilityTitle(v, !saved || duplicate) };
+                return { value: v, label, icon: <Icon aria-hidden />, title: visibilityTitle(v, !saved || duplicate) };
               })}
             />
           </div>
@@ -635,15 +639,15 @@ export function DashboardBuilder({
             ) : preview ? (
               // While a refetch loads, the previous chart stays at reduced opacity. The
               // series table under it is the legend, so the chart's own legend is off.
-              <div className={cn("space-y-4 transition-opacity duration-200", loadingPreview && "opacity-50")}>
+              <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
                 <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
-                {previewType === "table" && !isEmptyView(preview.view) ? null : (
+                {!lineChart && !isEmptyView(preview.view) ? null : (
                   <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
                 )}
               </div>
-            ) : previewType === "table" ? null : (
-              <div className="h-[280px]" />
-            )}
+            ) : lineChart ? (
+              <div className={CHART_HEIGHT} />
+            ) : null}
             {cohorts.length > 0 ? <div ref={seriesTableRef}>{seriesTable()}</div> : null}
             <output className="sr-only">
               <span key={announcement.count}>{announcement.text}</span>
@@ -676,58 +680,26 @@ function FieldError({ id, children }: { id: string; children: React.ReactNode })
   );
 }
 
-/**
- * A choice of one, as radios drawn as a row of joined buttons, under a visible legend. `hint` sits beside the legend
- * and is left out of the group's name; give its id as `describedBy` while it applies.
- */
-function Segments<T extends string>({
-  legend,
+/** A switcher under its label. `hint` sits beside the label and is left out of its name; give its id as `describedBy` while it applies. */
+function LabelledSwitcher<T extends string>({
+  label,
   hint,
   describedBy,
-  name,
-  value,
-  onChange,
-  options,
-}: {
-  legend: string;
+  ...props
+}: Pick<ComponentProps<typeof Switcher<T>>, "value" | "onValueChange" | "options"> & {
+  label: string;
   hint?: React.ReactNode;
   describedBy?: string | undefined;
-  name: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: Array<{ value: T; label: string; icon?: React.ReactNode; disabled?: boolean; title?: string }>;
 }) {
+  const id = useId();
   return (
-    <fieldset aria-describedby={describedBy} className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-1.5 p-0 text-label text-muted-foreground">
-        {legend}
+    <div className="space-y-1.5">
+      <div className="text-label text-muted-foreground">
+        <span id={id}>{label}</span>
         {hint}
-      </legend>
-      <div className="flex w-fit flex-wrap">
-        {options.map((o) => (
-          <label
-            key={o.value}
-            title={o.title}
-            className={cn(
-              toggleVariants({ variant: "outline" }),
-              "cursor-pointer gap-1.5 rounded-none border-s-0 px-2 first:rounded-s-lg first:border-s last:rounded-e-lg has-checked:selected has-disabled:pointer-events-none has-disabled:opacity-50 has-focus-visible:z-10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={o.value}
-              checked={value === o.value}
-              disabled={o.disabled}
-              onChange={() => onChange(o.value)}
-              className="sr-only"
-            />
-            {o.icon}
-            {o.label}
-          </label>
-        ))}
       </div>
-    </fieldset>
+      <Switcher {...props} aria-labelledby={id} aria-describedby={describedBy} />
+    </div>
   );
 }
 

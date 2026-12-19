@@ -37,7 +37,7 @@ export default async function PackageDetailPage({
   }));
   if (page.state !== "ready") return (
     <ReadModelState {...page}
-      heading={{ title: decodeURIComponent(packageName), code: true, back: { href: "/packages", label: "Packages" } }} />
+      heading={{ title: decodeURIComponent(packageName), crumbs: [{ href: "/packages", label: "Packages" }] }} />
   );
   const { pkg, tags, governance } = page.value;
   const detail = pkg ? { ...pkg, tags: resolveTags(pkg.packageName, tags) } : pkg;

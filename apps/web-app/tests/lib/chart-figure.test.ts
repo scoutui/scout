@@ -157,7 +157,7 @@ describe("chartFigure", () => {
       "bars: title, subtitle, each bar's name and value, and footer",
       config("bars"),
       barsView,
-      ["All repos · latest scans", ...["Button · @example/ui", "125", "@example/web", "50"]],
+      ["All repos · latest scans", ...["Button · @example/ui", "125 · 71.4%", "@example/web", "50 · 28.6%"]],
     ],
   ];
 
@@ -235,14 +235,27 @@ describe("chartFigure", () => {
     expect(last?.top).toHaveLength(3);
   });
 
-  it("draws bars largest first, each named with its value", () => {
+  it("draws bars largest first in teal, each named with its uses and their share", () => {
     const result = drawn(config("bars"), barsView);
     if (result.marks.kind !== "bars") throw new Error("expected bars");
     expect(result.marks.bars.map((b) => [b.name.text, b.value.text, b.color])).toEqual([
-      ["Button · @example/ui", "125", "#7a3fd1"],
-      ["@example/web", "50", "#008080"],
+      ["Button · @example/ui", "125 · 71.4%", "#008080"],
+      ["@example/web", "50 · 28.6%", "#008080"],
     ]);
     expect(result.marks.bars[1]?.rect.width).toBeCloseTo((result.marks.bars[0]?.rect.width ?? 0) * 0.4);
+  });
+
+  const legacy = { cohortKey: "component:old", label: "Button · @example/legacy", color: "", role: "deprecated" as const };
+  const kits = { cohortKey: "tag:kits", label: "ui-kits", color: "", role: "deprecated" as const };
+  const deprecatedCases: Array<[string, DashboardConfig["chartType"], DashboardView, (result: ChartFigure) => unknown]> = [
+    ["a trend", "trend", { kind: "series", series: [legacy, kits].map((s, i) => ({ ...s, points: [{ t: MORNING, value: 9 - i }, { t: LATER, value: 9 - i }] })), coverage }, ({ marks }) => marks.kind === "lines" && marks.endLabels.map((l) => [l.name.text, ...l.details.map((d) => d.text)].join(" · "))],
+    ["a stacked chart", "stacked-share", { kind: "series", series: [legacy, kits].map((s, i) => ({ ...s, points: [{ t: MORNING, value: 9 - i }, { t: LATER, value: 9 - i }] })), coverage }, ({ legend }) => legend.map((l) => `${l.label}${l.mark}`)],
+    ["bars", "bars", { kind: "snapshot", points: [legacy, kits].map((s, i) => ({ ...s, value: 9 - i, componentCount: 1 })) }, ({ marks }) => marks.kind === "bars" && marks.bars.map((b) => `${b.name.text}${b.name.mark}`)],
+  ];
+
+  it.each(deprecatedCases)("says which series are deprecated in %s", (_, chartType, view, labels) => {
+    const selected: CohortSelector[] = [{ kind: "component", componentId: "old" }, { kind: "tag", tagId: "kits", deprecatedOnly: true }];
+    expect(labels(drawn({ ...config(chartType), cohorts: selected }, view))).toEqual(["Button · @example/legacy · Deprecated", "ui-kits · deprecated only"]);
   });
 
   const manyBars = (n: number): DashboardView => ({

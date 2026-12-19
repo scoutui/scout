@@ -52,10 +52,10 @@ export function ScanRowActions({ repoId, scanId, scanCount, children }: {
           ? <span id={promptId} role="alert" className="text-xs whitespace-normal text-destructive">{error}</span>
           : <span id={promptId} className="text-xs">Remove this scan?</span>}
         <div className="flex items-center gap-2">
-          <Button ref={removeRef} variant="destructive" size="sm" disabled={pending} aria-describedby={promptId} onClick={remove}>
+          <Button ref={removeRef} variant="destructive" size="xs" disabled={pending} aria-describedby={promptId} onClick={remove}>
             Remove
           </Button>
-          <Button variant="ghost" size="sm" disabled={pending} onClick={cancel}>Cancel</Button>
+          <Button variant="ghost" size="xs" disabled={pending} onClick={cancel}>Cancel</Button>
         </div>
       </div>
     );

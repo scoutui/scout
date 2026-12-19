@@ -18,13 +18,13 @@ function linePaths(container: HTMLElement): number {
 }
 
 describe("DashboardSparkline trend mini", () => {
-  it("a migration pair draws two lines but washes only the successor", () => {
+  it("draws two lines with no wash", () => {
     const { container } = render(<DashboardSparkline uid="m" config={trend} view={{ kind: "series", series: [dep, succ], coverage }} />);
     expect(linePaths(container)).toBe(2);
-    expect(washedPaths(container)).toBe(1);
+    expect(washedPaths(container)).toBe(0);
   });
 
-  it("a lone deprecated series (a retirement) keeps its wash", () => {
+  it("draws a lone line with a wash", () => {
     const { container } = render(<DashboardSparkline uid="r" config={trend} view={{ kind: "series", series: [dep], coverage }} />);
     expect(linePaths(container)).toBe(1);
     expect(washedPaths(container)).toBe(1);

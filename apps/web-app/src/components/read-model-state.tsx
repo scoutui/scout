@@ -9,12 +9,12 @@ import { relativeTime } from "@/lib/relative-time";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RecheckWhilePreparing, RefreshPageWhilePreparing } from "@/components/refresh-while-preparing";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "@/components/ui/page-header";
+import { type Crumb, PageHeader } from "@/components/ui/page-header";
 
 const RETRY_GUIDE = "https://scoutui.dev/docs/guides/deploy-the-dashboard#retry-scans-that-failed-to-rebuild";
 
-/** The page's own heading, from what its URL names. With `back`, it is a detail page's heading under a back link. */
-type PageHeading = { title: string; code?: boolean; back?: { href: string; label: string; code?: boolean } };
+/** The page's own heading, from what its URL names. */
+type PageHeading = { title: string; crumbs?: readonly Crumb[] };
 
 type Props = ReadModelUnavailable & {
   heading?: PageHeading;
@@ -166,7 +166,7 @@ export function ReadModelState({ state, scans, retryable, heading, embedded = fa
   return (
     <div className="min-w-0 space-y-6">
       {heading ? (
-        <PageHeader title={heading.title} back={heading.back} code={heading.code} />
+        <PageHeader title={heading.title} crumbs={heading.crumbs} />
       ) : null}
       <div role={failed ? undefined : "status"}>
         <EmptyState

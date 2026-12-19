@@ -53,7 +53,7 @@ const entry = (recordId: string) => tracking.find((e) => e.recordIds.includes(re
 const facts = () => screen.queryAllByRole("term").map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 /** The line under the component's name. */
 const origin = () => [...(screen.getByRole("heading", { level: 2 }).closest(".sticky")?.nextElementSibling?.firstElementChild?.firstElementChild?.children ?? [])].map((part) => part.textContent);
-const paragraph = (text: string) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === text);
+const paragraph = (...facts: string[]) => screen.getByText((_, el) => el?.tagName === "P" && el.textContent === facts.join(""));
 /** Tab as a browser does: the key goes to the focused element, then, unless a handler takes it, focus moves to the next element in tab order. */
 function tab() {
   const from = document.activeElement ?? document.body;
@@ -295,7 +295,7 @@ describe("ComponentDetailsPanel", () => {
     expect(screen.getByText("−3 since previous scan")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Migration" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open chart" })).toBeInTheDocument();
-    expect(paragraph("10.8% migrated · 370 left · 28 fewer since 13 Aug")).toBeInTheDocument();
+    expect(paragraph("10.8% migrated", "370 left", "28 fewer since 13 Aug")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Button@acme/old370", "Button@acme/new45"]);
     expect(screen.getByRole("img")).toHaveAccessibleName("Button · @acme/old: 398 on 13 Aug, 370 on 13 Nov. Button · @acme/new: 0 on 13 Aug, 45 on 13 Nov.");
     expect(screen.queryByRole("button", { name: "How this is counted" })).toBeNull();
@@ -304,7 +304,7 @@ describe("ComponentDetailsPanel", () => {
   it("names a record that covers a whole package behind an info button, which a press opens, a second press keeps open and Esc closes", async () => {
     panel({ row: { ...row, displayName: "Card" }, entry: entry("g-old") });
     expect(screen.getByRole("heading", { name: "Retirement" })).toBeInTheDocument();
-    expect(paragraph("420 left · 28 fewer since 13 Aug")).toBeInTheDocument();
+    expect(paragraph("420 left", "28 fewer since 13 Aug")).toBeInTheDocument();
     const info = screen.getByRole("button", { name: "How this is counted" });
     expect(screen.queryByText("Counts the whole", { exact: false })).toBeNull();
     fireEvent.click(info);

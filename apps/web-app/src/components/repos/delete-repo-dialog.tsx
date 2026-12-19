@@ -60,8 +60,8 @@ export function DeleteRepoDialog({ repoId, scanCount, open, onOpenChange }: {
           </div>
           {error ? <p role="alert" className="text-xs text-destructive">{error}</p> : null}
           <div className="flex justify-end gap-2">
-            <DialogClose render={<Button type="button" variant="ghost" size="sm" />}>Cancel</DialogClose>
-            <Button type="submit" variant="destructive" size="sm" disabled={!matches || pending}>Delete repo</Button>
+            <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
+            <Button type="submit" variant="destructive" disabled={!matches || pending}>Delete repo</Button>
           </div>
         </form>
       </DialogContent>

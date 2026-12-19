@@ -19,7 +19,8 @@ import {
 import { useKept } from "@/lib/usage-url";
 import { PackageName } from "@/components/package-name";
 import { cn } from "@/lib/utils";
-import { SWAP, SWAP_OFF, SWAP_ON } from "./usage-toolbar";
+import { Input } from "@/components/ui/input";
+import { SWAP, SWAP_OFF, SWAP_ON } from "@/components/ui/swap-icon";
 
 type Section = UsagePropSections["groups"][number]["group"];
 type Declared = NonNullable<UsagePropRow["declared"]>;
@@ -37,21 +38,18 @@ const NAME_GRID = "grid-cols-[minmax(0,1fr)_0.75rem]";
 // The 1px border, for the selected state, comes out of the padding, so a value row's label and count line up with a
 // prop line's, which has no border.
 const ROW =
-  "group/row focus-inset grid w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-[calc(0.375rem-1px)] py-[calc(0.25rem-1px)] text-left text-xs transition-[background-color,border-color] duration-150 ease-out hover:bg-muted active:bg-accent motion-reduce:transition-none";
+  "group/row focus-inset grid w-full cursor-pointer items-center gap-2 rounded-sm border border-transparent px-[calc(0.375rem-1px)] py-[calc(0.25rem-1px)] text-left text-xs transition-[background-color,border-color] hover:bg-muted active:bg-accent motion-reduce:transition-none";
 /** A prop line: chevron and name. */
-const PROP_ROW = "grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs";
+const PROP_ROW = "grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-sm px-1.5 py-1 text-left text-xs";
 const PROP_ROW_BUTTON =
-  "focus-inset cursor-pointer transition-colors duration-150 ease-out hover:bg-muted active:bg-accent motion-reduce:transition-none";
+  "focus-inset cursor-pointer transition-colors hover:bg-muted active:bg-accent motion-reduce:transition-none";
 /** A group's heading: the chevron in a prop line's chevron column, then the heading as a label. */
-const SECTION_ROW = "text-label focus-inset grid min-h-6 w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:text-foreground";
-const CHEVRON = "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none";
+const SECTION_ROW = "text-label focus-inset grid min-h-6 w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-sm px-1.5 py-1 text-left text-muted-foreground hover:text-foreground";
+const CHEVRON = "size-3.5 transition-transform motion-reduce:transition-none";
 /** A chevron and the space after it, so a row without one starts where a prop line's name does. */
 const NEST = "ps-[1.375rem]";
 /** Keeps a focused field or prop line clear of the pinned top nav when focus scrolls it into view. */
 const BELOW_PIN = { scrollMarginTop: "calc(var(--pin-top, 3.5rem) + 0.5rem)" };
-// 16px below sm, so a phone doesn't zoom in when it's focused.
-const FIND_INPUT =
-  "h-7 w-full rounded-md border border-control bg-background px-2 font-mono text-base sm:text-xs placeholder:font-sans placeholder:text-muted-foreground";
 
 /** The `data-filter` of a folder or package row. */
 export const areaFilterKey = (area: string) => `area:${area}`;
@@ -105,7 +103,7 @@ export function UsageColumn({
           onClick={() => onOpenChange(!open)}
           aria-expanded={open}
           aria-controls="usage-column-body"
-          className="focus-panel-row flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/50 hover:text-foreground motion-reduce:transition-none lg:hidden"
+          className="focus-panel-row flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground motion-reduce:transition-none lg:hidden"
         >
           <ChevronRight aria-hidden className={cn(CHEVRON, open && "rotate-90")} />
           {title}
@@ -160,7 +158,7 @@ export function Track({ share, dim = false }: { share: number; dim?: boolean }) 
     <span aria-hidden className="relative h-1.5 overflow-hidden rounded-full bg-border/70">
       <span
         className={cn(
-          "absolute inset-0 origin-left rounded-full bg-viz-primary transition-opacity duration-150 ease-out motion-reduce:transition-none",
+          "absolute inset-0 origin-left rounded-full bg-viz-primary transition-opacity motion-reduce:transition-none",
           dim && "opacity-60",
         )}
         style={{ transform: `scaleX(${scale})` }}
@@ -217,7 +215,7 @@ function FilterRow({
 function FilterCue({ selected }: { selected: boolean }) {
   return (
     <span aria-hidden className="grid justify-items-end text-muted-foreground">
-      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
+      <span className={cn(SWAP, selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
         <ListFilter className="size-3" />
       </span>
       <span className={cn(SWAP, selected ? SWAP_ON : SWAP_OFF)}>
@@ -320,7 +318,7 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
           </h3>
           {sections.findable ? (
             <div className="mt-2.5 px-1.5">
-              <input
+              <Input
                 id="usage-find-prop"
                 autoComplete="off"
                 spellCheck={false}
@@ -329,7 +327,6 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
                 aria-label="Find a prop"
                 aria-keyshortcuts="f"
                 placeholder="Find a prop…"
-                className={FIND_INPUT}
                 style={BELOW_PIN}
               />
             </div>

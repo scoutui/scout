@@ -6,7 +6,6 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FirstScanCta } from "@/components/ui/first-scan-cta";
 import { ReposExplorer } from "@/components/repos/repos-explorer";
 import { PageHeader } from "@/components/ui/page-header";
-import { SeparatorDot } from "@/components/ui/separator-dot";
 
 export const dynamic = "force-dynamic"; // always re-read storage
 export const metadata = { title: "Repos" };
@@ -24,7 +23,6 @@ export default async function ReposPage() {
         meta={
           <>
             <span>{rows.length.toLocaleString()} {rows.length === 1 ? "repo" : "repos"}</span>
-            <SeparatorDot />
             <span>{totalScans.toLocaleString()} {totalScans === 1 ? "scan" : "scans"}</span>
           </>
         }

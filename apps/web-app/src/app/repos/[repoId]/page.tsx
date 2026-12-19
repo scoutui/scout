@@ -60,7 +60,7 @@ export default async function RepoDetailPage({
     const tracking = await snapshot.getStoredTracking({ kind: "repo", repoId });
     return { detail, recentScans, rows, notInLatest, governance, tracking };
   });
-  if (page.state !== "ready") return <ReadModelState {...page} heading={{ title: repoId, code: true, back: { href: "/repos", label: "Repos" } }} />;
+  if (page.state !== "ready") return <ReadModelState {...page} heading={{ title: repoId, crumbs: [{ href: "/repos", label: "Repos" }] }} />;
   if (!page.value) notFound();
   const { detail, recentScans, rows, notInLatest, governance, tracking } = page.value;
   if (!detail) notFound();

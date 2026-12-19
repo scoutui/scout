@@ -11,7 +11,7 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return entry.name.endsWith(".tsx") ? [relative(SRC, path)] : [];
+    return /\.tsx?$/.test(entry.name) ? [relative(SRC, path)] : [];
   });
 }
 
@@ -19,25 +19,35 @@ const files = sourceFiles(SRC).map((path) => ({ path, text: readFileSync(join(SR
 const outsideUi = files.filter((f) => !f.path.startsWith("components/ui/"));
 
 /**
- * Files that still render a raw `<button>`, and how many. Most are
- * intentionally custom (tree rows, a row link stretched over a
- * table row); the rest are waiting to move onto Button, SearchInput or another
- * shared component. The count can only go down: when you remove one, lower the
- * number here, and delete the line once it reaches 0.
+ * Holds each file outside components/ui to the number of matches `allowed`
+ * gives it, or none. The counts can only go down: when you remove a match,
+ * lower the file's number, and delete its line once it reaches 0.
+ */
+function expectCounts(pattern: RegExp, { list, allowed, found, use }: { list: string; allowed: Record<string, number>; found: string; use: string }) {
+  const counts = new Map(outsideUi.map((f) => [f.path, f.text.match(pattern)?.length ?? 0]));
+  for (const [path, n] of counts) {
+    expect(n, `${path} has ${n} ${found}; ${use} instead`).toBeLessThanOrEqual(allowed[path] ?? 0);
+  }
+  for (const [path, n] of Object.entries(allowed)) {
+    expect(counts.get(path) ?? 0, `${path} now has fewer ${found}; lower its count in ${list}`).toBe(n);
+  }
+}
+
+/**
+ * Most are intentionally custom (tree rows, a row link stretched over a table
+ * row); the rest are waiting to move onto Button, SearchInput or another
+ * shared component.
  */
 const RAW_BUTTONS: Record<string, number> = {
   "app/login/device/submit-button.tsx": 1,
-  "components/component-detail/usage/file-table.tsx": 2,
+  "components/component-detail/usage/file-table.tsx": 1,
   "components/component-detail/usage/usage-column.tsx": 4,
   "components/component-detail/usage/usage-tab.tsx": 2,
-  "components/component-detail/usage/usage-toolbar.tsx": 2,
-  "components/dashboards/cohort-share-bar.tsx": 1,
-  "components/dashboards/cohort-trend-chart.tsx": 2,
-  "components/dashboards/trend-legend-table.tsx": 2,
-  "components/faceted-filter-bar.tsx": 4,
+  "components/dashboards/cohort-trend-chart.tsx": 1,
+  "components/faceted-filter-bar.tsx": 3,
   "components/governance/governance-manager.tsx": 1,
   "components/governance/migration-table.tsx": 2,
-  "components/grouped-search.tsx": 3,
+  "components/grouped-search.tsx": 2,
   "components/repos/component-details-panel.tsx": 1,
   "components/repos/components-table.tsx": 1,
   "components/repos/filter-bar.tsx": 2,
@@ -46,17 +56,123 @@ const RAW_BUTTONS: Record<string, number> = {
   "components/tags/tags-panel.tsx": 1,
 };
 
+/** Hidden inputs draw nothing, so they aren't counted. */
+const RAW_FIELDS: Record<string, number> = {
+  "components/component-detail/usage/usage-toolbar.tsx": 1,
+  "components/governance/governance-manager.tsx": 1,
+  "components/grouped-search.tsx": 1,
+  "components/settings/destination-dialog.tsx": 1,
+  "components/tags/tag-manager.tsx": 1,
+};
+
+const RAW_TABLES: Record<string, number> = {
+  "components/component-detail/usage/file-table.tsx": 1,
+  "components/governance/migration-table.tsx": 1,
+  "components/tags/tags-panel.tsx": 1,
+};
+
+const BASE_UI_IMPORTS: Record<string, number> = {
+  "components/governance/governance-manager.tsx": 1,
+  "components/nav/global-search.tsx": 1,
+  "components/tags/tag-manager.tsx": 2,
+};
+
+/** Every corner class except `rounded-full` (dots, pills and bars) and `rounded-none`. */
+const CORNERS: Record<string, number> = {
+  "app/charts/loading.tsx": 2,
+  "app/components/[componentId]/loading.tsx": 2,
+  "app/login/device/submit-button.tsx": 1,
+  "app/migrations/loading.tsx": 2,
+  "app/packages/loading.tsx": 2,
+  "app/repos/[repoId]/scans/page.tsx": 2,
+  "app/repos/loading.tsx": 2,
+  "components/collapsible-notice.tsx": 2,
+  "components/component-detail/usage/file-table.tsx": 4,
+  "components/component-detail/usage/usage-column.tsx": 3,
+  "components/component-detail/usage/usage-tab.tsx": 1,
+  "components/component-detail/usage/usage-toolbar.tsx": 4,
+  "components/dashboards/left-out-series-notice.tsx": 1,
+  "components/faceted-filter-bar.tsx": 2,
+  "components/governance/governance-manager.tsx": 7,
+  "components/governance/migration-table.tsx": 3,
+  "components/grouped-search.tsx": 2,
+  "components/nav/global-search.tsx": 3,
+  "components/nav/skip-link.tsx": 1,
+  "components/nav/top-tabs.tsx": 2,
+  "components/read-model-state.tsx": 2,
+  "components/repos/component-details-panel.tsx": 5,
+  "components/repos/component-story.tsx": 5,
+  "components/repos/filter-bar.tsx": 3,
+  "components/repos/repo-detail-header.tsx": 1,
+  "components/repos/repo-settings.tsx": 1,
+  "components/repos/scan-findings.tsx": 1,
+  "components/repos/scan-gaps.tsx": 1,
+  "components/repos/scan-switcher.tsx": 3,
+  "components/settings/connection-fields.tsx": 1,
+  "components/settings/history-dialog.tsx": 1,
+  "components/status-filter-chip.tsx": 1,
+  "components/tags/tag-manager.tsx": 1,
+  "components/tags/tags-panel.tsx": 1,
+};
+
+/** `use-line-motion` names the curve Recharts draws with, which is no class. */
+const SPEEDS: Record<string, number> = {
+  "components/dashboards/use-line-motion.ts": 1,
+};
+
 describe("UI conventions", () => {
   it("adds no raw <button> outside components/ui", () => {
-    const counts = Object.fromEntries(
-      outsideUi.map((f) => [f.path, (f.text.match(/<button\b/g) ?? []).length] as const).filter(([, n]) => n > 0),
-    );
-    for (const [path, n] of Object.entries(counts)) {
-      expect(n, `${path} renders ${n} raw <button>s; use Button (or another component in components/ui) instead`).toBeLessThanOrEqual(RAW_BUTTONS[path] ?? 0);
-    }
-    for (const [path, allowed] of Object.entries(RAW_BUTTONS)) {
-      expect(counts[path] ?? 0, `${path} now renders fewer raw <button>s; lower its count in RAW_BUTTONS`).toBe(allowed);
-    }
+    expectCounts(/<button\b/g, {
+      list: "RAW_BUTTONS",
+      allowed: RAW_BUTTONS,
+      found: "raw <button>s",
+      use: "use Button (or another component in components/ui)",
+    });
+  });
+
+  it("adds no raw <input>, <select> or <textarea> outside components/ui", () => {
+    expectCounts(/<(?:input|select|textarea)\b(?![^>]*type="hidden")/g, {
+      list: "RAW_FIELDS",
+      allowed: RAW_FIELDS,
+      found: "raw fields",
+      use: "use Input, SearchInput, Select, Checkbox or Switcher from components/ui",
+    });
+  });
+
+  it("adds no raw <table> outside components/ui", () => {
+    expectCounts(/<table\b/g, {
+      list: "RAW_TABLES",
+      allowed: RAW_TABLES,
+      found: "raw <table>s",
+      use: "use Table from components/ui/table",
+    });
+  });
+
+  it("imports Base UI only in components/ui", () => {
+    expectCounts(/["']@base-ui\/react\b/g, {
+      list: "BASE_UI_IMPORTS",
+      allowed: BASE_UI_IMPORTS,
+      found: "direct @base-ui/react imports",
+      use: "use the component in components/ui that wraps it",
+    });
+  });
+
+  it("adds no corner classes outside components/ui", () => {
+    expectCounts(/(?<![\w-])rounded(?!-(?:full|none)\b)(?![\w])/g, {
+      list: "CORNERS",
+      allowed: CORNERS,
+      found: "corner classes",
+      use: "use a component in components/ui or the panel class, which bring their own corners,",
+    });
+  });
+
+  it("sets no transition speed or curve outside components/ui", () => {
+    expectCounts(/(?<![\w-])(?:duration|ease)-(?=[\w[(])/g, {
+      list: "SPEEDS",
+      allowed: SPEEDS,
+      found: "duration-* or ease-* classes",
+      use: "use a bare transition-* class, which has the shared speed and curve,",
+    });
   });
 
   it("sets no text below 12px through an arbitrary Tailwind size", () => {
@@ -65,7 +181,7 @@ describe("UI conventions", () => {
         .filter(([, n, unit]) => (unit === "px" ? Number(n) : Number(n) * 16) < 12)
         .map(([match]) => `${f.path}: ${match}`),
     );
-    expect(tooSmall, "use text-xs (13px) or text-label (12px), the smallest sizes in the type scale").toEqual([]);
+    expect(tooSmall, "use text-code (12px) for a path or version, or text-xs (13px)").toEqual([]);
   });
 
   it("draws the separator dot with SeparatorDot rather than a local copy", () => {

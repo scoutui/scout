@@ -197,7 +197,7 @@ function FilterMenu({ facets }: { facets: Facet[] }) {
     >
       <PopoverTrigger
         render={
-          <Button variant="outline" size="sm" className="shrink-0 gap-1.5 font-normal">
+          <Button variant="outline" className="shrink-0 font-normal">
             <ListFilter aria-hidden />
             Filter
             {count > 0 ? (
@@ -233,14 +233,15 @@ function FilterMenu({ facets }: { facets: Facet[] }) {
         ) : (
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => setView(null)}
                 aria-label="Back to filters"
-                className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="text-muted-foreground"
               >
                 <ChevronLeft className="size-4" />
-              </button>
+              </Button>
               <span className="text-label text-muted-foreground">{current.label}</span>
             </div>
             {isList(current) ? <ValueList facet={current} /> : current.picker}
@@ -273,7 +274,7 @@ function ValueList({ facet }: { facet: ListFacet }) {
     <div className="flex flex-col">
       {offered.length > 8 ? (
         <div className="border-b p-1.5">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={facet.searchPlaceholder} className="h-7 text-base sm:text-xs" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={facet.searchPlaceholder} />
         </div>
       ) : null}
       <ul className="flex max-h-64 flex-col overflow-y-auto py-1">
@@ -354,7 +355,7 @@ function Pill({ children, label, onRemove }: { children: React.ReactNode; label:
         type="button"
         onClick={onRemove}
         aria-label={label}
-        className="inline-flex size-4 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="inline-flex size-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <X className="size-3" />
       </button>

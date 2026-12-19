@@ -22,6 +22,14 @@ describe("CrossRepoHeader", () => {
     expect(screen.getByTitle("3 versions")).toHaveTextContent("1.0.0 – 2.4.1");
   });
 
+  it("leads back to the component's package, and to no page for a component with none", () => {
+    const { unmount } = render(<CrossRepoHeader detail={detail} />);
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("href"))).toEqual(["/packages", "/packages/%40example%2Fui"]);
+    unmount();
+    render(<CrossRepoHeader detail={{ ...detail, packageName: null, scope: "local" }} />);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
   it("badges a component deprecated in any repo as Deprecated beside its name, with no count of the repos", () => {
     const deprecated: CrossRepoComponentDetail = { ...detail, deprecatedAnywhere: true, usages: detail.usages.map((u) => ({ ...u, deprecated: true })) };
     const { unmount } = render(<CrossRepoHeader detail={deprecated} />);

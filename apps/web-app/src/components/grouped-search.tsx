@@ -1,8 +1,9 @@
 "use client";
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronRight, Package, Search, X } from "lucide-react";
+import { ChevronRight, Package } from "lucide-react";
 import { PackageName } from "@/components/package-name";
+import { SearchInput } from "@/components/ui/search-input";
 import { type ComponentRow, FIRST_COMPONENTS, type GroupedResult, type SearchGroup } from "@/lib/identity-search";
 import { shortenPath } from "@/lib/shorten-path";
 import { cn } from "@/lib/utils";
@@ -223,7 +224,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
               aria-controls={id}
               aria-label={group.matched === null ? `Show the ${components} in ${name}` : `Show ${group.matched.toLocaleString()} of ${components} in ${name}`}
               onClick={() => setToggled(new Map(toggled).set(name, !open))}
-              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md ps-1.5 pe-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
+              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-sm ps-1.5 pe-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
             >
               {group.matched === null ? components : `${group.matched.toLocaleString()} of ${group.components.toLocaleString()}`}
               <ChevronRight aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
@@ -286,27 +287,19 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
   return (
     <div ref={root} className={cn("flex min-h-0 flex-col gap-3", className)}>
       <div className={cn("flex flex-none flex-col gap-2", searchClassName)}>
-        <search
-          ref={box}
-          className={cn(
-            "focus-field flex h-9 min-w-0 items-center gap-2 rounded-lg border ps-2.5 pe-1 dark:bg-input/30",
-            invalid ? "border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40" : "border-control",
-          )}
-        >
-          <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {label ? (
-            <label htmlFor={inputId} className="sr-only">
-              {label}
-            </label>
-          ) : null}
-          <input
+        <search ref={box}>
+          <SearchInput
             ref={input}
             id={inputId}
             type="search"
             value={query}
-            onChange={(e) => changeQuery(e.target.value)}
+            onValueChange={(next) => {
+              changeQuery(next);
+              input.current?.focus();
+            }}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
+            aria-label={label}
             aria-describedby={describedBy}
             aria-controls={resultsId}
             aria-invalid={invalid || undefined}
@@ -314,28 +307,14 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            className="h-full min-w-0 flex-1 bg-transparent font-mono text-base placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground sm:text-xs [&::-webkit-search-cancel-button]:hidden"
           />
-          {query !== "" ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                changeQuery("");
-                input.current?.focus();
-              }}
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
-            >
-              <X aria-hidden className="size-3.5" />
-            </button>
-          ) : null}
         </search>
         <output className="sr-only">{announced}</output>
       </div>
 
       <div ref={scroller} id={resultsId} hidden={!browsing && !listBeforeTyping} className={cn("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]", listClassName)}>
         {!empty ? (
-          <div className="overflow-clip rounded-lg border">
+          <div className="overflow-clip rounded-md border">
             {rows.length > 0 ? sections?.(rows) : null}
             {groups.length > 0 ? <Section title="Packages">{groups.map(packageRow)}</Section> : null}
             {unpackaged.length > 0 ? <Section title="No package">{unpackaged.map((row) => componentRow(row))}</Section> : null}

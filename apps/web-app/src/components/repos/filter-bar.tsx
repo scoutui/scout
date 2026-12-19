@@ -310,7 +310,7 @@ function OccurrencePicker({ facets, onChange }: { facets: FacetState; onChange: 
                   setOp(symOp);
                   apply(symOp, value);
                 }}
-                className={cn("inline-flex size-5 items-center justify-center rounded text-xs transition-colors", active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("inline-flex size-5 items-center justify-center rounded-sm text-xs transition-colors", active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {sym}
               </button>
@@ -326,7 +326,7 @@ function OccurrencePicker({ facets, onChange }: { facets: FacetState; onChange: 
             apply(op, v);
           }}
           placeholder="count"
-          className="h-7 flex-1 text-base tabular-nums sm:text-xs"
+          className="flex-1 tabular-nums"
         />
       </div>
     </div>

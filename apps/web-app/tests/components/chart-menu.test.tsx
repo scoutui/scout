@@ -126,7 +126,7 @@ function renderChart(chartType: DashboardConfig["chartType"], range: ChartRange 
   render(
     <ChartExportProvider title={TITLE}>
       <ChartMenu id="chart 1" {...menu} />
-      <LinkedDashboardChart title="Uses over time" config={config} view={views[chartType]} range={range} />
+      <LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={views[chartType]} range={range} />
     </ChartExportProvider>,
   );
   return config;
@@ -231,7 +231,7 @@ describe("ChartMenu export", () => {
   it("copies the table of a range picked after the chart shows as tab-separated text, and says so", async () => {
     clipboard.writeText.mockResolvedValue(undefined);
     const config = renderChart("trend", "all");
-    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    fireEvent.click(screen.getByRole("radio", { name: "3 months" }));
     open();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Copy table" }));
     expect(clipboard.writeText).toHaveBeenCalledExactlyOnceWith(toTsv(chartExportTable(config, views.trend, "3m")));
@@ -270,7 +270,7 @@ describe("ChartMenu export", () => {
 
   it("downloads an image of a range picked after the chart shows, named after the chart", async () => {
     const config = renderChart("trend", "all");
-    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    fireEvent.click(screen.getByRole("radio", { name: "3 months" }));
     open();
     fireEvent.click(await screen.findByRole("menuitem", { name: "Download PNG" }));
     await waitFor(() => expect(saved).toEqual([{ download: "Button adoption.png", href: "blob:export", onPage: true }]));
@@ -290,7 +290,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
-        <LinkedDashboardChart title="Uses over time" config={config} view={views.trend} range="all" paths={paths} />
+        <LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={views.trend} range="all" paths={paths} />
       </ChartExportProvider>,
     );
     open();
@@ -316,7 +316,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
-        <LinkedDashboardChart title="Uses over time" config={config} view={whole} range="all" />
+        <LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={whole} range="all" />
       </ChartExportProvider>,
     );
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "button" } });
@@ -350,7 +350,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
-        <LinkedDashboardChart title="Uses over time" config={config} view={whole} range="all" />
+        <LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={whole} range="all" />
       </ChartExportProvider>,
     );
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kit" } });
@@ -387,7 +387,7 @@ describe("ChartMenu export", () => {
     render(
       <ChartExportProvider title={TITLE}>
         <ChartMenu id="chart 1" canDuplicate={false} visibility={null} canDelete={false} />
-        <LinkedDashboardChart title="Uses over time" config={config} view={{ kind: "series", series: [...series, ...kits], coverage }} range="all" />
+        <LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={{ kind: "series", series: [...series, ...kits], coverage }} range="all" />
       </ChartExportProvider>,
     );
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "kit-0" } });

@@ -1,14 +1,16 @@
 "use client";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
+import { METRIC_LABEL } from "@/lib/dashboard-format";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { chartColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
+import { Switcher } from "@/components/ui/switcher";
+import { barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
 import { useShowChart } from "./chart-export-context";
 import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
 import { CohortTable } from "./cohort-table";
 import { CohortTrendChart } from "./cohort-trend-chart";
+import { MetricMenu } from "./metric-menu";
 import type { SeriesComponents } from "./trend-legend-table";
 
 const RANGES: Array<{ value: ChartRange; label: string }> = [
@@ -23,17 +25,18 @@ const RANGES: Array<{ value: ChartRange; label: string }> = [
  * `stacked-share` consume the over-time series; `table` consumes the snapshot and
  * each cohort's change; `bars` consumes the snapshot. Client-side so it
  * can be rendered both from server pages (view route) and the builder's preview.
- * A chart over time draws `range`; with `onRangeChange` it offers the range presets
+ * `label` names what the chart counts, above it. A chart over time draws `range`; with `onRangeChange` it offers the range presets
  * once its scans span more than the shortest one. A trend chart with `change` lists its series in a table with each
  * one's change since the day the chart starts at `range`; `paths` tells same-named components apart there. On a
  * `migration` chart, each change is coloured by the way its line's role should move. With `onQueryChange`, the
  * table's search is `query`, and a trend chart draws only the series it matches. With `onShownChange`, the line a
  * trend chart shows on its own is `shown`. A chart over time colours its lines with `lineColors`, any other chart with
- * `chartColors`. `title` names a plotted chart for assistive tech. With `used`, a trend chart's table lists the
+ * `barColors`. `title` names a plotted chart for assistive tech. With `used`, a trend chart's table lists the
  * components one repo still uses behind each line.
  */
 export function DashboardChart({
   title,
+  label,
   config,
   view,
   showLegend = true,
@@ -49,6 +52,7 @@ export function DashboardChart({
   used,
 }: {
   title: string;
+  label?: ReactNode;
   config: DashboardConfig;
   view: DashboardView;
   showLegend?: boolean;
@@ -77,25 +81,10 @@ export function DashboardChart({
     const shownChange = change?.[range];
     return (
       <div>
-        {presets ? (
-          <div className="mb-3 flex justify-end">
-            <ToggleGroup
-              value={[range]}
-              onValueChange={(v) => {
-                const next = RANGES.find((r) => r.value === v[0]);
-                if (next) onRangeChange(next.value);
-              }}
-              variant="outline"
-              size="sm"
-              multiple={false}
-              aria-label="Date range"
-            >
-              {RANGES.map((r) => (
-                <ToggleGroupItem key={r.value} value={r.value}>
-                  {r.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
+        {label || presets ? (
+          <div className="mb-4 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+            {label}
+            {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
           </div>
         ) : null}
         {config.chartType === "trend" ? (
@@ -106,20 +95,30 @@ export function DashboardChart({
       </div>
     );
   }
-  const colors = chartColors(cohorts);
+  const colors = barColors(cohorts);
   if (config.chartType === "table") {
-    return view.kind === "table" ? <CohortTable points={view.points} change={view.change} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} /> : <ChartFallback />;
+    return view.kind === "table" ? (
+      <div>
+        {label ? <div className="mb-2 flex">{label}</div> : null}
+        <CohortTable points={view.points} change={view.change} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} />
+      </div>
+    ) : (
+      <ChartFallback />
+    );
   }
   if (view.kind !== "snapshot") return <ChartFallback />;
-  return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} /> : <ChartFallback />;
+  return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} /> : <ChartFallback />;
 }
 
 /**
- * A DashboardChart on a chart's own page: it opens at `range`, a picked range goes into the page's link, and the chart
- * at the range on screen, narrowed by its table's search or to a line shown on its own, is offered for export.
+ * A DashboardChart on a chart's own page, labelled with its metric, or with `pickMetric` a menu to change it. A stacked
+ * chart always shows shares, so it has no menu, and a bar chart has no label, because its columns name both. It opens
+ * at `range`, a picked range goes into the page's link, and the chart at the range on screen, narrowed by its table's
+ * search or to a line shown on its own, is offered for export.
  */
 export function LinkedDashboardChart({
   title,
+  pickMetric,
   config,
   view,
   range: initial,
@@ -129,6 +128,7 @@ export function LinkedDashboardChart({
   used,
 }: {
   title: string;
+  pickMetric: boolean;
   config: DashboardConfig;
   view: DashboardView;
   range: ChartRange;
@@ -147,7 +147,13 @@ export function LinkedDashboardChart({
     url.searchParams.set("range", next);
     window.history.replaceState(null, "", url);
   };
-  return <DashboardChart title={title} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
+  const label =
+    config.chartType === "bars" ? null : pickMetric && config.chartType !== "stacked-share" ? (
+      <MetricMenu metric={config.metric} />
+    ) : (
+      <p className="flex h-8 items-center text-sm font-semibold">{METRIC_LABEL[config.chartType === "stacked-share" ? "share" : config.metric]}</p>
+    );
+  return <DashboardChart title={title} label={label} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
 }
 
 function ChartFallback() {

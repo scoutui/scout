@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { tagColourName } from "@/lib/chart-palette";
 import { cn } from "@/lib/utils";
 
-const TH = "h-9 bg-muted px-3 text-left text-label text-muted-foreground";
+const TH = "h-9 px-3 text-left text-label text-muted-foreground";
 const CELL = "px-3 py-2.5 align-middle max-md:py-0";
 
 const editButtonId = (tagId: string) => `edit-tag-${tagId}`;
@@ -63,7 +63,6 @@ export function TagsPanel({
           <Button
             ref={addTagRef}
             variant="outline"
-            size="sm"
             onClick={openNew}
             disabled={creating || editingId !== null}
             className="ml-auto"
@@ -96,7 +95,7 @@ export function TagsPanel({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border max-md:block">
+            <tbody className="max-md:block max-md:divide-y">
               {creating ? (
                 <TagEditor
                   allTags={allTags}
@@ -139,7 +138,7 @@ function TagRow({ tag, packageNames, onEdit }: { tag: Tag; packageNames: string[
     <span className="text-muted-foreground">No scanned package</span>
   );
   return (
-    <tr className="transition-colors duration-150 ease-out hover:bg-secondary max-md:grid max-md:grid-cols-[minmax(0,1fr)_3rem] max-md:items-center max-md:gap-y-1 max-md:py-2.5 dark:hover:bg-accent motion-reduce:transition-none">
+    <tr className="transition-colors hover:bg-secondary max-md:grid max-md:grid-cols-[minmax(0,1fr)_3rem] max-md:items-center max-md:gap-y-1 max-md:py-2.5 dark:hover:bg-accent motion-reduce:transition-none">
       <td className={cn(CELL, "max-md:col-start-1 max-md:row-start-1")}>
         <span className="flex items-center gap-2">
           <TagSwatch color={tag.color} label={tagColourName(tag.color)} />
@@ -189,7 +188,7 @@ function TagPackages({ tag }: { tag: Tag }) {
           aria-expanded={open}
           aria-label={open ? undefined : `Show ${hidden.toLocaleString()} more packages in ${tag.value}`}
           onClick={() => setOpen(!open)}
-          className="inline-flex h-5 cursor-pointer items-center rounded-sm border border-border px-2 font-sans text-xs leading-none whitespace-nowrap text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none"
+          className="inline-flex h-5 cursor-pointer items-center rounded-sm border border-border px-2 font-sans text-xs leading-none whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-reduce:transition-none"
         >
           {open ? "Show fewer" : `+${hidden.toLocaleString()} more`}
         </button>

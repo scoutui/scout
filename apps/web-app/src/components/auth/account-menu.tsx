@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import { can, type Identity, type Person, ROLE_NAMES } from "@/lib/access";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
 import { CURRENT_PAGE, isUnder } from "@/components/nav/top-tabs";
 import { type Theme, useTheme } from "@/components/theme/theme-provider";
 import {
@@ -40,10 +41,7 @@ export function AccountMenu({ identity }: { identity: Identity | null }) {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label="Account"
-        className={cn(
-          "inline-flex h-8 items-center justify-center rounded-full border border-border bg-background text-xs font-medium text-foreground transition-colors hover:bg-accent",
-          person ? "w-8" : "px-3",
-        )}
+        className={cn(buttonVariants({ variant: "outline", size: person ? "icon" : "default" }), person && "text-xs")}
       >
         {person ? initials(person) : "Guest"}
       </DropdownMenuTrigger>

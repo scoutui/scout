@@ -41,4 +41,6 @@ The tests that need a database skip unless `DATABASE_URL` is set. The tests crea
 yarn turbo run test --filter=@scoutui/web-app
 ```
 
+Before you change how a page looks, read the [design guide](DESIGN.md): its colours, sizes, and which shared component to use.
+
 The read models behind the pages live in [`@scoutui/web-shared`](../../packages/web-shared).

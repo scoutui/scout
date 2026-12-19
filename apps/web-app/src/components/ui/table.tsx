@@ -24,7 +24,7 @@ function Table({
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-sm [&>tbody+tbody]:border-t", className)}
         {...props}
       />
     </div>
@@ -36,9 +36,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
     <thead
       data-slot="table-header"
       className={cn(
-        // Muted header band, separating column labels from the panel and any
-        // toolbar strip above.
-        "[&_tr]:border-b [&_tr]:bg-muted",
+        "bg-background [&_th]:relative [&_th]:after:absolute [&_th]:after:inset-x-0 [&_th]:after:bottom-0 [&_th]:after:h-px [&_th]:after:bg-border [&_tr]:hover:bg-transparent!",
         className,
       )}
       {...props}
@@ -50,7 +48,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
+      className={className}
       {...props}
     />
   )
@@ -74,7 +72,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-secondary dark:hover:bg-accent has-aria-expanded:bg-secondary dark:has-aria-expanded:bg-accent data-[state=selected]:selected",
+        "transition-colors hover:bg-secondary dark:hover:bg-accent has-aria-expanded:bg-secondary dark:has-aria-expanded:bg-accent data-[state=selected]:selected",
         className
       )}
       {...props}
@@ -108,6 +106,18 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   )
 }
 
+/** The button in a row's name cell that a press anywhere on the row stands for. */
+function TableRowButton({ className, ...props }: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="table-row-button"
+      className={cn("flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left", className)}
+      {...props}
+    />
+  )
+}
+
 function TableCaption({
   className,
   ...props
@@ -128,6 +138,7 @@ export {
   TableFooter,
   TableHead,
   TableRow,
+  TableRowButton,
   TableCell,
   TableCaption,
 }

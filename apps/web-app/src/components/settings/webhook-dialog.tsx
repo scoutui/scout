@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 import { Check, Copy } from "lucide-react";
 import { addDestination, editDestination, testDestination } from "@/app/settings/destination-actions";
 import { Button } from "@/components/ui/button";
+import { SwapIcon } from "@/components/ui/swap-icon";
 import { Input } from "@/components/ui/input";
 import { newSigningSecret } from "@/lib/signing-secret";
 import { MASK, SavedValue, UrlField } from "./connection-fields";
@@ -94,9 +95,9 @@ function SigningSecretField({ value, onChange, note }: { value: string | null; o
       ) : (
         <>
           <div className="flex gap-2">
-            <Input id={id} readOnly value={value} aria-describedby={`${id}-note`} onFocus={(event) => event.target.select()} className="font-mono md:text-xs" />
-            <Button ref={copyRef} type="button" variant="outline" size="sm" className="h-8" onClick={() => void copy(value)}>
-              {copied ? <Check aria-hidden data-icon="inline-start" /> : <Copy aria-hidden data-icon="inline-start" />}
+            <Input id={id} readOnly value={value} aria-describedby={`${id}-note`} onFocus={(event) => event.target.select()} className="font-mono" />
+            <Button ref={copyRef} type="button" variant="outline" onClick={() => void copy(value)}>
+              <SwapIcon shown={copied ? "copied" : "ready"} icons={{ ready: <Copy />, copied: <Check /> }} />
               {copied ? "Copied" : "Copy"}
             </Button>
           </div>

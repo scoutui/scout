@@ -152,7 +152,7 @@ export function ComponentsTable({
   const virtualizer = useVirtualizer({
     count: sorted.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => 37,
+    estimateSize: () => 36,
     overscan: 12,
     scrollPaddingEnd: HEAD_HEIGHT,
     initialRect: { width: 1200, height: 600 },
@@ -242,7 +242,7 @@ export function ComponentsTable({
           ) : null}
         </TableRow>
       </TableHeader>
-      <TableBody onKeyDown={onKeyDown}>
+      <TableBody className="@max-[43rem]:divide-y" onKeyDown={onKeyDown}>
         {paddingTop > 0 ? (
           <tr key="pad-top" aria-hidden>
             <td colSpan={columnCount} style={{ height: paddingTop }} />

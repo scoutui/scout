@@ -245,8 +245,8 @@ function DestinationForm<C>({
       <div className="flex items-center gap-2">
         <SendTestButton type="button" result={flash} disabled={pending} focusableWhenDisabled onClick={runTest} />
         <output className="sr-only">{tested === undefined ? "" : tested ? "Test successful" : "Test failed"}</output>
-        <DialogClose disabled={pending} render={<Button type="button" variant="ghost" size="sm" className="ms-auto" />}>Cancel</DialogClose>
-        <Button type="submit" size="sm" disabled={pending} focusableWhenDisabled>{submitLabel}</Button>
+        <DialogClose disabled={pending} render={<Button type="button" variant="ghost" className="ms-auto" />}>Cancel</DialogClose>
+        <Button type="submit" disabled={pending} focusableWhenDisabled>{submitLabel}</Button>
       </div>
     </form>
   );

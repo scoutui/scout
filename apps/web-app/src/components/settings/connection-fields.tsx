@@ -27,7 +27,7 @@ export function SavedValue({ id, text, inputRef, errorId, button, buttonLabel, o
         className="border-border font-mono text-muted-foreground"
       />
       <span id={hiddenId} className="sr-only">Hidden</span>
-      <Button type="button" variant="outline" size="sm" className="h-8" aria-label={buttonLabel} onClick={onReplace}>{button}</Button>
+      <Button type="button" variant="outline" aria-label={buttonLabel} onClick={onReplace}>{button}</Button>
     </div>
   );
 }

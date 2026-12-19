@@ -32,7 +32,8 @@ export const CURRENT_PAGE =
 
 /**
  * The top bar. From `sm` up, one sticky row: logo, tabs, then the right slot. Below `sm`, the sticky row holds the
- * logo and the right slot, and the tabs sit in a second row that scrolls away with the page.
+ * logo and the right slot, and the tabs sit in a second row that scrolls away with the page, leaving its bottom line
+ * under the sticky row.
  */
 export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean; rightSlot?: React.ReactNode }) {
   const pathname = usePathname();
@@ -43,7 +44,7 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
   const current = tabOf(pathname);
   return (
     <>
-      <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-background">
+      <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-top-bar max-sm:border-transparent">
         <SkipLink />
         <div className="mx-auto flex h-full max-w-[1600px] items-stretch px-4 sm:px-8 lg:px-10">
           <Link
@@ -57,7 +58,8 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
           {rightSlot ? <div className="ml-auto flex shrink-0 items-center pl-4">{rightSlot}</div> : null}
         </div>
       </header>
-      <TabRail tabs={tabs} current={current} className="flex h-11 border-b border-border/70 px-1 sm:hidden" />
+      <TabRail tabs={tabs} current={current} className="flex h-10.75 bg-top-bar px-1 sm:hidden" />
+      <div aria-hidden className="sticky top-[calc(var(--top-bar-height)-1px)] z-30 h-px bg-border/70 sm:hidden" />
     </>
   );
 }

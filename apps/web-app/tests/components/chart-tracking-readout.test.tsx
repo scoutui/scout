@@ -42,6 +42,6 @@ describe("ChartTrackingReadout", () => {
   ])("with the link's search %j and the page's range %s, reads %s", (query, range, text) => {
     search.params = new URLSearchParams(query);
     const { container } = render(<ChartTrackingReadout entry={entry} range={range as "3m" | "all"} />);
-    expect(container.textContent).toBe(text);
+    expect([...(container.firstElementChild?.children ?? [])].map((fact) => fact.textContent)).toEqual(text.split(" · "));
   });
 });

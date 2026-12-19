@@ -9,7 +9,7 @@ function Drawer(props: DrawerPrimitive.Root.Props) {
 }
 
 const POPUP =
-  "flex flex-col bg-card text-card-foreground shadow-lg outline-none transition-transform duration-200 ease-out motion-reduce:transition-none"
+  "flex flex-col bg-card text-card-foreground shadow-lg outline-none transition-transform"
 
 /**
  * A drawer's panel: a sheet that rises from the bottom edge, up to 576px wide,
@@ -23,13 +23,13 @@ function DrawerContent({
 }: DrawerPrimitive.Popup.Props) {
   return (
     <DrawerPrimitive.Portal>
-      <DrawerPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none dark:bg-black/60" />
+      <DrawerPrimitive.Backdrop className="fixed inset-0 z-50 bg-black/30 transition-opacity data-starting-style:opacity-0 data-ending-style:opacity-0 dark:bg-black/60" />
       <DrawerPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center">
         <DrawerPrimitive.Popup
           data-slot="drawer-content"
           className={cn(
             POPUP,
-            "max-h-[85vh] w-full max-w-xl overflow-hidden rounded-t-2xl border-t [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)] sm:border-x",
+            "max-h-[85vh] w-full max-w-xl overflow-hidden rounded-t-md border-t [transform:translateY(var(--drawer-swipe-movement-y,0px))] data-starting-style:[transform:translateY(100%)] data-ending-style:[transform:translateY(100%)] sm:border-x",
           )}
           {...props}
         >

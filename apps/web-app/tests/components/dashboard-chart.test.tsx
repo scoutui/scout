@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CohortPoint, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { DashboardChart, LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
 
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/charts/c1", useSearchParams: () => new URLSearchParams("range=3m") }));
+
 const oldButton = { cohortKey: "component:old", label: "OldButton", color: "", role: "deprecated" as const };
 const newButton = { cohortKey: "component:new", label: "NewButton", color: "" };
 const points: CohortPoint[] = [
@@ -25,6 +28,7 @@ const charts: Array<[DashboardConfig["chartType"], DashboardView]> = [
 ];
 
 beforeEach(() => {
+  window.getSelection()?.removeAllRanges();
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 640, 320));
 });
 
@@ -37,18 +41,19 @@ describe("DashboardChart deprecated series", () => {
       metric: "count",
     };
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    if (chartType === "bars" || chartType === "table") {
+      expect(screen.getAllByText("Deprecated").map((word) => word.closest("tr")?.textContent)).toEqual([expect.stringContaining("OldButton")]);
+      return;
+    }
     const triangles = container.querySelectorAll("svg.lucide-triangle-alert");
     expect(triangles).toHaveLength(1);
-    expect(screen.getAllByText("deprecated")).toHaveLength(1);
-    let labelled = triangles[0]?.parentElement;
-    while (labelled && !labelled.textContent?.includes("Button")) labelled = labelled.parentElement;
-    expect(labelled?.textContent).toContain("OldButton");
-    expect(labelled?.textContent).not.toContain("NewButton");
+    const marked = chartType === "trend" ? screen.getByRole("button", { name: "OldButton deprecated" }) : screen.getByTitle("OldButton").parentElement;
+    expect(marked).toContainElement(triangles[0] as unknown as HTMLElement);
   });
 });
 
 describe("DashboardChart name", () => {
-  it.each(charts.filter(([chartType]) => chartType !== "table"))("names the %s chart's plot with its title", (chartType, view) => {
+  it.each(charts.filter(([chartType]) => chartType !== "table" && chartType !== "bars"))("names the %s chart's plot with its title", (chartType, view) => {
     const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "component", componentId: "old" }], chartType, metric: "count" };
     const { container } = render(<DashboardChart title="Migration: OldButton → NewButton" config={config} view={view} />);
     expect(container.querySelector(".recharts-surface > title")?.textContent).toBe("Migration: OldButton → NewButton");
@@ -110,32 +115,24 @@ describe("DashboardChart deprecated-only series", () => {
   });
 });
 
-describe("DashboardChart bar labels", () => {
-  it("leaves room in the label column for a package under a bar's name", () => {
-    const button = { cohortKey: "component:btn", label: "Button · @example-ds/pie-button-group", color: "" };
-    const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "component", componentId: "btn" }], chartType: "bars", metric: "count" };
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={{ kind: "snapshot", points: [{ ...button, value: 90, componentCount: 1 }] }} />);
-    const tick = container.querySelector(".recharts-yAxis-tick-labels text") as SVGTextElement;
-    expect([...tick.children].map((line) => line.textContent)).toEqual(["Button", "@example-ds/pie-button-group"]);
-    expect(Number(tick.getAttribute("x"))).toBeGreaterThanOrEqual("@example-ds/pie-button-group".length * 6.6);
-  });
-
-  it("breaks a long package under a bar's name after its scope, and keeps a short one on one line", () => {
-    const long = { cohortKey: "component:long", label: "PieButton · @example-design-system/pie-button-group-extended", color: "" };
-    const short = { cohortKey: "component:short", label: "Button · @example/ui", color: "" };
-    const config: DashboardConfig = {
-      scope: { kind: "all" },
-      cohorts: [{ kind: "component", componentId: "long" }, { kind: "component", componentId: "short" }],
-      chartType: "bars",
-      metric: "count",
-    };
-    const view: DashboardView = { kind: "snapshot", points: [{ ...long, value: 90, componentCount: 1 }, { ...short, value: 22, componentCount: 1 }] };
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
-    const ticks = [...container.querySelectorAll(".recharts-yAxis-tick-labels text")].map((t) => [...t.children].map((line) => line.textContent));
-    expect(ticks).toEqual([
-      ["PieButton", "@example-design-system/", "pie-button-group-extended"],
-      ["Button", "@example/ui"],
-    ]);
+describe("DashboardChart bars", () => {
+  const button = { cohortKey: "component:btn", label: "Button · @example/ui", color: "" };
+  const legacy = { cohortKey: "component:old", label: "Button · @example/legacy", color: "", role: "deprecated" as const };
+  const local = { cohortKey: "local", label: "Local", color: "" };
+  const barPoints: CohortPoint[] = [
+    { ...local, value: 50, componentCount: 1 },
+    { ...button, value: 150, componentCount: 1 },
+    { ...legacy, value: 0, componentCount: 1 },
+  ];
+  it("lists each bar's uses and its share of them, largest first, in teal, or orange with the word when deprecated", () => {
+    const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "bars", metric: "count" };
+    render(<DashboardChart title="Uses now" config={config} view={{ kind: "snapshot", points: barPoints }} />);
+    const rows = within(screen.getByRole("table", { name: "Uses now" })).getAllByRole("row").slice(1);
+    const numbers = (row: HTMLElement) => [...row.querySelectorAll(".tabular-nums")].map((cell) => cell.textContent);
+    expect(rows.map((row) => row.querySelector("[title]")?.textContent)).toEqual(["Button@example/ui", "Local", "Button@example/legacyDeprecated"]);
+    expect(rows.map(numbers)).toEqual([["150", "75%"], ["50", "25%"], ["0", "0%"]]);
+    expect(rows.map((row) => row.querySelector("rect")?.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-primary)", "var(--viz-deprecated)"]);
+    expect(rows.map((row) => row.querySelector("rect")?.getAttribute("width")?.slice(0, 5))).toEqual(["100%", "33.33", "0%"]);
   });
 });
 
@@ -164,21 +161,21 @@ const yTop = (container: HTMLElement) =>
 const lines = (container: HTMLElement) => container.querySelectorAll(".recharts-area-curve").length;
 const curve = (container: HTMLElement, key: string) => container.querySelector(`.recharts-area-curve[name="${key}"]`);
 const strokeOf = (container: HTMLElement, key: string) => curve(container, key)?.getAttribute("stroke");
-const swatchOf = (row: HTMLElement) => row.querySelector("button span[aria-hidden]")?.getAttribute("style");
+const swatchOf = (row: HTMLElement) => row.querySelector("button rect")?.getAttribute("fill");
 const tableRow = (name: string) => within(screen.getByRole("table")).getAllByRole("row").find((r) => r.textContent?.startsWith(name)) as HTMLElement;
 
 describe("DashboardChart date range", () => {
   it("offers 3 months, 6 months, 1 year and All once the scans span more than 3 months", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={() => {}} />);
-    const group = screen.getByRole("group", { name: "Date range" });
-    expect(within(group).getAllByRole("button").map((b) => b.textContent)).toEqual(["3 months", "6 months", "1 year", "All"]);
+    const group = screen.getByRole("radiogroup", { name: "Date range" });
+    expect(within(group).getAllByRole("radio").map((r) => r.closest("label")?.textContent)).toEqual(["3 months", "6 months", "1 year", "All"]);
   });
 
   it("offers no range while the scans span 3 months or less", () => {
     const [config] = trendOf([oldUi, newUi]);
     render(<DashboardChart title="Uses over time" config={config} view={{ kind: "series", series, coverage }} range="all" onRangeChange={() => {}} />);
-    expect(screen.queryByRole("group", { name: "Date range" })).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Date range" })).toBeNull();
   });
 
   it("rescales the y-axis to the scans inside the range", () => {
@@ -193,20 +190,28 @@ describe("DashboardChart date range", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     const onRangeChange = vi.fn();
     render(<DashboardChart title="Uses over time" config={config} view={view} range="all" onRangeChange={onRangeChange} />);
-    fireEvent.click(screen.getByRole("button", { name: "6 months" }));
+    fireEvent.click(screen.getByRole("radio", { name: "6 months" }));
     expect(onRangeChange).toHaveBeenCalledWith("6m");
   });
 
   it("opens a saved chart at its saved range and keeps a picked range in the link, beside the metric", () => {
     window.history.replaceState(null, "", "http://localhost:3000/charts/c1?metric=count");
     const [config, view] = trendOf([oldUi, newUi], "3m");
-    const { container } = render(<LinkedDashboardChart title="Uses over time" config={config} view={view} range="3m" />);
-    expect(screen.getByRole("button", { name: "3 months" })).toHaveAttribute("aria-pressed", "true");
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="3m" />);
+    expect(screen.getByRole("radio", { name: "3 months" })).toBeChecked();
     expect(yTop(container)).toBeLessThan(100);
-    fireEvent.click(screen.getByRole("button", { name: "1 year" }));
+    fireEvent.click(screen.getByRole("radio", { name: "1 year" }));
     expect(new URLSearchParams(window.location.search).get("range")).toBe("1y");
     expect(new URLSearchParams(window.location.search).get("metric")).toBe("count");
     expect(yTop(container)).toBeGreaterThanOrEqual(600);
+  });
+
+  it("puts the metric picked in the chart's label in the link, beside the range", async () => {
+    const [config, view] = trendOf([oldUi, newUi]);
+    render(<LinkedDashboardChart title="Uses over time" pickMetric config={config} view={view} range="3m" />);
+    fireEvent.click(screen.getByRole("button", { name: "Show: Uses" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "% of uses" }));
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/charts/c1?range=3m&metric=share", { scroll: false });
   });
 
   it.each([
@@ -277,12 +282,12 @@ describe("DashboardChart legend", () => {
 
   it("names each of up to four lines in full at its end, with its package beside its name", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
-    const long = { ...monthly("long", () => 3), cohortKey: "component:long", label: "SkeletonContainerHeader · @example/ui" };
+    const long = { ...monthly("long", () => 3), cohortKey: "component:long", label: "SkeletonHeader · @example/ui" };
     const card = { ...monthly("card", () => 1), cohortKey: "component:card", label: "Card · @example/ui-kit" };
     const [config, view] = trendOf([long, card]);
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
-    const label = screen.getByRole("button", { name: "SkeletonContainerHeader @example/ui" });
-    expect(within(label).getByText("SkeletonContainerHeader")).toBeInTheDocument();
+    const label = screen.getByRole("button", { name: "SkeletonHeader @example/ui" });
+    expect(within(label).getByText("SkeletonHeader")).toBeInTheDocument();
     expect(label.querySelectorAll("text")).toHaveLength(1);
     expect(container.querySelector(".recharts-surface")?.textContent).not.toContain("…");
   });
@@ -325,6 +330,30 @@ describe("DashboardChart legend", () => {
     expect(screen.getAllByRole("button", { name: "new-ui" }).map((b) => b.closest("svg") === null)).toEqual([under]);
   });
 
+  it.each([
+    ["names both lines that end level at different days", 3, "new-ui", ["old-ui", "new-ui"]],
+    ["names neither of two lines that end level on the same day", 11, "new-ui", []],
+    ["leaves out only a name wider than the plot", 11, "x".repeat(60), ["old-ui"]],
+  ] as const)("at 375px wide, %s", (_, oldEnd, newName, expected) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 375, 320));
+    const ended = monthly("old-ui", () => 10);
+    const [config, view] = trendOf([{ ...ended, points: ended.points.slice(0, oldEnd + 1) }, monthly(newName, () => 10)]);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const inPlot = [...container.querySelectorAll(".recharts-surface text[text-anchor=end][stroke]")].map((t) => t.textContent);
+    expect(inPlot).toEqual(expected);
+  });
+
+  it("at 375px wide, keeps the name of a line that ends early inside the plot", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 375, 320));
+    const name = "old-ui-components";
+    const ended = monthly(name, () => 10);
+    const [config, view] = trendOf([{ ...ended, points: ended.points.slice(0, 2) }, newUi]);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const label = [...container.querySelectorAll(".recharts-surface text[text-anchor=end][stroke]")].find((t) => t.textContent === name);
+    const plotLeft = Number(container.querySelector(".recharts-cartesian-grid line")?.getAttribute("x1"));
+    expect(Number(label?.getAttribute("x")) - plotLeft).toBeGreaterThan(name.length * 5);
+  });
+
   it("names a line at its end while its table row is hovered, when the chart draws more than four", async () => {
     const [config, view] = trendOf(many);
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
@@ -351,24 +380,24 @@ describe("DashboardChart legend", () => {
     expect(rowNames(table)).toEqual(names);
   });
 
-  it("lists two lines in a table with each one's change when the chart has it, in its own column and under its uses for a narrow table", () => {
+  it("lists two lines in a table with each one's change when the chart has it, in its own column", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     render(<DashboardChart title="Uses over time" config={config} view={view} change={{ all: { "package:old-ui": 72, "package:new-ui": 0 } }} />);
     const rows = within(within(screen.getByRole("table")).getAllByRole("rowgroup")[1] as HTMLElement).getAllByRole("row");
     expect(rows.map((r) => [...r.querySelectorAll("td")].map((td) => [...td.childNodes].map((node) => node.textContent)))).toEqual([
-      [["old-ui"], ["40", "+72"], ["+72"]],
-      [["new-ui"], ["16", "0"], ["0"]],
+      [["old-ui"], ["40"], ["+72"]],
+      [["new-ui"], ["16"], ["0"]],
     ]);
   });
 
   it.each([
-    ["a migration's old component going down green", true, "deprecated", "count", -8, "−8", "text-status-ok"],
-    ["a migration's old component going up red", true, "deprecated", "count", 3, "+3", "text-status-err"],
-    ["a migration's replacement going up green", true, "successor", "count", 9, "+9", "text-status-ok"],
-    ["a migration's replacement going down red", true, "successor", "count", -2, "−2", "text-status-err"],
+    ["a migration's old component going down green", true, "deprecated", "count", -8, "↓ 8", "text-status-ok"],
+    ["a migration's old component going up red", true, "deprecated", "count", 3, "↑ 3", "text-status-err"],
+    ["a migration's replacement going up green", true, "successor", "count", 9, "↑ 9", "text-status-ok"],
+    ["a migration's replacement going down red", true, "successor", "count", -2, "↓ 2", "text-status-err"],
     ["no change muted", true, "deprecated", "count", 0, "0", "text-muted-foreground"],
     ["a share change too small to show muted", true, "deprecated", "share", -0.0002, "0", "text-muted-foreground"],
-    ["a migration's line with no role muted", true, undefined, "count", 5, "+5", "text-muted-foreground"],
+    ["a migration's line with no role muted", true, undefined, "count", 5, "↑ 5", "text-muted-foreground"],
     ["a saved chart's deprecated line going down muted", false, "deprecated", "count", -8, "−8", "text-muted-foreground"],
     ["a saved chart's deprecated line going up muted", false, "deprecated", "count", 3, "+3", "text-muted-foreground"],
   ] as const)("shows %s in the Change column", (_, migration, role, metric, delta, text, tone) => {
@@ -388,30 +417,29 @@ describe("DashboardChart legend", () => {
     ["1 year, which reaches back past the first scan", trendOf([oldUi, newUi])[1], "1y", "Change since 1 Oct 2025", "+9"],
     ["All", trendOf([oldUi, newUi])[1], "all", "Change since 1 Oct 2025", "+11"],
     ["a saved 3 months over scans that span less, which offers no range", shortSpan, "3m", "Change since 1 Sep", "+3"],
-  ] as const)("at %s, heads Change with the day the chart starts, and its year when the chart spans more than one, just Change under Uses for a narrow table, and shows the change since then", (_, view, range, heading, delta) => {
+  ] as const)("at %s, heads Change with the day the chart starts, and its year when the chart spans more than one, and shows the change since then", (_, view, range, heading, delta) => {
     const [config] = trendOf([oldUi, newUi]);
     const change = { "3m": { "package:new-ui": 3 }, "6m": { "package:new-ui": 6 }, "1y": { "package:new-ui": 9 }, all: { "package:new-ui": 11 } };
     render(<DashboardChart title="Uses over time" config={config} view={view} range={range} onRangeChange={() => {}} change={change} />);
     const table = screen.getByRole("table");
-    const headings = within(table).getAllByRole("button", { name: heading });
-    expect(headings.map((button) => button.textContent?.replace(/\s/g, " "))).toEqual([heading, "Change"]);
-    for (const button of headings) expect(button).toHaveAttribute("title", heading);
+    const button = within(table).getByRole("button", { name: heading });
+    expect(button).toHaveTextContent(heading);
+    expect(button).toHaveAttribute("title", heading);
     const row = within(table).getAllByRole("row").find((r) => r.textContent?.startsWith("new-ui"));
     expect(row?.querySelectorAll("td")[2]).toHaveTextContent(delta);
   });
 
-  it("sorts by change from its own heading or the one under Uses for a narrow table, marks both sorted, and lists lines with nothing to compare last", () => {
+  it("sorts by change from its heading, marks it sorted, and lists lines with nothing to compare last", () => {
     const [config, view] = trendOf([oldUi, newUi, monthly("mid-ui", () => 20)]);
     render(<DashboardChart title="Uses over time" config={config} view={view} change={{ all: { "package:old-ui": 72, "package:new-ui": -5, "package:mid-ui": null } }} />);
     const table = screen.getByRole("table");
-    const [own, stacked] = within(table).getAllByRole("button", { name: "Change since 1 Oct 2025" }) as [HTMLElement, HTMLElement];
-    const sorted = () => within(table).getAllByRole("columnheader").flatMap((head) => (head.contains(own) || head.contains(stacked) ? [head.getAttribute("aria-sort")] : []));
-    fireEvent.click(own);
+    const change = within(table).getByRole("button", { name: "Change since 1 Oct 2025" });
+    fireEvent.click(change);
     expect(rowNames(table)).toEqual(["old-ui", "new-ui", "mid-ui"]);
-    expect(sorted()).toEqual(["descending", "descending"]);
-    fireEvent.click(stacked);
+    expect(change.closest("th")).toHaveAttribute("aria-sort", "descending");
+    fireEvent.click(change);
     expect(rowNames(table)).toEqual(["new-ui", "old-ui", "mid-ui"]);
-    expect(sorted()).toEqual(["ascending", "ascending"]);
+    expect(change.closest("th")).toHaveAttribute("aria-sort", "ascending");
   });
 
   it.each([

@@ -12,7 +12,7 @@ export function LoadError({ what, reset }: { what: string; reset: () => void }) 
       icon={<CircleX className="size-6 text-status-err" />}
       title={`Couldn't load ${what}.`}
       action={
-        <Button variant="ghost" size="sm" onClick={reset}>
+        <Button variant="ghost" onClick={reset}>
           Try again
         </Button>
       }

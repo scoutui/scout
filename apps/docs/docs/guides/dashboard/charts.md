@@ -40,7 +40,7 @@ To compare libraries you need a [tag](/docs/reference/glossary#tag) for each. [T
 2. Type a name into **Name**, for example `acme-ui vs acme-ui-legacy`. You can also add a **Description**, which shows under the chart's name on its page.
 3. Under **Repos**, keep **All repos**, or pick one repo such as `storefront`.
 4. Under **Chart type**, pick **Trend**.
-5. Under **Metric**, keep **Uses** to chart [uses](/docs/reference/glossary#use), or pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, so **Metric** stays on **% of uses** when you pick it.
+5. Under **Metric**, keep **Uses** to chart [uses](/docs/reference/glossary#use), or pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, so **Metric** stays on **% of uses** when you pick it. **Bars** shows both, so it has no **Metric**.
 6. Under **Visibility**, keep **Private** so only you and Admins can open the chart, or pick **Shared** so everyone signed in can.
 7. In the **Series** column beside the preview, check `acme-ui` and `acme-ui-legacy` under **Tags**.
 8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears under **Private** or **Shared charts** on the **Charts** page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
@@ -100,7 +100,7 @@ The export covers the period picked at the top of the chart and the lines drawn.
 
 ## Change or delete a chart
 
-On a chart's page, except for a **Stacked** chart, the **Uses** and **% of uses** toggle switches the view without changing the saved chart.
+On a **Trend** or **Table** chart's page, press **Uses** or **% of uses** at the top left of the chart to pick the other one. The saved chart doesn't change. A **Stacked** chart shows only **% of uses**, and a **Bars** chart shows both beside each bar.
 
 Only the person who created a chart, or an Admin, can change or delete it, so only they see **Edit**, and **Delete chart…** under **⋯**.
 

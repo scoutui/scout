@@ -151,10 +151,10 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
 function StoryPlaceholder({ slow }: { slow: boolean }) {
   return (
     <div aria-hidden className={cn("space-y-1.5", !slow && "invisible")}>
-      <div className="h-[0.825rem] w-24 rounded bg-muted" />
-      <div className="h-5 w-44 rounded bg-muted" />
+      <div className="h-[0.825rem] w-24 rounded-sm bg-muted" />
+      <div className="h-5 w-44 rounded-sm bg-muted" />
       <div className="pb-4.5">
-        <div className="rounded bg-muted" style={{ aspectRatio: `${W} / ${heightOf(1)}` }} />
+        <div className="rounded-sm bg-muted" style={{ aspectRatio: `${W} / ${heightOf(1)}` }} />
       </div>
     </div>
   );

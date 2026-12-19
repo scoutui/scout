@@ -6,7 +6,7 @@ import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, Dashbo
 import { TAG_COLOURS } from "@scoutui/web-shared/client";
 import { chartFigure, type ChartFigure } from "@/lib/chart-figure";
 import { chartPng, type FigureContext, lightChartColors, paintFigure } from "@/lib/chart-png";
-import { type ChartCohort, chartColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, lineColors } from "@/lib/dashboard-chart-data";
 import { figureTexts } from "../helpers/figure-texts";
 
 const MORNING = "2026-09-01T09:05:00Z";
@@ -138,13 +138,15 @@ describe("paintFigure", () => {
     expect([...strokes].sort()).toEqual([figure.palette.grid, ...figure.marks.lines.map((l) => l.color)].sort());
   });
 
-  it("shortens text that would run past its width, ending it with …", () => {
+  it("shortens text that would run past its width, ending it with … and its whole mark", () => {
     const figure = drawn(config("trend"), { kind: "series", series: countSeries, coverage });
     const { ctx, calls } = recorder(10);
     const [title] = figure.title;
     if (!title) throw new Error("expected a title");
     paintFigure(ctx, { ...figure, title: [{ ...title, text: "Button adoption across every repo", maxWidth: 100 }] }, FONTS);
     expect(textsDrawn(calls)).toContain("Button ad…");
+    paintFigure(ctx, { ...figure, title: [{ ...title, text: "Button adoption", mark: " · Old", maxWidth: 120 }] }, FONTS);
+    expect(textsDrawn(calls)).toContain("Butto… · Old");
   });
 });
 
@@ -236,7 +238,7 @@ describe("lightChartColors", () => {
       ...Array.from({ length: 7 }, (_, i) => ({ cohortKey: `package:@example/p${i}`, color: "" })),
     ];
     const resolved = lightChartColors();
-    for (const key of [...new Set(chartColors(every).values()), "background", "ink", "muted", "grid"]) {
+    for (const key of [...new Set(lineColors(every).values()), "background", "ink", "muted", "grid"]) {
       expect(resolved[key], key).toMatch(/\S/);
     }
   });
