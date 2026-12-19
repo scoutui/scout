@@ -81,7 +81,7 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 ### Filter by prop value
 
-**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its three most used values, each with its number of uses, and **Show all** for the rest. A value can be:
+**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its first three values, each with its number of uses, and **Show all** for the rest. A value can be:
 
 - `primary`: a value written in the code, as in `variant="primary"`.
 - `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout reads in full that leave the prop out. A default that's a variable shows its name, as in `{defaultIcon} (default)`.

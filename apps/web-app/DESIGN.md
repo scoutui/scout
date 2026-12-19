@@ -38,7 +38,7 @@ The interface is black, white, and grey, so any other colour on screen carries d
 | 13px | `text-label` | Column headings, field labels, and small section headings |
 | 12px | `text-code` | A path or version under a name, in mono. Nothing is smaller |
 
-- Mona Sans is for words, including the names of charts and of the series in them.
+- Mona Sans is for words, including the names of charts, of the series in them, and of the repos, folders, and files a component is used in.
 - `font-mono` is for what comes from code: package, component, and repo names in lists, plus versions, branches, commits, paths, props, and values.
 - Numbers that line up or change take `tabular-nums`, and number columns align right.
 

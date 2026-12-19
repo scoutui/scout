@@ -154,7 +154,7 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
   const top = pinned ? SECTION_TOP : undefined;
   return (
     <tr className="group/g">
-      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, GUTTERS, "text-left font-normal before:start-4 sm:before:start-6", section.label === null && "before:end-4 sm:before:end-3")} style={top}>
+      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, GUTTERS, "text-left font-normal before:start-4 sm:before:start-6")} style={top}>
         <div className="flex h-5 min-w-0 items-center gap-2">
           <span className="flex min-w-0 items-baseline gap-2" title={headingTitle(section, byPackage)}>
             {section.label !== null ? <span className="shrink-0 font-semibold">{section.label}</span> : null}

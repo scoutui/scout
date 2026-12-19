@@ -101,8 +101,8 @@ export function UsageColumn({
           <ChevronRight aria-hidden className={cn(CHEVRON, open && "rotate-90")} />
           {title}
         </button>
-        {/* Folded above the files: from sm at most 24rem wide, and two columns once the panel has room for two columns of
-            at least 20rem, the column's width from lg. Used in is on the left, the props on the right. */}
+        {/* Folded above the files: from sm at most 24rem wide, and two columns once the panel has room for both at
+            20rem or more. Used in is on the left, the props on the right. */}
         <div
           id="usage-column-body"
           className={cn(
@@ -193,7 +193,7 @@ function FilterRow({
     >
       <span className="min-w-0 truncate">{label}</span>
       {share === undefined ? null : <Track share={share} dim={dim} />}
-      {count === undefined ? null : <span className="text-right text-sm tabular-nums">{count.toLocaleString()}</span>}
+      {count === undefined ? null : <span className="justify-self-end text-sm tabular-nums">{count.toLocaleString()}</span>}
       <FilterCue selected={selected} />
     </button>
   );
@@ -404,7 +404,7 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
           ))}
           {row.values.length > FIRST_VALUES ? (
             <li>
-              <Button variant="ghost" size="xs" aria-expanded={all} aria-label={`${all ? "Show fewer" : "Show all"} values of ${row.name}`} onClick={() => setAll(!all)} className="-ms-[calc(0.5rem+1px)] my-0.5 cursor-pointer font-normal text-muted-foreground">
+              <Button variant="ghost" size="xs" data-show-all={all ? undefined : ""} aria-expanded={all} aria-label={`${all ? "Show fewer" : "Show all"} values of ${row.name}`} onClick={() => setAll(!all)} className="-ms-[calc(0.5rem+1px)] my-0.5 cursor-pointer font-normal text-muted-foreground">
                 {all ? "Show fewer" : "Show all"}
               </Button>
             </li>
