@@ -212,7 +212,7 @@ export function paintFigure(ctx: FigureContext, figure: ChartFigure, fonts: Figu
     ctx.font = mono(15);
     const valueWidth = ctx.measureText(entry.value).width;
     const labelX = entry.x + SWATCH + SWATCH_GAP;
-    const label = fit(ctx, entry.label, entry.width - SWATCH - SWATCH_GAP - VALUE_GAP - valueWidth);
+    const label = fit(ctx, entry.label, entry.width - SWATCH - SWATCH_GAP - VALUE_GAP - valueWidth, entry.mark);
     write(ctx, { text: label, x: labelX, y: entry.y, align: "left", maxWidth: Number.POSITIVE_INFINITY }, mono(15), palette.ink);
     const valueX = labelX + ctx.measureText(label).width + VALUE_GAP;
     write(ctx, { text: entry.value, x: valueX, y: entry.y, align: "left", maxWidth: valueWidth }, mono(15), palette.muted);
@@ -232,13 +232,13 @@ function write(ctx: FigureContext, text: FigureText, font: string, color: string
   ctx.font = font;
   ctx.fillStyle = color;
   ctx.textAlign = text.align;
-  ctx.fillText(fit(ctx, text.text, text.maxWidth), text.x, text.y);
+  ctx.fillText(fit(ctx, text.text, text.maxWidth, text.mark), text.x, text.y);
 }
 
-function fit(ctx: FigureContext, text: string, maxWidth: number): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
+function fit(ctx: FigureContext, text: string, maxWidth: number, mark = ""): string {
+  if (ctx.measureText(text + mark).width <= maxWidth) return text + mark;
   for (let end = text.length - 1; end > 0; end--) {
-    const shortened = `${text.slice(0, end).trimEnd()}${ELLIPSIS}`;
+    const shortened = `${text.slice(0, end).trimEnd()}${ELLIPSIS}${mark}`;
     if (ctx.measureText(shortened).width <= maxWidth) return shortened;
   }
   return ELLIPSIS;

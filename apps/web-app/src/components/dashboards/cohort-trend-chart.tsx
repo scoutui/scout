@@ -141,6 +141,7 @@ export function CohortTrendChart({
     state.activeTooltipIndex == null ? null : nearestLine(rows[Number(state.activeTooltipIndex)], series.map((s) => s.cohortKey), yScale.current, state.activeCoordinate?.y);
   const config = cohortChartConfig(allSeries);
   const shared = sharedPackage(allSeries.map((s) => s.label));
+  const mark = (key: string) => (deprecatedOnly.has(key) ? DEPRECATED_ONLY : undefined);
   const lastTByKey = new Map(series.map((s) => [s.cohortKey, s.points[s.points.length - 1]?.t]));
   const joins = lineJoins(series);
   const lone = series.length === 1;
@@ -152,7 +153,7 @@ export function CohortTrendChart({
     width !== null && series.length <= END_LABELS_UP_TO
       ? endLabelLines(series, {
           shared,
-          deprecatedOnly,
+          mark,
           paths: paths ?? {},
           column: Math.min(LABEL_COLUMN, labelRoom - LABEL_START),
           width: (parts) => lineWidth(parts, 0),
@@ -171,7 +172,7 @@ export function CohortTrendChart({
   });
   const lit = series.find((s) => s.cohortKey === highlighted);
   const inside = width === null || beside ? [] : [...(lit ? [lit] : []), ...(series.length <= END_LABELS_UP_TO ? series.filter((s) => s !== lit) : [])];
-  const names = endLabelLines(inside, { shared, deprecatedOnly, paths: {}, column: Number.POSITIVE_INFINITY, width: () => 0, beside: () => 0 }).map(({ cohortKey, lines }) => {
+  const names = endLabelLines(inside, { shared, mark, paths: {}, column: Number.POSITIVE_INFINITY, width: () => 0, beside: () => 0 }).map(({ cohortKey, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
     const points = s?.points ?? [];
     return {
@@ -464,28 +465,31 @@ type InsideName = { cohortKey: string; role: CohortRole | undefined; color: stri
 
 /**
  * Each name inside the plot by its line's end, above the line, or below one that falls, over a halo in the page's
- * colour. Its package shows while both take half the plot or less. Names that would run into each other are left out,
- * except the first when it's `lit`.
+ * colour, and no further left than the plot. Its package shows while both take half the plot or less. A name wider than
+ * the plot is left out, and so are names that would run into each other, except the first when it's `lit`.
  */
 function InsideNames({ names, lit, dimmed }: { names: InsideName[]; lit: boolean; dimmed: (cohortKey: string) => boolean }) {
   const scales = usePlotScales();
   if (!scales) return null;
   const { x, y, plot } = scales;
-  const ats = names.map(({ value, falls }) => {
-    const cy = y(value) ?? 0;
-    const below = (falls && cy + BELOW < plot.y + plot.height) || cy + ABOVE - NAME_TEXT.fontSize < 0;
-    return cy + (below ? BELOW : ABOVE);
-  });
+  const placed = names
+    .map(({ role, ts, value, falls, parts: all, ...name }) => {
+      const cy = y(value) ?? 0;
+      const below = (falls && cy + BELOW < plot.y + plot.height) || cy + ABOVE - NAME_TEXT.fontSize < 0;
+      const parts = lineWidth(all, 0) <= plot.width / 2 ? all : all.slice(0, 1);
+      const width = lineWidth(parts, 0) + (role === "deprecated" ? MARK_ROOM : 0);
+      const right = Math.max((x(ts) ?? 0) + NO_LABELS_MARGIN, plot.x + width);
+      return { ...name, role, parts, at: cy + (below ? BELOW : ABOVE), left: right - width, right };
+    })
+    .filter(({ left, right }) => right - left <= plot.width);
   return (
     <ZIndexLayer zIndex={DefaultZIndexes.area + 2}>
-      {names.map(({ cohortKey, role, color, ts, parts: all }, i) => {
-        const at = ats[i] ?? 0;
-        if (!(lit && i === 0) && ats.some((other, n) => n !== i && Math.abs(other - at) < LABEL_LINE)) return null;
-        const parts = lineWidth(all, 0) <= plot.width / 2 ? all : all.slice(0, 1);
-        const right = (x(ts) ?? 0) + NO_LABELS_MARGIN;
+      {placed.map(({ cohortKey, role, color, parts, at, left, right }) => {
+        const meets = (other: (typeof placed)[number]) => Math.abs(other.at - at) < LABEL_LINE && other.left < right && left < other.right;
+        if (!(lit && cohortKey === names[0]?.cohortKey) && placed.some((other) => other.cohortKey !== cohortKey && meets(other))) return null;
         return (
           <g key={cohortKey} pointerEvents="none" opacity={dimmed(cohortKey) ? 0.25 : 1} className="transition-opacity">
-            {role === "deprecated" ? <AlertTriangle aria-hidden x={right - lineWidth(parts, 0) - MARK_ROOM} y={at - MARK + 1} size={MARK} color={color} /> : null}
+            {role === "deprecated" ? <AlertTriangle aria-hidden x={left} y={at - MARK + 1} size={MARK} color={color} /> : null}
             <NameText parts={parts} line={0} x={right} y={at} textAnchor="end" stroke="var(--background)" strokeWidth={4} strokeLinejoin="round" paintOrder="stroke" />
           </g>
         );

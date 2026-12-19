@@ -138,13 +138,15 @@ describe("paintFigure", () => {
     expect([...strokes].sort()).toEqual([figure.palette.grid, ...figure.marks.lines.map((l) => l.color)].sort());
   });
 
-  it("shortens text that would run past its width, ending it with …", () => {
+  it("shortens text that would run past its width, ending it with … and its whole mark", () => {
     const figure = drawn(config("trend"), { kind: "series", series: countSeries, coverage });
     const { ctx, calls } = recorder(10);
     const [title] = figure.title;
     if (!title) throw new Error("expected a title");
     paintFigure(ctx, { ...figure, title: [{ ...title, text: "Button adoption across every repo", maxWidth: 100 }] }, FONTS);
     expect(textsDrawn(calls)).toContain("Button ad…");
+    paintFigure(ctx, { ...figure, title: [{ ...title, text: "Button adoption", mark: " · Old", maxWidth: 120 }] }, FONTS);
+    expect(textsDrawn(calls)).toContain("Butto… · Old");
   });
 });
 

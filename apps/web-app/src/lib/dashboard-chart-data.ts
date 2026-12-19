@@ -1,4 +1,4 @@
-import type { ChartRange, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardView, RepoCoverage } from "@scoutui/web-shared";
+import type { ChartRange, ChartType, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardMetric, DashboardView, RepoCoverage } from "@scoutui/web-shared";
 import { ChartRangeSchema, cohortKey, rangeStart } from "@scoutui/web-shared/client";
 import { CHART_ORDER, looksAlike, paletteToken } from "@/lib/chart-palette";
 import { formatReposAdded } from "@/lib/dashboard-format";
@@ -220,6 +220,12 @@ export function deprecatedOnlyKeys(selectors: CohortSelector[]): ReadonlySet<str
 }
 
 export const NO_KEYS: ReadonlySet<string> = new Set();
+
+/** The metric a chart counts: a stacked chart always shows shares, and a bar chart counts uses and gives each bar's share beside them. */
+export function chartMetric(chartType: ChartType, metric: DashboardMetric): DashboardMetric {
+  if (chartType === "stacked-share") return "share";
+  return chartType === "bars" ? "count" : metric;
+}
 
 const DEPRECATED = "var(--viz-deprecated)";
 

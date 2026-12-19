@@ -7,7 +7,7 @@ import { NO_KEYS } from "@/lib/dashboard-chart-data";
 import { cn } from "@/lib/utils";
 import { CohortLabelText } from "@/components/dashboards/cohort-label";
 import { CohortBar } from "@/components/dashboards/cohort-bar";
-import { ADDED_SCROLL, FLUSH_HEADER, FLUSH_TABLE, type AddedRows } from "@/components/dashboards/trend-legend-table";
+import { ADDED_SCROLL, FLUSH_HEADER, FLUSH_TABLE, STACKED_LABEL, type AddedRows } from "@/components/dashboards/trend-legend-table";
 
 type Key = "label" | "value" | "delta" | "componentCount";
 const NUMERIC: ReadonlySet<Key> = new Set(["value", "delta", "componentCount"]);
@@ -47,84 +47,82 @@ export function CohortTable({
   const hasDelta = withDelta.some((p) => p.delta !== null);
 
   return (
-    <Table containerClassName={added ? ADDED_SCROLL : FLUSH_TABLE}>
-      <TableHeader className={added ? "sticky top-0 z-10" : FLUSH_HEADER}>
-        <TableRow>
-          <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
-            <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
-          </TableHead>
-          <TableHead aria-hidden className="w-[22%] max-sm:hidden" />
-          <TableHead className="text-right" aria-sort={ariaSort("value", sortKey, sortDir)}>
-            <SortButton
-              label={METRIC_LABEL[metric]}
-              sortKey="value"
-              current={sortKey}
-              dir={sortDir}
-              onClick={toggleSort}
-              align="right"
-            />
-          </TableHead>
-          {hasDelta ? (
-            <TableHead className="text-right" aria-sort={ariaSort("delta", sortKey, sortDir)}>
+    <div className="@container">
+      <Table containerClassName={added ? ADDED_SCROLL : FLUSH_TABLE}>
+        <TableHeader className={added ? "sticky top-0 z-10" : FLUSH_HEADER}>
+          <TableRow>
+            <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
+              <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
+            </TableHead>
+            <TableHead aria-hidden className="w-[22%] max-sm:hidden" />
+            <TableHead className="text-right" aria-sort={ariaSort("value", sortKey, sortDir)}>
               <SortButton
-                label="Change"
-                title="Change over the last 30 days"
-                sortKey="delta"
+                label={METRIC_LABEL[metric]}
+                sortKey="value"
                 current={sortKey}
                 dir={sortDir}
                 onClick={toggleSort}
                 align="right"
               />
             </TableHead>
-          ) : null}
-          <TableHead className="text-right" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
-            <SortButton
-              label="Components"
-              sortKey="componentCount"
-              current={sortKey}
-              dir={sortDir}
-              onClick={toggleSort}
-              align="right"
-            />
-          </TableHead>
-          {added ? (
-            <TableHead>
-              <span className="sr-only">Actions</span>
+            {hasDelta ? (
+              <TableHead className="text-right" aria-sort={ariaSort("delta", sortKey, sortDir)}>
+                <SortButton
+                  label="Change"
+                  title="Change over the last 30 days"
+                  sortKey="delta"
+                  current={sortKey}
+                  dir={sortDir}
+                  onClick={toggleSort}
+                  align="right"
+                />
+              </TableHead>
+            ) : null}
+            <TableHead className="text-right" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
+              <SortButton
+                label="Components"
+                sortKey="componentCount"
+                current={sortKey}
+                dir={sortDir}
+                onClick={toggleSort}
+                align="right"
+              />
             </TableHead>
-          ) : null}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((p) => {
-          const extra = added?.(p.cohortKey);
-          const label = <CohortLabelText label={p.label} deprecatedOnly={deprecatedOnly.has(p.cohortKey)} deprecated={p.role === "deprecated"} className={cn(extra?.muted && "font-normal text-muted-foreground")} />;
-          return (
-            <TableRow key={p.cohortKey}>
-              <TableCell>
-                {extra?.note ? (
+            {added ? (
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
+            ) : null}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {rows.map((p) => {
+            const extra = added?.(p.cohortKey);
+            const label = <CohortLabelText label={p.label} deprecatedOnly={deprecatedOnly.has(p.cohortKey)} deprecated={p.role === "deprecated"} className={cn(STACKED_LABEL, extra?.muted && "font-normal text-muted-foreground")} />;
+            return (
+              <TableRow key={p.cohortKey}>
+                <TableCell className="w-full max-w-0 sm:w-1/2">
                   <span className="flex min-w-0 flex-col">
                     {label}
-                    {extra.note}
+                    {extra?.note}
                   </span>
-                ) : (
-                  label
-                )}
-              </TableCell>
-              <TableCell className="max-sm:hidden">
-                <CohortBar fraction={(p.value ?? 0) / maxValue} color={p.seriesColor} />
-              </TableCell>
-              <TableCell className="text-right font-medium tabular-nums">{p.value === null ? "—" : formatMetric(p.value, metric)}</TableCell>
-              {hasDelta ? (
-                <TableCell className="text-right tabular-nums text-muted-foreground">
-                  {formatDelta(p.delta, metric)}
                 </TableCell>
-              ) : null}
-              <TableCell className="text-right tabular-nums">{p.componentCount === null ? "—" : p.componentCount.toLocaleString()}</TableCell>
-              {extra ? <TableCell className="w-px py-0 whitespace-nowrap">{extra.actions}</TableCell> : null}
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
+                <TableCell className="max-sm:hidden">
+                  <CohortBar fraction={(p.value ?? 0) / maxValue} color={p.seriesColor} />
+                </TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{p.value === null ? "—" : formatMetric(p.value, metric)}</TableCell>
+                {hasDelta ? (
+                  <TableCell className="text-right tabular-nums text-muted-foreground">
+                    {formatDelta(p.delta, metric)}
+                  </TableCell>
+                ) : null}
+                <TableCell className="text-right tabular-nums">{p.componentCount === null ? "—" : p.componentCount.toLocaleString()}</TableCell>
+                {extra ? <TableCell className="w-px py-0 whitespace-nowrap">{extra.actions}</TableCell> : null}
+              </TableRow>
+            );
+          })}
+        </TableBody>
+      </Table>
+    </div>
   );
 }

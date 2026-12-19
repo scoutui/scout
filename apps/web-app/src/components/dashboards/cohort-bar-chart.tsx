@@ -1,28 +1,25 @@
 import type { CohortPoint } from "@scoutui/web-shared";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { NO_KEYS, barOrder } from "@/lib/dashboard-chart-data";
-import { METRIC_LABEL, formatMetric, formatPct } from "@/lib/dashboard-format";
+import { METRIC_LABEL, formatPct } from "@/lib/dashboard-format";
 import { CohortBar } from "./cohort-bar";
 import { CohortLabelText } from "./cohort-label";
 import { FLUSH_HEADER, FLUSH_TABLE } from "./trend-legend-table";
 
 /**
  * One horizontal bar per cohort at the latest scans, largest first, with its uses and their share of the chart's total
- * beside it, or only the share when `metric` is share and the points hold nothing else. In a narrow space each bar sits
- * under its name. `title` names the chart for assistive tech.
+ * beside it. In a narrow space each bar sits under its name. `title` names the chart for assistive tech.
  */
 export function CohortBarChart({
   title,
   points,
   colors,
   deprecatedOnly = NO_KEYS,
-  metric,
 }: {
   title: string;
   points: CohortPoint[];
   colors: ReadonlyMap<string, string>;
   deprecatedOnly?: ReadonlySet<string>;
-  metric: "count" | "share";
 }) {
   const bars = barOrder(points);
   const max = bars[0]?.value || 1;
@@ -34,7 +31,7 @@ export function CohortBarChart({
           <TableRow>
             <TableHead>Name</TableHead>
             <TableHead aria-hidden className="@max-2xl:hidden" />
-            {metric === "count" ? <TableHead className="text-right">{METRIC_LABEL.count}</TableHead> : null}
+            <TableHead className="text-right">{METRIC_LABEL.count}</TableHead>
             <TableHead className="text-right">{METRIC_LABEL.share}</TableHead>
           </TableRow>
         </TableHeader>
@@ -48,7 +45,7 @@ export function CohortBarChart({
                   <div className="mt-1 @2xl:hidden">{bar}</div>
                 </TableCell>
                 <TableCell className="@max-2xl:hidden">{bar}</TableCell>
-                {metric === "count" ? <TableCell className="w-24 text-right font-medium tabular-nums">{formatMetric(p.value, metric)}</TableCell> : null}
+                <TableCell className="w-24 text-right font-medium tabular-nums">{p.value.toLocaleString()}</TableCell>
                 <TableCell className="w-26 text-right tabular-nums text-muted-foreground">{formatPct(p.value / total)}</TableCell>
               </TableRow>
             );

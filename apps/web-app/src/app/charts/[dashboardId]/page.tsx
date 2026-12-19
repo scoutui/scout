@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, Clock, SearchX } from "lucide-react";
-import { changeByRange, cohortChange, componentDisambiguators, leftOutCohorts, renderDashboard, unknownCohortKeys, type ChangeByRange, type Dashboard, type DashboardMetric, type DashboardScope, type DashboardView, type GovernanceTracking, type LeftOutCohort } from "@scoutui/web-shared";
+import { changeByRange, cohortChange, componentDisambiguators, leftOutCohorts, renderDashboard, unknownCohortKeys, type ChangeByRange, type Dashboard, type DashboardScope, type DashboardView, type GovernanceTracking, type LeftOutCohort } from "@scoutui/web-shared";
 import { getPool } from "@/db/client";
 import { getStorage } from "@/lib/storage";
 import { chartResultsNotice, chartResultsUnavailable } from "@/lib/read-model-progress";
@@ -20,7 +20,7 @@ import { ChartTrackingReadout } from "@/components/dashboards/chart-tracking-rea
 import { LeftOutSeriesNotice } from "@/components/dashboards/left-out-series-notice";
 import { componentsByLine, derivedChartHref, type UsedComponent } from "@/lib/derived-dashboards";
 import { chartSkippedNotices, loadChartDigests } from "@/lib/dashboard-load";
-import { chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
+import { chartMetric, chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { can } from "@/lib/access";
@@ -165,9 +165,8 @@ export default async function DashboardViewPage({
     const { digests, names, tags, governance } = page.value;
     missingRepo = page.value.missingRepo;
     dashboard = page.value.dashboard;
-    const metricOverride: DashboardMetric =
-      dashboard.config.chartType === "bars" ? "count" : metricParam === "share" || metricParam === "count" ? metricParam : dashboard.config.metric;
-    dashboard = { ...dashboard, config: { ...dashboard.config, metric: metricOverride } };
+    const metric = chartMetric(dashboard.config.chartType, metricParam === "share" || metricParam === "count" ? metricParam : dashboard.config.metric);
+    dashboard = { ...dashboard, config: { ...dashboard.config, metric } };
     const asOf = new Date().toISOString();
     view = renderDashboard(dashboard.config, digests, tags, asOf, governance, names);
     paths = componentDisambiguators(dashboard.config.cohorts, [...digests, ...names]);

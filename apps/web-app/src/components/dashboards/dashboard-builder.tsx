@@ -8,7 +8,8 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { type LibraryTag, type PickableComponent, deprecatedShare, deprecatedShareText, offersDeprecatedOnly, tagsInUse } from "@/lib/chart-builder-series";
 import { searchSeries } from "@/lib/identity-search";
 import type { ReadModelUnavailable, SkippedNotices } from "@/lib/read-model-state";
-import { type ChartCohort, barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, barColors, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { METRIC_LABEL } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
 import { SeriesPicker } from "@/components/dashboards/series-picker";
@@ -203,8 +204,7 @@ export function DashboardBuilder({
   }, [scopeRepoId, pickerRetry]);
   const pickable = scopedPickable?.components ?? components;
 
-  // stacked-share is inherently a share view; force the metric so preview + save agree.
-  const effectiveMetric: DashboardMetric = chartType === "stacked-share" ? "share" : metric;
+  const effectiveMetric = chartMetric(chartType, metric);
 
   // Under a repo scope, the search offers only the tags the repo's components use.
   const pickerTags = useMemo(
@@ -304,11 +304,7 @@ export function DashboardBuilder({
       };
       return { sel, key, drawn, cohort, role, unknown };
     });
-    const view = landed?.view;
-    const colors =
-      (chartType === "trend" || chartType === "stacked-share") && view?.kind === "series"
-        ? lineColors(rows.map((r) => r.cohort))
-        : barColors(rows.map((r) => r.cohort));
+    const colors = (chartType === "trend" || chartType === "stacked-share" ? lineColors : barColors)(rows.map((r) => r.cohort));
     return rows.map(({ sel, key, drawn, role, unknown }) => {
       const saved = unknown && sel.kind === "component" ? sel.label : undefined;
       const label = drawn?.label ?? cohortLabel(sel, components, libraryTags) ?? saved ?? "";
@@ -545,26 +541,28 @@ export function DashboardBuilder({
               options={CHART_TYPES.map((c) => ({ value: c.value, label: c.label, icon: c.glyph }))}
             />
 
-            <LabelledSwitcher
-              label="Metric"
-              hint={
-                <span
-                  id={ids.metricHint}
-                  aria-hidden
-                  className="ms-2 whitespace-nowrap text-xs leading-none font-normal"
-                  style={effectiveMetric === "share" ? undefined : { visibility: "hidden" }}
-                >
-                  Share of these series
-                </span>
-              }
-              describedBy={effectiveMetric === "share" ? ids.metricHint : undefined}
-              value={effectiveMetric}
-              onValueChange={setMetric}
-              options={[
-                { value: "count", label: "Uses", disabled: chartType === "stacked-share" },
-                { value: "share", label: "% of uses" },
-              ]}
-            />
+            {chartType === "bars" ? null : (
+              <LabelledSwitcher
+                label="Metric"
+                hint={
+                  <span
+                    id={ids.metricHint}
+                    aria-hidden
+                    className="ms-2 whitespace-nowrap text-xs leading-none font-normal"
+                    style={effectiveMetric === "share" ? undefined : { visibility: "hidden" }}
+                  >
+                    Share of these series
+                  </span>
+                }
+                describedBy={effectiveMetric === "share" ? ids.metricHint : undefined}
+                value={effectiveMetric}
+                onValueChange={setMetric}
+                options={[
+                  { value: "count", label: METRIC_LABEL.count, disabled: chartType === "stacked-share" },
+                  { value: "share", label: METRIC_LABEL.share },
+                ]}
+              />
+            )}
 
             <LabelledSwitcher
               label="Visibility"

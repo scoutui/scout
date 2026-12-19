@@ -107,7 +107,7 @@ export function DashboardChart({
     );
   }
   if (view.kind !== "snapshot") return <ChartFallback />;
-  return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} /> : <ChartFallback />;
+  return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} /> : <ChartFallback />;
 }
 
 /**

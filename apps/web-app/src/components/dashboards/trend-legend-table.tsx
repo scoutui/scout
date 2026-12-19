@@ -27,6 +27,9 @@ const DRAG = 4;
 export const FLUSH_TABLE = "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1";
 export const FLUSH_HEADER = "[&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3";
 
+/** A table name's label: where the table is narrow its package goes under its name, and both wrap. */
+export const STACKED_LABEL = "@max-2xl:flex-col @max-2xl:items-stretch @max-2xl:gap-0 @max-2xl:*:whitespace-normal @max-2xl:*:first:wrap-anywhere";
+
 /** Each series' change by `cohortKey`, since `since` in epoch ms. With `byRole`, each is coloured by the way its series' role should move. */
 export type SeriesChange = { since: number; byKey: Readonly<Record<string, number | null>>; byRole?: boolean | undefined };
 
@@ -169,7 +172,7 @@ export function TrendLegendTable({
                   <CohortLabelText
                     label={s.label}
                     deprecatedOnly={deprecatedOnly.has(s.cohortKey)}
-                    className={cn("@max-2xl:flex-col @max-2xl:items-stretch @max-2xl:gap-0 @max-2xl:*:whitespace-normal @max-2xl:*:first:wrap-anywhere", extra?.muted && "font-normal text-muted-foreground")}
+                    className={cn(STACKED_LABEL, extra?.muted && "font-normal text-muted-foreground")}
                   />
                   <PathNote path={path} title={paths[s.cohortKey]} />
                   {extra?.note}

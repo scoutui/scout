@@ -88,7 +88,7 @@ export type EndLabelLines = { cohortKey: string; lines: string[][] };
 
 /**
  * The end label of each of `named`: its name, then its package unless every line on the chart shares it (`shared`),
- * then `deprecated only` where `deprecatedOnly` holds it. When any label's parts won't fit `column`, less
+ * then its `mark`. When any label's parts won't fit `column`, less
  * `beside(cohortKey)`, as `width` measures them, every label puts the parts after its name on the line beneath, beside
  * the part of its path from `paths` that tells it from a named line of the same name.
  */
@@ -96,14 +96,14 @@ export function endLabelLines(
   named: ReadonlyArray<{ cohortKey: string; label: string }>,
   {
     shared,
-    deprecatedOnly,
+    mark,
     paths,
     column,
     width,
     beside,
   }: {
     shared: string | null;
-    deprecatedOnly: ReadonlySet<string>;
+    mark: (cohortKey: string) => string | undefined;
     paths: Readonly<Record<string, string>>;
     column: number;
     width: (parts: string[]) => number;
@@ -113,7 +113,7 @@ export function endLabelLines(
   const shownPaths = distinctPaths(named, paths);
   const parts = named.map(({ cohortKey, label }) => {
     const { name, packageName } = splitCohortLabel(label);
-    const rest = [...(shared === null && packageName !== undefined ? [packageName] : []), ...(deprecatedOnly.has(cohortKey) ? [DEPRECATED_ONLY] : [])];
+    const rest = [shared === null ? packageName : undefined, mark(cohortKey)].filter((part) => part !== undefined);
     return { cohortKey, name, rest, fits: width([name, ...rest]) + beside(cohortKey) <= column };
   });
   const wrapped = parts.some((p) => p.rest.length > 0 && !p.fits);

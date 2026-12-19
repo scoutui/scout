@@ -4,6 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CohortPoint, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { DashboardChart, LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
 
+const router = vi.hoisted(() => ({ replace: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router, usePathname: () => "/charts/c1", useSearchParams: () => new URLSearchParams("range=3m") }));
+
 const oldButton = { cohortKey: "component:old", label: "OldButton", color: "", role: "deprecated" as const };
 const newButton = { cohortKey: "component:new", label: "NewButton", color: "" };
 const points: CohortPoint[] = [
@@ -25,6 +28,7 @@ const charts: Array<[DashboardConfig["chartType"], DashboardView]> = [
 ];
 
 beforeEach(() => {
+  window.getSelection()?.removeAllRanges();
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 640, 320));
 });
 
@@ -120,23 +124,15 @@ describe("DashboardChart bars", () => {
     { ...button, value: 150, componentCount: 1 },
     { ...legacy, value: 0, componentCount: 1 },
   ];
-  const barsOf = (metric: DashboardConfig["metric"]) => {
-    const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "bars", metric };
-    render(<DashboardChart title="Uses now" config={config} view={{ kind: "snapshot", points: barPoints }} />);
-    return within(screen.getByRole("table", { name: "Uses now" })).getAllByRole("row").slice(1);
-  };
-  const numbers = (row: HTMLElement) => [...row.querySelectorAll(".tabular-nums")].map((cell) => cell.textContent);
-
   it("lists each bar's uses and its share of them, largest first, in teal, or orange with the word when deprecated", () => {
-    const rows = barsOf("count");
+    const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "bars", metric: "count" };
+    render(<DashboardChart title="Uses now" config={config} view={{ kind: "snapshot", points: barPoints }} />);
+    const rows = within(screen.getByRole("table", { name: "Uses now" })).getAllByRole("row").slice(1);
+    const numbers = (row: HTMLElement) => [...row.querySelectorAll(".tabular-nums")].map((cell) => cell.textContent);
     expect(rows.map((row) => row.querySelector("[title]")?.textContent)).toEqual(["Button@example/ui", "Local", "Button@example/legacyDeprecated"]);
     expect(rows.map(numbers)).toEqual([["150", "75%"], ["50", "25%"], ["0", "0%"]]);
     expect(rows.map((row) => row.querySelector("rect")?.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-primary)", "var(--viz-deprecated)"]);
     expect(rows.map((row) => row.querySelector("rect")?.getAttribute("width")?.slice(0, 5))).toEqual(["100%", "33.33", "0%"]);
-  });
-
-  it("lists only the share when the points hold nothing else", () => {
-    expect(barsOf("share").map(numbers)).toEqual([["75%"], ["25%"], ["0%"]]);
   });
 });
 
@@ -208,6 +204,14 @@ describe("DashboardChart date range", () => {
     expect(new URLSearchParams(window.location.search).get("range")).toBe("1y");
     expect(new URLSearchParams(window.location.search).get("metric")).toBe("count");
     expect(yTop(container)).toBeGreaterThanOrEqual(600);
+  });
+
+  it("puts the metric picked in the chart's label in the link, beside the range", async () => {
+    const [config, view] = trendOf([oldUi, newUi]);
+    render(<LinkedDashboardChart title="Uses over time" pickMetric config={config} view={view} range="3m" />);
+    fireEvent.click(screen.getByRole("button", { name: "Show: Uses" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "% of uses" }));
+    expect(router.replace).toHaveBeenCalledExactlyOnceWith("/charts/c1?range=3m&metric=share", { scroll: false });
   });
 
   it.each([
@@ -324,6 +328,30 @@ describe("DashboardChart legend", () => {
     const [config, view] = trendOf([oldUi, newUi]);
     render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(screen.getAllByRole("button", { name: "new-ui" }).map((b) => b.closest("svg") === null)).toEqual([under]);
+  });
+
+  it.each([
+    ["names both lines that end level at different days", 3, "new-ui", ["old-ui", "new-ui"]],
+    ["names neither of two lines that end level on the same day", 11, "new-ui", []],
+    ["leaves out only a name wider than the plot", 11, "x".repeat(60), ["old-ui"]],
+  ] as const)("at 375px wide, %s", (_, oldEnd, newName, expected) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 375, 320));
+    const ended = monthly("old-ui", () => 10);
+    const [config, view] = trendOf([{ ...ended, points: ended.points.slice(0, oldEnd + 1) }, monthly(newName, () => 10)]);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const inPlot = [...container.querySelectorAll(".recharts-surface text[text-anchor=end][stroke]")].map((t) => t.textContent);
+    expect(inPlot).toEqual(expected);
+  });
+
+  it("at 375px wide, keeps the name of a line that ends early inside the plot", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 375, 320));
+    const name = "old-ui-components";
+    const ended = monthly(name, () => 10);
+    const [config, view] = trendOf([{ ...ended, points: ended.points.slice(0, 2) }, newUi]);
+    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const label = [...container.querySelectorAll(".recharts-surface text[text-anchor=end][stroke]")].find((t) => t.textContent === name);
+    const plotLeft = Number(container.querySelector(".recharts-cartesian-grid line")?.getAttribute("x1"));
+    expect(Number(label?.getAttribute("x")) - plotLeft).toBeGreaterThan(name.length * 5);
   });
 
   it("names a line at its end while its table row is hovered, when the chart draws more than four", async () => {

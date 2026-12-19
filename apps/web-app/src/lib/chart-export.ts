@@ -5,7 +5,7 @@ import { DEPRECATED_ONLY, METRIC_LABEL } from "@/lib/dashboard-format";
 export type ExportTable = { columns: string[]; rows: string[][] };
 
 /** A series' label as the chart shows it, followed by `deprecated only` for a deprecated-only cohort. */
-export function exportLabel(cohort: { cohortKey: string; label: string }, deprecatedOnly: ReadonlySet<string>): string {
+function exportLabel(cohort: { cohortKey: string; label: string }, deprecatedOnly: ReadonlySet<string>): string {
   return deprecatedOnly.has(cohort.cohortKey) ? `${cohort.label} · ${DEPRECATED_ONLY}` : cohort.label;
 }
 
@@ -16,16 +16,16 @@ export function exportLabel(cohort: { cohortKey: string; label: string }, deprec
  */
 export function chartExportTable(config: DashboardConfig, view: DashboardView, range: ChartRange, query = "", shown: string | null = null): ExportTable {
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
-  const share = config.metric === "share" || config.chartType === "stacked-share";
-  const cell = (value: number) => (share ? `${(value * 100).toFixed(1)}%` : String(value));
   if (view.kind === "snapshot") {
     const total = view.points.reduce((sum, p) => sum + p.value, 0) || 1;
     const percent = (p: { value: number }) => `${((p.value / total) * 100).toFixed(1)}%`;
     return {
-      columns: ["Series", ...(share ? [] : [METRIC_LABEL.count]), METRIC_LABEL.share],
-      rows: barOrder(view.points).map((p) => [exportLabel(p, deprecatedOnly), ...(share ? [] : [cell(p.value)]), percent(p)]),
+      columns: ["Series", METRIC_LABEL.count, METRIC_LABEL.share],
+      rows: barOrder(view.points).map((p) => [exportLabel(p, deprecatedOnly), String(p.value), percent(p)]),
     };
   }
+  const share = config.metric === "share" || config.chartType === "stacked-share";
+  const cell = (value: number) => (share ? `${(value * 100).toFixed(1)}%` : String(value));
   const { from } = visibleView(config, view, range);
   const series = shownSeries(view.series, query, shown);
   const keys = series.map((s) => s.cohortKey);
