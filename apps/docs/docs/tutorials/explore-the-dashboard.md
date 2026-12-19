@@ -65,7 +65,7 @@ It prints the same counts as before, without the list of most used components, t
 
 ## 2. Find our repo
 
-We open the dashboard. It starts on the **Repos** list, which reads `1 repo · 1 scan` and has one row, `acme/storefront`. That's our [repo id](/docs/reference/glossary#repo-id), from our config.
+We open the dashboard. It starts on the **Repos** list, which reads `1 repo` and `1 scan` and has one row, `acme/storefront`. That's our [repo id](/docs/reference/glossary#repo-id), from our config.
 
 The row shows the branch and commit we scanned, with the commit's date. **Components** reads `6`, every component the scan found, including `App` and `Checkout`. **Changes** reads `first scan`, because there's no earlier scan to compare with yet.
 
@@ -135,7 +135,7 @@ We select **Migrations** in the top navigation and press **Add record**. In the 
 3. We type `button` in **Replacement** and pick `Button` under `@acme/ui`. It shows in a card too.
 4. We press **Create record**. The dialog stays open for another record, and its foot reads `1 added · last LegacyButton`, so we press **Done**.
 
-The page now lists `LegacyButton`, with `Button` from `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading now reads `1 record · 1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once.
+The page now lists `LegacyButton`, with `Button` from `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading now reads `1 record` and `1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once.
 
 We select **Repos** and open `acme/storefront`:
 

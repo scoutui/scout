@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils"
 // Format: { THEME_NAME: CSS_SELECTOR }
 const THEMES = { light: "", dark: ".dark" } as const
 
-/** Axis tick text for every chart: 13px, the dashboard's smallest size. */
+/** Axis tick text for every chart: 13px, the size of secondary text. */
 const CHART_TICK_FONT = { fontSize: 13, fontFamily: "var(--font-sans)" } as const
 
 const INITIAL_DIMENSION = { width: 320, height: 200 } as const

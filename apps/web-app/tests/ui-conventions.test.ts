@@ -11,7 +11,7 @@ function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) return sourceFiles(path);
-    return entry.name.endsWith(".tsx") ? [relative(SRC, path)] : [];
+    return /\.tsx?$/.test(entry.name) ? [relative(SRC, path)] : [];
   });
 }
 
@@ -115,7 +115,10 @@ const CORNERS: Record<string, number> = {
   "components/tags/tags-panel.tsx": 1,
 };
 
-const SPEEDS: Record<string, number> = {};
+/** `use-line-motion` names the curve Recharts draws with, which is no class. */
+const SPEEDS: Record<string, number> = {
+  "components/dashboards/use-line-motion.ts": 1,
+};
 
 describe("UI conventions", () => {
   it("adds no raw <button> outside components/ui", () => {
@@ -178,7 +181,7 @@ describe("UI conventions", () => {
         .filter(([, n, unit]) => (unit === "px" ? Number(n) : Number(n) * 16) < 12)
         .map(([match]) => `${f.path}: ${match}`),
     );
-    expect(tooSmall, "use text-xs (13px), the smallest size in the type scale").toEqual([]);
+    expect(tooSmall, "use text-code (12px) for a path or version, or text-xs (13px)").toEqual([]);
   });
 
   it("draws the separator dot with SeparatorDot rather than a local copy", () => {

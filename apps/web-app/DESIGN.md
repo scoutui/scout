@@ -57,7 +57,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 
 - Icons come from `lucide-react`. They're 16px in buttons and fields, 14px beside 13px text, 12px in 24px buttons, and 24px in an `EmptyState`.
 - Use one where it's quicker to spot than a word, such as a status, the lock on a private chart, or a button's action. The top navigation has none, and column headings have only the sort arrow.
-- `AlertTriangle` marks anything deprecated. `CircleX` marks a page, scan, or sign-in that failed.
+- `AlertTriangle` marks anything deprecated, and other warnings, such as a message that didn't send. `CircleX` marks a page, scan, sign-in, or copy that failed.
 - An icon beside its word takes `aria-hidden`. A button with only an icon needs an `aria-label`.
 
 ## Which component to use
