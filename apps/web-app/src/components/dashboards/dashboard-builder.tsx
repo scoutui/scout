@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
 import { SeriesPicker } from "@/components/dashboards/series-picker";
 import { type AddedRows, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
+import { CohortBarChart } from "@/components/dashboards/cohort-bar-chart";
 import { CohortTable } from "@/components/dashboards/cohort-table";
 import { SeriesEmptyState } from "@/components/dashboards/series-empty-state";
 import { Input } from "@/components/ui/input";
@@ -381,8 +382,9 @@ export function DashboardBuilder({
     if (row) revealRow(row);
   }, [cohorts]);
 
-  // The series table takes the form of the chart on screen: a Trend or Stacked chart's legend table, or the table of a
-  // Bars or Table chart. Its rows are the series in the order added, with the values the preview on screen gives them.
+  // The series table takes the form of the chart on screen: a Trend or Stacked chart's legend table, or the Bars or Table
+  // chart itself. Its rows are the series in the order added, or largest first for Bars, with the values the preview on
+  // screen gives them.
   const previewType = preview?.config.chartType ?? chartType;
   const lineChart = previewType === "trend" || previewType === "stacked-share";
   const lines = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
@@ -427,6 +429,9 @@ export function DashboardBuilder({
       const point = drawn.get(key);
       return { cohortKey: key, label: legendNames(s).label, color: s.color, role: s.role, value: point?.value ?? null, componentCount: point?.componentCount ?? null };
     });
+    if (previewType === "bars") {
+      return <CohortBarChart title={name.trim() || "Chart preview"} points={points} colors={legendColors} deprecatedOnly={narrowedKeys} added={addedRows} />;
+    }
     return (
       <CohortTable
         points={points}
@@ -636,13 +641,13 @@ export function DashboardBuilder({
               // series table under it is the legend, so the chart's own legend is off.
               <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
                 <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
-                {previewType === "table" && !isEmptyView(preview.view) ? null : (
+                {!lineChart && !isEmptyView(preview.view) ? null : (
                   <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
                 )}
               </div>
-            ) : previewType === "table" ? null : (
-              <div className={previewType === "bars" ? undefined : CHART_HEIGHT} />
-            )}
+            ) : lineChart ? (
+              <div className={CHART_HEIGHT} />
+            ) : null}
             {cohorts.length > 0 ? <div ref={seriesTableRef}>{seriesTable()}</div> : null}
             <output className="sr-only">
               <span key={announcement.count}>{announcement.text}</span>

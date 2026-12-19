@@ -540,6 +540,23 @@ describe("series table", () => {
     expect(card).toHaveTextContent(/^ACardant-design-vue——$/);
     expect(within(card as HTMLElement).getByRole("button", { name: "Remove ACard · ant-design-vue" })).toBeInTheDocument();
   });
+
+  it("is the preview of a Bars chart, largest first, with — for a series the preview hasn't drawn and each row's remove button", async () => {
+    const kits = kit(3);
+    actions.preview.mockResolvedValue({ state: "ready", value: {
+      kind: "snapshot",
+      points: [1, 3].map((value, i) => ({ cohortKey: `component:k${i}`, label: `Kit${i} · @example/kit`, color: "", value, componentCount: 1 })),
+      coverage: { total: 1, repoIds: ["checkout"], points: [] },
+    } });
+    const saved = savedWith(kits.map((k) => ({ kind: "component", componentId: k.componentId })));
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits} packages={[]} saved={{ ...saved, config: { ...saved.config, chartType: "bars" } }} />);
+    const table = (await screen.findByText("75%")).closest("table") as HTMLElement;
+    expect(screen.getAllByRole("table")).toEqual([table]);
+    expect(within(table).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual(["Kit1@example/kit375%", "Kit0@example/kit125%", "Kit2@example/kit——"]);
+    fireEvent.click(within(table).getByRole("button", { name: "Remove Kit1 · @example/kit" }));
+    expect(within(table).queryByText("Kit1")).toBeNull();
+    expect(within(table).getByRole("button", { name: "Remove Kit0 · @example/kit" })).toHaveFocus();
+  });
 });
 
 describe("series options", () => {

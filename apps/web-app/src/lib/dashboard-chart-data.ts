@@ -232,8 +232,8 @@ const DEPRECATED = "var(--viz-deprecated)";
 export type ChartCohort = { cohortKey: string; color: string; role?: CohortRole | undefined };
 
 /** Bars in the order the bar chart draws them: largest value first. */
-export function barOrder<T extends { value: number }>(bars: T[]): T[] {
-  return [...bars].sort((a, b) => b.value - a.value);
+export function barOrder<T extends { value: number | null }>(bars: T[]): T[] {
+  return [...bars].sort((a, b) => (b.value ?? -1) - (a.value ?? -1));
 }
 
 /** The cohorts a view draws, in the view's order. */
