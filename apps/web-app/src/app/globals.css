@@ -65,8 +65,8 @@
 
 /* Roles mapped to palette primitives. The values live in @scoutui/palette;
    this block names what each one is for. The palette re-tunes every primitive
-   under `.dark`, which the theme script sets on <html>. `.dark` is listed here
-   so that a dark part of a light page resolves the roles again. */
+   under `.dark`, which the theme script sets on <html>. A part of a light page
+   with `.dark` takes the dark values too. */
 :root,
 .dark {
   /* Chrome: neutral, with no brand hue, so every chromatic colour on screen means something. */
