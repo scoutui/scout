@@ -5,7 +5,7 @@ import { METRIC_LABEL, formatPct } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { CohortBar } from "./cohort-bar";
 import { CohortLabelText } from "./cohort-label";
-import { ADDED_SCROLL, type AddedRows } from "./trend-legend-table";
+import { ADDED_SCROLL, STACKED_LABEL, type AddedRows } from "./trend-legend-table";
 
 /**
  * One horizontal bar per cohort at the latest scans, largest first, with its uses and their share of the chart's total
@@ -52,7 +52,7 @@ export function CohortBarChart({
             return (
               <TableRow key={p.cohortKey}>
                 <TableCell className="w-86 max-w-86 @max-2xl:w-full @max-2xl:max-w-0">
-                  <CohortLabelText label={p.label} deprecated={p.role === "deprecated"} deprecatedOnly={deprecatedOnly.has(p.cohortKey)} className={cn("max-w-full", extra?.muted && "font-normal text-muted-foreground")} />
+                  <CohortLabelText label={p.label} deprecated={p.role === "deprecated"} deprecatedOnly={deprecatedOnly.has(p.cohortKey)} className={cn("max-w-full", STACKED_LABEL, extra?.muted && "font-normal text-muted-foreground")} />
                   {extra?.note}
                   <div className="mt-1 @2xl:hidden">{bar}</div>
                 </TableCell>
