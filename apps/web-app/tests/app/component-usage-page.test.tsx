@@ -306,10 +306,7 @@ describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
   it("keeps a package's whole name in its row, its scope cut first where the row is too narrow", async () => {
     await show(link.id);
     const name = screen.getByRole("button", { name: /^Package @example\/admin,/ }).firstElementChild?.firstElementChild as HTMLElement;
-    expect([...name.children].map(part => [part.textContent, (part as HTMLElement).style.minWidth])).toEqual([
-      ["@example", "calc(6ch + 0.1px)"],
-      ["/admin", "min(6ch + 0.5px, 100% - 6ch)"],
-    ]);
+    expect([...name.children].map(part => [part.textContent, part.classList.contains("shrink-0")])).toEqual([["@example", false], ["/admin", true]]);
   });
 
   it("names the one package its calls are in above their folders", async () => {
