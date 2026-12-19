@@ -17,7 +17,7 @@ export function SettingsTabs({ people, notifications, auditLog, sendFailed }: {
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as SettingsTab)}>
-      <TabsList variant="line" aria-label="Settings">
+      <TabsList aria-label="Settings">
         <TabsTrigger value="people">People</TabsTrigger>
         <TabsTrigger value="notifications">
           Notifications
