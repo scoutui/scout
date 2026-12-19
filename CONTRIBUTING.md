@@ -22,7 +22,7 @@ corepack enable
 yarn install
 ```
 
-Then run [the check](#the-check) once to confirm everything builds. To work on the dashboard, see [Run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally). Its dev server shows every shared component at `/dev/components`, a page that production builds leave out. When you add one to `apps/web-app/src/components/ui`, add it to that page.
+Then run [the check](#the-check) once to confirm everything builds. To work on the dashboard, see [Run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally).
 
 ### Repository layout
 

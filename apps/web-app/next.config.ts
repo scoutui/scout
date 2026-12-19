@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import { PHASE_DEVELOPMENT_SERVER } from "next/constants.js";
 
 const nextConfig: NextConfig = {
   output: "standalone",
@@ -45,8 +44,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-/** Only the dev server reads `.dev.tsx` routes, so a build leaves them out. */
-export default function config(phase: string): NextConfig {
-  if (phase !== PHASE_DEVELOPMENT_SERVER) return nextConfig;
-  return { ...nextConfig, pageExtensions: ["dev.tsx", "tsx", "ts"] };
-}
+export default nextConfig;

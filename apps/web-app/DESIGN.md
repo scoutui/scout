@@ -85,4 +85,4 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Hold a table's place while it loads | `TableSkeleton` |
 | Fade one icon into another, such as copy into a tick | `SwapIcon` |
 
-To see them all in their sizes and states, open `/dev/components` on the dev server. The light theme shows light beside dark. If none fits, extend the closest one before you add another. [`ui-conventions.test.ts`](tests/ui-conventions.test.ts) fails when a file outside `src/components/ui` adds its own button, field, table, corner, or transition speed, and [`components-page.test.ts`](tests/app/components-page.test.ts) fails when that page leaves one out.
+If none fits, extend the closest one before you add another. [`ui-conventions.test.ts`](tests/ui-conventions.test.ts) fails when a file outside `src/components/ui` adds its own button, field, table, corner, or transition speed.

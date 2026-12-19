@@ -1,8 +1,5 @@
-import { PHASE_PRODUCTION_BUILD } from "next/constants.js";
 import { describe, it, expect } from "vitest";
-import config from "../../next.config";
-
-const nextConfig = config(PHASE_PRODUCTION_BUILD);
+import nextConfig from "../../next.config";
 
 // Security controls expressed as configuration, which nothing else in the
 // suite observes.
