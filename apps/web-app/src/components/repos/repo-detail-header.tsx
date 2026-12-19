@@ -42,7 +42,7 @@ export function RepoDetailHeader({
           {canOpenSettings ? (
             <Link
               href={`/repos/${encodeURIComponent(detail.repoId)}/settings`}
-              className={cn(buttonVariants({ variant: "ghost" }), "text-muted-foreground")}
+              className={cn(buttonVariants({ variant: "outline" }))}
             >
               <Settings aria-hidden />
               Settings
@@ -63,11 +63,12 @@ export function RepoDetailHeader({
           {remote ? (
             <HostLink href={remote.href} className="min-w-0 [overflow-wrap:anywhere] hover:text-foreground">
               {remote.display}
+              <ArrowUpRight aria-hidden className="size-3.5 shrink-0" />
             </HostLink>
           ) : null}
           <span className="flex min-w-0 max-w-full items-baseline gap-x-1.5">
             {commitHref ? (
-              <HostLink href={commitHref} title={detail.commit} className="shrink-0 text-foreground">
+              <HostLink href={commitHref} title={detail.commit} className="shrink-0 font-mono text-foreground">
                 {shortCommit}
               </HostLink>
             ) : (
@@ -79,10 +80,6 @@ export function RepoDetailHeader({
               </span>
             ) : null}
           </span>
-        </>
-      }
-      warnings={
-        <>
           <DeprecatedInUse detail={detail} />
           <ScanDiffLine delta={detail.delta} />
           <ScanGaps gapCount={detail.findings.length} gaps={<ScanFindingRows findings={detail.findings} />} />
@@ -92,16 +89,15 @@ export function RepoDetailHeader({
   );
 }
 
-/** A link that leaves the dashboard for the git host: a light underline that darkens on hover, then ↗. */
+/** A link that leaves the dashboard for the git host. */
 function HostLink({ href, title, className, children }: { href: string; title?: string; className: string; children: ReactNode }) {
   return (
     <a
       href={href}
       title={title}
-      className={cn("inline-flex items-center gap-0.5 rounded-sm font-mono underline decoration-border underline-offset-4 hover:decoration-current", className)}
+      className={cn("inline-flex items-center gap-0.5 rounded-sm underline-offset-4 hover:underline", className)}
     >
       {children}
-      <ArrowUpRight aria-hidden className="size-3 shrink-0" />
       <span className="sr-only"> (external link)</span>
     </a>
   );
@@ -131,8 +127,8 @@ function DeprecatedInUse({ detail }: { detail: RepoDetail }) {
   ) : null;
   if (detail.deprecatedCount > 0) {
     return (
-      <span className="inline-flex items-center gap-1.5">
-        <AlertTriangle aria-hidden className="size-3.5 shrink-0 text-status-warn" />
+      <span className="inline-flex items-baseline gap-1.5">
+        <AlertTriangle aria-hidden className="size-3.5 shrink-0 self-center text-status-warn" />
         <span>
           <span className="text-status-warn-text">
             <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span> deprecated in use
@@ -144,8 +140,8 @@ function DeprecatedInUse({ detail }: { detail: RepoDetail }) {
   }
   if (moved === 0) return null;
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <CheckCircle2 aria-hidden className="size-3.5 shrink-0" />
+    <span className="inline-flex items-baseline gap-1.5">
+      <CheckCircle2 aria-hidden className="size-3.5 shrink-0 self-center" />
       <span>None deprecated in use{movement}</span>
     </span>
   );
