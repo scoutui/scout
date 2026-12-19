@@ -24,7 +24,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Switcher } from "@/components/ui/switcher";
 import { CHART_HEIGHT } from "@/components/dashboards/day-axis";
-import { DashboardChart } from "@/components/dashboards/dashboard-chart";
+import { ChartHeading, DashboardChart } from "@/components/dashboards/dashboard-chart";
 import { VISIBILITY, visibilityTitle } from "@/components/dashboards/chart-visibility";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -431,10 +431,7 @@ export function DashboardBuilder({
     else void save();
   }
 
-  const metricLabel = <MetricLabel chartType={chartType} metric={effectiveMetric} onMetricChange={setMetric} />;
-  // A drawn chart over time holds the label itself, beside its date range.
   const emptyPreview = preview !== null && isEmptyView(preview.view);
-  const chartHoldsLabel = preview !== null && lineChart && !emptyPreview && !previewUnavailable && !previewError;
 
   return (
     <>
@@ -498,7 +495,7 @@ export function DashboardBuilder({
                   onValueChange={setScopeRepoId}
                   items={[{ value: null, label: "All repos" }, ...repos.map((r) => ({ value: r, label: r }))]}
                 >
-                  <SelectTrigger id={ids.scope} className={cn("w-61", scopeRepoId ? "font-mono" : "font-sans")}>
+                  <SelectTrigger id={ids.scope} title={scopeRepoId ?? undefined} className={cn("w-61", scopeRepoId ? "font-mono" : "font-sans")}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -559,7 +556,12 @@ export function DashboardBuilder({
 
         <div className="relative min-w-0">
           {loadingPreview ? <span className="absolute end-0 -top-5 text-xs/4 text-muted-foreground">Updating…</span> : null}
-          {chartHoldsLabel || chartType === "bars" ? null : <div className="mb-4 flex">{metricLabel}</div>}
+          <ChartHeading
+            label={chartType === "bars" ? null : <MetricLabel chartType={chartType} metric={effectiveMetric} onMetricChange={setMetric} />}
+            view={lineChart && !previewUnavailable && !previewError ? preview?.view : undefined}
+            range={range}
+            onRangeChange={setRange}
+          />
           {previewUnavailable ? (
             <ReadModelState {...previewUnavailable} embedded refresh={() => setPreviewRetry(n => n + 1)} />
           ) : previewError ? (
@@ -572,7 +574,7 @@ export function DashboardBuilder({
             <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
               <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
               {lineChart || emptyPreview ? (
-                <DashboardChart title={name.trim() || "Chart preview"} label={metricLabel} config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
+                <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} shown={shownLine} onShownChange={setShown} />
               ) : null}
             </div>
           ) : lineChart ? (

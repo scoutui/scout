@@ -324,6 +324,23 @@ describe("chart details and saving", () => {
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: { ...config, chartType, metric: "share" } })));
   });
 
+  it("keeps focus on the metric menu while the preview lands and when it fails", async () => {
+    let land: (value: unknown) => void = () => {};
+    const series = [{ cohortKey: "local", label: "Local components", color: "", points: ["2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"].map((t, value) => ({ t, value })) }];
+    actions.preview.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config, visibility: "private" }} />);
+    await waitFor(() => expect(actions.preview).toHaveBeenCalled());
+    const menu = screen.getByRole("button", { name: "Show: Uses" });
+    menu.focus();
+    await act(async () => land({ state: "ready", value: { kind: "series", series, coverage: { total: 1, repoIds: ["checkout"], points: [] } } }));
+    expect(screen.queryByText("Updating…")).toBeNull();
+    expect(menu).toHaveFocus();
+    actions.preview.mockRejectedValueOnce(new Error("Database connection lost"));
+    await pickMetric("% of uses");
+    await screen.findByRole("alert");
+    expect(menu).toBeInTheDocument();
+  });
+
   it("shows % of uses with no menu while Stacked is chosen, then the metric picked before", () => {
     builder();
     expect(screen.getByRole("button", { name: "Show: Uses" })).toBeInTheDocument();
@@ -558,6 +575,18 @@ describe("series table", () => {
     const [, card] = within(table).getAllByRole("row").slice(1);
     expect(card).toHaveTextContent(/^ACardant-design-vue——$/);
     expect(within(card as HTMLElement).getByRole("button", { name: "Remove ACard · ant-design-vue" })).toBeInTheDocument();
+  });
+
+  it("says how many components a series on a Table chart holds under its name, for a narrow screen", async () => {
+    actions.preview.mockResolvedValue({ state: "ready", value: {
+      kind: "snapshot",
+      points: kit(2).map((k, i) => ({ cohortKey: `component:${k.componentId}`, label: `${k.displayName} · @example/kit`, color: "", value: 3, componentCount: i + 1 })),
+      coverage: { total: 1, repoIds: ["checkout"], points: [] },
+    } });
+    const saved = savedWith(kit(2).map((k) => ({ kind: "component", componentId: k.componentId })));
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kit(2)} packages={[]} saved={{ ...saved, config: { ...saved.config, chartType: "table" } }} />);
+    expect((await screen.findByText("1 component")).closest("td")).toHaveTextContent(/^Kit0/);
+    expect(screen.getByText("2 components").closest("td")).toHaveTextContent(/^Kit1/);
   });
 
   it("is the preview of a Bars chart, largest first, with — for a series the preview hasn't drawn and each row's remove button", async () => {

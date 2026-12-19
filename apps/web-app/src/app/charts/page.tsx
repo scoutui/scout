@@ -128,7 +128,7 @@ export default async function DashboardsPage() {
                     <CellLink href={href} tabIndex={-1} cellClassName="@max-5xl:hidden" className="py-3">{type}</CellLink>
                     <CellLink href={href} tabIndex={-1} cellClassName="@max-5xl:hidden" className="truncate py-3">{repos}</CellLink>
                     <CellLink href={href} tabIndex={-1} cellClassName="@max-5xl:hidden" className="py-3">{privateTo ?? "Everyone"}</CellLink>
-                    <CellLink href={href} tabIndex={-1} cellClassName="@max-xl:hidden" className="py-1.5">
+                    <CellLink href={href} tabIndex={-1} cellClassName="h-px @max-xl:hidden" className="flex h-full items-center py-1.5">
                       <DashboardSparkline uid={dashboard.id} config={dashboard.config} view={view} />
                       <span className="sr-only">{dashboard.name}</span>
                     </CellLink>

@@ -1,7 +1,6 @@
 "use client";
 import { type ReactNode, useState } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import type { ChangeByRange, ChartRange, DashboardConfig, DashboardMetric, DashboardView } from "@scoutui/web-shared";
+import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
 import { Switcher } from "@/components/ui/switcher";
 import { barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
@@ -10,7 +9,7 @@ import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
 import { CohortTable } from "./cohort-table";
 import { CohortTrendChart } from "./cohort-trend-chart";
-import { MetricLabel } from "./metric-menu";
+import { LinkedMetricLabel, MetricLabel } from "./metric-menu";
 import type { SeriesComponents } from "./trend-legend-table";
 
 const RANGES: Array<{ value: ChartRange; label: string }> = [
@@ -76,17 +75,11 @@ export function DashboardChart({
     if (view.kind !== "series") return <ChartFallback />;
     const colors = lineColors(cohorts);
     const { view: visible, from } = visibleView(config, view, range);
-    const presets = onRangeChange && rangeStart(view.series, "3m") !== null;
     const since = chartStart(view.series, range);
     const shownChange = change?.[range];
     return (
       <div>
-        {label || presets ? (
-          <div className="mb-4 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
-            {label}
-            {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
-          </div>
-        ) : null}
+        <ChartHeading label={label} view={view} range={range} onRangeChange={onRangeChange} />
         {config.chartType === "trend" ? (
           <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} used={used} />
         ) : (
@@ -108,6 +101,18 @@ export function DashboardChart({
   }
   if (view.kind !== "snapshot") return <ChartFallback />;
   return config.chartType === "bars" ? <CohortBarChart title={title} points={view.points} colors={colors} deprecatedOnly={deprecatedOnly} /> : <ChartFallback />;
+}
+
+/** The row above a chart: its `label`, and with `onRangeChange` the range presets once its scans span more than the shortest one. */
+export function ChartHeading({ label, view, range, onRangeChange }: { label?: ReactNode; view?: DashboardView | undefined; range: ChartRange; onRangeChange?: ((range: ChartRange) => void) | undefined }) {
+  const presets = onRangeChange && view?.kind === "series" && rangeStart(view.series, "3m") !== null;
+  if (!label && !presets) return null;
+  return (
+    <div className="mb-4 flex flex-col items-start gap-2 sm:flex-row sm:items-center">
+      {label}
+      {presets ? <Switcher aria-label="Date range" value={range} onValueChange={onRangeChange} options={RANGES} className="max-sm:w-full sm:ms-auto" /> : null}
+    </div>
+  );
 }
 
 /**
@@ -136,9 +141,6 @@ export function LinkedDashboardChart({
   paths?: Readonly<Record<string, string>> | undefined;
   used?: SeriesComponents | undefined;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [range, setRange] = useState(initial);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState<string | null>(null);
@@ -149,13 +151,8 @@ export function LinkedDashboardChart({
     url.searchParams.set("range", next);
     window.history.replaceState(null, "", url);
   };
-  // Count and share are normalised differently, so the server renders the page again for a picked metric. The saved chart stays as it is.
-  const setMetric = (next: DashboardMetric) => {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("metric", next);
-    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
-  };
-  const label = <MetricLabel chartType={config.chartType} metric={config.metric} onMetricChange={pickMetric ? setMetric : undefined} />;
+  const Label = pickMetric && (config.chartType === "trend" || config.chartType === "table") ? LinkedMetricLabel : MetricLabel;
+  const label = config.chartType === "bars" ? null : <Label chartType={config.chartType} metric={config.metric} />;
   return <DashboardChart title={title} label={label} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
 }
 

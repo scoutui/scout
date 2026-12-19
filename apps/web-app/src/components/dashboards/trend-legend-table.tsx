@@ -104,7 +104,7 @@ export function TrendLegendTable({
   );
 
   return (
-    <div className={"@container mt-4 sm:mt-8"}>
+    <div className="@container mt-4 sm:mt-8">
       {capped ? (
         <SearchInput
           type="search"

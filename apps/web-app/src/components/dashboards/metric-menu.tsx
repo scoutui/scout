@@ -1,4 +1,5 @@
 "use client";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import type { ChartType, DashboardMetric } from "@scoutui/web-shared";
 import { Button } from "@/components/ui/button";
@@ -31,4 +32,20 @@ export function MetricLabel({ chartType, metric, onMetricChange }: { chartType: 
       </DropdownMenuContent>
     </DropdownMenu>
   );
+}
+
+/**
+ * A MetricLabel on a saved chart's page. Switching between count and share needs a server re-projection (share is
+ * normalised differently), so a pick goes into the URL as `?metric=` and the page re-renders. The saved chart is not changed.
+ */
+export function LinkedMetricLabel({ chartType, metric }: { chartType: ChartType; metric: DashboardMetric }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const setMetric = (next: DashboardMetric) => {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("metric", next);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+  return <MetricLabel chartType={chartType} metric={metric} onMetricChange={setMetric} />;
 }
