@@ -71,7 +71,7 @@
 :root {
   /* Chrome: neutral, with no brand hue, so every chromatic colour on screen means something. */
   --background: var(--pal-neutral-panel);
-  --top-bar: var(--pal-neutral-canvas);
+  --top-bar: light-dark(var(--pal-neutral-band), var(--pal-neutral-canvas));
   --foreground: var(--pal-neutral-ink);
   --card: var(--pal-neutral-panel);
   --card-foreground: var(--pal-neutral-ink);

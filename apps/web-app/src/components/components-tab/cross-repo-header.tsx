@@ -12,7 +12,7 @@ export function CrossRepoHeader({ detail }: { detail: CrossRepoComponentDetail }
 
   return (
     <PageHeader
-      crumbs={[{ href: "/packages", label: "Packages" }, ...(detail.packageName ? [{ href: `/packages/${encodeURIComponent(detail.packageName)}`, label: detail.packageName }] : [])]}
+      crumbs={detail.packageName ? [{ href: "/packages", label: "Packages" }, { href: `/packages/${encodeURIComponent(detail.packageName)}`, label: detail.packageName }] : []}
       title={detail.displayName}
       chips={detail.deprecatedAnywhere ? <DeprecatedBadge /> : null}
       meta={
