@@ -25,7 +25,7 @@ function Table({
       // the page height while keeping every row in the DOM for browser find.
       className={cn(
         "relative w-full overflow-x-auto",
-        flush && "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1 [&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3",
+        flush && "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1 [&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3 [&_tr[data-state=selected]]:[clip-path:inset(0_round_var(--radius-md))]",
         containerClassName,
       )}
     >

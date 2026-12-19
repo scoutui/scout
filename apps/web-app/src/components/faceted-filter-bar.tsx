@@ -103,7 +103,7 @@ export function FacetedFilterBar({
           value={search.value}
           onValueChange={search.onChange}
           placeholder={search.placeholder}
-          className="grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md"
+          className={cn("grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md", flush && "sm:max-w-70 xl:max-w-70")}
         />
 
         {chips}

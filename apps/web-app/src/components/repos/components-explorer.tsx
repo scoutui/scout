@@ -339,8 +339,8 @@ export function ComponentsExplorer({
   );
 
   return (
-    <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(22.5rem,32vw,27.5rem)] lg:items-start lg:gap-6")}>
-    <div className="panel min-w-0 overflow-hidden">
+    <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(24rem,32vw+1.5rem,29rem)] lg:gap-6")}>
+    <div className="min-w-0 space-y-2">
       <FilterBar
         facets={facets}
         onChange={setFacets}
@@ -377,12 +377,14 @@ export function ComponentsExplorer({
       )}
     </div>
       {column && selected ? (
-        <aside
-          aria-label={`Details for ${selected.displayName}`}
-          className="panel pin-under-top-bar hidden max-h-[calc(100dvh-var(--top-bar-height)-2rem)] overflow-y-auto p-5 [--pin-below:1rem] lg:block"
-        >
-          {panel("column")}
-        </aside>
+        <div className="hidden border-l pl-5 lg:block">
+          <aside
+            aria-label={`Details for ${selected.displayName}`}
+            className="pin-under-top-bar max-h-[calc(100dvh-var(--top-bar-height)-2rem)] overflow-y-auto px-1 pb-1 [--pin-below:1rem]"
+          >
+            {panel("column")}
+          </aside>
+        </div>
       ) : null}
       {mode === "sheet" ? (
         <Drawer open={sheetOpen} onOpenChange={setOpen} swipeDirection="down">

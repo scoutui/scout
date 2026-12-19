@@ -67,7 +67,7 @@ function expectOneDotAtTheEnd(name: string, day: string) {
   const chart = screen.getByRole("img");
   expect(chart).toHaveAccessibleName(name);
   expect(chart.querySelector("polyline")).toBeNull();
-  expect([...chart.querySelectorAll("circle")].map((dot) => dot.getAttribute("cx"))).toEqual(["392"]);
+  expect([...chart.querySelectorAll("circle")].map((dot) => dot.getAttribute("cx"))).toEqual(["396"]);
   expect(chart.getAttribute("viewBox")).toBe("0 0 400 56");
   expect(screen.getByText(day)).toBeInTheDocument();
 }

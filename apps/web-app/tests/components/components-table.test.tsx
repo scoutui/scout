@@ -79,9 +79,9 @@ describe("ComponentsTable", () => {
   });
 
   it.each<[string, number, boolean, number]>([
-    ["a short typical name keeps 14rem", 10, false, 10.5 + 14],
-    ["a 29-character typical name, beside a Change column", 29, true, 16.5 + 29 * 0.5425 + 1.5],
-    ["a long typical name stops at 22rem", 47, false, 10.5 + 22],
+    ["a short typical name keeps 14rem", 10, false, 10 + 14],
+    ["a 29-character typical name, beside a Change column", 29, true, 16 + 29 * 0.48 + 1.5],
+    ["a long typical name stops at 22rem", 47, false, 10 + 22],
   ])("leaves Package the table's width less the fixed columns and Component's room: %s", (_title, nameChars, change, reserved) => {
     render(<ComponentsTable repoId="r1" rows={[row]} nameChars={nameChars} marks={change ? { c1: { kind: "changed", delta: 2 } } : undefined} />);
     const width = screen.getByRole("columnheader", { name: "Package" }).style.width;
@@ -263,6 +263,21 @@ describe("ComponentsTable", () => {
       expect(spy).toHaveBeenCalledWith({ block: "nearest" });
       spy.mockRestore();
     });
+
+    it("opens the page at its top on the first row, scrolls it to a row a link names further down, and leaves it there when the sort changes", () => {
+      const many = Array.from({ length: 200 }, (_, i) => named(`n${i}`, `Name${i}`, 1000 - i));
+      const scrollTo = vi.spyOn(window, "scrollTo");
+      const pageHeight = vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(10_000);
+      const scrolledTo = () => scrollTo.mock.calls.map(([to]) => (to as ScrollToOptions).top).filter((top) => top !== 0);
+      const { unmount } = render(<ComponentsTable repoId="r1" rows={many} selectedId="n0" onSelect={() => {}} />);
+      fireEvent.click(screen.getByRole("button", { name: "Uses" }));
+      expect(scrolledTo()).toEqual([]);
+      unmount();
+      render(<ComponentsTable repoId="r1" rows={many} selectedId="n150" onSelect={() => {}} />);
+      expect(scrolledTo().length).toBeGreaterThan(0);
+      scrollTo.mockRestore();
+      pageHeight.mockRestore();
+    });
   });
 
   describe("change since the previous scan", () => {
@@ -277,8 +292,8 @@ describe("ComponentsTable", () => {
     const FOUR = [
       { name: "Component", width: undefined },
       { name: "Package", width: undefined },
-      { name: "Files", width: "4.5rem" },
-      { name: "Uses", width: "6rem" },
+      { name: "Files", width: "5rem" },
+      { name: "Uses", width: "5rem" },
     ];
     const cells = (tr: HTMLElement) => within(tr).getAllByRole("cell");
     const usesCell = (tr: HTMLElement) => cells(tr).at(3) as HTMLElement;

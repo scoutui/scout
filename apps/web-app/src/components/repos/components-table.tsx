@@ -1,7 +1,7 @@
 "use client";
-import { type KeyboardEvent, type MouseEvent, type RefCallback, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type KeyboardEvent, type MouseEvent, type RefCallback, type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useVirtualizer } from "@tanstack/react-virtual";
+import { observeWindowOffset, useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { ComponentRow, DiffMark } from "@scoutui/web-shared";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -15,7 +15,6 @@ import { hasUnusedProps, NO_PACKAGE_TITLE, unusedPropsText, writtenNameMatch } f
 import { componentHref } from "@/lib/component-href";
 import { packageArea } from "@/lib/usage-url";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
-import { cn } from "@/lib/utils";
 import { SeparatorDot } from "@/components/ui/separator-dot";
 
 /** The outline badge for `added` and `removed` rows. Its border clears the 3:1
@@ -31,19 +30,25 @@ const NAME_CELL = "overflow-hidden align-middle @max-[43rem]:w-full @max-[43rem]
 const NAME_ROW = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5";
 
 /** Column widths in rem. Files, Uses and Change fit their headers and
- *  `1,234,567` or `−12,345`. */
-const WIDTH = { files: 4.5, uses: 6, change: 6 };
+ *  `123,456` or `−12,345`. */
+const WIDTH = { files: 5, uses: 5, change: 6 };
 /** The width Component needs, in rem: room for a typical name, at least `COMPONENT_MIN` and at most `COMPONENT_MAX`. */
 const COMPONENT_MIN = 14;
-/** The sticky header row's height in px (`h-9`), which covers the top of the scroller. */
-const HEAD_HEIGHT = 36;
 const COMPONENT_MAX = 22;
-/** One character of a component name (Monaspace Neon at text-sm, 14px) and of a package name (at text-xs, 13px), and the cell's padding. Change these with the type scale in globals.css. */
-const NAME_CHAR = 0.5425;
-const PACKAGE_CHAR = 0.504;
+/** One character of a component name and of a package name, both at text-sm (14px), and the cell's padding. Change these with the type scale in globals.css. */
+const NAME_CHAR = 0.48;
+const PACKAGE_CHAR = 0.5;
 const CELL_PADDING = 1.5;
 /** At least the Package header's width. */
 const PACKAGE_MIN = 6.5;
+/** Where there's room, the column is this wide even for short names, so it doesn't move between repos. */
+const PACKAGE_WIDTH = 20;
+
+/** Reports where the page is scrolled to at once, so a reload part-way down keeps its place. */
+const observePageOffset: typeof observeWindowOffset = (instance, report) => {
+  report(window.scrollY, false);
+  return observeWindowOffset(instance, report);
+};
 
 /**
  * The Package column's width: enough for the longest package name, while
@@ -54,7 +59,7 @@ const PACKAGE_MIN = 6.5;
 function packageWidth(packageChars: number, nameChars: number, change: boolean): string {
   const fixed = WIDTH.files + WIDTH.uses + (change ? WIDTH.change : 0);
   const component = Math.min(Math.max(nameChars * NAME_CHAR + CELL_PADDING, COMPONENT_MIN), COMPONENT_MAX);
-  const content = Math.max(packageChars * PACKAGE_CHAR + CELL_PADDING, PACKAGE_MIN);
+  const content = Math.max(packageChars * PACKAGE_CHAR + CELL_PADDING, PACKAGE_WIDTH);
   return `max(${PACKAGE_MIN}rem, min(${content}rem, calc(100cqw - ${fixed + component}rem)))`;
 }
 
@@ -144,48 +149,62 @@ export function ComponentsTable({
   const selectable = (row: ComponentRow) => marks?.[row.componentId]?.kind !== "removed";
   const nameRef = useTruncatedClass();
 
-  // Only the visible window renders: at ~1,900 rows the full render dominates
-  // first load. initialRect lets the server render a first window, so the table
+  // Only the rows on screen render: at ~1,900 rows the full render dominates
+  // first load. initialRect lets the server render the first ones, so the table
   // doesn't flash empty. estimateSize is the measured desktop row height;
-  // measureElement corrects taller rows, such as stacked ones.
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const virtualizer = useVirtualizer({
+  // measureElement corrects taller rows, such as stacked ones, and keeps the
+  // page still as it does, so the browser's own scroll anchoring is off.
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const scrollMargin = usePageTop(bodyRef);
+  const virtualizer = useWindowVirtualizer({
     count: sorted.length,
-    getScrollElement: () => scrollRef.current,
     estimateSize: () => 36,
     overscan: 12,
-    scrollPaddingEnd: HEAD_HEIGHT,
+    scrollMargin,
+    initialOffset: 0,
     initialRect: { width: 1200, height: 600 },
+    observeElementOffset: observePageOffset,
   });
 
   const virtualRows = virtualizer.getVirtualItems();
   const totalSize = virtualizer.getTotalSize();
   const first = virtualRows[0];
   const last = virtualRows[virtualRows.length - 1];
-  const paddingTop = first ? first.start : 0;
-  const paddingBottom = last ? totalSize - last.end : 0;
+  const paddingTop = first ? first.start - scrollMargin : 0;
+  const paddingBottom = last ? totalSize - last.end + scrollMargin : 0;
 
   // The selected row's button and name are the tab stops; while it isn't
   // rendered, the first rendered row's are.
   const rendered = virtualRows.map((vr) => sorted[vr.index]).filter((row): row is ComponentRow => row !== undefined && selectable(row));
   const tabStop = rendered.some((row) => row.componentId === selectedId) ? selectedId : rendered[0]?.componentId;
 
-  // The selected row scrolls into view when it changes, so a step from the
-  // keyboard or the details panel keeps it on screen.
+  // A newly selected row scrolls into view, so a step from the keyboard or the
+  // details panel, or a link to a row, shows it. The page opens at its top on
+  // the first row, and sorting or filtering leaves it where it is. A row that
+  // wasn't rendered is only close at first, until the rows above it are
+  // measured, so it's brought into view until the page stops.
   const selectedIndex = sorted.findIndex((row) => row.componentId === selectedId);
+  const shownId = useRef<string | null | undefined>(sorted[0]?.componentId);
   useEffect(() => {
-    if (selectedIndex >= 0) virtualizer.scrollToIndex(selectedIndex, { align: "auto" });
-  }, [selectedIndex, virtualizer]);
+    if (selectedIndex < 0 || selectedId === shownId.current) return;
+    const row = bodyRef.current?.querySelector(`[data-index="${selectedIndex}"]`);
+    if (row) {
+      row.scrollIntoView({ block: "nearest" });
+      if (!virtualizer.isScrolling) shownId.current = selectedId;
+    } else {
+      const [top] = virtualizer.getOffsetForIndex(selectedIndex, "center") ?? [0];
+      window.scrollTo({ top });
+    }
+  });
 
   // The button of the row ↑↓ moved to takes focus once it renders.
   const focusNext = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (focusNext.current === null) return;
-    const button = scrollRef.current?.querySelector<HTMLElement>(`[data-row-name="${CSS.escape(focusNext.current)}"]`);
+    const button = bodyRef.current?.querySelector<HTMLElement>(`[data-row-name="${CSS.escape(focusNext.current)}"]`);
     if (!button) return;
     focusNext.current = null;
     button.focus({ preventScroll: true });
-    button.closest("tr")?.scrollIntoView({ block: "nearest" });
   });
 
   // ↑↓ from a row's button or name.
@@ -219,9 +238,9 @@ export function ComponentsTable({
   // in stacked rows the single visible cell must take the full width under
   // auto layout.
   return (
-    <Table containerRef={scrollRef} containerClassName="@container max-h-[70vh] overflow-y-auto @min-[43rem]:scroll-pt-9" className="@min-[43rem]:table-fixed">
+    <Table flush containerClassName="@container [overflow-anchor:none]" className="@min-[43rem]:table-fixed">
       {/* In a table narrower than 43rem the rows stack, so there are no headers and no sorting. */}
-      <TableHeader className="sticky top-0 z-10 hidden @min-[43rem]:table-header-group">
+      <TableHeader className="pin-under-top-bar z-20 hidden @min-[43rem]:table-header-group">
         <TableRow>
           <TableHead aria-sort={ariaSort("displayName", sortKey, sortDir)}>
             <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
@@ -232,17 +251,17 @@ export function ComponentsTable({
           <TableHead className="text-end" style={{ width: `${WIDTH.files}rem` }} aria-sort={ariaSort("fileCount", sortKey, sortDir)}>
             <SortButton label="Files" sortKey="fileCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
-          <TableHead className={cn("text-end", !marks && "pe-3")} style={{ width: `${WIDTH.uses}rem` }} aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
+          <TableHead className="text-end" style={{ width: `${WIDTH.uses}rem` }} aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
             <SortButton label="Uses" sortKey="occurrenceCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
           {marks ? (
-            <TableHead className="pe-3 text-end" style={{ width: `${WIDTH.change}rem` }} aria-sort={ariaSort("delta", sortKey, sortDir)}>
+            <TableHead className="text-end" style={{ width: `${WIDTH.change}rem` }} aria-sort={ariaSort("delta", sortKey, sortDir)}>
               <SortButton label="Change" title="Change since previous scan" sortKey="delta" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
             </TableHead>
           ) : null}
         </TableRow>
       </TableHeader>
-      <TableBody className="@max-[43rem]:divide-y" onKeyDown={onKeyDown}>
+      <TableBody ref={bodyRef} className="@max-[43rem]:divide-y" onKeyDown={onKeyDown}>
         {paddingTop > 0 ? (
           <tr key="pad-top" aria-hidden>
             <td colSpan={columnCount} style={{ height: paddingTop }} />
@@ -263,7 +282,7 @@ export function ComponentsTable({
               data-index={vr.index}
               data-row-id={row.componentId}
               ref={virtualizer.measureElement}
-              className={cn("relative scroll-mt-(--top-bar-height)", selected ? "selected" : "hover:bg-muted/50")}
+              data-state={selected ? "selected" : undefined} className="relative scroll-mt-24"
             >
               <RowCells
                 r={row}
@@ -303,6 +322,19 @@ export function typicalNameLength(rows: readonly ComponentRow[]): number {
   return lengths[Math.ceil(lengths.length * 0.95) - 1] ?? 0;
 }
 
+/** How far down the page the table's rows start, in px, kept current as what's above them changes height. */
+function usePageTop(ref: RefObject<HTMLElement | null>): number {
+  const [top, setTop] = useState(0);
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (ref.current) setTop(Math.round(ref.current.getBoundingClientRect().top + window.scrollY));
+    });
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, [ref]);
+  return top;
+}
+
 /** A ref for elements holding one line of text: each has the `truncated` class while its text overflows it, and is watched until it unmounts. */
 function useTruncatedClass(): RefCallback<HTMLElement> {
   const observer = useRef<ResizeObserver | null>(null);
@@ -332,15 +364,15 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
           tabIndex={tabStop ? 0 : -1}
           aria-current={selected ? "true" : undefined}
           onClick={onButtonClick}
-          className="block size-0 focus-row after:absolute after:inset-0 after:content-['']"
+          className="block size-0 scroll-mt-24 focus-row after:absolute after:inset-0 after:content-['']"
         >
           <span className="sr-only">Details for {r.displayName}</span>
         </button>
         <div className={NAME_ROW}>
           {href === undefined ? (
-            <span ref={nameRef} title={title} className="truncate-reveal font-mono font-medium"><span>{r.displayName}</span></span>
+            <span ref={nameRef} title={title} className="truncate-reveal font-medium"><span>{r.displayName}</span></span>
           ) : (
-            <Link ref={nameRef} href={href} prefetch={false} onClick={onLinkClick} tabIndex={tabStop ? 0 : -1} title={title} className="relative z-1 truncate-reveal font-mono font-medium underline-offset-3 hover:underline">
+            <Link ref={nameRef} href={href} prefetch={false} onClick={onLinkClick} tabIndex={tabStop ? 0 : -1} title={title} className="relative z-1 scroll-mt-24 truncate-reveal font-medium underline-offset-3 hover:underline">
               <span>{r.displayName}</span>
             </Link>
           )}
@@ -366,12 +398,12 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
         ) : null}
         {writtenAs ? (
           <div className="truncate text-xs text-muted-foreground" title={`Files write ${r.displayName} as ${writtenAs}`}>
-            written as <span className="font-mono">{writtenAs}</span>
+            written as {writtenAs}
           </div>
         ) : null}
         {/* Stacked rows' summary tiers. */}
         {r.packageName ? (
-          <div className="mt-1 truncate font-mono text-xs text-muted-foreground @min-[43rem]:hidden" title={r.packageName}>{r.packageName}</div>
+          <div className="mt-1 truncate text-xs text-muted-foreground @min-[43rem]:hidden" title={r.packageName}>{r.packageName}</div>
         ) : null}
         {/* The change belongs to uses: `36 uses (−23)` or `5 uses (+5)`. */}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 whitespace-normal text-xs text-muted-foreground @min-[43rem]:hidden">
@@ -387,7 +419,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
         </div>
       </TableCell>
       <TableCell
-        className="hidden overflow-hidden truncate font-mono text-xs text-muted-foreground @min-[43rem]:table-cell"
+        className="hidden overflow-hidden truncate text-muted-foreground @min-[43rem]:table-cell"
         title={r.packageName ?? NO_PACKAGE_TITLE}
       >
         {r.packageName === null ? "—" : <PackageName name={r.packageName} />}
@@ -395,7 +427,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
       <TableCell className="hidden text-end tabular-nums text-muted-foreground @min-[43rem]:table-cell">
         {r.fileCount.toLocaleString()}
       </TableCell>
-      <TableCell className={cn("hidden text-end font-medium tabular-nums @min-[43rem]:table-cell", !showChange && "pe-3")}>
+      <TableCell className="hidden text-end font-medium tabular-nums @min-[43rem]:table-cell">
         {r.occurrenceCount.toLocaleString()}
       </TableCell>
       {showChange ? <ChangeCell mark={mark} occurrenceCount={r.occurrenceCount} deprecated={deprecated} /> : null}
@@ -415,14 +447,14 @@ function GhostRow({ r, index, measure, nameRef }: { r: ComponentRow; index: numb
     <TableRow data-index={index} ref={measure}>
       <TableCell className={NAME_CELL}>
         <div className={NAME_ROW}>
-          <span ref={nameRef} className="truncate-reveal font-mono font-medium text-muted-foreground" title={r.deprecated ? `${r.displayName} (deprecated)` : r.displayName}><span>{r.displayName}</span></span>
+          <span ref={nameRef} className="truncate-reveal font-medium text-muted-foreground" title={r.deprecated ? `${r.displayName} (deprecated)` : r.displayName}><span>{r.displayName}</span></span>
           {r.deprecated ? <DeprecatedMark /> : null}
           <Badge variant="outline" className={MARK_BADGE}>Removed</Badge>
         </div>
         {/* Stacked rows' tiers: the package, then `0 uses (−5)`. */}
         {r.packageName ? (
           <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs text-muted-foreground @min-[43rem]:hidden">
-            <span className="min-w-0 max-w-full truncate font-mono" title={r.packageName}>{r.packageName}</span>
+            <span className="min-w-0 max-w-full truncate" title={r.packageName}>{r.packageName}</span>
           </div>
         ) : null}
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 whitespace-normal text-xs text-muted-foreground @min-[43rem]:hidden">
@@ -436,7 +468,7 @@ function GhostRow({ r, index, measure, nameRef }: { r: ComponentRow; index: numb
           </span>
         </div>
       </TableCell>
-      <TableCell className="hidden overflow-hidden truncate font-mono text-xs text-muted-foreground @min-[43rem]:table-cell" title={r.packageName ?? NO_PACKAGE_TITLE}>
+      <TableCell className="hidden overflow-hidden truncate text-muted-foreground @min-[43rem]:table-cell" title={r.packageName ?? NO_PACKAGE_TITLE}>
         {r.packageName === null ? "—" : <PackageName name={r.packageName} />}
       </TableCell>
       <TableCell className="hidden text-end text-faint @min-[43rem]:table-cell">—</TableCell>
@@ -450,7 +482,7 @@ function GhostRow({ r, index, measure, nameRef }: { r: ComponentRow; index: numb
 function ChangeCell({ mark, occurrenceCount, deprecated }: { mark: DiffMark | undefined; occurrenceCount: number; deprecated: boolean }) {
   const delta = deltaOf(mark, occurrenceCount);
   return (
-    <TableCell className="hidden pe-3 text-end tabular-nums @min-[43rem]:table-cell">
+    <TableCell className="hidden text-end tabular-nums @min-[43rem]:table-cell">
       {delta !== 0 ? (
         <span className={`font-medium ${deltaTone(delta, deprecated)}`}>{signedCount(delta)}</span>
       ) : (
