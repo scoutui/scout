@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import type { PackageComponentRow } from "@scoutui/web-shared";
-import { isUsed, plural } from "@scoutui/web-shared/client";
+import { isUsed } from "@scoutui/web-shared/client";
 import {
   Table,
   TableBody,
@@ -50,20 +50,20 @@ export function PackageComponentsTable({
   }, [components, filters, sortKey, sortDir]);
 
   if (components.length === 0) {
-    return <p className="text-sm text-muted-foreground">No components found.</p>;
+    return <p className="mt-2 text-sm text-muted-foreground">No components found.</p>;
   }
 
   const filtering = filters.text.trim() !== "" || filters.deprecated;
 
   return (
-    <div className="panel overflow-hidden">
-      <div className="flex items-center gap-2 border-b px-3 py-2.5">
+    <div className="mt-2 space-y-2">
+      <div className="flex items-center gap-2">
         <SearchInput
           aria-label="Search components by name"
           value={filters.text}
           onValueChange={(text) => setFilters({ ...filters, text })}
-          placeholder={`Search ${plural(components.length, "component")} by name…`}
-          className="flex-1"
+          placeholder="Search components…"
+          className="max-sm:flex-1 sm:w-70"
         />
         {deprecatedCount > 0 || filters.deprecated ? (
           <DeprecatedFilterChip
@@ -72,31 +72,27 @@ export function PackageComponentsTable({
             onToggle={() => setFilters({ ...filters, deprecated: !filters.deprecated })}
           />
         ) : null}
-        <span className="hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">
-          {filtering ? (
-            <>
-              <span className="font-medium text-foreground">{visible.length.toLocaleString()}</span> of {components.length.toLocaleString()}
-            </>
-          ) : (
-            <>{components.length.toLocaleString()} total</>
-          )}
-        </span>
+        {filtering ? (
+          <span className="ms-auto hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">
+            <span className="font-medium text-foreground">{visible.length.toLocaleString()}</span> of {components.length.toLocaleString()}
+          </span>
+        ) : null}
       </div>
       {visible.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFilters({ text: "", deprecated: false })}>
           No components match these filters.
         </NoMatches>
       ) : (
-        <Table containerClassName="max-h-[70vh] overflow-y-auto">
-          <TableHeader className="sticky top-0 z-10">
+        <Table flush>
+          <TableHeader className="pin-under-top-bar z-20">
             <TableRow>
               <TableHead className="w-full" aria-sort={ariaSort("displayName", sortKey, sortDir)}>
                 <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
               </TableHead>
-              <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("consumerCount", sortKey, sortDir)}>
+              <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("consumerCount", sortKey, sortDir)}>
                 <SortButton label="Repos" sortKey="consumerCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
-              <TableHead className="whitespace-nowrap text-right pr-3" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
+              <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
                 <SortButton label="Uses" sortKey="totalOccurrences" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
             </TableRow>
@@ -120,21 +116,21 @@ function PackageComponentTableRow({ component: c }: { component: PackageComponen
         <Link
           href={`/components/${encodeURIComponent(c.componentId)}`}
           title={c.deprecated ? `${c.displayName} (deprecated)` : c.displayName}
-          className="group block min-w-0 px-3 py-2 font-mono"
+          className="group block min-w-0 scroll-mt-24 px-3 py-2"
         >
           <span className="flex min-w-0 items-center gap-2 font-medium">
             <span className="truncate group-hover:underline">{c.displayName}</span>
             {c.deprecated ? <DeprecatedMark /> : null}
           </span>
           {c.disambiguator ? (
-            <span className="block truncate text-code text-muted-foreground" title={c.disambiguator}>
+            <span className="block truncate font-mono text-code text-muted-foreground" title={c.disambiguator}>
               {shortenPath(c.disambiguator)}
             </span>
           ) : null}
         </Link>
       </TableCell>
-      <TableCell className="text-right tabular-nums">{c.consumerCount.toLocaleString()}</TableCell>
-      <TableCell className="pr-3 text-right tabular-nums">{c.totalOccurrences.toLocaleString()}</TableCell>
+      <TableCell className="text-right tabular-nums text-muted-foreground">{c.consumerCount.toLocaleString()}</TableCell>
+      <TableCell className="text-right font-medium tabular-nums">{c.totalOccurrences.toLocaleString()}</TableCell>
     </TableRow>
   );
 }

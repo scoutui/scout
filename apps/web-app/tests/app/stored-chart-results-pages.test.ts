@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { enqueueChartResults, PostgresDriver, PROJECTION_VERSION, type Dashboard, type GovernanceRecord, type StorageDriver } from "@scoutui/web-shared";
 import { artifact, component, packageExport, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
@@ -64,16 +64,15 @@ function hrefsIn(node: ReactNode, found: string[] = []): string[] {
   return found;
 }
 
-/** Each `<section>` in the tree: its heading's text and the links it holds. */
-function sections(node: ReactNode, found: { heading: string; links: string[] }[] = []): { heading: string; links: string[] }[] {
-  for (const child of Children.toArray(node)) {
-    if (!isValidElement<Props>(child)) continue;
-    if (child.type === "section") {
-      const heading = Children.toArray(child.props.children).find(c => isValidElement(c) && c.type === "h2");
-      found.push({ heading: textOf(heading), links: hrefsIn(child.props.children) });
-    } else sections(child.props.children, found);
-  }
-  return found;
+/** Each chart the list shows: its link, and the text of its type, repos and sharing columns. */
+function chartRows(tree: ReactElement): (string | null)[][] {
+  const { container, unmount } = render(tree);
+  const rows = [...container.querySelectorAll("tbody tr")].map((row) => [
+    row.querySelector("a")?.getAttribute("href") ?? null,
+    ...[...row.querySelectorAll("td")].slice(1, 4).map((cell) => cell.textContent),
+  ]);
+  unmount();
+  return rows;
 }
 
 const preparing = { state: "preparing", scans: [], retryable: true };
@@ -133,7 +132,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
         expect.objectContaining({ uid: lost.id, view: previews[lost.id]?.view }),
         expect.objectContaining({ uid: unscanned.id, view: previews[unscanned.id]?.view }),
       ]);
-      expect(allPropsFor(tree, "DashboardScopeBadge")).toEqual([
+      expect([...new Set(allPropsFor(tree, "DashboardScopeBadge"))]).toEqual([
         expect.objectContaining({ scope: gone.config.scope, missing: "repo" }),
         { scope: saved.config.scope },
         { scope: lost.config.scope },
@@ -146,7 +145,7 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
     });
   });
 
-  it("lists charts shared with everyone, a person's own private charts under Private, and other people's only for Admins", async () => {
+  it("lists shared charts, a person's own private charts, and other people's with their names only for Admins", async () => {
     await withReadModelDatabase(async pool => {
       const { saved } = await seed(pool);
       await pool.query(`INSERT INTO "user" (id, name, email) VALUES ('editor', 'Ana Lopez', 'ana@example.com'), ('other', 'Bo Chen', 'bo@example.com')`);
@@ -156,24 +155,24 @@ describe.skipIf(!databaseUrl)("pages serving stored chart results", { timeout: 3
       const { default: page } = await import("@/app/charts/page");
 
       const creatorTree = await page();
-      expect(sections(creatorTree)).toEqual([
-        { heading: "Shared charts · 1", links: [link(saved)] },
-        { heading: "Private · 1", links: [link(mine)] },
+      expect(chartRows(creatorTree)).toEqual([
+        [link(saved), "Trend", "All repos", "Everyone"],
+        [link(mine), "Trend", "All repos", "Private"],
       ]);
       expect(textOf(creatorTree)).toContain("2 charts");
 
       reader = { ...editor, userId: "someone-else" };
       const otherTree = await page();
-      expect(sections(otherTree)).toEqual([{ heading: "Shared charts · 1", links: [link(saved)] }]);
+      expect(chartRows(otherTree)).toEqual([[link(saved), "Trend", "All repos", "Everyone"]]);
       expect(textOf(otherTree)).toContain("1 chart");
 
       reader = { ...editor, userId: "someone-else", role: "admin" };
       const adminTree = await page();
-      expect(sections(adminTree)).toEqual([
-        { heading: "Shared charts · 1", links: [link(saved)] },
-        { heading: "Other people's charts · 2", links: [link(mine), link(theirs)] },
+      expect(chartRows(adminTree)).toEqual([
+        [link(saved), "Trend", "All repos", "Everyone"],
+        [link(mine), "Trend", "All repos", "Private to Ana Lopez"],
+        [link(theirs), "Trend", "All repos", "Private to Bo Chen"],
       ]);
-      expect(textOf(adminTree)).toContain("Created by Bo Chen");
       expect(textOf(adminTree)).toContain("3 charts");
     });
   });

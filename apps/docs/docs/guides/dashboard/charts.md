@@ -11,11 +11,15 @@ For example, with the tags `acme-ui` and `acme-ui-legacy` in place, one saved ch
 
 ## Read the charts list
 
-Select **Charts** in the top navigation. The page has these parts:
+Select **Charts** in the top navigation. The table has one row per chart, in order of name, with its type, the repos it covers, who it's shared with, and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
 
-- **Shared charts**: one row per chart [shared with everyone](#share-a-chart), with its name, chart type, scope, and a small preview. A row marked **Some components can't be found** needs [fixing](#fix-a-chart-with-missing-components).
-- **Private**: your own charts that aren't shared.
-- **Other people's charts**: for Admins only, everyone else's private charts and who created them.
+**Shared with** reads:
+
+- **Everyone** for a chart [shared with everyone](#share-a-chart).
+- **Private**, with a lock, for a chart of your own that isn't shared.
+- **Private to** and a person's name, for someone else's private chart. Only Admins see these rows.
+
+On a narrow screen, these details move under the chart's name, and only private charts say who can open them.
 
 ![The charts list with four shared charts and their previews](/img/dashboard/charts-list.png)
 
@@ -39,11 +43,11 @@ To compare libraries you need a [tag](/docs/reference/glossary#tag) for each. [T
 1. On the **Charts** page, press **New chart**.
 2. Type a name into **Name**, for example `acme-ui vs acme-ui-legacy`. You can also add a **Description**, which shows under the chart's name on its page.
 3. Under **Repos**, keep **All repos**, or pick one repo such as `storefront`.
-4. Under **Chart type**, pick **Trend**.
-5. Under **Metric**, keep **Uses** to chart [uses](/docs/reference/glossary#use), or pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, so **Metric** stays on **% of uses** when you pick it. **Bars** shows both, so it has no **Metric**.
-6. Under **Visibility**, keep **Private** so only you and Admins can open the chart, or pick **Shared** so everyone signed in can.
-7. In the **Series** column beside the preview, check `acme-ui` and `acme-ui-legacy` under **Tags**.
-8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears under **Private** or **Shared charts** on the **Charts** page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
+4. Under **Type**, pick **Trend**.
+5. Under **Visibility**, keep **Private** so only you and Admins can open the chart, or pick **Shared** so everyone signed in can.
+6. Under **Series**, check `acme-ui` and `acme-ui-legacy` under **Tags**.
+7. At the top left of the chart, keep **Uses** to chart [uses](/docs/reference/glossary#use), or press it and pick **% of uses** for each series' share of the chart's total. **Stacked** always shows share, and **Bars** shows both.
+8. Press **Save chart** at the top of the page, or press Enter in **Name**. The chart opens on its own page and appears in the list on the **Charts** page. If the chart has no name or no series yet, the builder says what's missing beside it instead.
 
 ![The new chart builder searching for button, with Button from @calcom/ui and @payloadcms/ui added to the preview and the table under it](/img/dashboard/chart-builder.png)
 
@@ -51,7 +55,7 @@ If the preview reads **Trends appear once these repos have been scanned more tha
 
 ### Add other kinds of series
 
-The **Series** column charts more than tags. With nothing typed, it lists your tags under **Tags**, **Local components** under **Your code**, and packages under **Packages**. Type in **Add a series** to search components too, including ones your repos no longer use.
+The **Series** list charts more than tags. With nothing typed, it lists your tags under **Tags**, **Local components** under **Your code**, and packages under **Packages**. Type in **Add a series** to search components too, including ones your repos no longer use.
 
 - **Local components** counts every component [defined in the repo](/docs/reference/glossary#local) rather than imported from a package.
 - A package, such as `@acme/icons`, adds the whole package as one series. To pick from its components instead, press its component count, such as **52 components**: its five most used components open under it, and **Show all 52** lists the rest. Press the count again to close the package.
@@ -61,7 +65,7 @@ While you type, each matching component shows under its package, whose count say
 
 To find a component in one package, type a word from the package's name, then the start of the component's, such as `icons arrow` for the arrow icons in `@acme/icons`. A search shows at most 50 components: keep typing to narrow it, or clear the search and open a package to see all of its components.
 
-A table under the preview lists the series you've added, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. Press a column heading to sort it. To remove a series, clear it in the **Series** column, or press its **×** in the table.
+A table under the preview lists the series you've added, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. Press a column heading to sort it. To remove a series, clear it under **Series**, or press its **×** in the table.
 
 With one repo picked under **Repos**, the list holds only what that repo uses or has used. A component series you added before picking the repo greys out in the table if that repo doesn't have the component, and reads, for example, **Not in checkout**: pick **All repos** or a repo that has it to chart it again.
 
@@ -73,7 +77,7 @@ A series has this option only when some, but not all, of its components are depr
 
 ## Share a chart
 
-A private chart opens only for you and Admins. A shared one opens for anyone signed in to the dashboard. A new chart is private unless you pick **Shared** under **Visibility** in the chart builder. To share a saved chart, open it, press **⋯**, then **Share with everyone**. It moves to **Shared charts**. **Make private** in the same menu takes it back. You can also press **Edit**, pick **Private** or **Shared** under **Visibility**, and save.
+A private chart opens only for you and Admins. A shared one opens for anyone signed in to the dashboard. A new chart is private unless you pick **Shared** under **Visibility** in the chart builder. To share a saved chart, open it, press **⋯**, then **Share with everyone**. **Shared with** then reads **Everyone** on the charts list. **Make private** in the same menu takes it back. You can also press **Edit**, pick **Private** or **Shared** under **Visibility**, and save.
 
 To send someone a chart, send them its page's address. Someone who can't open a private chart sees **This chart is private.** and who to ask instead.
 
@@ -104,7 +108,7 @@ On a **Trend** or **Table** chart's page, press **Uses** or **% of uses** at the
 
 Only the person who created a chart, or an Admin, can change or delete it, so only they see **Edit**, and **Delete chart…** under **⋯**.
 
-To change the chart itself, press **Edit**. The chart builder opens with the chart's name, repos, chart type, metric, and series. Make your changes and press **Save chart** to update the same chart, or **Cancel** to leave without saving. The period picked at the top of the preview when you save is the one the chart opens at.
+To change the chart itself, press **Edit**. The chart builder opens with the chart's name, repos, type, visibility, and series. Make your changes and press **Save chart** to update the same chart, or **Cancel** to leave without saving. The period picked at the top of the preview when you save is the one the chart opens at.
 
 To delete a chart, open it, press **⋯**, select **Delete chart…**, then press **Delete chart**. Deleting can't be undone.
 

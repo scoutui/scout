@@ -35,7 +35,7 @@ export function PackagesExplorer({
   const filtered = useMemo(() => filterPackageRows(rows, facets), [rows, facets]);
 
   return (
-    <div className="panel overflow-hidden">
+    <div className="space-y-2">
       <PackageFilterBar facets={facets} onChange={setFacets} options={options} resultCount={filtered.length} canEdit={canEdit} />
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyPackageFacets())}>

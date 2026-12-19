@@ -12,13 +12,15 @@ type SearchInputProps = Omit<React.ComponentProps<"input">, "value" | "onChange"
   className?: string | undefined;
   /** Extra classes for the text field itself. */
   inputClassName?: string | undefined;
+  /** The key that focuses the field, shown at its end from `sm` while it's empty. */
+  shortcut?: string | undefined;
 };
 
 /**
  * A text field with a search glyph at the start and, once it has a value, a
- * clear button at the end.
+ * clear button at the end, which leaves focus in the field.
  */
-export function SearchInput({ value, onValueChange, className, inputClassName, ...props }: SearchInputProps) {
+export function SearchInput({ value, onValueChange, className, inputClassName, shortcut, ...props }: SearchInputProps) {
   return (
     <div className={cn("relative min-w-0", className)}>
       <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -36,11 +38,18 @@ export function SearchInput({ value, onValueChange, className, inputClassName, .
         <button
           type="button"
           aria-label="Clear search"
-          onClick={() => onValueChange("")}
+          onClick={(e) => {
+            onValueChange("");
+            e.currentTarget.parentElement?.querySelector("input")?.focus();
+          }}
           className="absolute end-1 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground"
         >
           <X className="size-4" />
         </button>
+      ) : shortcut ? (
+        <kbd aria-hidden className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 font-sans text-xs text-muted-foreground max-sm:hidden">
+          {shortcut}
+        </kbd>
       ) : null}
     </div>
   );

@@ -4,14 +4,17 @@ import type * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** With `flush`, its text starts and ends where the page's does, with a row's hover fill a cell's padding wider. */
 function Table({
   className,
   containerClassName,
   containerRef,
+  flush = false,
   ...props
 }: React.ComponentProps<"table"> & {
-  containerClassName?: string
+  containerClassName?: string | undefined
   containerRef?: React.Ref<HTMLDivElement>
+  flush?: boolean
 }) {
   return (
     <div
@@ -20,7 +23,11 @@ function Table({
       // containerClassName opts a long list into a bounded scroll viewport
       // (e.g. max-h + overflow-y-auto). Paired with a sticky header, this caps
       // the page height while keeping every row in the DOM for browser find.
-      className={cn("relative w-full overflow-x-auto", containerClassName)}
+      className={cn(
+        "relative w-full overflow-x-auto",
+        flush && "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1 [&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3",
+        containerClassName,
+      )}
     >
       <table
         data-slot="table"

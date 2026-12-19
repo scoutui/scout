@@ -9,6 +9,7 @@ import { PackageConsumersTable } from "@/components/packages/package-consumers-t
 import { PackageComponentsTable } from "@/components/packages/package-components-table";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -56,22 +57,24 @@ export default async function PackageDetailPage({
         migrationStatus={resolveGovernance({ packageName: decodedName, name: null }, governance)}
       />
       <SkippedScansNotice fallbacks={page.fallbacks} />
-      <Section title="Used in">
-        <PackageConsumersTable cells={detail.cells} packageName={detail.packageName} />
-      </Section>
-      <Section title="Components">
-        {/* No key needed: the table reads its filters from the live URL through
-            useQueryParamsState. */}
-        <PackageComponentsTable components={detail.components} />
-      </Section>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_29rem]">
+        <Section title="Used in" className="lg:order-last lg:border-l lg:pl-6">
+          <PackageConsumersTable cells={detail.cells} packageName={detail.packageName} />
+        </Section>
+        <Section title="Components">
+          {/* No key needed: the table reads its filters from the live URL through
+              useQueryParamsState. */}
+          <PackageComponentsTable components={detail.components} />
+        </Section>
+      </div>
     </div>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, className, children }: { title: string; className?: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3">
-      <h2 className="text-label text-muted-foreground">{title}</h2>
+    <section aria-label={title} className={cn("min-w-0", className)}>
+      <h2 className="text-base font-semibold">{title}</h2>
       {children}
     </section>
   );
