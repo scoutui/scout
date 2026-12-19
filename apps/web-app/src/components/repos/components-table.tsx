@@ -282,7 +282,7 @@ export function ComponentsTable({
               data-index={vr.index}
               data-row-id={row.componentId}
               ref={virtualizer.measureElement}
-              data-state={selected ? "selected" : undefined} className="relative scroll-mt-24"
+              data-state={selected ? "selected" : undefined} className="relative scroll-mt-24 data-[state=selected]:[clip-path:inset(0_round_var(--radius-md))]"
             >
               <RowCells
                 r={row}

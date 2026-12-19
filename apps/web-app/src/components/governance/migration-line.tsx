@@ -24,7 +24,7 @@ export function MigrationLine({ status, className }: { status: MigrationStatus; 
   );
 }
 
-/** A replacement's package and name, linking to `href` when it's given. Sits in a flex row. */
+/** A replacement's package and name, linking to `href` when it's given. Sits in a flex row, as wide as the name where it fits. */
 export function ReplacementName({ by, href }: { by: Replacement; href?: string | undefined }) {
   const full = fullName(by);
   const className = "min-w-0 text-foreground";
