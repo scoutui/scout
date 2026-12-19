@@ -67,7 +67,6 @@ const RAW_FIELDS: Record<string, number> = {
 const RAW_TABLES: Record<string, number> = {
   "components/component-detail/usage/file-table.tsx": 1,
   "components/governance/migration-table.tsx": 1,
-  "components/tags/tags-panel.tsx": 1,
 };
 
 const BASE_UI_IMPORTS: Record<string, number> = {

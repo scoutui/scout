@@ -42,22 +42,17 @@ export default async function PackagesPage() {
         meta={ready ? (
           <>
             <span>{decorated.length.toLocaleString()} {decorated.length === 1 ? "package" : "packages"}</span>
-            {multiVersion > 0 ? (
-              <>
-                <span>{multiVersion.toLocaleString()} on multiple versions</span>
-              </>
-            ) : null}
+            {multiVersion > 0 ? <span>{multiVersion.toLocaleString()} on multiple versions</span> : null}
           </>
         ) : null}
-      >
-        {withDeprecated > 0 ? (
-          <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
+        warnings={withDeprecated > 0 ? (
+          <span className="inline-flex items-center gap-1.5 text-status-warn-text">
             <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
             <span className="font-medium tabular-nums">{withDeprecated.toLocaleString()}</span>
             {withDeprecated === 1 ? "package with deprecated components in use" : "packages with deprecated components in use"}
           </span>
         ) : null}
-      </PageHeader>
+      />
       {ready ? <SkippedScansNotice fallbacks={page.fallbacks} /> : null}
       <PackagesTabs
         packages={!ready ? (
