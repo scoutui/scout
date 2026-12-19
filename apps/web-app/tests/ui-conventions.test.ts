@@ -84,7 +84,6 @@ const CORNERS: Record<string, number> = {
   "app/login/device/submit-button.tsx": 1,
   "app/migrations/loading.tsx": 2,
   "app/packages/loading.tsx": 2,
-  "app/repos/[repoId]/scans/page.tsx": 2,
   "app/repos/loading.tsx": 2,
   "components/collapsible-notice.tsx": 2,
   "components/component-detail/usage/file-table.tsx": 4,

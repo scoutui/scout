@@ -210,13 +210,13 @@ describe("ReposTable: Changes", () => {
   const wordsOf = (name: string) => lastCell(rowOf(name));
   const HEADER_NAME = "Changes: added, removed or changed since the previous scan";
 
-  it("reads in words, `+3 added · −16 removed · 18 changed`, zero parts omitted, numbers ink and words muted", () => {
+  it("reads in words, `+3 added · −16 removed · 18 changed`, zero parts omitted, all muted", () => {
     const changedOnly = repo({ repoId: "changed-only", scanCount: 2, delta: { added: 0, removed: 0, changed: 18, deprecated: 0 } });
     render(<ReposTable now={now} rows={[...moved, changedOnly]} />);
     const big = wordsOf("big-move");
     expect(big.textContent).toBe("+3 added · −16 removed · 18 changed");
     expect(big.className).toMatch(/text-muted-foreground/);
-    for (const n of ["+3", "−16", "18"]) expect(within(big).getByText(n).className).toBe("font-medium text-foreground");
+    expect(big.querySelector("[class*=text-foreground], [class*=font-medium]")).toBeNull();
     expect(wordsOf("small-move").textContent).toBe("−2 removed");
     expect(wordsOf("changed-only").textContent).toBe("18 changed");
   });
@@ -242,11 +242,11 @@ describe("ReposTable: Changes", () => {
     expect(depCell("big-move").textContent).toBe("14 (−2)");
     expect(depCell("big-move").className).toMatch(/font-medium text-status-warn-text/);
     const fewer = within(depCell("big-move")).getByText("−2");
-    expect(fewer.className).toBe("font-medium text-foreground");
+    expect(fewer.className).toBe("text-foreground");
     // The brackets and the space are muted, separating the number from the orange count.
     expect(fewer.parentElement?.className).toBe("font-normal text-muted-foreground");
     expect(depCell("dep-grew").textContent).toBe("5 (+2)");
-    expect(within(depCell("dep-grew")).getByText("+2").className).toBe("font-medium text-status-err");
+    expect(within(depCell("dep-grew")).getByText("+2").className).toBe("text-status-err");
   });
 
   it("a finished retirement reads as a number beside its Δ; an unmoved zero keeps the dash", () => {
@@ -277,7 +277,7 @@ describe("ReposTable: Changes", () => {
     render(<ReposTable now={now} rows={[moved[0] as RepoSummary, grew]} />);
     const line = (t: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === t;
     const big = within(rowOf("big-move")).getByText(line("+3 added · −16 removed · 18 changed · deprecated (−2) since previous scan"));
-    expect(big.className).toBe("text-xs font-medium tabular-nums text-foreground");
+    expect(big.className).toBe("text-xs tabular-nums text-muted-foreground");
     expect(within(big).getByText("−2").className).toBe("text-foreground");
     const up = within(rowOf("dep-grew")).getByText(line("+1 added · deprecated (+2) since previous scan"));
     expect(within(up).getByText("+2").className).toBe("text-status-err");
@@ -290,7 +290,7 @@ describe("ReposTable: Changes", () => {
     // renders "—" for this row's zero added and removed.
     const line = (t: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === t;
     const mobileMovement = within(rowOf("dep-only")).getByText(line("deprecated (−2) since previous scan"));
-    expect(mobileMovement.className).toBe("text-xs font-medium tabular-nums text-foreground");
+    expect(mobileMovement.className).toBe("text-xs tabular-nums text-muted-foreground");
     expect(mobileMovement.textContent).not.toContain("—");
   });
 });

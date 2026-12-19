@@ -49,9 +49,9 @@ export function ReposTable({ rows, now }: { rows: RepoSummary[]; now: Date }) {
   );
 
   return (
-    <Table containerClassName="max-h-[70vh] overflow-y-auto">
+    <Table flush>
       {/* Below lg the rows stack, so there are no headers and no sorting. */}
-      <TableHeader className="sticky top-0 z-10 hidden lg:table-header-group">
+      <TableHeader className="pin-under-top-bar z-20 hidden lg:table-header-group">
         <TableRow>
           <TableHead className="w-full min-w-48" aria-sort={ariaSort("repoId", sortKey, sortDir)}>
             <SortButton label="Repo" sortKey="repoId" current={sortKey} dir={sortDir} onClick={toggleSort} />
@@ -102,7 +102,7 @@ function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
           <Link
             href={href}
             title={[r.repoId, provenance(r)].filter(Boolean).join("\n")}
-            className="block max-w-full font-mono text-sm font-medium text-foreground focus-row after:absolute after:inset-0 after:content-['']"
+            className="block max-w-full scroll-mt-26 text-sm font-medium text-foreground focus-row after:absolute after:inset-0 after:content-['']"
           >
             <span className="block truncate">{r.repoId}</span>
           </Link>
@@ -111,7 +111,7 @@ function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
           <div className="flex flex-col gap-1 whitespace-normal pt-1 lg:hidden">
             <ScanMeta row={r} now={now} lead />
             <span className="text-xs tabular-nums text-muted-foreground">
-              {r.componentCount.toLocaleString()} components
+              <span className="font-medium text-foreground">{r.componentCount.toLocaleString()}</span> components
             </span>
             {r.deprecatedCount > 0 ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-status-warn-text">
@@ -124,13 +124,13 @@ function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
           </div>
         </div>
       </TableCell>
-      <TableCell className="hidden align-top lg:table-cell">
+      <TableCell className="hidden align-top text-muted-foreground lg:table-cell">
         <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt, now)}</span>
       </TableCell>
       <TableCell className="hidden align-top text-muted-foreground lg:table-cell">
         <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt, now)}</span>
       </TableCell>
-      <TableCell className="hidden align-top text-right tabular-nums lg:table-cell">
+      <TableCell className="hidden align-top text-right font-medium tabular-nums lg:table-cell">
         {r.componentCount.toLocaleString()}
       </TableCell>
       <TableCell
@@ -147,7 +147,7 @@ function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
         {r.delta !== null && r.delta.deprecated !== 0 ? (
           <span className="font-normal text-muted-foreground">
             {" ("}
-            <span className={`font-medium ${deltaTone(r.delta.deprecated, true)}`}>{signedCount(r.delta.deprecated)}</span>
+            <span className={deltaTone(r.delta.deprecated, true)}>{signedCount(r.delta.deprecated)}</span>
             {")"}
           </span>
         ) : null}
@@ -170,7 +170,7 @@ function MobileMovement({ delta }: { delta: NonNullable<RepoSummary["delta"]> })
     .map((p) => `${partCount(p)} ${p.word}`)
     .join(" · ");
   return (
-    <span className="text-xs font-medium tabular-nums text-foreground">
+    <span className="text-xs tabular-nums text-muted-foreground">
       {lead}
       {delta.deprecated !== 0 ? (
         <>
@@ -206,8 +206,7 @@ function SinceLastScanCell({ delta }: { delta: RepoSummary["delta"] }) {
       {parts.map((p, i) => (
         <span key={p.word}>
           {i > 0 ? " · " : null}
-          <span className="font-medium text-foreground">{partCount(p)}</span>
-          {` ${p.word}`}
+          {`${partCount(p)} ${p.word}`}
         </span>
       ))}
     </TableCell>
@@ -226,7 +225,7 @@ function ScanMeta({ row: r, now, lead, className }: { row: RepoSummary; now: Dat
   const shortCommit = r.commit.slice(0, 7);
   const parts = [
     lead ? (
-      <span key="committed" className="shrink-0 text-foreground" title={formatAbsoluteUtc(r.committedAt)}>
+      <span key="committed" className="shrink-0" title={formatAbsoluteUtc(r.committedAt)}>
         Committed {relativeTime(r.committedAt, now)}
       </span>
     ) : null,
