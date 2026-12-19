@@ -73,7 +73,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Move between views of one page | `Tabs`, with `TabsList variant="line"` |
 | Show or hide part of a page | `Toggle` |
 | Take text, or filter a list | `Input`, `SearchInput` |
-| List data | `Table`, with `SortButton` in headings that sort |
+| List data | `Table`, with `SortButton` in headings that sort, and `flush` when it sits straight on the page |
 | Make a whole table row a link or a button | `CellLink`, `TableRowButton` |
 | Box a list, form, or table | The `panel` class. A saved chart and its table sit straight on the page |
 | Ask for input or confirmation over the page | `Dialog` |
