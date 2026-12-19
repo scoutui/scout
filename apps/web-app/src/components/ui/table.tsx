@@ -106,6 +106,18 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   )
 }
 
+/** The button in a row's name cell that a press anywhere on the row stands for. */
+function TableRowButton({ className, ...props }: React.ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      data-slot="table-row-button"
+      className={cn("flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left", className)}
+      {...props}
+    />
+  )
+}
+
 function TableCaption({
   className,
   ...props
@@ -126,6 +138,7 @@ export {
   TableFooter,
   TableHead,
   TableRow,
+  TableRowButton,
   TableCell,
   TableCaption,
 }

@@ -1,11 +1,10 @@
-import { AlertTriangle, Clock, FolderOpen } from "lucide-react";
+import { AlertTriangle, Clock } from "lucide-react";
 import type { DashboardConfig } from "@scoutui/web-shared";
 import { badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 /**
- * A dashboard's scope: a folder badge with the repoId for a repo scope, a quiet
- * outline chip for all repos. Uses `badgeVariants` on a plain span (no hook) so it
+ * A dashboard's scope in plain text: the repoId for a repo scope, or All repos. A missing repo is a badge, with `badgeVariants` on a plain span (no hook) so it
  * renders in both server and client components.
  *
  * `missing` marks a repo scope with no scans: `"scans"` when the repo exists but has
@@ -22,7 +21,7 @@ export function DashboardScopeBadge({
     if (missing === "repo") {
       return (
         <span
-          className={cn(badgeVariants({ variant: "warning" }), "font-mono font-normal")}
+          className={cn(badgeVariants({ variant: "warning" }), "font-normal")}
           title="There are no scans for this repo any more. It may have been renamed or deleted."
         >
           <AlertTriangle aria-hidden />
@@ -33,7 +32,7 @@ export function DashboardScopeBadge({
     if (missing === "scans") {
       return (
         <span
-          className={cn(badgeVariants({ variant: "secondary" }), "font-mono font-normal")}
+          className={cn(badgeVariants({ variant: "secondary" }), "font-normal")}
           title="This repo has no scans yet. Its charts fill in after its first scan is uploaded."
         >
           <Clock aria-hidden />
@@ -41,18 +40,8 @@ export function DashboardScopeBadge({
         </span>
       );
     }
-    return (
-      <span className={cn(badgeVariants({ variant: "secondary" }), "font-mono font-normal")}>
-        <FolderOpen aria-hidden />
-        {scope.repoId}
-      </span>
-    );
   }
-  return (
-    <span className={cn(badgeVariants({ variant: "outline" }), "font-normal text-muted-foreground")}>
-      All repos
-    </span>
-  );
+  return <span className="text-xs text-muted-foreground">{scope.kind === "repo" ? scope.repoId : "All repos"}</span>;
 }
 
 /** Marks a saved chart with a series nothing can name any more: a component no scan holds, or a deleted tag. */

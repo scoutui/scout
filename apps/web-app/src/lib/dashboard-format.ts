@@ -4,6 +4,9 @@ import type { CohortRole } from "@scoutui/web-shared";
 /** User-facing words for the chart kinds. */
 export const CHART_KIND_LABEL = { trend: "Trend", bars: "Bars", "stacked-share": "Stacked", table: "Table" } as const;
 
+/** User-facing words for what a chart counts. */
+export const METRIC_LABEL = { count: "Uses", share: "% of uses" } as const;
+
 export const DEPRECATED_ONLY = "deprecated only";
 
 /**
@@ -127,32 +130,6 @@ export function sharedPackage(labels: readonly string[]): string | null {
   const packages = new Set(labels.map((label) => splitCohortLabel(label).packageName));
   const [only] = packages;
   return labels.length > 1 && packages.size === 1 && only !== undefined ? only : null;
-}
-
-/**
- * The distinctive part of a cohort label for tight chart space (end-of-line
- * labels): a package's last path segment (not the shared "@scope/" prefix) or a
- * component's display name (not its "· package" tail), capped so a long name
- * doesn't run off the plot. The legend and tooltip show the full label.
- */
-const MAX_DISTINCTIVE = 20;
-export function distinctiveLabel(label: string): string {
-  const { name } = splitCohortLabel(label);
-  const seg = name.includes("/") ? (name.split("/").pop() ?? name) : name;
-  return seg.length > MAX_DISTINCTIVE ? `${seg.slice(0, MAX_DISTINCTIVE - 1)}…` : seg;
-}
-
-/**
- * A bars chart row's two lines: the distinctive name, and beneath it the
- * attribution (a component's package, or a scoped package's scope), so the two
- * lines together carry the full identity. An unscoped package, a tag and the
- * local cohort have no attribution line.
- */
-export function barRowLabel(label: string): { name: string; attribution?: string } {
-  const { name, packageName } = splitCohortLabel(label);
-  const scope = name.startsWith("@") && name.includes("/") ? name.slice(0, name.indexOf("/")) : undefined;
-  const attribution = packageName ?? scope;
-  return { name: distinctiveLabel(label), ...(attribution ? { attribution } : {}) };
 }
 
 // Formats from the raw ISO string, not toLocaleString: the locale differs between

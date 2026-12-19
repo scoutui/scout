@@ -35,7 +35,6 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-viz-primary: var(--viz-primary);
-  --color-viz-legacy: var(--viz-legacy);
   --color-viz-cat-2: var(--viz-cat-2);
   --color-viz-cat-3: var(--viz-cat-3);
   --color-viz-deprecated: var(--viz-deprecated);
@@ -104,9 +103,8 @@
   --status-warn-tint: var(--pal-orange-tint);
   --status-warn-border: var(--pal-orange-border);
 
-  /* Data-viz: each colour stands for a meaning. */
+  /* Data-viz: teal is the default, cat-2 to cat-5 tell extra lines and tags apart, and deprecated is orange. */
   --viz-primary: var(--pal-teal-graphic);
-  --viz-legacy: var(--pal-grey-graphic);
   --viz-local: var(--pal-grey-soft);
   --viz-cat-2: var(--pal-violet-graphic);
   --viz-cat-3: var(--pal-blue-graphic);

@@ -235,7 +235,7 @@ describe("editing a saved chart", () => {
     const expectKeyed = () => {
       expect(within(row(label)).getByText("deprecated")).toBeInTheDocument();
       expect(row(label).querySelector("svg")?.getAttribute("style")).toContain("var(--viz-deprecated)");
-      expect(row("NewButton").querySelector("span[aria-hidden]")?.getAttribute("style")).toContain("var(--viz-primary)");
+      expect(row("NewButton").querySelector("rect")?.getAttribute("fill")).toContain("var(--viz-primary)");
     };
     expectKeyed();
     const points = [{ t: "2026-09-01T00:00:00Z", value: 1 }];
@@ -257,7 +257,7 @@ describe("editing a saved chart", () => {
       points: [{ t: "2026-09-01T00:00:00Z", value: 1 }, { t: "2026-09-02T00:00:00Z", value: 10 + n }],
     })) } });
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={[]} packages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config, visibility: "private" }} />);
-    const swatch = async (label: string) => (await screen.findAllByText(label)).find((el) => el.closest("tr"))?.closest("tr")?.querySelector("span[aria-hidden]")?.getAttribute("style");
+    const swatch = async (label: string) => (await screen.findAllByText(label)).find((el) => el.closest("tr"))?.closest("tr")?.querySelector("rect")?.getAttribute("fill");
     expect(await swatch("KitA")).toContain("var(--viz-primary)");
     expect(await swatch("KitF")).toContain("var(--viz-primary)");
     expect(await swatch("KitH")).toContain("var(--viz-cat-3)");

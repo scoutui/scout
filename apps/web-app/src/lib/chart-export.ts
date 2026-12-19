@@ -1,6 +1,6 @@
 import type { ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { barOrder, deprecatedOnlyKeys, expandRowShares, seriesToRows, shownSeries, visibleView } from "@/lib/dashboard-chart-data";
-import { DEPRECATED_ONLY } from "@/lib/dashboard-format";
+import { DEPRECATED_ONLY, METRIC_LABEL } from "@/lib/dashboard-format";
 
 export type ExportTable = { columns: string[]; rows: string[][] };
 
@@ -11,7 +11,7 @@ export function exportLabel(cohort: { cohortKey: string; label: string }, deprec
 
 /**
  * The data a chart draws as a table: for a chart over time, one row per scan time inside `range` and one column per
- * series; for bars, one row per bar in the order the chart draws them. A chart over time has a column only for each
+ * series; for bars, one row per bar in the order the chart draws them, with its uses and its share of them. A chart over time has a column only for each
  * series it draws, as `shownSeries` gives them from `query` and `shown`.
  */
 export function chartExportTable(config: DashboardConfig, view: DashboardView, range: ChartRange, query = "", shown: string | null = null): ExportTable {
@@ -19,9 +19,11 @@ export function chartExportTable(config: DashboardConfig, view: DashboardView, r
   const share = config.metric === "share" || config.chartType === "stacked-share";
   const cell = (value: number) => (share ? `${(value * 100).toFixed(1)}%` : String(value));
   if (view.kind === "snapshot") {
+    const total = view.points.reduce((sum, p) => sum + p.value, 0) || 1;
+    const percent = (p: { value: number }) => `${((p.value / total) * 100).toFixed(1)}%`;
     return {
-      columns: ["Series", share ? "% of uses" : "Uses"],
-      rows: barOrder(view.points).map((p) => [exportLabel(p, deprecatedOnly), cell(p.value)]),
+      columns: ["Series", ...(share ? [] : [METRIC_LABEL.count]), METRIC_LABEL.share],
+      rows: barOrder(view.points).map((p) => [exportLabel(p, deprecatedOnly), ...(share ? [] : [cell(p.value)]), percent(p)]),
     };
   }
   const { from } = visibleView(config, view, range);

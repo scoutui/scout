@@ -1,41 +1,23 @@
 import { AlertTriangle } from "lucide-react";
 import type { CohortRole } from "@scoutui/web-shared";
-import { cn } from "@/lib/utils";
 
 /**
- * Identity swatch for a chart key. Tag series get a pill, and package, component
- * and local series a square, keyed off the cohortKey prefix. A deprecated-role
- * series gets the warning triangle in the series colour instead, with the word in
- * an `sr-only` span as `DeprecatedMark` does.
+ * A series' colour key: a small square, or for a deprecated series the warning
+ * triangle, with the word in an `sr-only` span as `DeprecatedMark` does. Both
+ * leave the text after them at the same place.
  */
-export function CohortSwatch({
-  cohortKey,
-  color,
-  role,
-  className,
-}: {
-  cohortKey: string;
-  color: string;
-  role?: CohortRole | undefined;
-  className?: string;
-}) {
+export function CohortSwatch({ color, role }: { color: string; role?: CohortRole | undefined }) {
   if (role === "deprecated") {
     return (
       <>
-        <AlertTriangle aria-hidden className={cn("size-3 shrink-0", className)} style={{ color }} />
+        <AlertTriangle aria-hidden className="-me-1 size-3 shrink-0" style={{ color }} />
         <span className="sr-only">deprecated</span>
       </>
     );
   }
   return (
-    <span
-      aria-hidden
-      className={cn(
-        "shrink-0",
-        cohortKey.startsWith("tag:") ? "h-2.5 w-4 rounded-full" : "size-2.5 rounded-[3px]",
-        className,
-      )}
-      style={{ backgroundColor: color }}
-    />
+    <svg aria-hidden="true" viewBox="0 0 8 8" className="size-2 shrink-0">
+      <rect width="8" height="8" rx="2" fill={color} />
+    </svg>
   );
 }

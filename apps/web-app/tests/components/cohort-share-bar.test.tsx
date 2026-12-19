@@ -12,7 +12,7 @@ describe("CohortShareBar zero-share cohorts", () => {
   it("renders no bar segment for an exact-zero cohort", () => {
     render(<CohortShareBar points={points} colors={new Map()} />);
     const bar = screen.getByRole("img");
-    expect(bar.querySelectorAll("span")).toHaveLength(1); // only the non-zero segment
+    expect(bar.querySelectorAll("rect")).toHaveLength(1); // only the non-zero segment
   });
 
   it("still lists the zero cohort in the decode row at 0%", () => {

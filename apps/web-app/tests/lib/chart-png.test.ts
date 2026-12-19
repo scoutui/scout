@@ -6,7 +6,7 @@ import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, Dashbo
 import { TAG_COLOURS } from "@scoutui/web-shared/client";
 import { chartFigure, type ChartFigure } from "@/lib/chart-figure";
 import { chartPng, type FigureContext, lightChartColors, paintFigure } from "@/lib/chart-png";
-import { type ChartCohort, chartColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, lineColors } from "@/lib/dashboard-chart-data";
 import { figureTexts } from "../helpers/figure-texts";
 
 const MORNING = "2026-09-01T09:05:00Z";
@@ -236,7 +236,7 @@ describe("lightChartColors", () => {
       ...Array.from({ length: 7 }, (_, i) => ({ cohortKey: `package:@example/p${i}`, color: "" })),
     ];
     const resolved = lightChartColors();
-    for (const key of [...new Set(chartColors(every).values()), "background", "ink", "muted", "grid"]) {
+    for (const key of [...new Set(lineColors(every).values()), "background", "ink", "muted", "grid"]) {
       expect(resolved[key], key).toMatch(/\S/);
     }
   });

@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -91,7 +91,7 @@ export function SortButton<K extends string>({
   align,
   title,
 }: {
-  label: string;
+  label: ReactNode;
   sortKey: K;
   current: K | null;
   dir: SortDir;

@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  barRowLabel,
   dayTickFormatter,
   deltaDirection,
   distinctPaths,
@@ -13,19 +12,6 @@ import {
   formatReposAdded,
   formatScanStamp,
 } from "@/lib/dashboard-format";
-
-describe("barRowLabel", () => {
-  it("names a scoped package by its last segment, with its scope as the muted line", () => {
-    expect(barRowLabel("@example-design-system/button-group")).toEqual({
-      name: "button-group",
-      attribution: "@example-design-system",
-    });
-  });
-
-  it("names a component, with its package as the muted line", () => {
-    expect(barRowLabel("Button · @example/ui")).toEqual({ name: "Button", attribution: "@example/ui" });
-  });
-});
 
 describe("formatPct", () => {
   it("formats fractions as one-decimal percentages", () => {

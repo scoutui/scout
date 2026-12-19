@@ -1,24 +1,35 @@
 "use client";
 import { useMemo } from "react";
-import { XAxis, usePlotArea } from "recharts";
+import { XAxis, YAxis, usePlotArea } from "recharts";
 import { CHART_TICK_FONT } from "@/components/ui/chart";
 import { dayTicks, labelledDays } from "@/lib/dashboard-chart-data";
 import { dayTickFormatter } from "@/lib/dashboard-format";
 
-// The least room from the middle of one date to the middle of the next, in px.
-const DAY_GAP = 80;
+/** The height of a chart over time. */
+export const CHART_HEIGHT = "h-64 sm:h-81";
+/** The width of a chart over time's value axis, in px. */
+export const VALUE_AXIS = 48;
 
-/** The time axis of a chart of `rows`, from `from` or its first scan to its last: the days scanned, as many as fit, with the year as `dayTickFormatter` says. */
+// The least room from one date to the next, in px.
+const DAY_GAP = 140;
+
+const TICK_TEXT = { ...CHART_TICK_FONT, fill: "var(--muted-foreground)" };
+
+type TickProps = { x: number | string; y: number | string; payload: { value: number; coordinate: number } };
+
+/** The time axis of a chart of `rows`, from `from` or its first scan to its last: the days scanned, as many as fit, with the year as `dayTickFormatter` says. The labels at the plot's edges stay inside them. */
 export function DayAxis({ rows, from }: { rows: Array<Record<string, string | number>>; from: number | null }) {
   const width = usePlotArea()?.width;
-  const ticks = useMemo(() => {
+  const { ticks, xOf } = useMemo(() => {
     const days = dayTicks(rows).filter((t) => from === null || t >= from);
     // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
     const times = rows.map((row) => Number(row["ts"]));
     const start = from ?? Math.min(...times);
-    const span = Math.max(...times) - start;
-    return width === undefined || span <= 0 ? days : labelledDays(days, (t) => ((t - start) / span) * width, DAY_GAP);
+    const end = Math.max(...times);
+    const xOf = (t: number) => ((t - start) / (end - start)) * (width ?? 0);
+    return { ticks: width === undefined || end <= start ? days : labelledDays(days, xOf, DAY_GAP), xOf };
   }, [rows, from, width]);
+  const label = dayTickFormatter(ticks);
   return (
     <XAxis
       dataKey="ts"
@@ -27,12 +38,37 @@ export function DayAxis({ rows, from }: { rows: Array<Record<string, string | nu
       ticks={ticks}
       tickLine={false}
       axisLine={false}
-      tickFormatter={dayTickFormatter(ticks)}
-      tick={{ ...CHART_TICK_FONT, fill: "var(--faint)" }}
-      tickMargin={14}
-      height={40}
-      minTickGap={0}
-      interval="preserveStartEnd"
+      tick={({ x, y, payload: { value } }: TickProps) => (
+        <text
+          {...TICK_TEXT}
+          x={x}
+          y={y}
+          textAnchor={xOf(value) < DAY_GAP / 4 ? "start" : (width ?? 0) - xOf(value) < DAY_GAP / 4 ? "end" : "middle"}
+        >
+          {label(value)}
+        </text>
+      )}
+      tickMargin={22}
+      height={36}
+      interval={0}
+    />
+  );
+}
+
+/** The value axis of a chart over time, its labels at the chart's left edge. `ticks` sets its values, from 0 to 1. */
+export function ValueAxis({ ticks, tickCount, format }: { ticks?: number[]; tickCount?: number; format: (value: number) => string }) {
+  return (
+    <YAxis
+      tickLine={false}
+      axisLine={false}
+      width={VALUE_AXIS}
+      {...(ticks ? { ticks, domain: [0, 1] } : {})}
+      {...(tickCount ? { tickCount } : {})}
+      tick={({ payload }: TickProps) => (
+        <text {...TICK_TEXT} x={0} y={payload.coordinate} dy={4}>
+          {format(payload.value)}
+        </text>
+      )}
     />
   );
 }

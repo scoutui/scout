@@ -7,6 +7,6 @@ describe("SeriesEmptyState", () => {
   it("draws its example lines in theme colours, so they follow dark mode", () => {
     render(<SeriesEmptyState />);
     const lines = screen.getByRole("img").querySelectorAll("polyline");
-    expect([...lines].map((l) => l.getAttribute("stroke"))).toEqual(["var(--viz-legacy)", "var(--viz-primary)"]);
+    expect([...lines].map((l) => l.getAttribute("stroke"))).toEqual(["var(--viz-primary)", "var(--viz-cat-2)"]);
   });
 });

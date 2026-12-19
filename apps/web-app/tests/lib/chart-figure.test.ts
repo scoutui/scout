@@ -235,11 +235,11 @@ describe("chartFigure", () => {
     expect(last?.top).toHaveLength(3);
   });
 
-  it("draws bars largest first, each named with its value", () => {
+  it("draws bars largest first in teal, each named with its value", () => {
     const result = drawn(config("bars"), barsView);
     if (result.marks.kind !== "bars") throw new Error("expected bars");
     expect(result.marks.bars.map((b) => [b.name.text, b.value.text, b.color])).toEqual([
-      ["Button · @example/ui", "125", "#7a3fd1"],
+      ["Button · @example/ui", "125", "#008080"],
       ["@example/web", "50", "#008080"],
     ]);
     expect(result.marks.bars[1]?.rect.width).toBeCloseTo((result.marks.bars[0]?.rect.width ?? 0) * 0.4);

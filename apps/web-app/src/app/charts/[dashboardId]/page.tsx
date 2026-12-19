@@ -12,14 +12,12 @@ import { LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
 import { RememberPage } from "@/components/nav/remember-page";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-badge";
-import { DashboardMetricToggle } from "@/components/dashboards/dashboard-metric-toggle";
 import { ChartExportProvider } from "@/components/dashboards/chart-export-context";
 import { ChartMenu } from "@/components/dashboards/chart-menu";
 import { ChartVisibilityLabel } from "@/components/dashboards/chart-visibility";
 import { privateChart } from "@/components/dashboards/private-chart";
 import { ChartTrackingReadout } from "@/components/dashboards/chart-tracking-readout";
 import { LeftOutSeriesNotice } from "@/components/dashboards/left-out-series-notice";
-import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { componentsByLine, derivedChartHref, type UsedComponent } from "@/lib/derived-dashboards";
 import { chartSkippedNotices, loadChartDigests } from "@/lib/dashboard-load";
 import { chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
@@ -168,7 +166,7 @@ export default async function DashboardViewPage({
     missingRepo = page.value.missingRepo;
     dashboard = page.value.dashboard;
     const metricOverride: DashboardMetric =
-      metricParam === "share" || metricParam === "count" ? metricParam : dashboard.config.metric;
+      dashboard.config.chartType === "bars" ? "count" : metricParam === "share" || metricParam === "count" ? metricParam : dashboard.config.metric;
     dashboard = { ...dashboard, config: { ...dashboard.config, metric: metricOverride } };
     const asOf = new Date().toISOString();
     view = renderDashboard(dashboard.config, digests, tags, asOf, governance, names);
@@ -180,14 +178,13 @@ export default async function DashboardViewPage({
   }
   const notice = derivedEntry ? await chartResultsNotice(getPool(), true) : null;
   const config = dashboard.config;
-  const metric = config.metric;
   const range = rangeParam ?? config.range ?? "all";
   const skipped = page.value.kind === "saved" ? chartSkippedNotices(config, page) : { fallbacks: [], gaps: [] };
 
   const derived = governancePage;
   const canEdit = can(identity, "edit");
   const canChange = !derived && can(identity, "edit", { chart: dashboard });
-  const showMetricToggle = !governancePage && config.chartType !== "stacked-share";
+  const mine = identity?.kind === "person" && identity.userId === dashboard.createdByUserId;
   const counted = derivedEntry?.fromCount;
   const title = derivedEntry ? trackingTitle(derivedEntry) : dashboard.name;
 
@@ -196,7 +193,7 @@ export default async function DashboardViewPage({
       <RememberPage type={derivedEntry?.kind ?? "chart"} id={id} name={derivedEntry ? trackingSource(derivedEntry) : dashboard.name} />
       <ChartExportProvider title={title}>
         <PageHeader
-          className="mb-5"
+          className="mb-6"
           crumbs={derivedEntry && trackingScope.kind === "repo"
             ? [{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`, label: trackingScope.repoId }]
             : [derived ? { href: "/migrations", label: "Migrations" } : { href: "/charts", label: "Charts" }]}
@@ -209,12 +206,12 @@ export default async function DashboardViewPage({
                   {counted.packageName ? (
                     <>
                       {" · "}
-                      <span className="font-mono tracking-normal"><ChartTitleLabel text={counted.packageName} /></span>
+                      <ChartTitleLabel text={counted.packageName} />
                     </>
                   ) : null}
                 </>
               ) : (
-                <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.fromLabel} /></span>
+                <ChartTitleLabel text={derivedEntry.fromLabel} />
               )}
               {derivedEntry.toLabel ? (
                 <>
@@ -222,7 +219,7 @@ export default async function DashboardViewPage({
                   <span aria-hidden className="text-muted-foreground">
                     {" → "}
                   </span>
-                  <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.toLabel} /></span>
+                  <ChartTitleLabel text={derivedEntry.toLabel} />
                 </>
               ) : null}
             </>
@@ -231,7 +228,6 @@ export default async function DashboardViewPage({
           )}
           actions={
             <>
-              {showMetricToggle ? <DashboardMetricToggle metric={metric} /> : null}
               {canChange ? (
                 <Link href={`/charts/${encodeURIComponent(dashboard.id)}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
                   Edit
@@ -248,15 +244,15 @@ export default async function DashboardViewPage({
           belowTitle={derivedEntry ? <ChartTrackingReadout entry={derivedEntry} range={range} /> : null}
           meta={
             <>
-              <span>{CHART_KIND_LABEL[config.chartType]}</span>
-              <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
-              {dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
-              {derived ? null : (
-                <ChartVisibilityLabel
-                  visibility={dashboard.visibility}
-                  mine={identity?.kind === "person" && identity.userId === dashboard.createdByUserId}
-                />
+              {config.scope.kind === "repo" && !missingRepo ? (
+                <Link href={`/repos/${encodeURIComponent(config.scope.repoId)}`} className="underline-offset-4 hover:underline">
+                  {config.scope.repoId}
+                </Link>
+              ) : (
+                <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
               )}
+              {dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
+              {!derived && (mine || dashboard.visibility === "private") ? <ChartVisibilityLabel visibility={dashboard.visibility} mine={mine} /> : null}
             </>
           }
         >
@@ -318,10 +314,7 @@ export default async function DashboardViewPage({
             description={canChange ? "Edit the chart to pick them again." : undefined}
           />
         ) : (
-          /* A table runs flush to the panel edge; plotted charts sit inset. */
-          <div className={config.chartType === "table" ? "panel overflow-hidden" : "panel p-4"}>
-            <LinkedDashboardChart title={title} config={config} view={view} range={range} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} used={used} />
-          </div>
+          <LinkedDashboardChart title={title} pickMetric={!derived} config={config} view={view} range={range} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} used={used} />
         )}
       </ChartExportProvider>
     </div>

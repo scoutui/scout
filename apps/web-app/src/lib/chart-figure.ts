@@ -2,7 +2,7 @@ import type { CohortPoint, CohortSeries, DashboardConfig, DashboardView, RepoCov
 import { exportLabel } from "@/lib/chart-export";
 import {
   barOrder,
-  chartColors,
+  barColors,
   dayTicks,
   deprecatedOnlyKeys,
   drawnChartCohorts,
@@ -120,7 +120,7 @@ export function chartFigure({ title, config, view, whole = view, host, exportedA
   };
   const saved = savedChartCohorts(config.cohorts, drawnChartCohorts(whole));
   const tokens =
-    whole.kind === "series" ? lineColors(saved) : chartColors(saved);
+    whole.kind === "series" ? lineColors(saved) : barColors(saved);
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   const shared = sharedPackage(drawnChartCohorts(view).map((c) => c.label));
   const style = {

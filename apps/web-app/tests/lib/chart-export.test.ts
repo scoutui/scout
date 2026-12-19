@@ -100,10 +100,10 @@ describe("chartExportTable", () => {
       },
     ],
     [
-      "bars of counts: largest first, as the chart draws them",
+      "bars of counts: largest first, as the chart draws them, each with its share",
       config("bars", "count"),
       { kind: "snapshot", points: countPoints },
-      { columns: ["Series", "Uses"], rows: [["Button · @example/ui", "1250"], ["@example/web", "50"]] },
+      { columns: ["Series", "Uses", "% of uses"], rows: [["Button · @example/ui", "1250", "96.2%"], ["@example/web", "50", "3.8%"]] },
     ],
     [
       "bars of shares",
@@ -142,8 +142,8 @@ describe("chartExportTable", () => {
       ],
     };
     expect(chartExportTable(kitConfig, view, "all").rows).toEqual([
-      ["vue-ui-kits · deprecated only", "51"],
-      ["element-plus", "32"],
+      ["vue-ui-kits · deprecated only", "51", "61.4%"],
+      ["element-plus", "32", "38.6%"],
     ]);
   });
 });

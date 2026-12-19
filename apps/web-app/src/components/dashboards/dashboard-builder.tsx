@@ -8,7 +8,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { type LibraryTag, type PickableComponent, deprecatedShare, deprecatedShareText, offersDeprecatedOnly, tagsInUse } from "@/lib/chart-builder-series";
 import { searchSeries } from "@/lib/identity-search";
 import type { ReadModelUnavailable, SkippedNotices } from "@/lib/read-model-state";
-import { type ChartCohort, chartColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
 import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
 import { SeriesPicker } from "@/components/dashboards/series-picker";
@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Switcher } from "@/components/ui/switcher";
+import { CHART_HEIGHT } from "@/components/dashboards/day-axis";
 import { DashboardChart } from "@/components/dashboards/dashboard-chart";
 import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-badge";
 import { VISIBILITY, visibilityTitle } from "@/components/dashboards/chart-visibility";
@@ -278,7 +279,7 @@ export function DashboardBuilder({
   // A series in the last landed view takes its label, colour and role from there; any
   // other tag series brings its tag's colour, and any other series but an unknown one takes
   // the role `selectorRole` gives it from the picker lists. They take colours as the chart gives them:
-  // `lineColors` for a chart over time, `chartColors` for any other. An unknown series reads by
+  // `lineColors` for a chart over time, `barColors` for any other. An unknown series reads by
   // any name the lists or the saved chart hold, and shows no colour.
   const legend = useMemo<LegendSeries[]>(() => {
     const seen = new Map<string, number>();
@@ -307,7 +308,7 @@ export function DashboardBuilder({
     const colors =
       (chartType === "trend" || chartType === "stacked-share") && view?.kind === "series"
         ? lineColors(rows.map((r) => r.cohort))
-        : chartColors(rows.map((r) => r.cohort));
+        : barColors(rows.map((r) => r.cohort));
     return rows.map(({ sel, key, drawn, role, unknown }) => {
       const saved = unknown && sel.kind === "component" ? sel.label : undefined;
       const label = drawn?.label ?? cohortLabel(sel, components, libraryTags) ?? saved ?? "";
@@ -635,14 +636,14 @@ export function DashboardBuilder({
             ) : preview ? (
               // While a refetch loads, the previous chart stays at reduced opacity. The
               // series table under it is the legend, so the chart's own legend is off.
-              <div className={cn("space-y-4 transition-opacity duration-200", loadingPreview && "opacity-50")}>
+              <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
                 <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
                 {previewType === "table" && !isEmptyView(preview.view) ? null : (
                   <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
                 )}
               </div>
             ) : previewType === "table" ? null : (
-              <div className="h-[280px]" />
+              <div className={previewType === "bars" ? undefined : CHART_HEIGHT} />
             )}
             {cohorts.length > 0 ? <div ref={seriesTableRef}>{seriesTable()}</div> : null}
             <output className="sr-only">

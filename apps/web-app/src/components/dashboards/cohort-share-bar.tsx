@@ -2,6 +2,7 @@
 import type { CohortRole } from "@scoutui/web-shared";
 import { DEPRECATED_ONLY, formatPct } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { CohortLabelText } from "@/components/dashboards/cohort-label";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";
 
@@ -39,7 +40,7 @@ export function CohortShareBar({
   return (
     <div>
       <div
-        className="flex h-5 w-full gap-[2px] overflow-hidden rounded-md"
+        className="flex h-5 w-full gap-0.5"
         role="img"
         aria-label={segs.map((s) => `${s.label}${s.deprecatedOnly ? ` ${DEPRECATED_ONLY}` : ""} ${formatPct(s.share)}`).join(", ")}
       >
@@ -48,40 +49,37 @@ export function CohortShareBar({
         {segs
           .filter((s) => s.share > 0)
           .map((s) => (
-            <span
+            <svg
               key={s.key}
-              className={cn(
-                "h-full min-w-[3px] transition-opacity duration-200 first:rounded-l-md last:rounded-r-md",
-                hovered !== null && hovered !== s.key && "opacity-30",
-              )}
-              style={{ flexGrow: Math.max(s.share, 0.008), flexBasis: 0, backgroundColor: s.color }}
-              title={`${s.label} ${formatPct(s.share)}`}
-            />
+              aria-hidden="true"
+              className={cn("h-full min-w-[3px] transition-opacity", hovered !== null && hovered !== s.key && "opacity-30")}
+              style={{ flexGrow: Math.max(s.share, 0.008), flexBasis: 0 }}
+            >
+              <title>{`${s.label} ${formatPct(s.share)}`}</title>
+              <rect width="100%" height="100%" rx="2" fill={s.color} />
+            </svg>
           ))}
       </div>
-      <div className="-mx-2.5 mt-2 -mb-1 flex flex-wrap text-xs">
+      <div className="-mx-2 mt-2 flex flex-wrap text-xs">
         {segs.map((s) =>
           onHover ? (
-            <button
+            <Button
               key={s.key}
-              type="button"
+              variant="ghost"
+              size="xs"
               onMouseEnter={() => onHover(s.key)}
               onMouseLeave={() => onHover(null)}
               onFocus={() => onHover(s.key)}
               onBlur={() => onHover(null)}
-              className={cn(
-                "inline-flex min-h-6 cursor-default items-center gap-1.5 whitespace-nowrap px-2.5 transition-opacity duration-200 pointer-coarse:min-h-11",
-                "rounded-sm",
-                hovered !== null && hovered !== s.key && "opacity-40",
-              )}
+              className={cn("max-w-full shrink gap-2 pointer-coarse:h-11", hovered !== null && hovered !== s.key && "opacity-40")}
             >
-              <CohortSwatch cohortKey={s.key} color={s.color} role={s.role} className="inline-block" />
+              <CohortSwatch color={s.color} role={s.role} />
               <CohortLabelText label={s.label} deprecatedOnly={s.deprecatedOnly} />
-              <span className="font-medium tabular-nums text-foreground">{formatPct(s.share)}</span>
-            </button>
+              <span className="tabular-nums">{formatPct(s.share)}</span>
+            </Button>
           ) : (
-            <span key={s.key} className="inline-flex min-h-6 items-center gap-1.5 whitespace-nowrap px-2.5">
-              <CohortSwatch cohortKey={s.key} color={s.color} role={s.role} className="inline-block" />
+            <span key={s.key} className="inline-flex min-h-6 max-w-full items-center gap-2 px-2">
+              <CohortSwatch color={s.color} role={s.role} />
               <CohortLabelText label={s.label} deprecatedOnly={s.deprecatedOnly} />
               <span className="font-medium tabular-nums text-foreground">{formatPct(s.share)}</span>
             </span>

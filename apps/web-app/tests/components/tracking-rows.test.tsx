@@ -37,6 +37,6 @@ describe("TrackingReadout", () => {
     [{ kind: "retirement" as const, progress: null }, { delta: 0 }, "5 left · no change since 14 Sep"],
   ])("reads %o with the change %o as %s", (over, change, text) => {
     const { container } = render(<TrackingReadout entry={entry(over)} change={change} since="14 Sep" />);
-    expect(container.textContent).toBe(text);
+    expect([...(container.firstElementChild?.children ?? [])].map((fact) => fact.textContent)).toEqual(text.split(" · "));
   });
 });
