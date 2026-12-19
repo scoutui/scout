@@ -27,16 +27,13 @@ async function openScanMenu() {
 }
 
 describe("RepoDetailHeader forge links", () => {
-  it("links the remote and the commit on a github remote, each marked as leaving the dashboard", () => {
+  it("links the remote and the commit on a github remote, each saying it leaves the dashboard", () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git" })} recentScans={[]} />);
     const remote = screen.getByRole("link", { name: "github.com/elk-zone/elk (external link)" });
     const commit = screen.getByRole("link", { name: "abcdef1 (external link)" });
     expect(remote).toHaveAttribute("href", "https://github.com/elk-zone/elk");
     expect(commit).toHaveAttribute("href", "https://github.com/elk-zone/elk/commit/abcdef1234");
-    for (const link of [remote, commit]) {
-      expect(link.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-      expect(link).not.toHaveAttribute("target");
-    }
+    for (const link of [remote, commit]) expect(link).not.toHaveAttribute("target");
   });
 
   it("links the remote but leaves the commit as plain mono text on an unknown host", () => {
@@ -60,29 +57,22 @@ describe("RepoDetailHeader forge links", () => {
 });
 
 describe("RepoDetailHeader scan control", () => {
-  // At either end the trigger ends the group, and a hidden spacer outside it keeps the trigger in place.
-  const emptySlot = (el: Element | null) => expect(el).toSatisfy((e: Element | null) => e?.tagName === "SPAN" && e.getAttribute("aria-hidden") === "true" && e.classList.contains("invisible"));
-
-  it("steps back to the previous ready scan and offers no step past the latest", () => {
+  it("steps back to the previous ready scan, with the step past the latest off", () => {
     render(<RepoDetailHeader detail={makeDetail({ scanCount: 3 })} recentScans={[scans[0] as ScanSummary, scan("S9", "999", false), scans[1] as ScanSummary]} />);
     expect(screen.getByRole("link", { name: "Previous scan" })).toHaveAttribute("href", "/repos/elk-zone%2Felk?scan=S0");
     expect(screen.queryByRole("link", { name: "Next scan" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Next scan" })).toBeNull();
-    const trigger = screen.getByRole("button", { name: /^Committed/ });
-    expect(trigger.nextElementSibling).toBeNull();
-    emptySlot((trigger.closest("[role=group]") as Element).nextElementSibling);
+    expect(screen.getByRole("button", { name: /^Committed/ }).nextElementSibling).toBe(screen.getByRole("button", { name: "Next scan" }));
+    expect(screen.getByRole("button", { name: "Next scan" })).toBeDisabled();
   });
 
-  it("steps forward from an older scan to the latest's own address and offers no step before the first", () => {
+  it("steps forward from an older scan to the latest's own address, with the step before the first off", () => {
     render(<RepoDetailHeader detail={makeDetail({ scanId: "S0", scanCount: 2 })} recentScans={scans} olderScan />);
     expect(screen.getByRole("link", { name: "Next scan" })).toHaveAttribute("href", "/repos/elk-zone%2Felk");
     expect(screen.queryByRole("link", { name: "Previous scan" })).toBeNull();
-    const trigger = screen.getByRole("button", { name: /^Committed/ });
-    expect(trigger.previousElementSibling).toBeNull();
-    emptySlot((trigger.closest("[role=group]") as Element).previousElementSibling);
+    expect(screen.getByRole("button", { name: "Previous scan" })).toBeDisabled();
   });
 
-  it("shows the trigger alone, with no steps or spacers, when there's no other ready scan", () => {
+  it("shows the trigger alone, with no steps, when there's no other ready scan", () => {
     render(<RepoDetailHeader detail={makeDetail()} recentScans={[scans[0] as ScanSummary, scan("S9", "999", false)]} />);
     const group = screen.getByRole("button", { name: /^Committed/ }).closest("[role=group]") as Element;
     expect(group.children).toHaveLength(1);

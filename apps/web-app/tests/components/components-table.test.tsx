@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useRef, useState } from "react";
 import { ComponentsTable as Table, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ghostRow } from "@/lib/scan-diff-view";
 
@@ -79,9 +79,9 @@ describe("ComponentsTable", () => {
   });
 
   it.each<[string, number, boolean, number]>([
-    ["a short typical name keeps 14rem", 10, false, 10.5 + 14],
-    ["a 29-character typical name, beside a Change column", 29, true, 16.5 + 29 * 0.5425 + 1.5],
-    ["a long typical name stops at 22rem", 47, false, 10.5 + 22],
+    ["a short typical name keeps 14rem", 10, false, 10 + 14],
+    ["a 29-character typical name, beside a Change column", 29, true, 16 + 29 * 0.48 + 1.5],
+    ["a long typical name stops at 22rem", 47, false, 10 + 22],
   ])("leaves Package the table's width less the fixed columns and Component's room: %s", (_title, nameChars, change, reserved) => {
     render(<ComponentsTable repoId="r1" rows={[row]} nameChars={nameChars} marks={change ? { c1: { kind: "changed", delta: 2 } } : undefined} />);
     const width = screen.getByRole("columnheader", { name: "Package" }).style.width;
@@ -210,8 +210,9 @@ describe("ComponentsTable", () => {
     const gone = ghostRow({ componentId: "gone", displayName: "Gone", packageName: "@x/lib", scope: "external", kind: "react-component", occurrenceCount: 25, deprecated: false, tags: [] });
     function Selecting({ given = rows, marks, onSelect }: { given?: ComponentRow[]; marks?: Record<string, DiffMark>; onSelect?: (id: string, how: SelectHow) => void }) {
       const [selectedId, setSelectedId] = useState<string | null>("a");
+      const shownId = useRef<string | null>("a");
       return (
-        <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId}
+        <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId} pickedId={selectedId} shownId={shownId}
           onSelect={(id, how) => { setSelectedId(id); onSelect?.(id, how); }} />
       );
     }
@@ -277,8 +278,8 @@ describe("ComponentsTable", () => {
     const FOUR = [
       { name: "Component", width: undefined },
       { name: "Package", width: undefined },
-      { name: "Files", width: "4.5rem" },
-      { name: "Uses", width: "6rem" },
+      { name: "Files", width: "5rem" },
+      { name: "Uses", width: "5rem" },
     ];
     const cells = (tr: HTMLElement) => within(tr).getAllByRole("cell");
     const usesCell = (tr: HTMLElement) => cells(tr).at(3) as HTMLElement;

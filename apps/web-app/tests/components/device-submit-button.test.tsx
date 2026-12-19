@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 const status = { pending: false };
 vi.mock("react-dom", async (importOriginal) => ({
@@ -19,6 +19,14 @@ describe("DeviceSubmitButton", () => {
     status.pending = true;
     render(<DeviceSubmitButton intent="approve" />);
     expect(screen.getByRole("button", { name: "Approving…" })).toBeDisabled();
+  });
+
+  it("submits its form", () => {
+    const onSubmit = vi.fn((event: SubmitEvent) => event.preventDefault());
+    const { container } = render(<form><DeviceSubmitButton intent="approve" /></form>);
+    container.querySelector("form")?.addEventListener("submit", onSubmit);
+    fireEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 
   it("keeps each choice enabled while idle", () => {

@@ -27,15 +27,14 @@ export function MigrationLine({ status, className }: { status: MigrationStatus; 
 /** A replacement's package and name, linking to `href` when it's given. Sits in a flex row, as wide as the name where it fits. */
 export function ReplacementName({ by, href }: { by: Replacement; href?: string | undefined }) {
   const full = fullName(by);
-  const className = "grid min-w-0 font-mono text-foreground";
-  const width = { flex: `0 1 calc(${full.length}ch + 1px)` };
+  const className = "min-w-0 text-foreground";
   const name = <PackageName name={full} mutedScope={false} />;
 
   return href ? (
-    <Link href={href} aria-label={full} title={full} className={cn(className, "underline decoration-border underline-offset-3 hover:decoration-current")} style={width}>
+    <Link href={href} aria-label={full} title={full} className={cn(className, "underline decoration-border underline-offset-3 hover:decoration-current")}>
       {name}
     </Link>
   ) : (
-    <span title={full} className={className} style={width}>{name}</span>
+    <span title={full} className={className}>{name}</span>
   );
 }

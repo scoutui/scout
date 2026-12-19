@@ -12,7 +12,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { shortScanId } from "@/lib/scan-id";
@@ -50,32 +50,28 @@ export function ScanSwitcher({
 
   return (
     <Popover>
-      <div className="inline-flex items-stretch">
-        {canStep && !older ? <StepSpacer /> : null}
-        <ButtonGroup>
-          {older ? (
-            <Step label="Previous scan" scan={older} day={labels.get(older.scanId)} repoId={repoId} latestScanId={latestScanId}>
-              <ChevronLeft aria-hidden />
-            </Step>
-          ) : null}
-          <PopoverTrigger
-            title={scanTimes(detail)}
-            className={cn(buttonVariants({ variant: "outline" }), "group font-normal")}
-          >
-            Committed {labels.get(currentScanId)}
-            <ChevronDown
-              aria-hidden
-              className="size-3 text-muted-foreground transition-transform group-data-[popup-open]:rotate-180"
-            />
-          </PopoverTrigger>
-          {newer ? (
-            <Step label="Next scan" scan={newer} day={labels.get(newer.scanId)} repoId={repoId} latestScanId={latestScanId}>
-              <ChevronRight aria-hidden />
-            </Step>
-          ) : null}
-        </ButtonGroup>
-        {canStep && !newer ? <StepSpacer /> : null}
-      </div>
+      <ButtonGroup>
+        {canStep ? (
+          <Step label="Previous scan" scan={older} day={older && labels.get(older.scanId)} repoId={repoId} latestScanId={latestScanId}>
+            <ChevronLeft aria-hidden />
+          </Step>
+        ) : null}
+        <PopoverTrigger
+          title={scanTimes(detail)}
+          className={cn(buttonVariants({ variant: "outline" }), "group font-normal")}
+        >
+          Committed {labels.get(currentScanId)}
+          <ChevronDown
+            aria-hidden
+            className="size-3 text-muted-foreground transition-transform group-data-[popup-open]:rotate-180"
+          />
+        </PopoverTrigger>
+        {canStep ? (
+          <Step label="Next scan" scan={newer} day={newer && labels.get(newer.scanId)} repoId={repoId} latestScanId={latestScanId}>
+            <ChevronRight aria-hidden />
+          </Step>
+        ) : null}
+      </ButtonGroup>
       <PopoverContent
         align="end"
         sideOffset={6}
@@ -170,16 +166,17 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
-/** A step to the ready scan before or after the shown one. */
+/** A step to the ready scan before or after the shown one, off at that end of the history. */
 function Step({ label, scan, day, repoId, latestScanId, children }: {
   label: string;
-  scan: ScanSummary;
+  scan: ScanSummary | undefined;
   /** The day the scan's commit was made, as the scan list labels it. */
   day: string | undefined;
   repoId: string;
   latestScanId: string | undefined;
   children: ReactNode;
 }) {
+  if (!scan) return <Button variant="outline" size="icon" aria-label={label} disabled>{children}</Button>;
   return (
     <Link
       href={scanHref(repoId, scan.scanId, latestScanId)}
@@ -190,11 +187,6 @@ function Step({ label, scan, day, repoId, latestScanId, children }: {
       {children}
     </Link>
   );
-}
-
-/** A missing step's width, outside the group at either end of the history, so the right-aligned trigger doesn't move. Not shown on a phone, where the control sits on the left edge. */
-function StepSpacer() {
-  return <span aria-hidden className="invisible block w-8 shrink-0" />;
 }
 
 /** A scan's commit: linked to the forge when the remote is a known host

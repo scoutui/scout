@@ -21,7 +21,7 @@ If the list reads **No repos scanned yet.**, nobody has uploaded a scan yet. Upl
 
 Under the repo's name, a line shows **the repo's git remote**, such as `github.com/acme/storefront`, which opens the repo on its git host, then **the commit and branch** the scan ran on, such as `ef7954d` on `main`. When the remote is on GitHub or GitLab, the commit links to it there.
 
-Under that, a row shows what needs attention:
+The line goes on with what needs attention:
 
 - **Deprecated count.** For example **5 deprecated in use (−2)**: 5 deprecated components are in use, 2 fewer than in the previous scan. To list just those components, press the **deprecated** chip at the top of the table.
 - **What changed since the previous scan.** For example **+3 added · −1 removed · 4 changed since previous scan**: 3 components are new in this scan, 1 from the previous scan no longer appears, and 4 have a different number of [uses](/docs/reference/glossary#use). To list just those components, press the **since previous scan** chip at the top of the table.
@@ -30,7 +30,7 @@ Beside the name, the scan button shows the day of the shown scan's commit, such 
 
 ### Fix what the scan couldn't see
 
-When the scan skipped a file, couldn't match some uses to a component, or couldn't tell where a web component comes from, the row under the commit ends with **Some uses may be missing**. The repo's numbers leave those uses out, or count them without a package.
+When the scan skipped a file, couldn't match some uses to a component, or couldn't tell where a web component comes from, the line under the repo's name ends with **Some uses may be missing**. The repo's numbers leave those uses out, or count them without a package.
 
 Press **See N gaps** to see each kind of problem: how many there are, the names or files that come up most, what to change, and **Learn more** for the details. For example, **3 uses of components that aren't imported**, with `AppMenu 2 · PromoBanner 1`, says to import each component where it's used. Make the change and scan again. A problem whose fix reads **Nothing to change**, such as components passed in as a prop, needs nothing from you.
 
