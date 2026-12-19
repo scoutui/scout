@@ -40,7 +40,7 @@ When deprecated components are in use, a **deprecated components in use** line c
 
 ### See who uses it
 
-**Used in** has one row per repo and version, so a repo on two versions of `@acme/ui` gets two rows. **Committed** gives the date of the commit each repo's numbers come from.
+**Used in** has one row per repo and version, so a repo on two versions of `@acme/ui` gets two rows. **Commit** gives the date of the commit each repo's numbers come from.
 
 Select a row to open that repo's **Components** tab filtered to this package. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
 
