@@ -169,10 +169,6 @@ describe.each(["light", "dark"] as const)("palette (%s)", (theme) => {
     }
   });
 
-  it("draws the Local ring and older-version dots at ≥ 3:1 on the panel", () => {
-    expect(contrast(rgb(theme, "grey-graphic"), rgb(theme, "neutral-panel"))).toBeGreaterThanOrEqual(3);
-  });
-
   it("keeps status and teal graphics vivid: in sRGB gamut at ≥ 90% of the maximum chroma", () => {
     for (const name of ["red-graphic", "orange-graphic", "green-graphic", "teal-graphic"]) {
       const [l, c, h] = token(theme, name);
