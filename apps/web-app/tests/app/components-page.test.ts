@@ -23,6 +23,9 @@ describe("components page", () => {
     expect(components).toContainEqual({ file: "load-error.tsx", name: "LoadError" });
     const missing = components.filter(({ name }) => !new RegExp(`<${name}\\b`).test(page)).map(({ file, name }) => `${name} from ${file}`);
     expect(missing, "add a sample to src/app/dev/components/component-sections.tsx").toEqual([]);
+    const samples = [...page.matchAll(/^function (\w+)\(\) \{/gm)].map((m) => m[1]);
+    expect(samples).toContain("Buttons");
+    expect([...page.matchAll(/Samples: (\w+)/g)].map((m) => m[1]).sort(), "list each function of samples in SECTIONS").toEqual(samples.sort());
   });
 
   it("is a route on the dev server only", () => {

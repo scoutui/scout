@@ -7,7 +7,7 @@ export const metadata = { title: "Components" };
 export default function ComponentsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Components" meta={<span>Menus, dialogs, and popovers open in your own theme</span>} />
+      <PageHeader title="Components" meta={<><span>Menus, dialogs, and popovers open in your own theme</span><span className="hidden dark:inline">Use the light theme to see light and dark</span></>} />
       <ComponentSections />
     </div>
   );

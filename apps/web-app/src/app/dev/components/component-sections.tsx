@@ -191,7 +191,7 @@ function Menus() {
   return (
     <Sample name="DropdownMenu">
       <DropdownMenu>
-        <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline" }))}>Open menu<ChevronDown aria-hidden /></DropdownMenuTrigger>
+        <DropdownMenuTrigger render={<Button variant="outline" />}>Open menu<ChevronDown aria-hidden /></DropdownMenuTrigger>
         <DropdownMenuContent className="w-64">
           <DropdownMenuItem><Download aria-hidden className="size-4" />Export</DropdownMenuItem>
           <DropdownMenuItem>{LONG}</DropdownMenuItem>
@@ -230,18 +230,16 @@ function TabViews() {
   );
 }
 
-const TOGGLE_VARIANTS = ["default", "outline"] as const;
-
 function Toggles() {
-  return TOGGLE_VARIANTS.map((variant) => (
-    <Sample key={variant} name={`Toggle ${variant}`}>
+  return (
+    <Sample name="Toggle">
       <Row>
-        <Toggle variant={variant}><PanelRight aria-hidden />Off</Toggle>
-        <Toggle variant={variant} defaultPressed><PanelRight aria-hidden />On</Toggle>
-        <Toggle variant={variant} disabled>Disabled</Toggle>
+        <Toggle><PanelRight aria-hidden />Off</Toggle>
+        <Toggle defaultPressed><PanelRight aria-hidden />On</Toggle>
+        <Toggle disabled>Disabled</Toggle>
       </Row>
     </Sample>
-  ));
+  );
 }
 
 function Fields() {
@@ -336,15 +334,20 @@ function Panels() {
 }
 
 function Dialogs() {
-  const [open, setOpen] = useState<"animated" | "instant" | null>(null);
+  const [open, setOpen] = useState(false);
+  const [instant, setInstant] = useState(false);
+  const show = (next: boolean) => {
+    setInstant(next);
+    setOpen(true);
+  };
   return (
     <Sample name="Dialog">
       <Row>
-        <Button variant="outline" onClick={() => setOpen("animated")}>Open dialog</Button>
-        <Button variant="outline" onClick={() => setOpen("instant")}>Open without animation</Button>
+        <Button variant="outline" onClick={() => show(false)}>Open dialog</Button>
+        <Button variant="outline" onClick={() => show(true)}>Open without animation</Button>
       </Row>
-      <Dialog open={open !== null} onOpenChange={(next) => !next && setOpen(null)}>
-        <DialogContent instant={open === "instant"} className="space-y-4">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent instant={instant} className="space-y-4">
           <DialogTitle>Delete this chart?</DialogTitle>
           <DialogDescription>Everyone loses it.</DialogDescription>
           <div className="flex justify-end gap-2">
@@ -377,7 +380,7 @@ function Popovers() {
     <>
       <Sample name="Popover">
         <Popover>
-          <PopoverTrigger className={cn(buttonVariants({ variant: "outline" }))}>Open popover</PopoverTrigger>
+          <PopoverTrigger render={<Button variant="outline" />}>Open popover</PopoverTrigger>
           <PopoverContent align="start"><PopoverTitle>Filters</PopoverTitle>Deprecated only</PopoverContent>
         </Popover>
       </Sample>
@@ -388,7 +391,7 @@ function Popovers() {
   );
 }
 
-const BADGE_VARIANTS = ["default", "secondary", "outline", "warning"] as const;
+const BADGE_VARIANTS = ["outline", "secondary", "warning"] as const;
 
 function Badges() {
   return (
@@ -396,7 +399,7 @@ function Badges() {
       <Sample name={`Badge ${BADGE_VARIANTS.join(", ")}`}>
         <Row>
           {BADGE_VARIANTS.map((variant) => <Badge key={variant} variant={variant}>Added</Badge>)}
-          <Badge variant="outline"><Check aria-hidden />With an icon</Badge>
+          <Badge><Check aria-hidden />With an icon</Badge>
         </Row>
       </Sample>
       <Sample name="DeprecatedBadge, DeprecatedMark">
