@@ -10,6 +10,8 @@ interface TableSkeletonProps {
   // Adds a placeholder for the controls strip the data views show above the
   // table (packages, components, repo).
   toolbar?: boolean
+  // Draws the rows straight on the page, as a `flush` table does.
+  flush?: boolean
 }
 
 // Stable string keys, so biome's noArrayIndexKey rule passes. The slots are
@@ -27,13 +29,14 @@ export function TableSkeleton({
   columns = 5,
   className,
   toolbar = false,
+  flush = false,
 }: TableSkeletonProps) {
   const hKeys = columnKeys(columns)
   const rKeys = rowKeys(rows)
   const cKeys = columnKeys(columns)
 
   return (
-    <div className={cn("panel overflow-hidden", className)} aria-hidden>
+    <div className={cn(flush ? "-mx-3" : "panel overflow-hidden", className)} aria-hidden>
       {toolbar ? (
         <div className="flex items-center gap-2 border-b px-3 py-2">
           <div className="h-8 w-64 animate-pulse motion-reduce:animate-none rounded-md bg-muted/50" />
