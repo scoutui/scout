@@ -131,12 +131,12 @@ function Switchers() {
       <Sample name="Switcher">
         <Switcher aria-label="Range" value={range} onValueChange={setRange} options={ranges} />
       </Sample>
-      <Sample name="Switcher with icons and a disabled option">
+      <Sample name="Switcher with icons">
         <Switcher
           aria-label="Type"
           value={type}
           onValueChange={setType}
-          options={[{ value: "lines", label: "Lines", icon: <ChartLine aria-hidden /> }, { value: "table", label: "Table", icon: <Table2 aria-hidden /> }, { value: "none", label: "None", disabled: true }]}
+          options={[{ value: "lines", label: "Lines", icon: <ChartLine aria-hidden /> }, { value: "table", label: "Table", icon: <Table2 aria-hidden /> }]}
         />
       </Sample>
       <Sample name="Switcher at full width">
@@ -193,7 +193,7 @@ function Menus() {
       <DropdownMenu>
         <DropdownMenuTrigger className={cn(buttonVariants({ variant: "outline" }))}>Open menu<ChevronDown aria-hidden /></DropdownMenuTrigger>
         <DropdownMenuContent className="w-64">
-          <DropdownMenuItem><Download aria-hidden />Export</DropdownMenuItem>
+          <DropdownMenuItem><Download aria-hidden className="size-4" />Export</DropdownMenuItem>
           <DropdownMenuItem>{LONG}</DropdownMenuItem>
           <DropdownMenuItem disabled>Disabled</DropdownMenuItem>
           <DropdownMenuLinkItem closeOnClick render={<Link href={HERE} />}>A link</DropdownMenuLinkItem>
