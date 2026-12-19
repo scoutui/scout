@@ -70,7 +70,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Pick one from a longer list in a form | `Select` |
 | Pick several from a list | `Checkbox` |
 | Offer a menu of actions | `DropdownMenu` |
-| Move between views of one page | `Tabs`, with `TabsList variant="line"` |
+| Move between views of one page | `Tabs` |
 | Show or hide part of a page | `Toggle` |
 | Take text, or filter a list | `Input`, `SearchInput` |
 | List data | `Table`, with `SortButton` in headings that sort |
@@ -85,4 +85,4 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Hold a table's place while it loads | `TableSkeleton` |
 | Fade one icon into another, such as copy into a tick | `SwapIcon` |
 
-If none fits, extend the closest one before you add another. [`ui-conventions.test.ts`](tests/ui-conventions.test.ts) fails when a file outside `src/components/ui` adds its own button, field, table, corner, or transition speed.
+To see them all in their sizes and states, light beside dark, open `/dev/components` on the dev server. If none fits, extend the closest one before you add another. [`ui-conventions.test.ts`](tests/ui-conventions.test.ts) fails when a file outside `src/components/ui` adds its own button, field, table, corner, or transition speed, and [`components-page.test.ts`](tests/app/components-page.test.ts) fails when that page leaves one out.

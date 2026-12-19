@@ -65,10 +65,10 @@
 
 /* Roles mapped to palette primitives. The values live in @scoutui/palette;
    this block names what each one is for. The palette re-tunes every primitive
-   under `.dark`, which the theme script sets on <html> (the same element as
-   :root), so these var() references resolve to the dark values there without
-   a `.dark` role block. */
-:root {
+   under `.dark`, which the theme script sets on <html>. `.dark` is listed here
+   so that a dark part of a light page resolves the roles again. */
+:root,
+.dark {
   /* Chrome: neutral, with no brand hue, so every chromatic colour on screen means something. */
   --background: var(--pal-neutral-panel);
   --top-bar: light-dark(var(--pal-neutral-band), var(--pal-neutral-canvas));
@@ -142,7 +142,7 @@
     color-scheme: light;
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
-  html.dark {
+  .dark {
     color-scheme: dark;
   }
   /* Programming ligatures (==>, !=, <=) stay off in the mono face, which shows
