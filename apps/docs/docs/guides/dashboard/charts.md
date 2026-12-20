@@ -67,7 +67,7 @@ The search also finds a component by a name files write for it, such as `Menu.It
 
 To find a component in one package, type a word from the package's name, then the start of the component's, such as `icons arrow` for the arrow icons in `@acme/icons`. A search shows at most 50 components: keep typing to narrow it, or clear the search and open a package to see all of its components.
 
-A table under the preview lists the series you've added, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. On a **Trend** or **Stacked** chart of more than five series, tick up to five rows to pick the lines the chart draws, and the chart saves your ticks. Press a column heading to sort it. To remove a series, clear it under **Series**, or press its **×** in the table.
+A table under the preview lists the series you've added, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. On a **Trend** or **Stacked** chart of more than five series, tick up to five rows to pick the series the chart draws, and the chart saves your ticks. Press a column heading to sort it. To remove a series, clear it under **Series**, or press its **×** in the table.
 
 With one repo picked under **Repos**, the list holds only what that repo uses or has used. A component series you added before picking the repo greys out in the table if that repo doesn't have the component, and reads, for example, **Not in checkout**: pick **All repos** or a repo that has it to chart it again.
 
@@ -93,20 +93,20 @@ On a **Trend** or **Stacked** chart whose scans span more than 3 months, pick **
 
 To see one line of a **Trend** chart of five or fewer series on its own, press its name at the end of the line or under the chart. Press it again to see every line. On a saved chart's page, a chart with two or more lines lists them in a table under the chart, with each line's latest uses or share and how much it changed over the period you picked. To find a line, search for a component or package name at the top of the table.
 
-A **Trend** or **Stacked** chart draws at most five lines, each in a colour it keeps while you change the others. A deprecated series stays orange and **Local components** grey, and each counts as one of the five. With more than five series, a **Stacked** chart draws the rest as one grey **Everything else** band.
+A **Trend** chart draws at most five lines, and a **Stacked** chart five bands, each in a colour it keeps while you change the others. A deprecated series stays orange and **Local components** grey, and each counts as one of the five. With more than five series, a **Stacked** chart draws the rest as one grey **Everything else** band.
 
-With more than five series, each row of the table under the chart has a tick in place of showing its line on its own. Tick up to five rows to pick the lines drawn, and a line over the table says how many the chart draws, such as **5 of 12 lines**. The chart opens with the lines ticked in the chart builder, or its first five series. Anyone who opens it can tick rows, and the ticks last until they leave the page. The search finds rows in the table without changing the lines.
+With more than five series, each row of the table under the chart has a tick in place of showing its line on its own. Tick up to five rows to pick the series drawn, and a line over the table says how many the chart draws, such as **5 of 12 lines**. The chart opens with the rows ticked in the chart builder, or its first five series, with a migration chart's replacement in place of the fifth when it isn't among them. Anyone who opens it can tick rows, and the ticks last until they leave the page. The search finds rows in the table without changing the lines.
 
 ## Export a chart
 
 On a saved chart's page, press **Export**.
 
-- **Download PNG** saves the chart as an image to put in a slide or a document. It shows the chart's name, the repos and period it covers, and the lines on screen with their latest values, or every bar of a **Bars** chart.
+- **Download PNG** saves the chart as an image to put in a slide or a document. It shows the chart's name, the repos and period it covers, and the lines or bands on screen with their latest values, or every bar of a **Bars** chart.
 - **Download CSV** saves a file with one row per scanned commit and one column per series, giving each series' uses or share at that commit. A **Bars** chart gives one row per bar.
 - **Copy image** copies the same image as **Download PNG**, ready to paste.
 - **Copy table** copies the same table as **Download CSV**, ready to paste into a spreadsheet.
 
-The export covers the period picked at the top of the chart. An image takes the lines drawn, and a table takes every series, or only the line you're showing on its own. A **Table** chart offers only **Download CSV** and **Copy table**. So does a **Trend** or **Stacked** chart until its repos have more than one scan.
+The export covers the period picked at the top of the chart. An image takes the lines or bands drawn, and a table takes every series, or only the line you're showing on its own. A **Table** chart offers only **Download CSV** and **Copy table**. So does a **Trend** or **Stacked** chart until its repos have more than one scan.
 
 ## Change or delete a chart
 
