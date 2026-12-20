@@ -876,6 +876,15 @@ describe("DashboardChart five lines", () => {
     expect(drawn(again).sort()).toEqual([["package:kit-00", five[0]], ["package:kit-03", five[3]], ["package:kit-09", five[1]]]);
   });
 
+  it("draws the lines it's given, and follows its config's saved lines while it has no ticks of its own", () => {
+    const all = kits(8);
+    const [config, view] = trendOf(all);
+    const { container, rerender } = render(<DashboardChart title="Uses over time" config={config} view={view} lines={["package:kit-07"]} />);
+    expect(drawn(container).map(([key]) => key)).toEqual(["package:kit-07"]);
+    rerender(<DashboardChart title="Uses over time" config={{ ...config, lines: ["package:kit-06"] }} view={view} />);
+    expect(drawn(container).map(([key]) => key)).toEqual(["package:kit-06"]);
+  });
+
   it.fails("draws every line a chart has when one of its six saved series is gone from the view", () => {
     const all = kits(6);
     const [config] = trendOf(all);

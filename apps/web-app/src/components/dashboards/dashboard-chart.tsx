@@ -68,7 +68,7 @@ export function DashboardChart({
   lines?: LineSlots | undefined;
   onLinesChange?: ((lines: (string | null)[]) => void) | undefined;
 }) {
-  const [ownLines, setOwnLines] = useState<LineSlots | undefined>(config.lines);
+  const [ownLines, setOwnLines] = useState<LineSlots | undefined>(undefined);
   if (isEmptyView(view)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Couldn't find the components in this chart.</p>;
   }
@@ -76,7 +76,7 @@ export function DashboardChart({
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   if (config.chartType === "trend" || config.chartType === "stacked-share") {
     if (view.kind !== "series") return <ChartFallback />;
-    const lines = onLinesChange ? (linesProp ?? config.lines) : ownLines;
+    const lines = (onLinesChange ? undefined : ownLines) ?? linesProp ?? config.lines;
     const colors = lineColors(cohorts, lines);
     const ticks = cohorts.length > LINE_LIMIT ? { drawn: drawnKeys(cohorts, lines), onTick: (key: string) => (onLinesChange ?? setOwnLines)(tickLine(cohorts, lines, key)) } : undefined;
     const { view: visible, from } = visibleView(config, view, range);
