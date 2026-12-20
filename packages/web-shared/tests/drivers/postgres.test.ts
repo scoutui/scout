@@ -248,6 +248,8 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
         { displayName: "Header", disambiguator: "src/card/Header.tsx", version: null },
         { displayName: "Header", disambiguator: "src/page/Header.tsx", version: null },
       ]);
+      expect((await driver.listComponents()).find(row => row.componentId === link.id)?.writtenNames).toEqual(["NavLink"]);
+      expect((await driver.listScannedComponents()).find(row => row.componentId === link.id)?.writtenNames).toEqual(["NavLink"]);
       expect((await driver.listComponentsForRepo("sample-app", "NavLink")).map(row => row.componentId)).toEqual([link.id]);
     });
   });
