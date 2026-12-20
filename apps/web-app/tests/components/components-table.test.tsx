@@ -31,9 +31,24 @@ describe("ComponentsTable", () => {
   it("says which written name the search matched when the component's name doesn't contain it", () => {
     const header: ComponentRow = { ...row, componentId: "c2", displayName: "Header", writtenNames: ["PageHeader", "SettingsHeader"] };
     const { rerender } = render(<ComponentsTable repoId="r1" rows={[header]} search="settings" />);
-    expect(screen.getByText(/^written as/).textContent).toBe("written as SettingsHeader");
+    expect(screen.getByTitle("Files write Header as SettingsHeader").textContent).toBe("written as SettingsHeader");
     rerender(<ComponentsTable repoId="r1" rows={[header]} search="head" />);
     expect(screen.queryByText(/^written as/)).toBeNull();
+  });
+
+  it("shows the dotted name files write a repo's own component as, once, beside its path, and not an installed package's", () => {
+    const own: ComponentRow = { ...row, scope: "local", componentId: "c2", displayName: "Item", disambiguator: "src/Menu.tsx", writtenNames: ["MenuItem", "Menu.Item", "List.Item"] };
+    const installed: ComponentRow = { ...row, componentId: "c3", displayName: "Close", writtenNames: ["Dialog.Close"] };
+    const other = () => screen.queryAllByTitle(/^Files write/).map((name) => name.textContent);
+    const { rerender } = render(<ComponentsTable repoId="r1" rows={[own, installed]} />);
+    expect(other()).toEqual(["written as Menu.Item"]);
+    expect(screen.getByText("written as")).toHaveClass("sr-only");
+    expect(screen.getByTitle("Files write Item as Menu.Item").parentElement).toHaveTextContent("src/Menu.tsx");
+    rerender(<ComponentsTable repoId="r1" rows={[own]} search="menu.item" />);
+    expect(other()).toEqual(["written as Menu.Item"]);
+    rerender(<ComponentsTable repoId="r1" rows={[own]} search="list.item" />);
+    expect(other()).toEqual(["written as List.Item"]);
+    expect(screen.getByText(/^written as/)).not.toHaveClass("sr-only");
   });
 
   it("has exactly one link per row, named by the component, to its detail page", () => {
