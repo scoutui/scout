@@ -35,6 +35,15 @@ describe("a package's uses over time", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("gives a component never used no change, and one only in a repo with one scan an unknown one", () => {
+    const unused = component(packageExport("@example/ui", "Card"));
+    const fresh = component(packageExport("@example/ui", "Dialog"));
+    const [first, second, docs] = [scan("shop", "01", 10), scan("shop", "05", 14), scan("docs", "08", 0)];
+    const idle = { ...unused, stats: { occurrenceCount: 0 } };
+    const uses = packageUses("@example/ui", [first, { ...second, components: [...second.components, idle] }, { ...docs, components: [{ ...fresh, stats: { occurrenceCount: 3 } }] }], []);
+    expect(uses?.changeById).toEqual({ [ui.id]: 4, [unused.id]: 0, [fresh.id]: null });
+  });
+
   it("has none until a repo that uses the package has two scans", () => {
     expect(packageUses("@example/ui", [scan("shop", "01", 10), scan("docs", "08", 30)], [])).toBeNull();
   });
