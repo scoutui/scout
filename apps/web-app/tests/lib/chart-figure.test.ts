@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
+import { type CohortPoint, type CohortSelector, type CohortSeries, type DashboardConfig, type DashboardView, type DigestScan, deriveGovernanceTracking, type GovernanceRecord } from "@scoutui/web-shared";
+import { component, packageExport } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { chartFigure, type ChartFigure, type FigureText } from "@/lib/chart-figure";
 import { figureTexts } from "../helpers/figure-texts";
 
@@ -496,17 +497,27 @@ describe("chartFigure", () => {
   });
 
   it("draws a migration's replacement among its five lines when it has more old parts than fit", () => {
-    const parts: CohortSeries[] = Array.from({ length: 7 }, (_, i) => ({
-      cohortKey: `record:r${i}`,
-      label: `Old${i}`,
-      color: "",
-      role: "deprecated" as const,
-      points: [{ t: MORNING, value: 30 }, { t: LATER, value: 20 - i }],
+    const parts = ["Alert", "Badge", "Button", "Card", "Dialog", "Input", "Select"];
+    const scans: DigestScan[] = [MORNING, LATER].map((t, n) => ({
+      meta: { scanId: `s${n}`, committedAt: t, arrivedAt: t, repo: { id: "r1" } },
+      components: [
+        ...parts.map((name, i) => component(packageExport("@acme/old", name), { stats: { occurrenceCount: 40 - i - n, fileCount: 1 }, usage: "direct" })),
+        component(packageExport("@acme/new", "NewButton"), { stats: { occurrenceCount: 1 + n, fileCount: 1 }, usage: "direct" }),
+      ],
     }));
-    const replacement: CohortSeries = { cohortKey: "successor:r0", label: "NewButton · @example/ui", color: "", role: "successor", points: [{ t: MORNING, value: 0 }, { t: LATER, value: 40 }] };
-    const migrationConfig: DashboardConfig = { ...config("trend"), cohorts: [{ kind: "component", componentId: "old-0" }, { kind: "component", componentId: "new", role: "successor" }] };
-    const result = drawn(migrationConfig, { kind: "series", series: [...parts, replacement], coverage });
-    expect(endLabelTexts(result)?.map(([name]) => name)).toEqual(["NewButton · @example/ui", "Old0 · Deprecated", "Old1 · Deprecated", "Old2 · Deprecated", "Old3 · Deprecated"]);
+    const records: GovernanceRecord[] = parts.map((name) => ({
+      id: `g-${name}`,
+      grain: "component",
+      targetPackage: "@acme/old",
+      targetExport: name,
+      disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "NewButton" } },
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    }));
+    const [migration] = deriveGovernanceTracking(records, scans, { kind: "all" });
+    if (!migration?.lines) throw new Error("expected a migration drawn line by line");
+    const result = drawn(migration.config, { kind: "series", series: migration.lines.series, coverage: migration.coverage });
+    expect(endLabelTexts(result)?.map(([name]) => name)).toEqual(["Alert · Deprecated", "Badge · Deprecated", "Button · Deprecated", "Card · Deprecated", "NewButton · @acme/new"]);
   });
 
   it.each([["trend", 12] as const, ["stacked-share", 10] as const])("keeps a %s chart's plot as tall with 50 series as with %i", (chartType, fewer) => {
