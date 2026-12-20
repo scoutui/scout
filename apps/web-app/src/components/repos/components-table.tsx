@@ -396,16 +396,18 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
         <div className="flex flex-wrap items-baseline gap-x-3.5 overflow-x-clip">
           <WrittenName component={r} search={search} />
           {r.disambiguator ? (
-            <div className="relative min-w-0 whitespace-normal wrap-anywhere text-code text-muted-foreground">
+            <div className="relative min-w-0 text-code text-muted-foreground">
               <SeparatorDot className="absolute -start-3" />
-              {shortPath === undefined || shortPath === r.disambiguator ? (
-                <SlashBreaks text={r.disambiguator} />
-              ) : (
-                <>
-                  <span aria-hidden className="select-none" title={r.disambiguator}><SlashBreaks text={shortPath} /></span>
-                  <span className="sr-only">{r.disambiguator}</span>
-                </>
-              )}
+              <div className="whitespace-normal wrap-anywhere">
+                {shortPath === undefined || shortPath === r.disambiguator ? (
+                  <SlashBreaks text={r.disambiguator} />
+                ) : (
+                  <>
+                    <span aria-hidden className="select-none" title={r.disambiguator}><SlashBreaks text={shortPath} /></span>
+                    <span className="sr-only">{r.disambiguator}</span>
+                  </>
+                )}
+              </div>
             </div>
           ) : null}
         </div>
