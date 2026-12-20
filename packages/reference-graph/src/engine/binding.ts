@@ -245,7 +245,8 @@ function moduleExport(
  *  `unparsed`, whatever the specifier's shape. Anything else is a package
  *  export for a specifier that names a valid package, resolved or not, or for
  *  a resolved file inside an installed package (`inInstalledPackage`), and a
- *  failed import for any other. */
+ *  failed import for any other. A member of the `react` package's default
+ *  export is the named export of that name. */
 function moduleTarget(
   graph: Graph,
   fromFile: string,
@@ -263,8 +264,17 @@ function moduleTarget(
   }
   const namesPackage =
     packageNameFromSpecifier(specifier) !== null || (abs !== null && graph.inInstalledPackage?.(fromFile, abs) === true);
+  const imported = specifier === "react" && exportName === "default" && path.length > 0 ? "*" : exportName;
   const binding: Binding = namesPackage
-    ? { kind: "package-export", specifier, exportName, path, stub: null, fromFile, resolved: abs !== null }
+    ? {
+        kind: "package-export",
+        specifier,
+        exportName: effectiveExportName(imported, path),
+        path: residualMemberChain(imported, path),
+        stub: null,
+        fromFile,
+        resolved: abs !== null,
+      }
     : { kind: "import-failed", specifier, exportName, path };
   return { kind: "outside", binding };
 }
