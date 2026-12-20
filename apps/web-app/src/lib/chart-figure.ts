@@ -5,12 +5,16 @@ import {
   dayTicks,
   deprecatedOnlyKeys,
   drawnChartCohorts,
+  drawnKeys,
   expandRowShares,
   isEmptyView,
   labelledDays,
   lineColors,
+  type LineSlots,
+  OTHERS_KEY,
   savedChartCohorts,
   seriesToRows,
+  withOthers,
 } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, type EndLabelLines, dayTickFormatter, endLabelLines, formatAxisCount, formatDay, formatMetric, formatPct, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 
@@ -83,12 +87,17 @@ export type ChartFigure = {
   legend: FigureLegendEntry[];
 };
 
+/** The name and colour of a stacked chart's band that holds every series it doesn't draw. */
+export const OTHERS = { label: "Everything else", color: "var(--viz-other)" };
+
 export type ChartFigureInput = {
   title: string;
   config: DashboardConfig;
   view: DashboardView;
   /** The whole chart, when `view` draws only some of its series: each line keeps the colour it has there. */
   whole?: DashboardView;
+  /** The lines a chart over time draws, or undefined for its config's `lines`. */
+  lines?: LineSlots | undefined;
   host: string;
   exportedAt: Date;
   /** A CSS colour for each chart colour token the chart uses and for each `FigureColorRole`. */
@@ -109,11 +118,27 @@ export function hasFigure(config: DashboardConfig, view: DashboardView): boolean
 }
 
 /**
+ * What a chart's image draws of `view`, a part of `whole`: of a trend, only the lines `lines` draws; of a stacked
+ * chart, those series and, when some of `view`'s aren't drawn, an Everything else series holding their sum. Any other
+ * chart's view as it is.
+ */
+export function figureView(config: DashboardConfig, view: DashboardView, whole: DashboardView = view, lines?: LineSlots): DashboardView {
+  if (view.kind !== "series" || (config.chartType !== "trend" && config.chartType !== "stacked-share")) return view;
+  const drawn = drawnKeys(savedChartCohorts(config.cohorts, drawnChartCohorts(whole)), lines ?? config.lines);
+  const series = view.series.filter((s) => drawn.includes(s.cohortKey));
+  if (config.chartType === "trend" || series.length === view.series.length) return { ...view, series };
+  const { rows } = withOthers(seriesToRows(view.series), view.series.map((s) => s.cohortKey), drawn);
+  const points = rows.map(({ t, [OTHERS_KEY]: value }) => ({ t: String(t), value: Number(value) }));
+  return { ...view, series: [...series, { cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points }] };
+}
+
+/**
  * The layout of a chart's image in 1280 × 720 units, or taller for a bar chart whose bars need more room, with every
  * colour resolved, or null for a chart `hasFigure` gives no image. A title or subtitle too wide for one line wraps, and
  * the image grows taller by the lines it adds.
  */
-export function chartFigure({ title, config, view, whole = view, host, exportedAt, colors, nameWidth, headingWidth, paths = {} }: ChartFigureInput): ChartFigure | null {
+export function chartFigure({ title, config, view: part, whole = part, lines, host, exportedAt, colors, nameWidth, headingWidth, paths = {} }: ChartFigureInput): ChartFigure | null {
+  const view = figureView(config, part, whole, lines);
   if (!hasFigure(config, view)) return null;
   const resolve = (key: string): string => {
     const value = colors[key];
@@ -122,13 +147,14 @@ export function chartFigure({ title, config, view, whole = view, host, exportedA
   };
   const saved = savedChartCohorts(config.cohorts, drawnChartCohorts(whole));
   const tokens =
-    whole.kind === "series" ? lineColors(saved) : barColors(saved);
+    whole.kind === "series" ? lineColors(saved, lines ?? config.lines) : barColors(saved);
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   const deprecated = new Set(saved.filter((c) => c.role === "deprecated").map((c) => c.cohortKey));
   const mark = (cohortKey: string) => (deprecatedOnly.has(cohortKey) ? DEPRECATED_ONLY : deprecated.has(cohortKey) ? "Deprecated" : undefined);
-  const shared = sharedPackage(drawnChartCohorts(view).map((c) => c.label));
+  const held = drawnChartCohorts(view).some((c) => c.cohortKey === OTHERS_KEY) ? part : view;
+  const shared = sharedPackage(drawnChartCohorts(held).map((c) => c.label));
   const style = {
-    seriesColor: (cohortKey: string) => resolve(tokens.get(cohortKey) ?? cohortKey),
+    seriesColor: (cohortKey: string) => resolve(cohortKey === OTHERS_KEY ? OTHERS.color : (tokens.get(cohortKey) ?? cohortKey)),
     label: ({ cohortKey, label }: { cohortKey: string; label: string }) => {
       const word = mark(cohortKey);
       return { label: shared === null ? label : splitCohortLabel(label).name, mark: word && ` · ${word}` };
@@ -246,11 +272,12 @@ function trendLayout(series: CohortSeries[], metric: "count" | "share", style: S
   return { ...axesFigure(axes), marks: { kind: "lines", lines, endLabels }, legend: [] };
 }
 
-/** A stacked chart's bands, with a legend of the LABELLED_LINES largest. */
+/** A stacked chart's bands, with a legend of the LABELLED_LINES largest, and Everything else last. */
 function stackedLayout(series: CohortSeries[], style: SeriesStyle, body: Body): Layout {
   const latestTotal = series.reduce((sum, s) => sum + (s.points.at(-1)?.value ?? 0), 0);
+  const others = (s: CohortSeries) => Number(s.cohortKey === OTHERS_KEY);
   const { legend, top: legendTop } = placeLegend(
-    byLatest(series).map(({ series: s, latest }) => ({
+    byLatest(series).sort((a, b) => others(a.series) - others(b.series)).map(({ series: s, latest }) => ({
       ...style.label(s),
       value: formatPct(latestTotal > 0 ? latest / latestTotal : 0),
       color: style.seriesColor(s.cohortKey),
