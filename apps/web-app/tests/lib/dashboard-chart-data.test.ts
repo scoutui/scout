@@ -212,7 +212,7 @@ describe("lines drawn past five", () => {
     expect(tickLine(cohorts, lines, "tag:berry")).toEqual([key(1), "tag:berry", null, key(4), null]);
   });
 
-  it("gives no line to a saved series the view doesn't draw, past five saved", () => {
+  it("gives no line to a saved series the view doesn't draw, past five series", () => {
     const saved = (count: number): CohortSelector[] => Array.from({ length: count }, (_, i) => ({ kind: "package", packageName: `p${i + 1}` }));
     const six = savedChartCohorts(saved(6), twelve.slice(1, 6));
     expect(six.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
@@ -223,6 +223,7 @@ describe("lines drawn past five", () => {
     expect(drawnKeys(seven, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
     expect(lineSlots(seven, [key(1), key(2), key(3), key(4), key(5)])).toEqual([null, key(2), key(3), key(4), key(5)]);
     expect(savedChartCohorts(saved(5), twelve.slice(1, 5)).map((c) => c.cohortKey)).toEqual([1, 2, 3, 4, 5].map(key));
+    expect(savedChartCohorts(saved(5), twelve.slice(1, 6)).map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
   });
 
   it("folds the lines a stacked chart doesn't draw into one band, so shares stay over every series", () => {
