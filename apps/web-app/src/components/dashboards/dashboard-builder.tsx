@@ -132,7 +132,7 @@ export function DashboardBuilder({
   const [seriesError, setSeriesError] = useState(false);
   // The line a Trend preview shows on its own, and the last series added or removed, for screen readers.
   const [shown, setShown] = useState<string | null>(null);
-  // The lines a Trend or Stacked chart draws, once ticked or a series is removed.
+  // The lines a Trend or Stacked chart draws.
   const [lines, setLines] = useState<LineSlots | undefined>(saved?.config.lines);
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 });
   // The series just added, whose row the series table scrolls into view.
