@@ -12,10 +12,11 @@ import {
   labelledDays,
   lineColors,
   type LineSlots,
+  OTHERS,
   OTHERS_KEY,
   savedChartCohorts,
   seriesToRows,
-  withOthers,
+  stackBands,
 } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, type EndLabelLines, dayTickFormatter, endLabelLines, formatAxisCount, formatDay, formatMetric, formatPct, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 
@@ -87,9 +88,6 @@ export type ChartFigure = {
   legend: FigureLegendEntry[];
 };
 
-/** The name and colour of a stacked chart's band that holds every series it doesn't draw. */
-export const OTHERS = { label: "Everything else", color: "var(--viz-other)" };
-
 export type ChartFigureInput = {
   title: string;
   config: DashboardConfig;
@@ -126,11 +124,8 @@ export function figureView(config: DashboardConfig, view: DashboardView, whole: 
   if (view.kind !== "series" || (config.chartType !== "trend" && config.chartType !== "stacked-share")) return view;
   const cohorts = drawnChartCohorts(whole);
   const drawn = drawnKeys(chartLines(savedChartCohorts(config.cohorts, cohorts), cohorts).cohorts, lines ?? config.lines);
-  const series = view.series.filter((s) => drawn.includes(s.cohortKey));
-  if (config.chartType === "trend" || series.length === view.series.length) return { ...view, series };
-  const { rows } = withOthers(seriesToRows(view.series), view.series.map((s) => s.cohortKey), drawn);
-  const points = rows.map(({ t, [OTHERS_KEY]: value }) => ({ t: String(t), value: Number(value) }));
-  return { ...view, series: [...series, { cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points }] };
+  if (config.chartType === "stacked-share") return { ...view, series: stackBands(view.series, drawn) };
+  return { ...view, series: view.series.filter((s) => drawn.includes(s.cohortKey)) };
 }
 
 /**

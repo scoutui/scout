@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ChartRange, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { seriesToRows, chartLines, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS_KEY, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, withOthers, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
+import { seriesToRows, chartLines, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS, OTHERS_KEY, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, stackBands, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
 import { paletteToken } from "@/lib/chart-palette";
 
 const series: CohortSeries[] = [
@@ -229,12 +229,14 @@ describe("lines drawn past five", () => {
     expect(linesOf(5, twelve.slice(1, 6)).cohorts.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
   });
 
-  it("folds the lines a stacked chart doesn't draw into one band, so shares stay over every series", () => {
-    const rows = [{ t: "2026-01-01", ts: 1, a: 4, b: 2, c: 1, d: 3 }];
-    const folded = withOthers(rows, ["a", "b", "c", "d"], ["a", "c"]);
-    expect(folded).toEqual({ rows: [{ t: "2026-01-01", ts: 1, a: 4, c: 1, [OTHERS_KEY]: 5 }], keys: ["a", "c", OTHERS_KEY] });
-    expect(expandRowShares(folded.rows, folded.keys)).toEqual([{ t: "2026-01-01", ts: 1, a: 0.4, c: 0.1, [OTHERS_KEY]: 0.5 }]);
-    expect(withOthers(rows, ["a", "b"], ["a", "b"])).toEqual({ rows, keys: ["a", "b"] });
+  it("folds the lines a stacked chart doesn't draw into one Everything else band, so shares stay over every series", () => {
+    const of = (cohortKey: string, values: number[]): CohortSeries => ({ cohortKey, label: cohortKey, color: "", points: values.map((value, n) => ({ t: `2026-01-0${n + 1}`, value })) });
+    const four = [of("a", [4, 4]), of("b", [2, 1]), of("c", [1, 1]), of("d", [3])];
+    const bands = stackBands(four, ["a", "c"]);
+    expect(bands.map((b) => b.cohortKey)).toEqual(["a", "c", OTHERS_KEY]);
+    expect(bands[2]).toEqual({ cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points: [{ t: "2026-01-01", value: 5 }, { t: "2026-01-02", value: 1 }] });
+    expect(expandRowShares(seriesToRows(bands), ["a", "c", OTHERS_KEY])[0]).toMatchObject({ a: 0.4, c: 0.1, [OTHERS_KEY]: 0.5 });
+    expect(stackBands(four, ["a", "b", "c", "d"])).toEqual(four);
   });
 });
 

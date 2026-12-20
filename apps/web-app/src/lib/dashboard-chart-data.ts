@@ -333,21 +333,20 @@ export function tickLine(cohorts: readonly ChartCohort[], lines: LineSlots | und
 /** The key of a stacked chart's band that holds every series it doesn't draw. */
 export const OTHERS_KEY = "others";
 
+/** The name and colour of a stacked chart's band that holds every series it doesn't draw. */
+export const OTHERS = { label: "Everything else", color: "var(--viz-other)" };
+
 /**
- * A stacked chart's rows and the keys it stacks, bottom first: the `drawn` keys in `keys`' order, then, when some of
- * `keys` aren't drawn, `OTHERS_KEY` holding their sum. `expandRowShares` over them divides over every series.
+ * A stacked chart's bands, bottom first: the `drawn` series in `series`' order, then, when some of `series` aren't
+ * drawn, an Everything else band, keyed `OTHERS_KEY`, holding their sum at each scan. `expandRowShares` over the bands
+ * divides over every series.
  */
-export function withOthers(rows: Array<Record<string, string | number>>, keys: readonly string[], drawn: readonly string[]): { rows: Array<Record<string, string | number>>; keys: string[] } {
-  const shown = keys.filter((key) => drawn.includes(key));
-  const rest = keys.filter((key) => !drawn.includes(key));
-  if (rest.length === 0) return { rows, keys: shown };
-  return {
-    rows: rows.map((row) => {
-      const next = Object.fromEntries(Object.entries(row).filter(([key]) => !rest.includes(key)));
-      return { ...next, [OTHERS_KEY]: rest.reduce((sum, key) => sum + (Number(row[key]) || 0), 0) };
-    }),
-    keys: [...shown, OTHERS_KEY],
-  };
+export function stackBands(series: readonly CohortSeries[], drawn: readonly string[]): CohortSeries[] {
+  const shown = series.filter((s) => drawn.includes(s.cohortKey));
+  const rest = series.filter((s) => !drawn.includes(s.cohortKey));
+  if (rest.length === 0) return shown;
+  const points = seriesToRows([...series]).map(({ t, ...row }) => ({ t: String(t), value: rest.reduce((sum, s) => sum + (Number(row[s.cohortKey]) || 0), 0) }));
+  return [...shown, { cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points }];
 }
 
 /**

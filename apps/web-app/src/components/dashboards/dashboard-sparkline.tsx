@@ -1,6 +1,6 @@
 import type { CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { figureView, OTHERS } from "@/lib/chart-figure";
-import { barColors, chartLines, drawnChartCohorts, expandRowShares, lineColors, OTHERS_KEY, savedChartCohorts, seriesToRows, visibleView } from "@/lib/dashboard-chart-data";
+import { figureView } from "@/lib/chart-figure";
+import { barColors, chartLines, drawnChartCohorts, expandRowShares, lineColors, OTHERS, OTHERS_KEY, savedChartCohorts, seriesToRows, visibleView } from "@/lib/dashboard-chart-data";
 
 const W = 112;
 const H = 32;

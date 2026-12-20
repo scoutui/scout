@@ -3,8 +3,7 @@ import { useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid } from "recharts";
 import type { CohortSeries, RepoCoverage } from "@scoutui/web-shared";
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
-import { OTHERS } from "@/lib/chart-figure";
-import { NO_KEYS, OTHERS_KEY, cohortChartConfig, expandRowShares, seriesToRows, withOthers } from "@/lib/dashboard-chart-data";
+import { NO_KEYS, OTHERS, OTHERS_KEY, cohortChartConfig, expandRowShares, seriesToRows, stackBands } from "@/lib/dashboard-chart-data";
 import { formatPct, sharedPackage } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { CohortShareBar, type ShareSegment } from "./cohort-share-bar";
@@ -50,25 +49,22 @@ export function CohortShareOverTime({
   const pin = usePinnedTooltip();
 
   const rows = useMemo(() => seriesToRows(series), [series]);
-  const keys = series.map((s) => s.cohortKey);
-  const stack = withOthers(rows, keys, lines?.drawn ?? keys);
-  const shareRows = expandRowShares(stack.rows, stack.keys);
-  const rest = series.filter((s) => !stack.keys.includes(s.cohortKey));
-  const others: CohortSeries = { cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points: [] };
-  const bands = [...series.filter((s) => stack.keys.includes(s.cohortKey)), ...(rest.length > 0 ? [others] : [])];
-  const bandColors = new Map([...colors, [OTHERS_KEY, OTHERS.color]]);
-  const lit = hovered === null || stack.keys.includes(hovered) ? hovered : OTHERS_KEY;
+  const bands = stackBands(series, lines?.drawn ?? series.map((s) => s.cohortKey));
+  const stack = bands.map((s) => s.cohortKey);
   const latestOf = (s: CohortSeries) => s.points[s.points.length - 1]?.value ?? 0;
   const total = series.reduce((sum, s) => sum + latestOf(s), 0);
-  const listed = series.map((s) => ({ ...s, points: s.points.map((p, n) => (n === s.points.length - 1 ? { ...p, value: total > 0 ? p.value / total : 0 } : p)) }));
-
+  const rest = series.filter((s) => !stack.includes(s.cohortKey));
   const latest: ShareSegment[] = bands.map((s) => ({
     cohortKey: s.cohortKey,
     label: s.label,
-    value: s === others ? rest.reduce((sum, r) => sum + latestOf(r), 0) : latestOf(s),
+    value: s.cohortKey === OTHERS_KEY ? rest.reduce((sum, r) => sum + latestOf(r), 0) : latestOf(s),
     role: s.role,
     deprecatedOnly: deprecatedOnly.has(s.cohortKey),
   }));
+  const listed = series.map((s) => ({ ...s, points: s.points.map((p, n) => (n === s.points.length - 1 ? { ...p, value: total > 0 ? p.value / total : 0 } : p)) }));
+  const shareRows = expandRowShares(seriesToRows(bands), stack);
+  const bandColors = new Map([...colors, [OTHERS_KEY, OTHERS.color]]);
+  const lit = hovered === null || stack.includes(hovered) ? hovered : OTHERS_KEY;
 
   if (rows.length < 2) {
     return <CohortShareBar points={latest} colors={bandColors} />;
@@ -101,7 +97,7 @@ export function CohortShareOverTime({
                 deprecatedOnly={deprecatedOnly}
                 pinned={pin.pinned}
                 format={formatPct}
-                stack={stack.keys}
+                stack={stack}
               />
             )}
           />
