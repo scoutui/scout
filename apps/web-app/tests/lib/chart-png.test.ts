@@ -243,8 +243,8 @@ describe("lightChartColors", () => {
   });
 
   it("reads each colour's light value from the page's :root palette, past a sheet it can't read, even when the page is dark", () => {
-    addStyle(`:root { --pal-teal-graphic: #0a7f8c; --pal-grey-strong: #8a8d93; --pal-neutral-panel: #ffffff; }
-.dark { --pal-teal-graphic: #5fd4dc; --pal-grey-strong: #6b6e74; --pal-neutral-panel: #1c1d20; }`);
+    addStyle(`:root { --pal-teal-graphic: #0a7f8c; --pal-grey-faint: #8a8d93; --pal-neutral-panel: #ffffff; }
+.dark { --pal-teal-graphic: #5fd4dc; --pal-grey-faint: #6b6e74; --pal-neutral-panel: #1c1d20; }`);
     document.documentElement.classList.add("dark");
     const unreadable = {
       get cssRules(): CSSRuleList {
