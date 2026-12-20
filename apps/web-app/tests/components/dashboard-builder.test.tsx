@@ -756,6 +756,16 @@ describe("five lines", () => {
     expect(savedConfig()).not.toHaveProperty("lines");
   });
 
+  it("keeps every other line's colour when a series is removed from a chart whose ticks weren't changed", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={kitsSaved(7)} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    const fills = () => ["Kit00", "Kit02", "Kit03", "Kit04"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"));
+    const before = fills();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit01 · @example/kit" }));
+    expect(await screen.findByText("4 of 6 lines")).toBeInTheDocument();
+    expect(fills()).toEqual(before);
+  });
+
   it("ticks a series just added while a place is free and the chart has ticks", async () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(6)} />);
     expect(await screen.findByText("5 of 6 lines")).toBeInTheDocument();

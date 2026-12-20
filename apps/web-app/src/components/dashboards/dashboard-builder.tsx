@@ -214,7 +214,7 @@ export function DashboardBuilder({
     if (!removed) return;
     const removedKey = selectorKey(removed.selector);
     const kept = lineCohorts.filter((c) => c.cohortKey !== removedKey).length > LINE_LIMIT;
-    setLines((slots) => (kept ? slots?.map((key) => (key === removedKey ? null : key)) : undefined));
+    setLines(kept ? lineSlots(lineCohorts, activeLines).map((key) => (key === removedKey ? null : key)) : undefined);
     announce(`Removed ${legendNames(removed).spoken}`);
     setShown((key) => (key === selectorKey(removed.selector) ? null : key));
   }
