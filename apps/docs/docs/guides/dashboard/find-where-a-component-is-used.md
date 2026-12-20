@@ -17,6 +17,8 @@ Search finds components, packages, repos, [lifecycle records](/docs/reference/gl
 2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, **Repos**, **Migrations**, and **Charts**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`.
 3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its [page across repos](#open-a-component-across-repos). A lifecycle record opens on [its chart](/docs/guides/dashboard/charts#migration-and-retirement-charts), or on the **Migrations** page if it has none.
 
+**Components** also finds a component by a name files write for it, so `Menu.Item` finds a component named `Item` that files write as `<Menu.Item>`. The result then reads `written as Menu.Item`.
+
 **Migrations** also finds a lifecycle record by what replaces it, so `button` lists every record whose replacement is `Button`. **Charts** lists only the charts you can open.
 
 Press **Esc** to close search.
@@ -112,7 +114,7 @@ The list has one row per file, the file with most uses first. A long list that s
 Press a file's row to open it. It lists one line per use, in line order, with the props written there, such as `:42 variant="secondary" size="sm"`. A line can also show:
 
 - **Rendered by** and the component whose code renders it, or each one when several do. Select a name to open that component's page and see what uses it in turn. [Renders and rendered by](/docs/explanation/composition-and-ownership) explains how Scout works this out.
-- **Imported as** and the name the file gives the component, as in `import { Button as ShopButton } from "@acme/ui"`.
+- **Written as** and the name the file uses, when it isn't the component's own: `ShopButton` after `import { Button as ShopButton } from "@acme/ui"`, or `Menu.Item` for a component named `Item`.
 - **via** and a name, when the code doesn't render the component by its own name: the function it's passed to, as `makeControl` in `makeControl(Input)`, or a wrapper such as `memo`. The [scan file reference](/docs/reference/artifact#trace) describes each.
 
 Select a line number such as `:42` to open that line in the repo's git host, at the scanned commit. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.

@@ -36,7 +36,7 @@ Press **See N gaps** to see each kind of problem: how many there are, the names 
 
 ## Find components in a repo
 
-The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, how many **Files** use it, and its total **Uses**. Select a component's name to open its page for this repo.
+The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, how many **Files** use it, and its total **Uses**. When files write one of the repo's own components with a dotted name, such as `Menu.Item` for `Item`, that name shows in grey under the component's. Select a component's name to open its page for this repo.
 
 ![The Components tab of the cal.diy web app filtered to a tag for React libraries, with the Filter menu open on Package and a retired component's details](/img/dashboard/repo-components-tab.png)
 
