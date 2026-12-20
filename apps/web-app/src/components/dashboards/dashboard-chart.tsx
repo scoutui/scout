@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
 import { Switcher } from "@/components/ui/switcher";
-import { barColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
+import { LINE_LIMIT, type LineSlots, barColors, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, savedChartCohorts, tickLine, visibleView } from "@/lib/dashboard-chart-data";
 import { useShowChart } from "./chart-export-context";
 import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
@@ -27,10 +27,10 @@ const RANGES: Array<{ value: ChartRange; label: string }> = [
  * `label` names what the chart counts, above it. A chart over time draws `range`; with `onRangeChange` it offers the range presets
  * once its scans span more than the shortest one. A trend chart with `change` lists its series in a table with each
  * one's change since the day the chart starts at `range`; `paths` tells same-named components apart there. On a
- * `migration` chart, each change is coloured by the way its line's role should move. With `onQueryChange`, the
- * table's search is `query`, and a trend chart draws only the series it matches. With `onShownChange`, the line a
- * trend chart shows on its own is `shown`. A chart over time colours its lines with `lineColors`, any other chart with
- * `barColors`. `title` names a plotted chart for assistive tech. `compact` draws a trend chart short and unnamed. With `used`, a trend chart's table lists the
+ * `migration` chart, each change is coloured by the way its line's role should move. With `onShownChange`, the line a
+ * trend chart shows on its own is `shown`. A chart over time draws the lines `drawnKeys` gives from `lines`, the saved
+ * ones unless given, coloured by `lineColors`; past LINE_LIMIT series its table ticks which, and with `onLinesChange`
+ * the ticks are `lines`. Any other chart colours its bars with `barColors`. `title` names a plotted chart for assistive tech. `compact` draws a trend chart short and unnamed. With `used`, a trend chart's table lists the
  * components one repo still uses behind each line.
  */
 export function DashboardChart({
@@ -44,12 +44,12 @@ export function DashboardChart({
   change,
   migration = false,
   paths,
-  query,
-  onQueryChange,
   shown,
   onShownChange,
   used,
   compact,
+  lines: linesProp,
+  onLinesChange,
 }: {
   title: string;
   label?: ReactNode;
@@ -61,13 +61,14 @@ export function DashboardChart({
   change?: ChangeByRange | undefined;
   migration?: boolean | undefined;
   paths?: Readonly<Record<string, string>> | undefined;
-  query?: string;
-  onQueryChange?: (query: string) => void;
   shown?: string | null | undefined;
   onShownChange?: ((cohortKey: string | null) => void) | undefined;
   used?: SeriesComponents | undefined;
   compact?: boolean;
+  lines?: LineSlots | undefined;
+  onLinesChange?: ((lines: (string | null)[]) => void) | undefined;
 }) {
+  const [ownLines, setOwnLines] = useState<LineSlots | undefined>(config.lines);
   if (isEmptyView(view)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Couldn't find the components in this chart.</p>;
   }
@@ -75,7 +76,9 @@ export function DashboardChart({
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   if (config.chartType === "trend" || config.chartType === "stacked-share") {
     if (view.kind !== "series") return <ChartFallback />;
-    const colors = lineColors(cohorts);
+    const lines = onLinesChange ? (linesProp ?? config.lines) : ownLines;
+    const colors = lineColors(cohorts, lines);
+    const ticks = cohorts.length > LINE_LIMIT ? { drawn: drawnKeys(cohorts, lines), onTick: (key: string) => (onLinesChange ?? setOwnLines)(tickLine(cohorts, lines, key)) } : undefined;
     const { view: visible, from } = visibleView(config, view, range);
     const since = chartStart(view.series, range);
     const shownChange = change?.[range];
@@ -83,9 +86,9 @@ export function DashboardChart({
       <div>
         <ChartHeading label={label} view={view} range={range} onRangeChange={onRangeChange} />
         {config.chartType === "trend" ? (
-          <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} used={used} compact={compact ?? false} />
+          <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} shown={shown} onShownChange={onShownChange} used={used} compact={compact ?? false} lines={ticks} />
         ) : (
-          <CohortShareOverTime title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} showLegend={showLegend} from={from} />
+          <CohortShareOverTime title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} showLegend={showLegend} from={from} lines={ticks} />
         )}
       </div>
     );
@@ -119,8 +122,8 @@ export function ChartHeading({ label, view, range, onRangeChange }: { label?: Re
 
 /**
  * A DashboardChart on a chart's own page, labelled as `MetricLabel` says, with a menu to change it under `pickMetric`. It opens
- * at `range`, a picked range goes into the page's link, and the chart at the range on screen, narrowed by its table's
- * search or to a line shown on its own, is offered for export.
+ * at `range`, a picked range goes into the page's link, and the chart at the range on screen, with the lines ticked in
+ * its table or a line shown on its own, is offered for export. The ticks start as saved and stay on this page.
  */
 export function LinkedDashboardChart({
   title,
@@ -144,9 +147,9 @@ export function LinkedDashboardChart({
   used?: SeriesComponents | undefined;
 }) {
   const [range, setRange] = useState(initial);
-  const [query, setQuery] = useState("");
   const [shown, setShown] = useState<string | null>(null);
-  useShowChart({ config, view, range, query, shown, paths });
+  const [lines, setLines] = useState<LineSlots | undefined>(config.lines);
+  useShowChart({ config, view, range, shown, lines, paths });
   const pick = (next: ChartRange) => {
     setRange(next);
     const url = new URL(window.location.href);
@@ -155,7 +158,7 @@ export function LinkedDashboardChart({
   };
   const Label = pickMetric && (config.chartType === "trend" || config.chartType === "table") ? LinkedMetricLabel : MetricLabel;
   const label = config.chartType === "bars" ? null : <Label chartType={config.chartType} metric={config.metric} />;
-  return <DashboardChart title={title} label={label} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} query={query} onQueryChange={setQuery} shown={shown} onShownChange={setShown} used={used} />;
+  return <DashboardChart title={title} label={label} config={config} view={view} range={range} onRangeChange={pick} change={change} migration={migration} paths={paths} shown={shown} onShownChange={setShown} used={used} lines={lines} onLinesChange={setLines} />;
 }
 
 function ChartFallback() {

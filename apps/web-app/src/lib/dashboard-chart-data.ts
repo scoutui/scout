@@ -53,25 +53,13 @@ export function visibleView<V extends DashboardView>(config: DashboardConfig, vi
 
 /**
  * The series whose label, or the package its label leaves out, holds `query`, ignoring case: a component's name or
- * package, a package or a tag. Null for a blank query or one nothing matches, so a chart searched for nothing still
- * draws every series.
+ * package, a package or a tag. Null for a blank query or one nothing matches.
  */
 export function searchedSeries<T extends { label: string; packageName?: string | undefined }>(series: readonly T[], query: string): T[] | null {
   const needle = query.trim().toLowerCase();
   if (needle === "") return null;
   const matched = series.filter((s) => s.label.toLowerCase().includes(needle) || (s.packageName?.toLowerCase().includes(needle) ?? false));
   return matched.length === 0 ? null : matched;
-}
-
-/** The series a chart over time draws: the one shown on its own, `shown`, or else those `query` matches, or else every series. */
-export function shownSeries<T extends { cohortKey: string; label: string }>(series: readonly T[], query: string, shown: string | null): T[] {
-  if (shown !== null) return series.filter((s) => s.cohortKey === shown);
-  return searchedSeries(series, query) ?? [...series];
-}
-
-/** A chart over time drawing only the series `shownSeries` gives; any other view as it is. */
-export function shownView<V extends DashboardView>(view: V, query: string, shown: string | null): V {
-  return view.kind === "series" ? { ...view, series: shownSeries(view.series, query, shown) } : view;
 }
 
 /** One x tick per distinct day (the day's first scan), in epoch ms for the numeric time axis. */
