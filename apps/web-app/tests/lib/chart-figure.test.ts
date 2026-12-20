@@ -496,6 +496,12 @@ describe("chartFigure", () => {
     ]);
   });
 
+  it("stacks the ticked series in series order, under Everything else, whatever slots they hold", () => {
+    const result = ticked("stacked-share", ["package:@example/p9", null, "package:@example/p2", "package:@example/p7", null]);
+    if (result.marks.kind !== "areas") throw new Error("expected areas");
+    expect(result.marks.areas.map((a) => a.color)).toEqual(["var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-primary)", "var(--viz-other)"].map((token) => colors[token]));
+  });
+
   it("draws a migration's replacement among its five lines when it has more old parts than fit", () => {
     const parts = ["Alert", "Badge", "Button", "Card", "Dialog", "Input", "Select"];
     const scans: DigestScan[] = [MORNING, LATER].map((t, n) => ({

@@ -109,7 +109,7 @@ export function CohortShareOverTime({
             const dimmed = lit !== null && lit !== s.cohortKey;
             return (
               <Area
-                key={s.cohortKey}
+                key={`${stack.join()}:${s.cohortKey}`}
                 type="linear"
                 dataKey={s.cohortKey}
                 stackId="share"

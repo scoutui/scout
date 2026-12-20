@@ -538,6 +538,16 @@ describe("DashboardChart legend", () => {
     expect(drawnNames(container)).toContain("component:toolbar");
   });
 
+  it("draws the ticked lines in series order, whatever order the ticks came in", () => {
+    const [config, view] = trendOf(twelve);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
+    fireEvent.click(tickOf("@acme/charlie"));
+    fireEvent.click(tickOf("@acme/hotel"));
+    fireEvent.click(tickOf("@acme/delta"));
+    fireEvent.click(tickOf("@acme/charlie"));
+    expect(drawnNames(container)).toEqual(["bravo", "charlie", "echo", "foxtrot", "hotel"].map((name) => `package:@acme/${name}`));
+  });
+
   const strokes = (container: HTMLElement) =>
     Object.fromEntries([...container.querySelectorAll(".recharts-area-curve")].map((c) => [c.getAttribute("name"), c.getAttribute("stroke")]));
   it("keeps each drawn line's colour while another is unticked, and gives a newly ticked line the colour that freed", () => {
@@ -957,5 +967,22 @@ describe("DashboardChart stacked share of more than five", () => {
     fireEvent.click(within(tableRow("kit-07")).getByRole("checkbox"));
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe("kit-00 12.5%, kit-02 12.5%, kit-03 12.5%, kit-04 12.5%, kit-07 12.5%, Everything else 37.5%");
     expect(container.querySelectorAll(".recharts-area-curve")).toHaveLength(6);
+  });
+
+  it("stacks the bands in series order under Everything else, whatever order the ticks came in", () => {
+    const [config, view] = stackedOf(even(8));
+    const { container } = render(<LinkedDashboardChart title="Share over time" pickMetric={false} config={config} view={view} range="all" />);
+    const tick = (name: string) => fireEvent.click(within(tableRow(name)).getByRole("checkbox"));
+    tick("kit-01");
+    tick("kit-07");
+    tick("kit-02");
+    tick("kit-01");
+    const curves = [...container.querySelectorAll(".recharts-area-curve")];
+    const topY = (c: Element) => Number(/^M[^,]+,([^L]+)/.exec(c.getAttribute("d") ?? "")?.[1]);
+    const bottomUp = [...curves].sort((a, b) => topY(b) - topY(a)).map((c) => c.getAttribute("stroke"));
+    const order = ["primary", "cat-3", "cat-4", "cat-5", "cat-2", "other"].map((token) => `var(--viz-${token})`);
+    expect(new Set(curves.map(topY)).size).toBe(6);
+    expect(bottomUp).toEqual(order);
+    expect(curves.map((c) => c.getAttribute("stroke"))).toEqual(order);
   });
 });

@@ -134,6 +134,7 @@ export function CohortTrendChart({
     );
   }
   const series = allSeries.filter((s) => (lines ? lines.drawn.includes(s.cohortKey) : shown === null || s.cohortKey === shown));
+  const drawnOrder = series.map((s) => s.cohortKey).join();
   const toggleShown = (key: string) => setShown(shown === key ? null : key);
   const pointed = hovered ?? lineHovered;
   const highlighted = shown === null && series.some((s) => s.cohortKey === pointed) ? pointed : null;
@@ -235,7 +236,7 @@ export function CohortTrendChart({
             const dimmed = highlighted !== null && highlighted !== s.cohortKey;
             return (
               <Area
-                key={s.cohortKey}
+                key={`${drawnOrder}:${s.cohortKey}`}
                 type="linear"
                 name={s.cohortKey}
                 dataKey={s.cohortKey}
