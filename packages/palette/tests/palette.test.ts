@@ -202,6 +202,11 @@ describe.each(["light", "dark"] as const)("palette (%s)", (theme) => {
     }
   });
 
+  it("keeps the Everything else band apart from the Local line, and its edge at ≥ 3:1 on the panel", () => {
+    expect(deltaE(rgb(theme, "grey-strong"), rgb(theme, "grey-soft"))).toBeGreaterThanOrEqual(15);
+    expect(contrast(rgb(theme, "grey-strong"), rgb(theme, "neutral-panel"))).toBeGreaterThanOrEqual(3);
+  });
+
   it("steps the selected fill clear of the hover band and the panel", () => {
     const [selected] = token(theme, "neutral-hover");
     const [band] = token(theme, "neutral-band");

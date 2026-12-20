@@ -238,7 +238,7 @@ describe("lightChartColors", () => {
       ...Array.from({ length: 7 }, (_, i) => ({ cohortKey: `package:@example/p${i}`, color: "" })),
     ];
     const resolved = lightChartColors();
-    for (const key of [...new Set(lineColors(every).values()), "background", "ink", "muted", "grid"]) {
+    for (const key of [...new Set(lineColors(every).values()), "var(--viz-other)", "background", "ink", "muted", "grid"]) {
       expect(resolved[key], key).toMatch(/\S/);
     }
   });

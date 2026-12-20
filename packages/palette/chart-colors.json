@@ -8,7 +8,8 @@
   ],
   "fixed": [
     { "token": "var(--viz-local)", "primitive": "grey-soft" },
-    { "token": "var(--viz-deprecated)", "primitive": "orange-graphic" }
+    { "token": "var(--viz-deprecated)", "primitive": "orange-graphic" },
+    { "token": "var(--viz-other)", "primitive": "grey-strong" }
   ],
   "lookalikes": []
 }

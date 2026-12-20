@@ -106,6 +106,7 @@
   /* Data-viz: teal is the default, cat-2 to cat-5 tell extra lines and tags apart, and deprecated is orange. */
   --viz-primary: var(--pal-teal-graphic);
   --viz-local: var(--pal-grey-soft);
+  --viz-other: var(--pal-grey-strong);
   --viz-cat-2: var(--pal-violet-graphic);
   --viz-cat-3: var(--pal-blue-graphic);
   --viz-cat-4: var(--pal-berry-graphic);
