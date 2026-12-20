@@ -29,8 +29,8 @@ const RANGES: Array<{ value: ChartRange; label: string }> = [
  * one's change since the day the chart starts at `range`; `paths` tells same-named components apart there. On a
  * `migration` chart, each change is coloured by the way its line's role should move. With `onShownChange`, the line a
  * trend chart shows on its own is `shown`. A chart over time draws the lines `drawnKeys` gives from `lines`, the saved
- * ones unless given, coloured by `lineColors`; when `chartLines` says, its table ticks which, and with `onLinesChange`
- * the ticks are `lines`. Any other chart colours its bars with `barColors`. `title` names a plotted chart for assistive tech. `compact` draws a trend chart short and unnamed. With `used`, a trend chart's table lists the
+ * ones unless given, coloured by `lineColors`; when `chartLines` says, its table ticks which, and a tick passes the
+ * lines it leaves to `onLinesChange`. Any other chart colours its bars with `barColors`. `title` names a plotted chart for assistive tech. `compact` draws a trend chart short and unnamed. With `used`, a trend chart's table lists the
  * components one repo still uses behind each line.
  */
 export function DashboardChart({
@@ -68,7 +68,6 @@ export function DashboardChart({
   lines?: LineSlots | undefined;
   onLinesChange?: ((lines: (string | null)[]) => void) | undefined;
 }) {
-  const [ownLines, setOwnLines] = useState<LineSlots | undefined>(undefined);
   if (isEmptyView(view)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Couldn't find the components in this chart.</p>;
   }
@@ -77,10 +76,10 @@ export function DashboardChart({
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   if (config.chartType === "trend" || config.chartType === "stacked-share") {
     if (view.kind !== "series") return <ChartFallback />;
-    const lines = (onLinesChange ? undefined : ownLines) ?? linesProp ?? config.lines;
+    const lines = linesProp ?? config.lines;
     const lined = chartLines(cohorts, drawn);
     const colors = lineColors(lined.cohorts, lines);
-    const ticks = lined.ticks ? { drawn: drawnKeys(lined.cohorts, lines), onTick: (key: string) => (onLinesChange ?? setOwnLines)(tickLine(lined.cohorts, lines, key)) } : undefined;
+    const ticks = lined.ticks ? { drawn: drawnKeys(lined.cohorts, lines), onTick: (key: string) => onLinesChange?.(tickLine(lined.cohorts, lines, key)) } : undefined;
     const { view: visible, from } = visibleView(config, view, range);
     const since = chartStart(view.series, range);
     const shownChange = change?.[range];

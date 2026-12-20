@@ -528,7 +528,7 @@ describe("DashboardChart legend", () => {
 
   it("draws a line ticked inside a search, and keeps it drawn once the search is cleared", () => {
     const [config, view] = trendOf(twelve);
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     fireEvent.click(tickOf("@acme/charlie"));
     search("toolbar");
     fireEvent.click(tickOf("Toolbar"));
@@ -542,7 +542,7 @@ describe("DashboardChart legend", () => {
     Object.fromEntries([...container.querySelectorAll(".recharts-area-curve")].map((c) => [c.getAttribute("name"), c.getAttribute("stroke")]));
   it("keeps each drawn line's colour while another is unticked, and gives a newly ticked line the colour that freed", () => {
     const [config, view] = trendOf(twelve);
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     const before = strokes(container);
     fireEvent.click(tickOf("@acme/delta"));
     const after = strokes(container);
@@ -554,7 +554,7 @@ describe("DashboardChart legend", () => {
 
   it("keeps the row of a ticked line past the tenth in the first ten, and lists it in the search only when it matches", () => {
     const [config, view] = trendOf(twelve);
-    render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     const table = screen.getByRole("table");
     fireEvent.click(tickOf("@acme/bravo"));
     search("toolbar");
@@ -784,7 +784,7 @@ describe("DashboardChart five lines", () => {
   it("ticks the drawn lines, holds the other ticks while five are drawn, and draws a line ticked by its tick or its name", () => {
     const all = kits(12);
     const [config, view] = trendOf(all);
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     expect(all.slice(0, 7).map((kit) => tickState(kit.label))).toEqual([...Array(5).fill(["true", false]), ["false", true], ["false", true]]);
     fireEvent.click(tickOf("kit-06"));
     expect(drawn(container)).toHaveLength(5);
@@ -800,7 +800,7 @@ describe("DashboardChart five lines", () => {
   it("holds the tick of the last line drawn", () => {
     const all = kits(6);
     const [config, view] = trendOf(all);
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     for (const kit of all.slice(1, 5)) fireEvent.click(tickOf(kit.label));
     expect(tickState("kit-00")).toEqual(["true", true]);
     fireEvent.click(tickOf("kit-00"));
@@ -810,7 +810,7 @@ describe("DashboardChart five lines", () => {
 
   it("ticks a line from the keyboard with Space on its tick", () => {
     const [config, view] = trendOf(kits(6));
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     const tick = tickOf("kit-02");
     tick.focus();
     fireEvent.keyDown(tick, { key: " " });
