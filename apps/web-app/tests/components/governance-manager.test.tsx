@@ -11,9 +11,9 @@ vi.mock("@/app/migrations/governance-actions", () => ({
 }));
 
 const router = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
+  ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
   useRouter: () => router,
-  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 const sparklines = vi.hoisted(() => [] as { uid: string; view: { series: CohortSeries[] } }[]);
@@ -376,6 +376,20 @@ describe("GovernanceManager", () => {
     expect(screen.getByRole("button", { name: "Records in @acme/old" })).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(screen.getByRole("button", { name: "Records in @acme/old" }));
     expect(row("r1")).not.toBeNull();
+  });
+
+  it("opens on the search its address holds, keeps it there as it changes, and stays clearable with few records", () => {
+    window.history.replaceState(null, "", "/migrations?q=%22@acme/forms%22");
+    render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
+    expect(screen.getByRole("searchbox")).toHaveValue('"@acme/forms"');
+    expect(row("r3")).not.toBeNull();
+    expect(screen.queryByRole("group", { name: "@acme/old" })).toBeNull();
+    expect(row("r1")).toBeNull();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "button" } });
+    expect(window.location.search).toBe("?q=button");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+    expect(window.location.search).toBe("");
+    expect(screen.getByRole("searchbox")).toBeInTheDocument();
   });
 
   it("opens the package of a record linked from another page, leaving the other packages folded, and keeps it open once the mark clears", () => {

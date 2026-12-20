@@ -62,10 +62,11 @@ export function pickLabel(pick: { packageName: string; exportName?: string | und
   return pick.exportName ? `${pick.exportName} · ${pick.packageName}` : pick.packageName;
 }
 
-/** Client-side record filter: identity, successor, and reason are the fields a user searches by. */
+/** Client-side record filter: identity, successor, and reason are the fields a user searches by. A package's whole name in quotes finds only that package's own records. */
 export function matchesRecordQuery(record: GovernanceRecord, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
+  if (/^".+"$/.test(q)) return record.targetPackage.toLowerCase() === q.slice(1, -1);
   const haystack = [
     pickLabel({ packageName: record.targetPackage, exportName: record.targetExport ?? undefined }),
     record.disposition.kind === "superseded" ? pickLabel(record.disposition.by) : record.disposition.reason,
@@ -281,6 +282,24 @@ export function groupRecords(input: MapInput): RecordMap {
   const byTotal = (a: PackageGroup, b: PackageGroup) =>
     sortValue(b.left) - sortValue(a.left) || a.packageName.localeCompare(b.packageName);
   return { groups: groups.sort(byTotal), complete: complete.sort(byTotal), completeRecords };
+}
+
+const packageQuery = (packageName: string) => `"${packageName}"`;
+
+/** The Migrations page filtered to `packageName`'s own records. */
+export function packageRecordsHref(packageName: string): string {
+  return hrefWithQuery("/migrations", [["q", packageQuery(packageName)]]);
+}
+
+/** How many records `packageName` has and their uses left, such as "5 migrations, 659 uses left", as the page `packageRecordsHref` opens totals them. Null when it has none. */
+export function packageRecordsLine(packageName: string, records: GovernanceRecord[], registry: StoredRegistry | null): string | null {
+  const visible = records.filter((r) => matchesRecordQuery(r, packageQuery(packageName)));
+  const { groups, complete } = groupRecords({ visible, all: records, stats: currentStats(records, registry), tracking: [], sources: [] });
+  const [group] = [...groups, ...complete];
+  if (!group) return null;
+  const count = plural(group.recordCount, "migration", "migrations");
+  if (group.left.kind !== "count") return count;
+  return `${count}, ${group.left.n === 0 ? "none left" : `${plural(group.left.n, "use", "uses")} left`}`;
 }
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
