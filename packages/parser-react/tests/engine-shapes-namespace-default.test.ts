@@ -154,6 +154,30 @@ describe("members with no declaration of their own (compound identity)", () => {
     });
   });
 
+  it.each([
+    ["a default import", `import React from "react";`, "React.Fragment", "Fragment"],
+    ["a default import beside a named one", `import React, { useState } from "react";`, "React.Suspense", "Suspense"],
+    ["`default as`", `import { default as React } from "react";`, "React.Fragment", "Fragment"],
+    ["a variable", `import React from "react"; const F = React.Fragment;`, "F", "Fragment"],
+    ["a longer chain", `import React from "react";`, "React.Ctx.Provider", "Ctx.Provider"],
+    ["a re-export", `import { React } from "./react";`, "React.Fragment", "Fragment"],
+  ])("a member of React's default export read through %s is the named export", (_, imp, tag, exportName) => {
+    const occs = scan(
+      {
+        "src/App.tsx": `
+          ${imp}
+          export function App() { return <${tag} />; }
+        `,
+        "src/react.tsx": `export { default as React } from "react";`,
+      },
+      relResolver("/repo"),
+      "/repo",
+    );
+    expect(occs.map((o) => o.rawComponentId)).toEqual([
+      { kind: "react-component", export: exportName, source: { type: "external", package: "react" } },
+    ]);
+  });
+
   it("`import * as Dialog; <Dialog.Root.Foo/>` → `Root.Foo` (first segment is the export)", () => {
     const occs = scan({
       "src/App.tsx": `

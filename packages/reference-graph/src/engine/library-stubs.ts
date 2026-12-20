@@ -69,3 +69,22 @@ export function libraryStubFor(imp: ImportRecord, ref: Reference): InferredType 
     ? { kind: "Function", returns: [{ kind: "ParameterOf", fn: ref, index: 0 }] }
     : null;
 }
+
+/**
+ * The package export a reference names, and the members it reads past it.
+ *
+ * React's default export is the whole module, so a member read from it is the
+ * named export: `import React from "react"; <React.Fragment/>` is `Fragment`.
+ * In any other package such a member can be a component of its own, so it
+ * stays under `default`.
+ */
+export function packageExportNamed(
+  specifier: string,
+  exportName: string,
+  path: readonly string[],
+): { exportName: string; path: readonly string[] } {
+  const [member, ...rest] = path;
+  return specifier === "react" && exportName === "default" && member !== undefined
+    ? { exportName: member, path: rest }
+    : { exportName, path };
+}

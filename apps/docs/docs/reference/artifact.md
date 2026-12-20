@@ -96,7 +96,7 @@ These fields are less often needed:
 | --- | --- | --- |
 | `packageName` | `package-export` | The package that defines the component. |
 | `publicEntry` | `package-export` | The package entry the scan reached the component through: the path after the package name, without a file extension, such as `react` for `@acme/ui/react`. `""` for the package root. |
-| `exportName` | `package-export`, `repository-declaration` | The component's name. For a package export, the name the package exports it under, `default` for a default export. For a component defined in the repo, its declared name, `default` when a default export has no name. A name with a dot, such as `Dialog.Popup`, is a member of an exported object: the part before the first dot is the export, the rest is the member. |
+| `exportName` | `package-export`, `repository-declaration` | The component's name. For a package export, the name the package exports it under, `default` for a default export. For a component defined in the repo, its declared name, `default` when a default export has no name. A name with a dot, such as `Dialog.Popup`, is a member of an exported object: the part before the first dot is the export, the rest is the member. `React.Fragment` is recorded as `Fragment`, however the file imports React. |
 | `repoId` | `repository-declaration` | Same value as `meta.repo.id`. The same file scanned under two repo ids gives two components. |
 | `filePath` | `repository-declaration` | The file that defines the component. |
 | `tagName` | `tag` | The tag name, lowercased: `<Acme-Badge>` gives `acme-badge`. |
