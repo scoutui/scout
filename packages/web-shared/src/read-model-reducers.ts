@@ -13,7 +13,6 @@ import type {
   OccurrenceRow,
   ComponentKind,
   CrossRepoComponentDetail,
-  CrossRepoUsage,
   Tag,
   GovernanceRecord,
   RepoDelta,
