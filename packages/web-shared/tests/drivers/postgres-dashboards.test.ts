@@ -51,6 +51,14 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver dashboards", () => {
     expect((await db.driver.getDashboard(created.id))?.config).toEqual(cfg);
   });
 
+  it("round-trips the lines a chart draws, empty slots included, and reads a chart saved without them with none", async () => {
+    const cfg = { ...baseInput.config, lines: ["tag:web", null, "local"] };
+    const created = await db.driver.upsertDashboard({ ...baseInput, config: cfg });
+    expect((await db.driver.getDashboard(created.id))?.config).toStrictEqual(cfg);
+    const plain = await db.driver.upsertDashboard(baseInput);
+    expect((await db.driver.getDashboard(plain.id))?.config).not.toHaveProperty("lines");
+  });
+
   it("keeps the stored creator and takes the new visibility when a dashboard is saved over", async () => {
     const created = await db.driver.upsertDashboard({ ...baseInput, createdByUserId: CREATOR });
     const updated = await db.driver.upsertDashboard({ ...baseInput, id: created.id, name: "x", visibility: "everyone", createdByUserId: "attacker" });
