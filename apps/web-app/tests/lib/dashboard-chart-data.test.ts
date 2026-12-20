@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ChartRange, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { seriesToRows, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS_KEY, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, withOthers, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
+import { seriesToRows, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS_KEY, renameLine, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, withOthers, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
 import { paletteToken } from "@/lib/chart-palette";
 
 const series: CohortSeries[] = [
@@ -210,6 +210,11 @@ describe("lines drawn past five", () => {
     const lines = [key(1), null, null, key(4), null];
     expect(tickLine(cohorts, lines, "tag:blue")).toEqual([key(1), null, "tag:blue", key(4), null]);
     expect(tickLine(cohorts, lines, "tag:berry")).toEqual([key(1), "tag:berry", null, key(4), null]);
+  });
+
+  it("moves a renamed line's slot to its new key", () => {
+    expect(renameLine([key(1), null, key(3)], key(3), "package:x")).toEqual([key(1), null, "package:x"]);
+    expect(renameLine(undefined, key(3), "package:x")).toBeUndefined();
   });
 
   it("folds the lines a stacked chart doesn't draw into one band, so shares stay over every series", () => {

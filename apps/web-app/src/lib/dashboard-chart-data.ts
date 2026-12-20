@@ -330,6 +330,11 @@ export function tickLine(cohorts: readonly ChartCohort[], lines: LineSlots | und
   return slots;
 }
 
+/** `lines` with the slot of `from` given to `to`, the line's new cohortKey. */
+export function renameLine(lines: LineSlots | undefined, from: string, to: string): (string | null)[] | undefined {
+  return lines?.map((key) => (key === from ? to : key));
+}
+
 /** The key of a stacked chart's band that holds every series it doesn't draw. */
 export const OTHERS_KEY = "others";
 
