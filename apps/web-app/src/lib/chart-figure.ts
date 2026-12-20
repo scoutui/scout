@@ -36,7 +36,6 @@ const LEGEND_GAP = 16;
 const Y_LABELS = 56;
 const X_LABELS = 36;
 const X_LABEL_GAP = 140;
-const LABELLED_LINES = 10;
 const END_LABEL_LINE = 18;
 const LEADER = 28;
 const LEADER_START = 7;
@@ -215,12 +214,12 @@ function byLatest(series: CohortSeries[]): Array<{ series: CohortSeries; latest:
 }
 
 /**
- * A trend's lines, with the ten largest named at their ends, largest first. When any name's package won't fit beside it
+ * A trend's lines, each named at its end, largest first. When any name's package won't fit beside it
  * within NAME_COLUMN, every package goes on the line beneath its name, beside the part of its path that tells it from a
  * line of the same name, and the label column is as wide as its widest line, so no name is cut.
  */
 function trendLayout(series: CohortSeries[], metric: "count" | "share", style: SeriesStyle, body: Body): Layout {
-  const labelled = byLatest(series).slice(0, LABELLED_LINES);
+  const labelled = byLatest(series);
   const values = new Map(labelled.map(({ series: s, latest }) => [s.cohortKey, formatMetric(latest, metric)]));
   const named = style
     .endLabels(
@@ -272,7 +271,7 @@ function trendLayout(series: CohortSeries[], metric: "count" | "share", style: S
   return { ...axesFigure(axes), marks: { kind: "lines", lines, endLabels }, legend: [] };
 }
 
-/** A stacked chart's bands, with a legend of the LABELLED_LINES largest, and Everything else last. */
+/** A stacked chart's bands, with a legend of them largest first, and Everything else last. */
 function stackedLayout(series: CohortSeries[], style: SeriesStyle, body: Body): Layout {
   const latestTotal = series.reduce((sum, s) => sum + (s.points.at(-1)?.value ?? 0), 0);
   const others = (s: CohortSeries) => Number(s.cohortKey === OTHERS_KEY);
@@ -387,13 +386,12 @@ function barsLayout(points: CohortPoint[], style: SeriesStyle, body: Body): Layo
   };
 }
 
-/** The legend of the first LABELLED_LINES entries, in rows of LEGEND_COLUMNS ending at `bottom`. */
+/** The legend of `entries`, in rows of LEGEND_COLUMNS ending at `bottom`. */
 function placeLegend(entries: Array<{ label: string; mark: string | undefined; value: string; color: string }>, bottom: number): { legend: FigureLegendEntry[]; top: number } {
-  const listed = entries.slice(0, LABELLED_LINES);
-  const top = bottom - Math.ceil(listed.length / LEGEND_COLUMNS) * LEGEND_ROW;
+  const top = bottom - Math.ceil(entries.length / LEGEND_COLUMNS) * LEGEND_ROW;
   const column = (FIGURE_WIDTH - 2 * PAD) / LEGEND_COLUMNS;
   const at = (i: number) => ({ x: PAD + (i % LEGEND_COLUMNS) * column, y: top + Math.floor(i / LEGEND_COLUMNS) * LEGEND_ROW + LEGEND_ROW / 2 });
-  return { top, legend: listed.map((entry, i) => ({ ...entry, ...at(i), width: column - LEGEND_GUTTER })) };
+  return { top, legend: entries.map((entry, i) => ({ ...entry, ...at(i), width: column - LEGEND_GUTTER })) };
 }
 
 function niceTicks(max: number, minStep: number): number[] {
