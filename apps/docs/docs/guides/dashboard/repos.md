@@ -36,13 +36,13 @@ Press **See N gaps** to see each kind of problem: how many there are, the names 
 
 ## Find components in a repo
 
-The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, how many **Files** use it, and its total **Uses**. Select a component's name to open its page for this repo.
+The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, how many **Files** use it, and its total **Uses**. When files write one of the repo's own components with a dotted name, such as `Menu.Item` for `Item`, that name shows in grey under the component's. Select a component's name to open its page for this repo.
 
 ![The Components tab of the cal.diy web app filtered to a tag for React libraries, with the Filter menu open on Package and a retired component's details](/img/dashboard/repo-components-tab.png)
 
 To narrow the table:
 
-- Type part of a component's name into the search box. It also finds a component by a name files render it under, such as `SettingsHeader` after `import SettingsHeader from "./Header"`. A row found that way reads `written as SettingsHeader` under its name.
+- Type part of a component's name into the search box. It also finds a component by a name files render it under, such as `SettingsHeader` after `import SettingsHeader from "./Header"`. A row found that way reads `written as SettingsHeader` under its name, unless the grey name already shows it.
 - Press the **deprecated** chip to show only deprecated components in use. While other filters are on, it reads, for example, **deprecated 3 of 12**: 3 of the 12 deprecated components in use match the other filters.
 - Under **Filter**, pick **Props** > **Has unused props** to show only components with an unused prop: a declared prop that no use passes and that declares no default. Each row then says how many, for example `3 unused props`, or `2 unused · 3 possibly unused` when it also has possibly unused props. The filter counts only unused props, and only on your repo's own components whose declared props the scan could read. A component from an installed package never shows here, even when the scan read its declared props: your repo can't drop a prop from a component it doesn't own, and a prop it never passes only means it uses the default. Its unused props are still listed in its details and on its usage page.
 - Press the **since previous scan** chip to show what was added, removed, or changed, with a **Change** column of each component's change in uses, biggest drop first. New components carry an **Added** badge and removed ones a **Removed** badge.

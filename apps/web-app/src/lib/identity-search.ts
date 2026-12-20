@@ -21,6 +21,10 @@ export type SearchRow<T = IdentityPick> =
       repoId?: string | undefined;
       refusal: string | null;
       matched: Array<[number, number]>;
+      /** The other names files render it under. */
+      writtenNames?: readonly string[] | undefined;
+      /** The written name the search finds it by when its own name doesn't match as well, with the parts that matched. */
+      written?: { name: string; matched: Array<[number, number]> };
       pick: T;
       added?: boolean;
     }
@@ -52,6 +56,8 @@ export const LOCAL_COMPONENTS = "Local components";
 type Range = [number, number];
 type Word = { start: number; text: string };
 type Match = { tier: number; matched: Range[] };
+/** A component's match, with the written name that matched when its own name doesn't match as well. */
+type ComponentMatch = Match & { written?: { name: string; matched: Range[] } };
 
 /** A name's words, lower-cased: split at anything but letters and digits, at capitals and at digits (`NButton` is `n`, `button`). */
 function words(name: string): Word[] {
@@ -132,10 +138,23 @@ const matchAll = (terms: string[], name: string, packageName: string | null) => 
 
 const matchPackage = (terms: string[], packageName: string) => matchEvery(terms, (term) => matchPackageTerm(term, packageName));
 
-/** How a component matches: every term matches its name or its package's, and at least one matches its own name. */
-function matchComponent<T>(terms: string[], row: ComponentRow<T>): Match | null {
-  const m = matchAll(terms, row.exportName, row.packageName);
+/** How a component matches by one name: every term matches that name or its package's, and at least one matches the name. */
+function matchName(terms: string[], name: string, packageName: string | null): Match | null {
+  const m = matchAll(terms, name, packageName);
   return m && m.matched.length > 0 ? m : null;
+}
+
+/**
+ * How a component matches: by whichever of its own name and its written names matches best. A written name ranks just
+ * after an own name that matches as well.
+ */
+function matchComponent<T>(terms: string[], row: ComponentRow<T>): ComponentMatch | null {
+  const own = matchName(terms, row.exportName, row.packageName);
+  const written = (row.writtenNames ?? []).flatMap((name): ComponentMatch[] => {
+    const m = matchName(terms, name, row.packageName);
+    return m ? [{ tier: m.tier + 0.5, matched: [], written: { name, matched: m.matched } }] : [];
+  });
+  return [...(own ? [own] : []), ...written].sort((a, b) => a.tier - b.tier)[0] ?? null;
 }
 
 /** The ranges sorted by start, overlapping ones joined. */
@@ -186,11 +205,11 @@ const byRank = <T>(a: Ranked<T>, b: Ranked<T>) =>
   || a.row.exportName.localeCompare(b.row.exportName)
   || (a.row.packageName ?? "").localeCompare(b.row.packageName ?? "");
 
-/** The candidates `match` matches, best first, each row with the parts of its name that matched. */
-function rank<T>(candidates: Candidate<T>[], match: (row: ComponentRow<T>) => Match | null): Ranked<T>[] {
+/** The candidates `match` matches, best first, each row with the parts of its name, or of a written name, that matched. */
+function rank<T>(candidates: Candidate<T>[], match: (row: ComponentRow<T>) => ComponentMatch | null): Ranked<T>[] {
   return candidates.flatMap((c): Ranked<T>[] => {
     const m = match(c.row);
-    return m ? [{ ...c, row: { ...c.row, matched: m.matched }, tier: m.tier }] : [];
+    return m ? [{ ...c, row: { ...c.row, matched: m.matched, ...(m.written ? { written: m.written } : {}) }, tier: m.tier }] : [];
   }).sort(byRank);
 }
 
@@ -211,7 +230,7 @@ export type SearchGroup<T> = {
   packageName: string;
   /** How many components the package holds. */
   components: number;
-  /** How many of its components the search matches by their own names, or null when only the package's name matches. */
+  /** How many of its components the search matches by a name of theirs, or null when only the package's name matches. */
   matched: number | null;
   /** The components it lists while open: those matches, or else its FIRST_COMPONENTS most used. */
   rows: ComponentRow<T>[];
@@ -273,11 +292,11 @@ export function listPackage<T>(candidates: Candidate<T>[], packageName: string):
 /**
  * A search over components, grouped by package. With nothing typed, it lists every package in `packages` by use,
  * closed: with no components under it. Otherwise a package is listed when every word matches its name, or when it
- * holds components the search matches: every word matches the component's name or its package's, and at least one
- * matches the component's own name. A package listed for its components lists those, best first; one listed only for
- * its name lists its FIRST_COMPONENTS most used. Packages list by their best match across their name and their
- * components, then by use. Components no package holds follow. Past `MAX_COMPONENT_ROWS` components across the list,
- * it stops. `refuseWhole` says why a package can't be picked whole.
+ * holds components the search matches: every word matches one name of the component's, its own or a written one, or its
+ * package's name, and at least one matches the component's. A package listed for its components lists those, best
+ * first; one listed only for its name lists its FIRST_COMPONENTS most used. Packages list by their best match across
+ * their name and their components, then by use. Components no package holds follow. Past `MAX_COMPONENT_ROWS`
+ * components across the list, it stops. `refuseWhole` says why a package can't be picked whole.
  */
 export function groupByPackage<T>(input: {
   candidates: Candidate<T>[];
@@ -390,7 +409,7 @@ function seriesCandidates(components: PickableComponent[], added: ReadonlySet<st
     const pick: CohortSelector = { kind: "component", componentId: c.componentId };
     const row: ComponentRow<CohortSelector> = {
       kind: "component", packageName: c.packageName, exportName: c.displayName, componentId: c.componentId,
-      disambiguator: c.disambiguator, local: c.local, repoId: c.repoId, refusal: null, matched: [], pick, added: added.has(cohortKey(pick)),
+      disambiguator: c.disambiguator, writtenNames: c.writtenNames, local: c.local, repoId: c.repoId, refusal: null, matched: [], pick, added: added.has(cohortKey(pick)),
     };
     return { row, occurrences: c.occurrences, lastSeenAt: c.lastSeenAt };
   });
@@ -511,7 +530,7 @@ export function searchEverything(input: {
   const candidates = input.components.map((c): Candidate<ComponentSummary> => ({
     row: {
       kind: "component", packageName: c.packageName, exportName: c.displayName, componentId: c.componentId, disambiguator: c.disambiguator,
-      local: c.scope === "local", repoId: c.repoId ?? undefined, refusal: null, matched: [], pick: c,
+      writtenNames: c.writtenNames, local: c.scope === "local", repoId: c.repoId ?? undefined, refusal: null, matched: [], pick: c,
     },
     occurrences: c.totalOccurrences,
     lastSeenAt: null,

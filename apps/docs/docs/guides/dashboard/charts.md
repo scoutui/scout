@@ -63,6 +63,8 @@ The **Series** list charts more than tags. With nothing typed, it lists your tag
 
 While you type, each matching component shows under its package, whose count says how many of its components match, such as **4 of 126**. A package whose name matches shows its five most used components instead, with **Show all** for the rest. A component with no package shows under **No package**.
 
+The search also finds a component by a name files write for it, such as `Menu.Item` for a component named `Item`, and says so under its name.
+
 To find a component in one package, type a word from the package's name, then the start of the component's, such as `icons arrow` for the arrow icons in `@acme/icons`. A search shows at most 50 components: keep typing to narrow it, or clear the search and open a package to see all of its components.
 
 A table under the preview lists the series you've added, in the order you added them, with each one's latest uses or share. On a **Table** chart, that table is the preview. Past about ten series, the table scrolls. Press a column heading to sort it. To remove a series, clear it under **Series**, or press its **×** in the table.

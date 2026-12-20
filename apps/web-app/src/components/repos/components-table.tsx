@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { DeprecatedMark } from "@/components/deprecated-mark";
 import { PackageName } from "@/components/package-name";
+import { WrittenName } from "@/components/written-name";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
-import { hasUnusedProps, NO_PACKAGE_TITLE, unusedPropsText, writtenNameMatch } from "@/lib/component-facets";
+import { hasUnusedProps, NO_PACKAGE_TITLE, unusedPropsText } from "@/lib/component-facets";
 import { componentHref } from "@/lib/component-href";
 import { packageArea } from "@/lib/usage-url";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
@@ -303,7 +304,7 @@ export function ComponentsTable({
                 onLinkClick={(e) => onRowLinkClick(e, row)}
                 mark={mark}
                 showChange={marks !== undefined}
-                writtenAs={search ? writtenNameMatch(row, search) : undefined}
+                search={search}
                 showUnusedProps={showUnusedProps}
               />
             </TableRow>
@@ -357,7 +358,7 @@ function useTruncatedClass(): RefCallback<HTMLElement> {
 }
 
 /** The cells of one component: its button, name and detail link, package, files, uses and, given, its change. */
-function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, onLinkClick, mark, showChange, writtenAs, showUnusedProps }: { r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; onLinkClick: (e: MouseEvent<HTMLAnchorElement>) => void; mark?: DiffMark | undefined; showChange: boolean; writtenAs?: string | undefined; showUnusedProps: boolean }) {
+function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, onLinkClick, mark, showChange, search, showUnusedProps }: { r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; onLinkClick: (e: MouseEvent<HTMLAnchorElement>) => void; mark?: DiffMark | undefined; showChange: boolean; search?: string | undefined; showUnusedProps: boolean }) {
   const deprecated = r.deprecated;
   const delta = deltaOf(mark, r.occurrenceCount);
   const title = deprecated ? `${r.displayName} (deprecated)` : r.displayName;
@@ -392,23 +393,24 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
           ) : null}
           {mark?.kind === "added" ? <Badge variant="outline" className={MARK_BADGE}>Added</Badge> : null}
         </div>
-        {r.disambiguator ? (
-          <div className="whitespace-normal wrap-anywhere text-code text-muted-foreground">
-            {shortPath === undefined || shortPath === r.disambiguator ? (
-              <SlashBreaks text={r.disambiguator} />
-            ) : (
-              <>
-                <span aria-hidden className="select-none" title={r.disambiguator}><SlashBreaks text={shortPath} /></span>
-                <span className="sr-only">{r.disambiguator}</span>
-              </>
-            )}
-          </div>
-        ) : null}
-        {writtenAs ? (
-          <div className="truncate text-xs text-muted-foreground" title={`Files write ${r.displayName} as ${writtenAs}`}>
-            written as {writtenAs}
-          </div>
-        ) : null}
+        <div className="flex flex-wrap items-baseline gap-x-3.5 overflow-x-clip">
+          <WrittenName component={r} search={search} />
+          {r.disambiguator ? (
+            <div className="relative min-w-0 text-code text-muted-foreground">
+              <SeparatorDot className="absolute -start-3" />
+              <div className="whitespace-normal wrap-anywhere">
+                {shortPath === undefined || shortPath === r.disambiguator ? (
+                  <SlashBreaks text={r.disambiguator} />
+                ) : (
+                  <>
+                    <span aria-hidden className="select-none" title={r.disambiguator}><SlashBreaks text={shortPath} /></span>
+                    <span className="sr-only">{r.disambiguator}</span>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </div>
         {/* Stacked rows' summary tiers. */}
         {r.packageName ? (
           <div className="mt-1 truncate text-xs text-muted-foreground @min-[43rem]:hidden" title={r.packageName}>{r.packageName}</div>

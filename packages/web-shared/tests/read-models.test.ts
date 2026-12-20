@@ -144,6 +144,18 @@ describe("immutable read models", () => {
     expect(disambiguators(reducePackageDetail(facts, "@example/ui")?.components ?? [])).toEqual(expected);
     expect(disambiguators(reduceComponentsAcrossScans(facts))).toEqual(expected);
   });
+
+  it("gives a component every other name files write it as in any repo, the newest scan's names first", () => {
+    const item = (writtenNames: string[]) => component(packageExport("@example/ui", "Item"), { writtenNames });
+    const card = component(packageExport("@example/ui", "Card"));
+    const facts = [
+      artifact({ scanId: "scan-a", repoId: "repo-a", scannedAt: "2026-06-01T00:00:00.000Z", components: [item(["Menu.Item", "ListItem"]), card], occurrences: [] }),
+      artifact({ scanId: "scan-b", repoId: "repo-b", scannedAt: "2026-06-02T00:00:00.000Z", components: [item(["MenuItem", "Menu.Item"])], occurrences: [] }),
+    ].map(scan => ({ ...deriveFactScan(scan), meta: received(scan).meta }));
+    const rows = reduceComponentsAcrossScans(facts);
+    expect(rows.find(row => row.displayName === "Item")?.writtenNames).toEqual(["MenuItem", "Menu.Item", "ListItem"]);
+    expect(rows.find(row => row.displayName === "Card")).not.toHaveProperty("writtenNames");
+  });
 });
 
 describe("declared-prop usage: shared by the component fact and the detail head's summary", () => {

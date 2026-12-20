@@ -466,7 +466,7 @@ function CallRow({
             })}
             {line.writtenName ? (
               <span className="whitespace-nowrap font-sans">
-                Imported as <span className="font-mono">{line.writtenName}</span>
+                Written as <span className="font-mono">{line.writtenName}</span>
               </span>
             ) : null}
             {line.via ? (
