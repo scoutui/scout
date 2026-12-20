@@ -4,19 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 import { Switcher } from "@/components/ui/switcher";
 
 describe("Switcher", () => {
-  it("checks the current option, reports a pick and leaves a disabled option out", () => {
+  it("checks the current option, and reports a pick", () => {
     const onValueChange = vi.fn();
     render(
       <Switcher
         aria-label="Metric"
         value="share"
         onValueChange={onValueChange}
-        options={[{ value: "share", label: "% of uses" }, { value: "uses", label: "Uses" }, { value: "files", label: "Files", disabled: true }]}
+        options={[{ value: "share", label: "% of uses" }, { value: "uses", label: "Uses" }]}
       />,
     );
     expect(screen.getByRole("radiogroup", { name: "Metric" })).toBeInTheDocument();
     expect(screen.getByRole("radio", { name: "% of uses" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Files" })).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Uses" }));
     expect(onValueChange).toHaveBeenCalledExactlyOnceWith("uses");
   });

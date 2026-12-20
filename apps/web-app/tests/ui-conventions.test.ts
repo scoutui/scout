@@ -39,7 +39,6 @@ function expectCounts(pattern: RegExp, { list, allowed, found, use }: { list: st
  * shared component.
  */
 const RAW_BUTTONS: Record<string, number> = {
-  "app/login/device/submit-button.tsx": 1,
   "components/component-detail/usage/file-table.tsx": 1,
   "components/component-detail/usage/usage-column.tsx": 4,
   "components/component-detail/usage/usage-tab.tsx": 2,
@@ -58,7 +57,6 @@ const RAW_BUTTONS: Record<string, number> = {
 
 /** Hidden inputs draw nothing, so they aren't counted. */
 const RAW_FIELDS: Record<string, number> = {
-  "components/component-detail/usage/usage-toolbar.tsx": 1,
   "components/governance/governance-manager.tsx": 1,
   "components/grouped-search.tsx": 1,
   "components/settings/destination-dialog.tsx": 1,
@@ -68,7 +66,6 @@ const RAW_FIELDS: Record<string, number> = {
 const RAW_TABLES: Record<string, number> = {
   "components/component-detail/usage/file-table.tsx": 1,
   "components/governance/migration-table.tsx": 1,
-  "components/tags/tags-panel.tsx": 1,
 };
 
 const BASE_UI_IMPORTS: Record<string, number> = {
@@ -81,16 +78,14 @@ const BASE_UI_IMPORTS: Record<string, number> = {
 const CORNERS: Record<string, number> = {
   "app/charts/loading.tsx": 2,
   "app/components/[componentId]/loading.tsx": 2,
-  "app/login/device/submit-button.tsx": 1,
   "app/migrations/loading.tsx": 2,
   "app/packages/loading.tsx": 2,
-  "app/repos/[repoId]/scans/page.tsx": 2,
   "app/repos/loading.tsx": 2,
   "components/collapsible-notice.tsx": 2,
   "components/component-detail/usage/file-table.tsx": 4,
-  "components/component-detail/usage/usage-column.tsx": 3,
+  "components/component-detail/usage/usage-column.tsx": 2,
   "components/component-detail/usage/usage-tab.tsx": 1,
-  "components/component-detail/usage/usage-toolbar.tsx": 4,
+  "components/component-detail/usage/usage-toolbar.tsx": 2,
   "components/dashboards/left-out-series-notice.tsx": 1,
   "components/faceted-filter-bar.tsx": 2,
   "components/governance/governance-manager.tsx": 7,

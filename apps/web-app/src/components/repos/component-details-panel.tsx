@@ -1,7 +1,7 @@
 "use client";
 import { Fragment, type ReactNode, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, Code, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
 import type { ComponentRow, DeclaredVerdictLists, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
 import { friendlyKind, isWordValue, plural, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
@@ -40,19 +40,17 @@ const TOP = 3;
 /** Declared props named in a verdict list before "Show N more"; a list one longer shows in full rather than hide a single name. */
 const UNUSED_SHOWN = 4;
 /** A prop value or a declared prop's name: the one chip shape the panel uses. */
-const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md border bg-secondary px-1.5 font-mono text-xs";
-const CHIP_LINK = "hover:border-muted-foreground/70";
+const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md bg-secondary px-2 font-mono text-xs";
+const CHIP_LINK = "transition-colors hover:bg-accent";
 const LINK = "rounded-sm underline decoration-border underline-offset-3 hover:decoration-current";
 const ROW = "grid grid-cols-[minmax(0,1fr)_6rem_3.5rem] items-center gap-x-2.5 gap-y-1.5 text-sm";
-/** The panel's sections, with a line between each. */
-const SECTIONS = "divide-y *:py-4.5 *:first:pt-0 *:last:pb-0";
-/** The facts and Top props: names, then their values, which line up across both unless a prop's name needs more room. */
+const SECTIONS = "space-y-6";
+/** The facts: names, then their values. */
 const FACTS = "grid grid-cols-[5.75rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-xs";
-const PROPS = "grid grid-cols-[fit-content(50%)_minmax(0,1fr)] gap-x-3 gap-y-2";
-const PROP_ROW = "col-span-2 grid grid-cols-subgrid";
-const PROP_NAME = "min-w-23 py-0.5 font-mono text-xs leading-5 text-muted-foreground wrap-anywhere";
+/** Top props: each name with its values under it. */
+const PROPS = "space-y-4";
 /** The name row sticks to the top of its scroll container and covers the container's padding there. */
-const STICKY: Record<PanelMode, string> = { column: "-top-5 -mx-5 -mt-5 px-5 pt-5", sheet: "-top-3 -mx-4 -mt-3 px-4 pt-3" };
+const STICKY: Record<PanelMode, string> = { column: "top-0", sheet: "-top-3 -mx-4 -mt-3 px-4 pt-3" };
 
 /**
  * The selected component's details: its name and status, the package and
@@ -141,9 +139,9 @@ export function ComponentDetailsPanel({
 
   return (
     <div>
-      <div className={cn("sticky z-10 flex items-start gap-2 bg-card pb-1.5", STICKY[mode])}>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <h2 aria-label={row.displayName} className="min-w-0 font-mono text-xl font-medium leading-tight text-balance wrap-anywhere">
+      <div className={cn("sticky z-10 flex items-start gap-2 bg-background pb-0.5", STICKY[mode])}>
+        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h2 aria-label={row.displayName} className="min-w-0 text-base font-semibold text-balance wrap-anywhere">
             <WordBreaks text={row.displayName} />
           </h2>
           {row.deprecated ? (
@@ -153,7 +151,7 @@ export function ComponentDetailsPanel({
             </Badge>
           ) : null}
         </div>
-        <div className="-mt-0.5 flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {mode !== "sheet" ? (
             <ButtonGroup>
               <Button variant="outline" size="icon" aria-label="Previous component" disabled={!onPrevious} onClick={onPrevious}>
@@ -172,9 +170,9 @@ export function ComponentDetailsPanel({
 
       <div className={SECTIONS}>
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
             {row.packageName ? (
-              <span className="min-w-0 font-mono"><SlashSegments text={row.packageName} /></span>
+              <span className="min-w-0"><SlashSegments text={row.packageName} /></span>
             ) : (
               <span title={NO_PACKAGE_TITLE}>{kindLabel(friendlyKind(row.kind))}</span>
             )}
@@ -204,7 +202,6 @@ export function ComponentDetailsPanel({
                 aria-label={`View ${row.displayName} source`}
                 className={cn(buttonVariants({ variant: "outline" }))}
               >
-                <Code aria-hidden />
                 View source
               </a>
             ) : null}
@@ -252,11 +249,11 @@ function SlashSegments({ text }: { text: string }) {
 
 function ListHead({ id, title, more, uses = true, info }: { id: string; title: string; more?: string | undefined; uses?: boolean; info?: ReactNode }) {
   return (
-    <div className="mb-2.5 flex items-baseline justify-between gap-2 text-label text-muted-foreground">
+    <div className="mb-2 flex items-baseline justify-between gap-2 text-label text-muted-foreground">
       <span className="flex items-center gap-1.5">
         <h3 id={id} className={SECTION_HEADING}>
           {title}
-          {more ? <span className="font-normal text-muted-foreground"> · {more}</span> : null}
+          {more ? <span> · {more}</span> : null}
         </h3>
         {info}
       </span>
@@ -288,8 +285,8 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
         <div className="mb-2 h-[0.825rem] w-20 rounded-sm bg-muted" />
         <ul className={PROPS}>
           {["first", "second", "third"].map((key) => (
-            <li key={key} className={PROP_ROW}>
-              <span className="block h-5 min-w-23 rounded-sm bg-muted" />
+            <li key={key} className="space-y-2">
+              <span className="block h-5 w-23 rounded-sm bg-muted" />
               <span className="block h-6 w-2/3 rounded-md bg-muted" />
             </li>
           ))}
@@ -309,9 +306,9 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
           <ListHead id="details-props" title="Top props" uses={false} />
           <ul className={PROPS}>
             {props.top.map((p) => (
-              <li key={p.name} className={PROP_ROW}>
-                <span className={PROP_NAME}><WordBreaks text={p.name} /></span>
-                <span className="flex flex-wrap gap-1.5">
+              <li key={p.name} className="space-y-2">
+                <span className="block font-mono text-xs leading-5 wrap-anywhere"><WordBreaks text={p.name} /></span>
+                <span className="flex flex-wrap gap-2">
                   {p.values.slice(0, TOP).map((v) => (
                     <ValueChip
                       key={`${v.kind}:${v.label}`}
@@ -355,7 +352,7 @@ function WhyPossiblyUnused({ repoId, row, why }: { repoId: string; row: Componen
       {packageComponentId !== null ? (
         <p>
           Uses of{" "}
-          <Link href={componentHref(repoId, packageComponentId)} className={cn(LINK, "font-mono")}>
+          <Link href={componentHref(repoId, packageComponentId)} className={LINK}>
             {row.packageName ? `${row.packageName}'s ${row.displayName}` : row.displayName}
           </Link>{" "}
           might set them.
@@ -391,7 +388,7 @@ function VerdictList({
   return (
     <section aria-labelledby={id}>
       <ListHead id={id} title={title} uses={false} info={info} />
-      <ul className={cn("flex flex-wrap", unknown ? "gap-1.5" : "gap-x-3 gap-y-1.5")}>
+      <ul className={cn("flex flex-wrap", unknown ? "gap-2" : "gap-x-3 gap-y-1.5")}>
         {shown.map((name) => (
           <li key={name} className="min-w-0 max-w-full">
             {unknown?.hrefOf ? (
@@ -428,7 +425,7 @@ function ValueChip({ prop, value, href }: { prop: TopProp; value: TopPropValue; 
     <>
       <span className={cn("min-w-0 truncate", isWordValue(value) && "font-sans text-muted-foreground")}>{valueLabel(value)}</span>
       {mark ? <span className="ms-1 shrink-0 font-sans text-muted-foreground">(default)</span> : null}
-      <span className="ms-1 shrink-0 tabular-nums text-muted-foreground">{value.count.toLocaleString()}</span>
+      <span className="ms-2 shrink-0 font-sans tabular-nums text-muted-foreground">{value.count.toLocaleString()}</span>
     </>
   );
   return href ? (

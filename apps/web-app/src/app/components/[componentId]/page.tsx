@@ -33,18 +33,10 @@ export default async function CrossRepoComponentPage({
       <RememberPage type="component" id={detail.componentId} name={detail.displayName} />
       <CrossRepoHeader detail={detail} />
       <SkippedScansNotice fallbacks={page.fallbacks} />
-      <Section title="Used in">
+      <section aria-labelledby="used-in">
+        <h2 id="used-in" className="text-base font-semibold">Used in</h2>
         <CrossRepoUsedInTable componentId={detail.componentId} usages={detail.usages} />
-      </Section>
+      </section>
     </div>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h2 className="text-label text-muted-foreground">{title}</h2>
-      {children}
-    </section>
   );
 }

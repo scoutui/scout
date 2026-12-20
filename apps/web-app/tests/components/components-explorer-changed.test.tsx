@@ -85,9 +85,8 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
     expect(screen.getAllByRole("columnheader")).toHaveLength(4);
-    // Inert, so the toolbar does not read as filtering: the plain total, not "3 of 3".
+    // Inert, so the toolbar does not read as filtering.
     expect(screen.queryByText(sentence("3 of 3 components"))).toBeNull();
-    expect(screen.getByText(sentence("3 components"))).toBeInTheDocument();
   });
 
   it("ignores ?changed=true when only the deprecated count moved: every row, no chip, no Δ", () => {
@@ -98,7 +97,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
     expect(screen.getByRole("columnheader", { name: "Uses" })).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getByText(sentence("3 components"))).toBeInTheDocument();
+    expect(screen.queryByText(sentence("3 of 3 components"))).toBeNull();
   });
 
   it("keeps a tagged ghost under tag:forms and hides an untagged one; chip and toolbar count what the tag leaves, anchored to the whole view", () => {

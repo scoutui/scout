@@ -8,7 +8,7 @@ export default function ComponentDetailLoading() {
         <div className="h-4 w-80 animate-pulse motion-reduce:animate-none rounded-sm bg-muted/30" />
         <div className="h-2 w-56 animate-pulse motion-reduce:animate-none rounded-full bg-muted/30" />
       </div>
-      <TableSkeleton rows={5} columns={5} />
+      <TableSkeleton flush rows={5} columns={5} />
     </div>
   );
 }

@@ -29,7 +29,7 @@ export function RepoTabs({
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as RepoTab)}>
-      <TabsList variant="line">
+      <TabsList>
         <TabsTrigger value="components">Components<Count n={componentCount} /></TabsTrigger>
         <TabsTrigger value="migrations">Migrations<Count n={migrationCount} /></TabsTrigger>
       </TabsList>

@@ -54,7 +54,7 @@ function governance() {
       ]}
       stats={{}}
       tracking={[]}
-      summary={null}
+      summary={[]}
       authors={{}}
       notice={null}
     />,

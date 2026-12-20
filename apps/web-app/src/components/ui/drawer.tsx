@@ -43,7 +43,4 @@ function DrawerContent({
   )
 }
 
-const DrawerTitle = DrawerPrimitive.Title
-const DrawerClose = DrawerPrimitive.Close
-
-export { Drawer, DrawerClose, DrawerContent, DrawerTitle }
+export { Drawer, DrawerContent }

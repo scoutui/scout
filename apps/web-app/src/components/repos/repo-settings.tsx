@@ -104,7 +104,7 @@ export function UploadTokenSection({ repoId, created }: { repoId: string; create
 
   return (
     <section aria-labelledby="upload-token-title" className={SECTION}>
-      <h2 id="upload-token-title" className="text-base font-medium">CI upload token</h2>
+      <h2 id="upload-token-title" className="text-base font-semibold">CI upload token</h2>
       {token !== null ? (
         <>
           <div className="flex items-start gap-2">
@@ -175,8 +175,8 @@ export function DeleteRepoSection({ repoId, scanCount, hasToken }: { repoId: str
   const [deleting, setDeleting] = useState(false);
   const scans = `${scanCount.toLocaleString()} ${scanCount === 1 ? "scan" : "scans"}`;
   return (
-    <section aria-labelledby="delete-repo-title" className={`${SECTION} mt-4 border-t pt-8`}>
-      <h2 id="delete-repo-title" className="text-base font-medium">Delete repo</h2>
+    <section aria-labelledby="delete-repo-title" className={`${SECTION} border-t pt-6`}>
+      <h2 id="delete-repo-title" className="text-base font-semibold">Delete repo</h2>
       <SettingsRow actions={<Button variant="destructive" onClick={() => setDeleting(true)}>Delete repo…</Button>}>
         <p className="text-muted-foreground">
           {hasToken ? `Deletes the repo, its ${scans} and its CI upload token.` : `Deletes the repo and its ${scans}.`}

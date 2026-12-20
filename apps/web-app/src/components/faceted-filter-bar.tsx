@@ -64,15 +64,19 @@ export function FacetedFilterBar({
   pills,
   onClearAll,
   actions,
+  flush = false,
 }: {
   search: { value: string; onChange: (text: string) => void; label: string; placeholder: string };
   chips: React.ReactNode;
   facets: Facet[];
-  count: React.ReactNode;
+  /** Nothing leaves the line out. */
+  count?: React.ReactNode;
   pills: FilterPill[];
   onClearAll: () => void;
   /** Controls after the Filter menu that act on the view rather than filter it. */
   actions?: React.ReactNode;
+  /** For a bar that sits straight on the page, above a `flush` table. */
+  flush?: boolean;
 }) {
   const allPills: FilterPill[] = search.value.trim()
     ? [{ key: "text", field: "name", value: search.value.trim(), mono: true, onRemove: () => search.onChange("") }, ...pills]
@@ -81,12 +85,12 @@ export function FacetedFilterBar({
   // Below sm the count takes its own line; from sm up it sits at the end of its
   // row, so its width only changes the free gap. It ends the pills row while
   // pills show, and the controls row otherwise.
-  const countLine = (
+  const countLine = count ? (
     <span className="shrink-0 basis-full text-xs text-muted-foreground tabular-nums sm:ms-auto sm:basis-auto">{count}</span>
-  );
+  ) : null;
 
   return (
-    <div className="flex flex-col gap-2 border-b px-3 py-2.5">
+    <div className={cn("flex flex-col gap-2", !flush && "border-b px-3 py-2.5")}>
       {/* Wraps below sm: search, both status chips and Filter don't fit a
           390px line, so search takes its own line. From sm up the search is
           capped, so a change in the count's width goes to the count's
@@ -99,7 +103,7 @@ export function FacetedFilterBar({
           value={search.value}
           onValueChange={search.onChange}
           placeholder={search.placeholder}
-          className="grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md"
+          className={cn("grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md", flush && "sm:max-w-70 xl:max-w-70")}
         />
 
         {chips}
@@ -143,7 +147,6 @@ export function tagFacet(
     values: tags.map((t) => ({ value: t.value, count: t.count, color: t.color })),
     selected,
     onSelect,
-    mono: true,
     searchPlaceholder: "Search tags…",
     empty: canEdit ? (
       <>
@@ -168,7 +171,6 @@ export function tagPills(
     key: `tag:${t}`,
     field: "tag",
     value: t,
-    mono: true,
     color: tags.find((o) => o.value === t)?.color,
     onRemove: () => onSelect(selected.filter((x) => x !== t)),
   }));

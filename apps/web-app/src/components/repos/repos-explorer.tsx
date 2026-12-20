@@ -20,8 +20,10 @@ import { NoMatches } from "@/components/ui/no-matches";
  */
 export function ReposExplorer({
   rows,
+  now,
 }: {
   rows: RepoSummary[];
+  now: Date;
 }) {
   const [query, setQuery] = useQueryParamsState<RepoQuery>(REPO_QUERY_PARAMS, parseRepoQuery, serializeRepoQuery);
   const text = query.text;
@@ -39,17 +41,16 @@ export function ReposExplorer({
   const filtering = text.trim().length > 0 || changedActive;
 
   return (
-    <div className="panel overflow-hidden">
-      {/* The search caps at max-w-md and the narrowed count sits at the right
-          edge (`ml-auto`), so the count appearing only fills the free gap and
-          never moves the chip. */}
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
+    <div className="space-y-2">
+      {/* The narrowed count sits at the right edge (`ml-auto`), so its
+          appearing only fills the free gap and never moves the chip. */}
+      <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           aria-label="Search repos by id, remote, or branch"
           value={text}
           onValueChange={setText}
           placeholder={`Search ${plural(rows.length, "repo")}…`}
-          className="max-w-md flex-1 basis-48"
+          className="w-full sm:w-70"
         />
         {/* Counts repos that moved; pressing it again clears it. */}
         {movedCount > 0 ? (
@@ -75,7 +76,7 @@ export function ReposExplorer({
           No repos match <span className="font-mono">{text.trim()}</span>.
         </NoMatches>
       ) : (
-        <ReposTable rows={filtered} />
+        <ReposTable rows={filtered} now={now} />
       )}
     </div>
   );

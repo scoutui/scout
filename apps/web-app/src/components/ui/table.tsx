@@ -4,14 +4,17 @@ import type * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** With `flush`, its text starts and ends where the page's does, with a row's hover fill a cell's padding wider. */
 function Table({
   className,
   containerClassName,
   containerRef,
+  flush = false,
   ...props
 }: React.ComponentProps<"table"> & {
-  containerClassName?: string
+  containerClassName?: string | undefined
   containerRef?: React.Ref<HTMLDivElement>
+  flush?: boolean
 }) {
   return (
     <div
@@ -20,7 +23,11 @@ function Table({
       // containerClassName opts a long list into a bounded scroll viewport
       // (e.g. max-h + overflow-y-auto). Paired with a sticky header, this caps
       // the page height while keeping every row in the DOM for browser find.
-      className={cn("relative w-full overflow-x-auto", containerClassName)}
+      className={cn(
+        "relative w-full overflow-x-auto",
+        flush && "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1 [&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3",
+        containerClassName,
+      )}
     >
       <table
         data-slot="table"
@@ -54,25 +61,12 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   )
 }
 
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
 function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
       className={cn(
-        "transition-colors hover:bg-secondary dark:hover:bg-accent has-aria-expanded:bg-secondary dark:has-aria-expanded:bg-accent data-[state=selected]:selected",
+        "transition-colors hover:bg-secondary dark:hover:bg-accent has-aria-expanded:bg-secondary dark:has-aria-expanded:bg-accent data-[state=selected]:selected data-[state=selected]:[clip-path:inset(0_round_var(--radius-md))]",
         className
       )}
       {...props}
@@ -118,27 +112,12 @@ function TableRowButton({ className, ...props }: React.ComponentProps<"button">)
   )
 }
 
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
-  return (
-    <caption
-      data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
-      {...props}
-    />
-  )
-}
-
 export {
   Table,
   TableHeader,
   TableBody,
-  TableFooter,
   TableHead,
   TableRow,
   TableRowButton,
   TableCell,
-  TableCaption,
 }

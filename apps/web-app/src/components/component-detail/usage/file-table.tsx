@@ -11,12 +11,16 @@ import { componentHref } from "@/lib/component-href";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
 import { useKeepPlace, useKept } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
-import { CopyListButton, type CopyOutcome } from "./usage-toolbar";
+import { CopyListButton, type CopyOutcome, GUTTERS } from "./usage-toolbar";
 
 /** The most of a prop's JSX a call line shows before cutting its value short. */
 const PROP_MAX = 40;
 
-const TH = "h-9 border-b bg-background px-3 text-left align-middle text-label text-muted-foreground";
+/** The line under a heading, from the text's start to the row's end. */
+const LINE = "after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border";
+const TH = "h-9 bg-background pe-6 ps-0 text-left align-middle text-label text-muted-foreground";
+/** The Uses column's cells: the number ends where the page's text does. */
+const USES = "pe-4 ps-0 text-right tabular-nums sm:pe-3";
 const HEAD_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem))" };
 const SECTION_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem) + var(--head-h, 0px))" };
 
@@ -67,22 +71,22 @@ export function FileTable({
   }, []);
   const cols = 3 + columns.length;
   const { key: sortKey, dir } = view.sort;
-  const th = cn(TH, !few && "sticky z-10");
+  const th = cn(TH, few ? "relative" : "sticky z-10");
   const headTop = few ? undefined : HEAD_TOP;
 
   return (
-    <table ref={tableRef} className="w-full table-fixed border-separate border-spacing-0 text-sm">
+    <table ref={tableRef} className="w-full table-fixed border-separate border-spacing-0 text-sm [&_tbody]:before:block [&_tbody]:before:h-1">
       <colgroup>
-        <col className="w-9 md:w-10" />
+        <col className="w-8 sm:w-6" />
         <col />
         {columns.map((c) => (
           <col key={c.prop} style={{ width: c.width }} />
         ))}
-        <col className="w-12 md:w-24" />
+        <col className="w-16 md:w-23" />
       </colgroup>
       <thead ref={headRef} className="hidden md:table-header-group">
         <tr>
-          <th scope="col" className={cn(th, "pl-4 pr-0")} style={headTop}>
+          <th scope="col" className={cn(th, "pe-0")} style={headTop}>
             <Button
               variant="ghost"
               size="icon-xs"
@@ -96,18 +100,18 @@ export function FileTable({
               <ChevronsUpDown aria-hidden className="size-3.5" />
             </Button>
           </th>
-          <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={th} style={headTop}>
+          <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={cn(th, LINE)} style={headTop}>
             <SortButton label="File" sortKey="file" current={sortKey} dir={dir} onClick={onSort} />
           </TableHead>
           {columns.map((c) => {
             const key: UsageSortKey = `prop:${c.prop}`;
             return (
-              <th key={c.prop} scope="col" aria-sort={ariaSort(key, sortKey, dir)} className={cn(th, "font-mono")} style={headTop}>
+              <th key={c.prop} scope="col" aria-sort={ariaSort(key, sortKey, dir)} className={cn(th, LINE, "font-mono")} style={headTop}>
                 <SortButton label={c.prop} sortKey={key} current={sortKey} dir={dir} onClick={onSort} title={c.prop.length > 14 ? c.prop : undefined} />
               </th>
             );
           })}
-          <TableHead scope="col" aria-sort={ariaSort("uses", sortKey, dir)} className={cn(th, "pl-3 pr-4 text-right")} style={headTop}>
+          <TableHead scope="col" aria-sort={ariaSort("uses", sortKey, dir)} className={cn(th, LINE, USES, "after:end-3")} style={headTop}>
             <SortButton label="Uses" sortKey="uses" current={sortKey} dir={dir} onClick={onSort} align="right" />
           </TableHead>
         </tr>
@@ -115,11 +119,10 @@ export function FileTable({
       {view.sections.map((section, i) => (
         <tbody key={section.key ?? "all"}>
           <SectionHeading section={section} byPackage={view.byPackage} cols={cols} first={i === 0} pinned={!few} outcome={section.key !== null && section.key === copied?.folder ? copied.outcome : null} onCopy={() => onCopyFolder(section)} />
-          {section.files.map((file, j) => (
+          {section.files.map((file) => (
             <FileRow
               key={file.path}
               file={file}
-              first={j === 0}
               open={toggled.get(file.path) ?? base}
               onToggle={() => toggle(file.path)}
               columns={columns}
@@ -147,20 +150,15 @@ function headingTitle(section: UsageSection, byPackage: boolean): string | undef
  */
 function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCopy }: { section: UsageSection; byPackage: boolean; cols: number; first: boolean; pinned: boolean; outcome: CopyOutcome | null; onCopy: () => void }) {
   if (section.label === null && section.shared === null) return null;
-  const cell = cn("bg-card pb-1 pt-2", pinned && "sticky z-[5]", !first && "border-t");
+  const cell = cn("bg-background py-2", pinned ? "sticky z-[5]" : "relative", !first && "before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border");
   const top = pinned ? SECTION_TOP : undefined;
   return (
     <tr className="group/g">
-      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, "px-4 text-left font-normal")} style={top}>
-        <div className="flex min-h-6 min-w-0 items-center gap-2">
-          <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-xs" title={headingTitle(section, byPackage)}>
-            {section.label !== null ? <span className="shrink-0 font-medium">{section.label}</span> : null}
-            {section.label !== null && section.shared !== null ? (
-              <span aria-hidden className="shrink-0 text-muted-foreground">
-                ·
-              </span>
-            ) : null}
-            {section.shared !== null ? <span className="min-w-0 truncate text-muted-foreground">{section.shared}</span> : null}
+      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, GUTTERS, "text-left font-normal before:start-4 sm:before:start-6")} style={top}>
+        <div className="flex h-5 min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-baseline gap-2" title={headingTitle(section, byPackage)}>
+            {section.label !== null ? <span className="shrink-0 font-semibold">{section.label}</span> : null}
+            {section.shared !== null ? <span className="min-w-0 truncate text-xs text-muted-foreground">{section.shared}</span> : null}
           </span>
           {section.label !== null ? (
             <span
@@ -175,7 +173,7 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
         </div>
       </th>
       {section.label !== null ? (
-        <td className={cn(cell, "pl-2 pr-3 text-right text-xs leading-6 tabular-nums text-muted-foreground md:pl-3 md:pr-4")} style={top}>
+        <td className={cn(cell, USES, "text-muted-foreground before:end-4 sm:before:end-3")} style={top}>
           <span className="sr-only">Uses: </span>
           {section.calls.toLocaleString()}
         </td>
@@ -186,7 +184,6 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
 
 function FileRow({
   file,
-  first,
   open,
   onToggle,
   columns,
@@ -195,7 +192,6 @@ function FileRow({
   repoId,
 }: {
   file: UsageFile;
-  first: boolean;
   open: boolean;
   onToggle: () => void;
   columns: readonly UsageValueColumn[];
@@ -206,7 +202,7 @@ function FileRow({
   const firstLine = file.lines[0];
   const href = firstLine && source ? sourceFileUrl(source.remote, source.commit, file.path, firstLine.line) : null;
   const owners = open ? file.owners : null;
-  const td = cn("py-1.5 align-top", !first && "border-t");
+  const td = "py-2 align-baseline";
 
   return (
     <>
@@ -217,9 +213,9 @@ function FileRow({
           if (window.getSelection()?.toString()) return;
           onToggle();
         }}
-        className={cn("cursor-pointer transition-colors hover:bg-muted/50 active:bg-muted motion-reduce:transition-none", open && "bg-muted/30")}
+        className={cn("cursor-pointer transition-colors hover:bg-muted/50 active:bg-muted", open && "bg-muted/30")}
       >
-        <td className={cn(td, "pl-3 pr-0 md:pl-4")}>
+        <td className="py-1.5 align-top max-sm:ps-1">
           <button
             type="button"
             onClick={onToggle}
@@ -227,17 +223,17 @@ function FileRow({
             aria-label={`Uses in ${file.path}`}
             className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-reduce:transition-none"
           >
-            <ChevronRight aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+            <ChevronRight aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
           </button>
         </td>
-        <td className={cn(td, "px-3 md:pr-0")}>
+        <td className={cn(td, "pe-6 ps-0")}>
           {href && firstLine ? (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
               title={`Open ${file.path} at line ${firstLine.line}`}
-              className="group/link relative inline-flex max-w-full shrink-0 items-center gap-1 rounded-sm font-mono text-sm leading-6 text-foreground decoration-muted-foreground/60 underline-offset-2 hover:underline"
+              className="group/link relative inline-flex max-w-full shrink-0 items-center gap-1 rounded-sm text-foreground decoration-muted-foreground/60 underline-offset-2 hover:underline"
             >
               <FileName file={file} />
               <ArrowUpRight
@@ -246,7 +242,7 @@ function FileRow({
               />
             </a>
           ) : (
-            <span className="flex max-w-full font-mono text-sm leading-6" title={file.path}>
+            <span className="flex max-w-full" title={file.path}>
               <FileName file={file} />
             </span>
           )}
@@ -257,11 +253,11 @@ function FileRow({
           ) : null}
         </td>
         {columns.map((c) => (
-          <td key={c.prop} className={cn(td, "hidden px-3 md:table-cell")}>
+          <td key={c.prop} className={cn(td, "hidden pe-6 ps-0 md:table-cell")}>
             <ValueCell prop={c.prop} cell={file.cells[c.prop]} />
           </td>
         ))}
-        <td className={cn(td, "pl-2 pr-3 text-right text-xs leading-6 tabular-nums md:pl-3 md:pr-4")}>
+        <td className={cn(td, USES, "font-medium")}>
           <span className="sr-only">Uses: </span>
           {file.calls.toLocaleString()}
         </td>
@@ -269,7 +265,7 @@ function FileRow({
       {open && owners ? (
         <tr className="bg-muted/30">
           <td />
-          <td colSpan={cols - 1} className="px-3 pb-0.5 md:pr-4">
+          <td colSpan={cols - 1} className="pb-0.5 pe-4 ps-0 sm:pe-3">
             <p className="break-words text-xs leading-5 text-muted-foreground">
               Rendered by <Owners owners={owners} repoId={repoId} />
             </p>
@@ -324,7 +320,7 @@ function ValueCell({ prop, cell }: { prop: string; cell: UsageCell | undefined }
   if (!cell || !head) return null;
   const title = cellTitle(cell);
   return (
-    <span className="flex min-w-0 items-baseline gap-1.5 text-xs leading-6" title={title}>
+    <span className="flex min-w-0 items-baseline gap-1.5 text-xs/4" title={title}>
       <span className="sr-only">{prop}: </span>
       <CellText value={head} />
       {cell.more ? (
@@ -442,7 +438,7 @@ function CallRow({
   return (
     <tr className="bg-muted/30">
       <td className={td} />
-      <td className={cn(td, "px-3 md:pr-0")}>
+      <td className={cn(td, "pe-6 ps-0")}>
         <div className="flex min-w-0 items-baseline gap-x-3 font-mono text-xs leading-5">
           {href ? (
             <a
@@ -489,7 +485,7 @@ function CallRow({
       {columns.map((c) => {
         const cell = line.cells[c.prop];
         return (
-          <td key={c.prop} className={cn(td, "hidden px-3 md:table-cell")}>
+          <td key={c.prop} className={cn(td, "hidden pe-6 ps-0 md:table-cell")}>
             {cell === undefined ? null : <CallValue prop={c.prop} cell={cell} />}
           </td>
         );
@@ -510,7 +506,7 @@ function Owners({ owners, repoId }: { owners: readonly UsageOwner[]; repoId: str
       <Link
         href={componentHref(repoId, owner.componentId)}
         onClick={keepPlace}
-        className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+        className="cursor-pointer rounded-sm text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
       >
         {owner.displayName}
       </Link>

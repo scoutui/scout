@@ -13,7 +13,7 @@ export function PackagesTabs({ packages, tags }: { packages: ReactNode; tags: Re
 
   return (
     <Tabs value={tab} onValueChange={(v) => setTab(v as PackagesTab)}>
-      <TabsList variant="line">
+      <TabsList>
         <TabsTrigger value="packages">Packages</TabsTrigger>
         <TabsTrigger value="tags">Tags</TabsTrigger>
       </TabsList>
