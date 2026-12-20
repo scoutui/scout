@@ -181,7 +181,7 @@ export function TrendLegendTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {rows.map((s, n) => {
+          {rows.map((s) => {
             const path = shownPaths.get(s.cohortKey);
             const direction = change?.byRole ? seriesChangeDirection(s.delta, s.role, metric) : "none";
             const tone = direction === "backward" ? "font-medium text-status-err" : direction === "forward" ? "font-medium text-status-ok" : "text-muted-foreground";
@@ -232,11 +232,17 @@ export function TrendLegendTable({
                 >
                   <TableCell className="max-w-0 w-full">
                     {lines ? (
-                      <label htmlFor={`${tickId}${n}`} className={cn("flex w-full min-w-0 items-center gap-2", held ? "cursor-not-allowed" : "cursor-pointer")}>
-                        <Checkbox id={`${tickId}${n}`} checked={ticked} disabled={held} onCheckedChange={() => {
+                      <label htmlFor={`${tickId}${s.cohortKey}`} className={cn("flex w-full min-w-0 items-center gap-2", held ? "cursor-not-allowed" : "cursor-pointer")}>
+                        <Checkbox
+                          id={`${tickId}${s.cohortKey}`}
+                          checked={ticked}
+                          disabled={held}
+                          onCheckedChange={() => {
                             if (ticked) setKept([...kept, s.cohortKey]);
                             lines.onTick(s.cohortKey);
-                          }} className="me-1" />
+                          }}
+                          className="me-1"
+                        />
                         {name}
                       </label>
                     ) : toggle ? (
@@ -278,10 +284,16 @@ export function TrendLegendTable({
         </TableBody>
       </Table>
       {capped && !searching ? (
-        <Button variant="ghost" size="xs" aria-expanded={expanded} onClick={() => {
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-expanded={expanded}
+          onClick={() => {
             setKept([]);
             setExpanded(!expanded);
-          }} className="-ms-2.25 mt-2 text-muted-foreground">
+          }}
+          className="-ms-2.25 mt-2 text-muted-foreground"
+        >
           <ChevronDown aria-hidden className={cn("transition-transform", expanded && "rotate-180")} />
           {expanded ? "Show fewer" : `Show all ${series.length.toLocaleString()}`}
         </Button>

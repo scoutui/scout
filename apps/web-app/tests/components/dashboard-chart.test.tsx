@@ -797,6 +797,14 @@ describe("DashboardChart five lines", () => {
     expect(screen.getByText("5 of 12 lines")).toBeInTheDocument();
   });
 
+  it("names each tick by its line, whichever way the table is sorted", () => {
+    const [config, view] = trendOf(kits(6));
+    render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
+    expect(screen.getByRole("checkbox", { name: /kit-02/ })).toBe(tickOf("kit-02"));
+    fireEvent.click(within(screen.getByRole("table")).getAllByRole("button", { name: /Uses/ })[0] as HTMLElement);
+    expect(screen.getByRole("checkbox", { name: /kit-02/ })).toBe(tickOf("kit-02"));
+  });
+
   it("holds the tick of the last line drawn", () => {
     const all = kits(6);
     const [config, view] = trendOf(all);
