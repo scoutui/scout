@@ -73,7 +73,7 @@ The row shows the branch and commit we scanned, with the commit's date. **Compon
 
 ## 3. Read the repo page
 
-We click the `acme/storefront` row. The repo page opens on its **Components** tab. Near the top, under the commit, a line reads `First scan, nothing to compare`. After the next scan, it says what changed since this one.
+We click the `acme/storefront` row. The repo page opens on its **Components** tab. The line under its name gives the commit we scanned, then reads `First scan, nothing to compare`. After the next scan, it says what changed since this one.
 
 The table has one row per component, sorted by **Uses**, highest first. A [use](/docs/reference/glossary#use) is one place in the code that uses a component. We see:
 
@@ -135,19 +135,19 @@ We select **Migrations** in the top navigation and press **Add record**. In the 
 3. We type `button` in **Replacement** and pick `Button` under `@acme/ui`. It shows in a card too.
 4. We press **Create record**. The dialog stays open for another record, and its foot reads `1 added · last LegacyButton`, so we press **Done**.
 
-The page now lists `LegacyButton`, with `Button` from `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading now reads `1 record` and `1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once.
+The page now has a row for the old package, `@acme/ui-legacy`, with `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading then reads `1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once. We click the row to open it. Our record is under it: `LegacyButton`, with `Button` under **Replacement**.
 
 We select **Repos** and open `acme/storefront`:
 
-- The line under the commit now starts with `1 deprecated in use`.
+- The line under the repo's name now reads `1 deprecated in use` after the commit.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
-- The **Migrations** tab has one row, `LegacyButton · @acme/ui-legacy`, with `to Button · @acme/ui` under it. It reads `66.7%` under **Migrated** and `1` under **Uses left**. That percentage is `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
+- The **Migrations** tab has the same `@acme/ui-legacy` row, for this repo alone. It reads `66.7%` under **Migrated** and `1` under **Uses left**. That percentage is `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
 
 ## 7. See the migration's chart
 
-We select **Migrations** in the top navigation. The `LegacyButton` row reads the same here: `66.7%` under **Migrated** and `1` under **Uses left**.
+We select **Migrations** in the top navigation. The `@acme/ui-legacy` row reads the same here: `66.7%` under **Migrated** and `1` under **Uses left**.
 
-We click the row. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. We didn't have to build this chart. The dashboard made it from our record. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
+We click the row to open it, then click `LegacyButton`. The chart page opens with the heading `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`. We didn't have to build this chart. The dashboard made it from our record. The chart area reads `Trends appear once these repos have been scanned more than once.` A trend needs two points in time, and so far there's one scan.
 
 ## 8. Scan again
 
@@ -164,7 +164,7 @@ When it prints `Uploaded the scan`, we refresh the chart page. It now draws two 
 
 ![The LegacyButton to Button migration chart after two scans, with Button flat at 2 and LegacyButton flat at 1](/img/tutorial/migration-chart.png)
 
-Back on the **Migrations** page, the row now reads `no change` since the day of our first scan. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
+Back on the **Migrations** page, a column is now headed `Since` and the day of our first scan. The row has a dash there, because its uses left haven't changed. From here, each scan of a new commit adds a point. As the team replaces `LegacyButton` with `Button`, the `LegacyButton` line falls and the `Button` line rises. [Run in CI](/docs/guides/run-in-ci) scans and uploads from CI, so the chart keeps itself up to date.
 
 ## What we've done
 

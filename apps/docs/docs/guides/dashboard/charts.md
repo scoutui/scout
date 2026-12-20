@@ -21,7 +21,7 @@ Select **Charts** in the top navigation. The table has one row per chart, in ord
 
 On a narrow screen, these details move under the chart's name, and only private charts say who can open them.
 
-![The charts list with four shared charts and their previews](/img/dashboard/charts-list.png)
+![The charts list with seven charts, each with its type, repos, who it's shared with, and a preview](/img/dashboard/charts-list.png)
 
 Select a chart to open it.
 

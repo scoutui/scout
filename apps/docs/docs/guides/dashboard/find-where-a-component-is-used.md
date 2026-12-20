@@ -35,7 +35,7 @@ Search loads components, packages, and repos the first time you open it, and kee
 2. Type `@acme/ui` into the search box and open the package's row.
 3. In the package page's **Components** table, search for `Button` and select its name.
 
-![The cross-repo page for the Option component from react-select, with the version bar, deprecated in 2 of 2 repos, the Retired line, and the Used in table](/img/dashboard/component-across-repos.png)
+![The cross-repo page for the Option component from react-select, with its Deprecated badge, Retired line, and the Used in table with two repos](/img/dashboard/component-across-repos.png)
 
 The header gives the component's type, how many repos use it, and its total [uses](/docs/reference/glossary#use). For a component from a package, it also gives the range of [versions](/docs/reference/glossary#version) those repos are on, such as `3.1.0 – 4.2.0`. If the component is [deprecated](/docs/reference/glossary#deprecated) in any repo, a **Deprecated** badge sits beside its name, and a line under the counts names its replacement or reads **Retired**.
 

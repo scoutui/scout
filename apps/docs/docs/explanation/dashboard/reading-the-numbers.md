@@ -66,7 +66,7 @@ Deprecation is recorded once, on the **Migrations** page, not reported by each s
 - A record applies to every repo at once, and to every scan already uploaded. You don't need to rescan, and a migration chart can show the full history from the first scan that used the deprecated component.
 - Nothing in your code or your packages marks a component deprecated, not even a `@deprecated` comment.
 
-On every page, a deprecated count counts each component once, however many repos use it, and only while it has at least one use. A deprecated component a scan lists without using it, such as one the repo defines but never renders, keeps its warning icon but isn't counted. A component's page across repos says how many repos it's deprecated in.
+On every page, a deprecated count counts each component once, however many repos use it, and only while it has at least one use. A deprecated component a scan lists without using it, such as one the repo defines but never renders, keeps its warning icon but isn't counted. On a component's page across repos, the **Deprecated** column marks each repo where it's deprecated.
 
 ## How a migration's progress is counted
 

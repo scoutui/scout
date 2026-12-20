@@ -22,7 +22,7 @@ What you add is a [lifecycle record](/docs/reference/glossary#lifecycle-record).
 5. In **Replacement**, type `button` and pick `Button` under `@acme/ui`. To make the whole of `@acme/ui` the replacement, pick `@acme/ui` itself.
 6. Press **Create record**. The dialog stays open with an empty form for the next record, and the line at its foot counts the records you've added: press **Show** to list them. Press **Done** when you've finished.
 
-![The New record dialog, filled in to record VxeButton as replaced by Button from a different component library](/img/dashboard/governance-record-form.png)
+![The New record dialog, filled in to record Switch from @calcom/ui as replaced by Switch from @coss/ui](/img/dashboard/governance-record-form.png)
 
 The lists only offer packages and components that appear in uploaded scans. If `LegacyButton` is missing, upload a scan of a repo that uses it first.
 
@@ -57,7 +57,7 @@ Each record's **Uses left** reads one of these:
 - **Not in any scan**: see [Not in any scan](#not-in-any-scan).
 - **No data**: the dashboard hasn't counted it yet, usually because you've just added or changed the record. The page updates on its own when the count is ready.
 
-![The migrations page, listing records by package, each with its replacement or reason, how much is migrated, its uses left, and how they changed](/img/dashboard/governance-records.png)
+![The migrations page, listing records by package with one package open, each with its replacement or Retired, its uses left, and how they changed](/img/dashboard/governance-records.png)
 
 ## Follow progress
 

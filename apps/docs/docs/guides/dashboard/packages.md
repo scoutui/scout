@@ -11,7 +11,7 @@ The packages area lists every package your repos' components come from, counted 
 
 Select **Packages** in the top navigation. Each row is one package, with how many **Repos** use it, how many of its **Components** are in use, its **Version**, its total [**Uses**](/docs/reference/glossary#use), and how many **Deprecated** components are in use. The most-used packages come first. Select a column header to sort by it.
 
-![The packages list with 4 on multiple versions, the deprecated chip, tag chips on the rows, and the Filter menu open on Tag](/img/dashboard/packages-list.png)
+![The packages list with 6 on multiple versions, the deprecated chip, tag chips on the rows, and the Filter menu open on Tag](/img/dashboard/packages-list.png)
 
 Two counts answer the common questions:
 
