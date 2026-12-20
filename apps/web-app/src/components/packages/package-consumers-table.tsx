@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { PackageRepoVersionCell } from "@scoutui/web-shared";
 import {
   Table,
@@ -8,26 +8,31 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
 import { CellLink } from "@/components/ui/cell-link";
 import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { sortByVersion } from "@/lib/version-order";
 import { packageFilterHref } from "@/lib/component-facets";
+import { componentHref } from "@/lib/component-href";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { formatShortDay } from "@/lib/dashboard-format";
 
 type SortKey = "repoId" | "version" | "occurrenceCount" | "committedAt";
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["occurrenceCount", "committedAt"]);
 
-/** Who consumes this package: one row per (repo, version) cell, the same shape
- *  at one consumer or fifty. */
+/** As many rows as fit beside the chart of uses. */
+const FIRST_ROWS = 6;
+
+/** Who uses a package, one row per (repo, version) cell, or one component. Each row opens it in that repo. */
 export function PackageConsumersTable({
   cells,
-  packageName,
+  of,
 }: {
   cells: PackageRepoVersionCell[];
-  packageName: string;
+  of: { packageName: string } | { componentId: string };
 }) {
+  const [all, setAll] = useState(false);
   const { sortKey, sortDir, toggleSort } = useSort<SortKey>("occurrenceCount", "desc", DESC_KEYS);
   const sorted = useMemo(
     () => (sortKey === "version" ? sortByVersion(cells, sortDir) : sortRows(cells, sortKey, sortDir, (c, k) => c[k])),
@@ -39,6 +44,7 @@ export function PackageConsumersTable({
   }
 
   return (
+    <>
     <Table flush containerClassName="max-sm:mx-0">
       <TableHeader className="pin-under-top-bar z-20 hidden sm:table-header-group">
         <TableRow>
@@ -57,8 +63,8 @@ export function PackageConsumersTable({
         </TableRow>
       </TableHeader>
       <TableBody className="max-sm:*:border-b">
-        {sorted.map(c => {
-          const href = packageFilterHref(c.repoId, packageName);
+        {(all ? sorted : sorted.slice(0, FIRST_ROWS)).map(c => {
+          const href = "packageName" in of ? packageFilterHref(c.repoId, of.packageName) : componentHref(c.repoId, of.componentId);
           const committed = formatShortDay(c.committedAt);
           return (
             <TableRow key={`${c.repoId}\0${c.version ?? ""}`}>
@@ -84,5 +90,11 @@ export function PackageConsumersTable({
         })}
       </TableBody>
     </Table>
+    {sorted.length > FIRST_ROWS ? (
+      <Button variant="ghost" size="xs" aria-expanded={all} onClick={() => setAll(!all)} className="-mx-2 mt-1 text-muted-foreground">
+        {all ? "Show fewer" : `Show all ${sorted.length.toLocaleString()}`}
+      </Button>
+    ) : null}
+    </>
   );
 }

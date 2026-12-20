@@ -1,8 +1,9 @@
 "use client";
 import { useMemo } from "react";
 import Link from "next/link";
+import { ChevronRight, CircleDashed } from "lucide-react";
 import type { PackageComponentRow } from "@scoutui/web-shared";
-import { isUsed } from "@scoutui/web-shared/client";
+import { isUsed, plural } from "@scoutui/web-shared/client";
 import {
   Table,
   TableBody,
@@ -10,40 +11,64 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowButton,
 } from "@/components/ui/table";
 import { SearchInput } from "@/components/ui/search-input";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { DeprecatedMark } from "@/components/deprecated-mark";
+import { StatusFilterChip } from "@/components/status-filter-chip";
+import { WrittenName } from "@/components/written-name";
 import { useQueryParamsState } from "@/lib/use-query-synced-state";
 import { NoMatches } from "@/components/ui/no-matches";
+import { writtenNameMatch } from "@/lib/component-facets";
+import { componentHref } from "@/lib/component-href";
 import {
+  componentRowId,
   PACKAGE_COMPONENT_FILTER_PARAMS,
   packageComponentFiltersToParams,
   paramsToPackageComponentFilters,
   type PackageComponentFilters,
 } from "@/lib/package-facets";
 import { shortenPath } from "@/lib/shorten-path";
+import { cn } from "@/lib/utils";
 
-type SortKey = "displayName" | "consumerCount" | "totalOccurrences";
-const DESC_KEYS: ReadonlySet<SortKey> = new Set(["consumerCount", "totalOccurrences"]);
+type SortKey = "displayName" | "consumerCount" | "fileCount" | "totalOccurrences";
+const DESC_KEYS: ReadonlySet<SortKey> = new Set(["consumerCount", "fileCount", "totalOccurrences"]);
+const SPREAD = {
+  repos: { sortKey: "consumerCount", label: "Repos", noun: "repo" },
+  files: { sortKey: "fileCount", label: "Files", noun: "file" },
+} as const;
 
+/** Whether a component's row opens on its repos: it's in several, counting those that don't link a tag to this package. */
+const opens = (c: PackageComponentRow) => c.repos.length + (c.unlinkedRepos?.length ?? 0) > 1;
+
+/**
+ * A package's components. One in a single repo links to its page there; one in several opens in place on those repos.
+ * The column before Uses counts repos for a package several repos use, else files.
+ */
 export function PackageComponentsTable({
   components,
+  severalRepos,
 }: {
   components: PackageComponentRow[];
+  severalRepos: boolean;
 }) {
   const [filters, setFilters] = useQueryParamsState<PackageComponentFilters>(PACKAGE_COMPONENT_FILTER_PARAMS, paramsToPackageComponentFilters, packageComponentFiltersToParams);
   // Default: most-used first (matches the projection's own ordering).
   const { sortKey, sortDir, toggleSort } = useSort<SortKey>("totalOccurrences", "desc", DESC_KEYS);
+  const spread = severalRepos ? SPREAD.repos : SPREAD.files;
 
   const deprecatedCount = useMemo(() => components.filter(c => c.deprecated && isUsed(c)).length, [components]);
+  const unusedCount = useMemo(() => components.filter(c => !isUsed(c)).length, [components]);
+  const anyOpens = useMemo(() => components.some(opens), [components]);
 
   const visible = useMemo(() => {
     const text = filters.text.trim().toLowerCase();
     const filtered = components.filter(c => {
-      if (text && !c.displayName.toLowerCase().includes(text)) return false;
+      if (text && !c.displayName.toLowerCase().includes(text) && writtenNameMatch(c, text) === undefined) return false;
       if (filters.deprecated && !(c.deprecated && isUsed(c))) return false;
+      if (filters.unused && isUsed(c)) return false;
       return true;
     });
     return sortRows(filtered, sortKey, sortDir, (r, k) => r[k]);
@@ -53,23 +78,35 @@ export function PackageComponentsTable({
     return <p className="mt-2 text-sm text-muted-foreground">No components found.</p>;
   }
 
-  const filtering = filters.text.trim() !== "" || filters.deprecated;
+  const filtering = filters.text.trim() !== "" || filters.deprecated || filters.unused;
+  const toggleOpen = (id: string) =>
+    setFilters({ ...filters, open: filters.open.includes(id) ? filters.open.filter(o => o !== id) : [...filters.open, id] });
 
   return (
     <div className="mt-2 space-y-2">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <SearchInput
           aria-label="Search components by name"
           value={filters.text}
           onValueChange={(text) => setFilters({ ...filters, text })}
           placeholder="Search components…"
-          className="max-sm:flex-1 sm:w-70"
+          className="max-sm:basis-full sm:w-70"
         />
         {deprecatedCount > 0 || filters.deprecated ? (
           <DeprecatedFilterChip
             count={deprecatedCount}
             active={filters.deprecated}
-            onToggle={() => setFilters({ ...filters, deprecated: !filters.deprecated })}
+            onToggle={() => setFilters({ ...filters, deprecated: !filters.deprecated, unused: false })}
+          />
+        ) : null}
+        {unusedCount > 0 || filters.unused ? (
+          <StatusFilterChip
+            icon={CircleDashed}
+            tone="neutral"
+            label="no uses"
+            count={unusedCount}
+            active={filters.unused}
+            onToggle={() => setFilters({ ...filters, unused: !filters.unused, deprecated: false })}
           />
         ) : null}
         {filtering ? (
@@ -79,27 +116,35 @@ export function PackageComponentsTable({
         ) : null}
       </div>
       {visible.length === 0 ? (
-        <NoMatches clearLabel="Clear filters" onClear={() => setFilters({ text: "", deprecated: false })}>
+        <NoMatches clearLabel="Clear filters" onClear={() => setFilters({ ...filters, text: "", deprecated: false, unused: false })}>
           No components match these filters.
         </NoMatches>
       ) : (
-        <Table flush>
-          <TableHeader className="pin-under-top-bar z-20">
+        <Table flush containerClassName="max-sm:mx-0">
+          <TableHeader className="pin-under-top-bar z-20 hidden sm:table-header-group">
             <TableRow>
               <TableHead className="w-full" aria-sort={ariaSort("displayName", sortKey, sortDir)}>
                 <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
               </TableHead>
-              <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("consumerCount", sortKey, sortDir)}>
-                <SortButton label="Repos" sortKey="consumerCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
+              <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort(spread.sortKey, sortKey, sortDir)}>
+                <SortButton label={spread.label} sortKey={spread.sortKey} current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
               <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
                 <SortButton label="Uses" sortKey="totalOccurrences" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-sm:*:border-b">
             {visible.map(c => (
-              <PackageComponentTableRow key={c.componentId} component={c} />
+              <ComponentRows
+                key={c.componentId}
+                component={c}
+                spread={spread}
+                search={filters.text}
+                indent={anyOpens}
+                open={filters.open.includes(c.componentId)}
+                onToggle={() => toggleOpen(c.componentId)}
+              />
             ))}
           </TableBody>
         </Table>
@@ -108,29 +153,89 @@ export function PackageComponentsTable({
   );
 }
 
-function PackageComponentTableRow({ component: c }: { component: PackageComponentRow }) {
+const NAME_CELL = "group block w-full min-w-0 scroll-mt-24 px-3 py-2 max-sm:ps-0";
+
+/** A component's row, then while it's open, one for each of its repos. `indent` leaves room for the arrow other rows have. */
+function ComponentRows({ component: c, spread, search, indent, open, onToggle }: {
+  component: PackageComponentRow;
+  spread: (typeof SPREAD)[keyof typeof SPREAD];
+  search: string;
+  indent: boolean;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const [first] = c.repos;
+  const title = c.deprecated ? `${c.displayName} (deprecated)` : c.displayName;
+  const name = (
+    <span className={cn("block min-w-0 flex-1", indent && !opens(c) && "ps-6")}>
+      <span className="flex min-w-0 items-center gap-2 font-medium">
+        <span className="truncate group-hover:underline">{c.displayName}</span>
+        {c.deprecated ? <DeprecatedMark /> : null}
+      </span>
+      {c.disambiguator ? (
+        <span className="block truncate font-mono text-code text-muted-foreground" title={c.disambiguator}>
+          {shortenPath(c.disambiguator)}
+        </span>
+      ) : null}
+      <WrittenName component={c} search={search} />
+      <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">{plural(c[spread.sortKey], spread.noun)}</span>
+    </span>
+  );
+  return (
+    <>
+      <TableRow id={componentRowId(c.componentId)} className="scroll-mt-24">
+        <TableCell className="w-full max-w-0 p-0">
+          {opens(c) ? (
+            <TableRowButton aria-expanded={open} title={title} onClick={onToggle} className={cn(NAME_CELL, "focus-panel-row flex items-start")}>
+              <ChevronRight aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-90")} />
+              {name}
+            </TableRowButton>
+          ) : (
+            <Link href={componentHref(first?.repoId ?? "", c.componentId)} title={title} className={cn(NAME_CELL, "focus-panel-row")}>
+              {name}
+            </Link>
+          )}
+        </TableCell>
+        <TableCell className="text-right tabular-nums text-muted-foreground max-sm:hidden">{c[spread.sortKey].toLocaleString()}</TableCell>
+        <TableCell className="text-right font-medium tabular-nums max-sm:pe-0">{c.totalOccurrences.toLocaleString()}</TableCell>
+      </TableRow>
+      {open && opens(c) ? (
+        <>
+          {c.repos.map(r => (
+            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount}>
+              {r.version ? <span className="font-mono tabular-nums">{r.version}</span> : null}
+            </RepoRow>
+          ))}
+          {c.unlinkedRepos?.map(r => (
+            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} uncounted>
+              {r.packageName === null ? "not linked, so not counted" : `counted in ${r.packageName}`}
+            </RepoRow>
+          ))}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function RepoRow({ repoId, componentId, uses, uncounted = false, children }: {
+  repoId: string;
+  componentId: string;
+  uses: number;
+  uncounted?: boolean;
+  children: React.ReactNode;
+}) {
   return (
     <TableRow>
-      <TableCell className="w-full max-w-0 p-0">
-        {/* Always the component's own page, whatever the consumer count. */}
-        <Link
-          href={`/components/${encodeURIComponent(c.componentId)}`}
-          title={c.deprecated ? `${c.displayName} (deprecated)` : c.displayName}
-          className="group block min-w-0 scroll-mt-24 px-3 py-2"
-        >
-          <span className="flex min-w-0 items-center gap-2 font-medium">
-            <span className="truncate group-hover:underline">{c.displayName}</span>
-            {c.deprecated ? <DeprecatedMark /> : null}
-          </span>
-          {c.disambiguator ? (
-            <span className="block truncate font-mono text-code text-muted-foreground" title={c.disambiguator}>
-              {shortenPath(c.disambiguator)}
-            </span>
-          ) : null}
-        </Link>
+      <TableCell className="w-full max-w-0 ps-9 max-sm:ps-6">
+        <span className="flex flex-wrap items-baseline gap-x-3 whitespace-normal">
+          <Link href={componentHref(repoId, componentId)} className="min-w-0 underline decoration-border underline-offset-3 wrap-anywhere hover:decoration-current">
+            {repoId}
+          </Link>
+          <span className="text-xs text-muted-foreground">{children}</span>
+        </span>
       </TableCell>
-      <TableCell className="text-right tabular-nums text-muted-foreground">{c.consumerCount.toLocaleString()}</TableCell>
-      <TableCell className="text-right font-medium tabular-nums">{c.totalOccurrences.toLocaleString()}</TableCell>
+      <TableCell className="max-sm:hidden" />
+      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", uncounted && "text-muted-foreground")}>{uses.toLocaleString()}</TableCell>
     </TableRow>
   );
 }

@@ -5,9 +5,12 @@ import { readModelPage } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { RememberPage } from "@/components/nav/remember-page";
 import { PackageDetailHeader } from "@/components/packages/package-detail-header";
+import { PackageUsesSection } from "@/components/packages/package-uses-section";
 import { PackageConsumersTable } from "@/components/packages/package-consumers-table";
 import { PackageComponentsTable } from "@/components/packages/package-components-table";
 import { can } from "@/lib/access";
+import { packageRecordsLine } from "@/lib/governance-map";
+import { packageUses } from "@/lib/package-uses";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
 
@@ -31,21 +34,29 @@ export default async function PackageDetailPage({
   const { packageName } = await params;
   // Next.js keeps `%2F` encoded in a single dynamic segment, so a scoped package
   // like `@example/ui` arrives as `%40example%2Fui`: decode before lookup.
-  const page = await readModelPage(getStorage(), async snapshot => ({
-    pkg: await snapshot.getPackage(decodeURIComponent(packageName)),
-    tags: await snapshot.listTags(),
-    governance: await snapshot.listGovernance(),
-  }));
+  const decodedName = decodeURIComponent(packageName);
+  // The history is a read of its own, so an older scan being rebuilt holds back the chart and not the page.
+  const [page, history] = await Promise.all([
+    readModelPage(getStorage(), async snapshot => ({
+      pkg: await snapshot.getPackage(decodedName),
+      tags: await snapshot.listTags(),
+      governance: await snapshot.listGovernance(),
+      registry: await snapshot.getStoredRegistry(),
+    })),
+    readModelPage(getStorage(), async snapshot =>
+      packageUses(decodedName, await snapshot.listScanDigests(undefined, { packageName: decodedName }), await snapshot.listGovernance())),
+  ]);
   if (page.state !== "ready") return (
     <ReadModelState {...page}
-      heading={{ title: decodeURIComponent(packageName), crumbs: [{ href: "/packages", label: "Packages" }] }} />
+      heading={{ title: decodedName, crumbs: [{ href: "/packages", label: "Packages" }] }} />
   );
-  const { pkg, tags, governance } = page.value;
+  const { pkg, tags, governance, registry } = page.value;
   const detail = pkg ? { ...pkg, tags: resolveTags(pkg.packageName, tags) } : pkg;
   if (!detail) notFound();
 
-  const decodedName = decodeURIComponent(packageName);
   const canEdit = can(await identify({ browser: true }), "edit");
+  const severalRepos = detail.consumerCount > 1;
+  const uses = history.state === "ready" ? history.value : null;
 
   return (
     <div className="space-y-6">
@@ -55,18 +66,26 @@ export default async function PackageDetailPage({
         allTags={tags}
         canEdit={canEdit}
         migrationStatus={resolveGovernance({ packageName: decodedName, name: null }, governance)}
+        records={packageRecordsLine(decodedName, governance, registry)}
+        showUses={uses === null}
       />
-      <SkippedScansNotice fallbacks={page.fallbacks} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_29rem]">
-        <Section title="Used in" className="lg:order-last lg:border-l lg:pl-6">
-          <PackageConsumersTable cells={detail.cells} packageName={detail.packageName} />
-        </Section>
-        <Section title="Components">
-          {/* No key needed: the table reads its filters from the live URL through
-              useQueryParamsState. */}
-          <PackageComponentsTable components={detail.components} />
-        </Section>
-      </div>
+      <SkippedScansNotice fallbacks={page.fallbacks} gaps={uses && history.state === "ready" ? history.gaps : []} />
+      {uses || severalRepos || history.state !== "ready" ? (
+        <div className={cn("grid gap-6", severalRepos && "lg:grid-cols-[minmax(0,1fr)_29rem]")}>
+          {uses ? <PackageUsesSection packageName={decodedName} uses={uses} canChart={canEdit} /> : null}
+          {history.state === "ready" ? null : <Section title="Uses"><ReadModelState {...history} embedded /></Section>}
+          {severalRepos ? (
+            <Section title="Used in" className={uses || history.state !== "ready" ? "lg:border-l lg:pl-6" : "lg:col-span-full"}>
+              <PackageConsumersTable cells={detail.cells} of={{ packageName: decodedName }} />
+            </Section>
+          ) : null}
+        </div>
+      ) : null}
+      <Section title="Components">
+        {/* No key needed: the table reads its filters from the live URL through
+            useQueryParamsState. */}
+        <PackageComponentsTable components={detail.components} severalRepos={severalRepos} />
+      </Section>
     </div>
   );
 }

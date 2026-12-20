@@ -17,6 +17,7 @@ import { kindLabel, NO_PACKAGE_TITLE } from "@/lib/component-facets";
 import { changeText } from "@/lib/scan-diff-view";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
 import { componentHref } from "@/lib/component-href";
+import { componentAcrossReposHref } from "@/lib/package-facets";
 import { packageArea, serializeSel } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
 
@@ -127,7 +128,7 @@ export function ComponentDetailsPanel({
     ...(otherRepos !== null && otherRepos > 0
       ? [
           <Fact key="repos" name="Also used in">
-            <Link href={`/components/${encodeURIComponent(row.componentId)}`} className={LINK} title={`Opens ${row.displayName} across all repos`}>
+            <Link href={componentAcrossReposHref(row)} className={LINK} title={`Opens ${row.displayName} across all repos`}>
               {plural(otherRepos, "other repo")}
             </Link>
           </Fact>,

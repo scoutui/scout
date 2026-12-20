@@ -77,7 +77,6 @@ const BASE_UI_IMPORTS: Record<string, number> = {
 /** Every corner class except `rounded-full` (dots, pills and bars) and `rounded-none`. */
 const CORNERS: Record<string, number> = {
   "app/charts/loading.tsx": 2,
-  "app/components/[componentId]/loading.tsx": 2,
   "app/migrations/loading.tsx": 2,
   "app/packages/loading.tsx": 2,
   "app/repos/loading.tsx": 2,

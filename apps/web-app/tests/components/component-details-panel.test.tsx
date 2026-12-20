@@ -277,7 +277,7 @@ describe("ComponentDetailsPanel", () => {
   it("says where else the component is used only when other repos have it", () => {
     const { unmount } = panel({ otherRepos: 2 });
     expect(facts()).toEqual([["Also used in", "2 other repos"]]);
-    expect(screen.getByRole("link", { name: "2 other repos" })).toHaveAttribute("href", "/components/c1");
+    expect(screen.getByRole("link", { name: "2 other repos" })).toHaveAttribute("href", "/packages/%40example%2Fui?open=c1#component-c1");
     unmount();
     panel();
     expect(facts()).toEqual([]);

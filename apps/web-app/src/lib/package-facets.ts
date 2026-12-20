@@ -126,23 +126,42 @@ export function paramsToPackageFacets(params: URLSearchParams): PackageFacetStat
   return f;
 }
 
-/** A package page's components table: name search and deprecated-only. */
-export type PackageComponentFilters = { text: string; deprecated: boolean };
+/** A package page's components table: name search, deprecated-only, only those with no uses, and the ids of the rows open on their repos. */
+export type PackageComponentFilters = { text: string; deprecated: boolean; unused: boolean; open: string[] };
 
-export const PACKAGE_COMPONENT_FILTER_PARAMS = ["q", "deprecated"];
+export const PACKAGE_COMPONENT_FILTER_PARAMS = ["q", "deprecated", "unused", "open"];
 
 export function packageComponentFiltersToParams(f: PackageComponentFilters): QueryParams {
   const params: [string, string][] = [];
   if (f.text.trim() !== "") params.push(["q", f.text]);
   if (f.deprecated) params.push(["deprecated", "true"]);
+  if (f.unused) params.push(["unused", "true"]);
+  for (const id of f.open) params.push(["open", id]);
   return params;
 }
 
 export function paramsToPackageComponentFilters(params: URLSearchParams): PackageComponentFilters {
-  return { text: params.get("q") ?? "", deprecated: params.get("deprecated") === "true" };
+  return {
+    text: params.get("q") ?? "",
+    deprecated: params.get("deprecated") === "true",
+    unused: params.get("unused") === "true",
+    open: [...new Set(params.getAll("open"))],
+  };
 }
 
 /** A link to a package's page showing only its deprecated components. */
 export function deprecatedComponentsHref(packageName: string): string {
-  return hrefWithQuery(`/packages/${encodeURIComponent(packageName)}`, packageComponentFiltersToParams({ text: "", deprecated: true }));
+  return hrefWithQuery(`/packages/${encodeURIComponent(packageName)}`, packageComponentFiltersToParams({ text: "", deprecated: true, unused: false, open: [] }));
+}
+
+/** The id of a component's row in its package's table. */
+export const componentRowId = (componentId: string) => `component-${componentId}`;
+
+/**
+ * Where a component several repos use opens: its row on its package's page, open on those repos. A tag with no package
+ * here may have one in another repo, so `/components` works out where it goes.
+ */
+export function componentAcrossReposHref({ componentId, packageName }: { componentId: string; packageName: string | null }): string {
+  if (packageName === null) return `/components/${encodeURIComponent(componentId)}`;
+  return `${hrefWithQuery(`/packages/${encodeURIComponent(packageName)}`, [["open", componentId]])}#${componentRowId(componentId)}`;
 }

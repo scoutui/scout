@@ -8,7 +8,7 @@ import {
   PostgresDriver, PROJECTION_VERSION, type ComponentRow, type ComponentSummary, type PackageDetail,
   type PackageSummary, type RepoDetail, type RepoSummary, type ScanSummary, type StorageDriver,
 } from "@scoutui/web-shared";
-import { component, packageExport, repoDeclaration } from "../../../../packages/web-shared/tests/helpers/builders.ts";
+import { artifact, component, packageExport, repoDeclaration, resolvedAt, tag } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { genericArtifacts } from "../../../../packages/web-shared/tests/helpers/fixtures.ts";
 import { claimScanJob, enqueueScanJob, failScanJob, SCAN_JOB_PRIORITY } from "../../src/lib/scan-jobs.ts";
 import { publishScan } from "../../src/lib/scan-projection.ts";
@@ -97,7 +97,24 @@ const otherPanel = componentKey(repoDeclaration("repo-a", "src/other/panel.tsx",
 const repoParams = { params: Promise.resolve({ repoId: "repo-a" }) };
 const componentParams = { params: Promise.resolve({ repoId: "repo-a", componentId: button }) };
 const packageParams = { params: Promise.resolve({ packageName: "%40sample%2Fcore" }) };
-const crossParams = { params: Promise.resolve({ componentId: button }) };
+const componentAddress = (identity: Parameters<typeof componentKey>[0]) => ({ params: Promise.resolve({ componentId: encodeURIComponent(componentKey(identity)) }) });
+const crossParams = componentAddress(tag("acme-icon"));
+
+/** Two repos' tags: acme-card linked to @acme/elements in both, acme-button in one, acme-icon in neither, and acme-only in one repo alone. */
+async function publishTags(pool: Pool) {
+  const linked = { status: "resolved", target: { kind: "package", packageName: "@acme/elements" }, confidence: "observed", evidence: [] } as const;
+  const unlinked = { status: "unknown", reason: "absent", evidence: [] } as const;
+  const held = (tagName: string, attribution: typeof linked | typeof unlinked, uses: number) => ({ c: component(tag(tagName), { attribution: { ...attribution, evidence: [] } }), uses });
+  for (const [repoId, scannedAt, tags] of [
+    ["acme/shop", "2026-06-01T00:00:00Z", [held("acme-card", linked, 2), held("acme-button", linked, 1), held("acme-icon", unlinked, 1), held("acme-only", linked, 1)]],
+    ["acme/admin", "2026-06-02T00:00:00Z", [held("acme-card", linked, 3), held("acme-button", unlinked, 6), held("acme-icon", unlinked, 4)]],
+  ] as const) {
+    await publishScan(pool, artifact({
+      repoId, scanId: repoId, scannedAt, components: tags.map(t => t.c),
+      occurrences: tags.flatMap(({ c, uses }) => Array.from({ length: uses }, (_, i) => resolvedAt(c, "src/app.html", i + 1))),
+    }), { uploadedByUserId: null });
+  }
+}
 const searchParams = Promise.resolve({});
 
 afterEach(() => {
@@ -243,13 +260,78 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       const { default: component } = await import("@/app/repos/[repoId]/components/[componentId]/page");
       const { default: cross } = await import("@/app/components/[componentId]/page");
       const { default: pkg } = await import("@/app/packages/[packageName]/page");
-      const trees = [await repo({ ...repoParams, searchParams }), await component(componentParams), await cross(crossParams), await pkg(packageParams)];
+      await publishTags(pool);
+      const trees = [await repo({ ...repoParams, searchParams }), await component(componentParams), await cross(componentAddress(tag("acme-icon"))), await pkg(packageParams)];
       expect(trees.map(tree => propsFor(tree, "RememberPage"))).toEqual([
         { type: "repo", id: "repo-a", name: "repo-a" },
         { type: "component", id: button, name: "Button", repoId: "repo-a" },
-        { type: "component", id: button, name: "Button" },
+        { type: "component", id: componentKey(tag("acme-icon")), name: "acme-icon" },
         { type: "package", id: "@sample/core", name: "@sample/core" },
       ]);
+    });
+  });
+
+  it("sends a component's address to its page in its one repo, or to its row on its package's page", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      await publishTags(pool);
+      const { default: address } = await import("@/app/components/[componentId]/page");
+      const goesTo = async (identity: Parameters<typeof componentKey>[0]) => {
+        const error: unknown = await address(componentAddress(identity)).then(() => null, (e: unknown) => e);
+        return error instanceof Error && "digest" in error ? decodeURIComponent(decodeURIComponent(String(error.digest).split(";")[2] ?? "")) : null;
+      };
+      const inPackage = (tagName: string) => `/packages/@acme/elements?open=${componentKey(tag(tagName))}#component-${componentKey(tag(tagName))}`;
+      expect(await goesTo(tag("acme-only"))).toBe(`/repos/acme/shop/components/${componentKey(tag("acme-only"))}`);
+      expect(await goesTo(tag("acme-card"))).toBe(inPackage("acme-card"));
+      // The newest scan and the most uses are in acme/admin, which links the tag to nothing.
+      expect(await goesTo(tag("acme-button"))).toBe(inPackage("acme-button"));
+      await expect(address(componentAddress(tag("acme-missing")))).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+      const unlinked = await address(componentAddress(tag("acme-icon")));
+      expect(propsFor(unlinked, "PackageConsumersTable")).toMatchObject({ cells: [{ repoId: "acme/admin", occurrenceCount: 4 }, { repoId: "acme/shop", occurrenceCount: 1 }] });
+    });
+  });
+
+  it("draws a package's uses once a repo has two scans of it, and counts them in the header until then", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      await publishTags(pool);
+      const { default: pkg } = await import("@/app/packages/[packageName]/page");
+      const open = (packageName: string) => pkg({ params: Promise.resolve({ packageName: encodeURIComponent(packageName) }) });
+      const once = await open("@acme/elements");
+      expect(propsFor(once, "PackageUsesSection")).toBeUndefined();
+      expect(propsFor(once, "PackageDetailHeader")).toMatchObject({ showUses: true });
+      const drawn = await open("@sample/core");
+      expect(propsFor(drawn, "PackageUsesSection")).toMatchObject({ canChart: true });
+      expect(propsFor(drawn, "PackageDetailHeader")).toMatchObject({ showUses: false });
+      reader = { ...editor, role: "viewer" };
+      expect(propsFor(await open("@sample/core"), "PackageUsesSection")).toMatchObject({ canChart: false });
+    });
+  });
+
+  it("keeps a package's page up while an older scan is being rebuilt, with the state in place of its uses", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      const oldest = genericArtifacts()[0];
+      if (!oldest) throw new Error("Missing scan fixture");
+      oldest.meta.scanId = "scan-oldest";
+      oldest.meta.repo.commit = "oldest";
+      oldest.meta.repo.committedAt = "2026-05-01T00:00:00Z";
+      await publishScan(pool, oldest, { uploadedByUserId: null });
+      await pool.query("UPDATE scan_read_models SET format_version = format_version + 1 WHERE scan_id = 'scan-oldest'");
+      const { default: pkg } = await import("@/app/packages/[packageName]/page");
+      const tree = await pkg(packageParams);
+      expect(propsFor(tree, "PackageDetailHeader")).toMatchObject({ showUses: true });
+      expect(propsFor(tree, "ReadModelState")).toMatchObject({ state: "preparing", embedded: true });
+    });
+  });
+
+  it("opens the chart builder on the package its address names, and on nothing for one it doesn't know", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      const { default: builder } = await import("@/app/charts/new/page");
+      const open = (packageName: string) => builder({ searchParams: Promise.resolve({ package: packageName }) });
+      expect(propsFor(await open("@sample/core"), "DashboardBuilder")).toMatchObject({ startWith: [{ kind: "package", packageName: "@sample/core" }] });
+      await expect(open("@sample/missing")).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     });
   });
 
@@ -411,6 +493,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
   it("serves list, package, chart, history and cross-repo surfaces in narrow snapshots", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
+      await publishTags(pool);
       const repos = await import("@/app/repos/page");
       const packages = await import("@/app/packages/page");
       const pkg = await import("@/app/packages/[packageName]/page");
@@ -424,8 +507,9 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       const chartParams = { params: Promise.resolve({ dashboardId: savedChart.id }) };
       const { pickableForRepo, previewDashboard } = await import("@/app/charts/dashboard-actions");
       const recorder = recordQueries();
+      const packagePage = () => pkg.default(packageParams);
       const reads: Array<() => Promise<unknown>> = [
-        () => repos.default(), () => packages.default(), () => pkg.default(packageParams),
+        () => repos.default(), () => packages.default(), packagePage,
         () => cross.default(crossParams), () => history.default(repoParams), () => chart.default({ searchParams: Promise.resolve({}) }),
         () => repo.default({ ...repoParams, searchParams: Promise.resolve({ scan: "scan-previous" }) }),
         () => repo.generateMetadata(repoParams), () => pkg.generateMetadata(packageParams),
@@ -437,7 +521,8 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       for (const read of reads) {
         recorder.queries.length = 0;
         expect(await recorder.read(read)).toBeTruthy();
-        expect(recorder.queries.filter(q => q.startsWith("BEGIN"))).toHaveLength(1);
+        // A package's page reads its history in a snapshot of its own.
+        expect(recorder.queries.filter(q => q.startsWith("BEGIN"))).toHaveLength(read === packagePage ? 2 : 1);
         expect(recorder.queries.at(-1)).toBe("COMMIT");
       }
       // Charts reads its failed-scan notice through the pool once a saved chart exists, outside
