@@ -6,4 +6,4 @@ Every detail page now has the same header: the back link, the name with its badg
 
 On a chart's page, **Delete** moves into the **⋯** menu as **Delete chart…**, and still asks you to confirm. The title is the same size as on other pages, the buttons line up with it, and the chart's type, repos, creator and who can see it now come before its description.
 
-A component's page in one repo no longer has an **External** or **Local** badge. The line under its name starts with the type, such as **React**, and says **From** and the package, or **Defined in this repo**, naming the workspace package when the component sits in one, and the file it's defined in. A component's page across repos shows a **Deprecated** badge beside its name in place of the **deprecated in N of M repos** line.
+A component's page in one repo no longer has an **External** or **Local** badge. The line under its name starts with the type, such as **React**, and says **From** and the package, or **Defined in this repo**, naming the workspace package when the component sits in one, and the file it's defined in.

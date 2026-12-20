@@ -64,7 +64,7 @@ Select anywhere on a row except the name to see that component's details beside 
 
 - The package it comes from and, for an installed package, the [version](/docs/reference/glossary#version) the scan found.
 - If it's deprecated, **Replaced by** and its replacement, or **Retired** and the reason. Select a replacement the repo uses to go to it.
-- **Also used in**, with how many other repos use the component. Select the number to open the component across every repo.
+- **Also used in**, with how many other repos use the component. Select the number to open its package's page, with the repos that have it listed.
 - **Open usage**, and for a component defined in the repo, **View source**, which opens its definition on your git host.
 - A chart of its uses over the last 3 months, or over every scan when fewer than two fall in them, with the change since the chart's first day. For a deprecated component, it shows its migration or retirement the same way, with how many uses are left, and **Open chart** opens the full chart. On a repo's first scan the chart is a single point, with a link to fill in past scans. See [Track a migration](/docs/guides/dashboard/track-a-migration#follow-progress). When the chart's title has **ⓘ**, press it to see what it counts.
 - **Top packages**: in a monorepo, the packages that use the component most. Select one to open usage in that package.

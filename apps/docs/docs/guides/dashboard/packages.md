@@ -36,17 +36,17 @@ Select a row to open the package's page.
 
 The line under the package name gives its framework, how many repos use it, the range of versions they're on, and how many of its components are in use. When only one repo uses the package, the line names that repo and the date of its commit instead of a repo count. [Versions](/docs/explanation/dashboard/reading-the-numbers#versions) explains where the versions come from.
 
-When deprecated components are in use, **deprecated in use** counts them. When the package has [lifecycle records](/docs/reference/glossary#lifecycle-record), a link such as **5 migrations, 659 uses left** opens the **Migrations** page on those records. When a record covers the whole package, the line also reads **Replaced by** with its replacement, or **Retired:** with the reason.
+A second line shows what needs attention. **5 deprecated in use** counts the deprecated components in use. When the package has [lifecycle records](/docs/reference/glossary#lifecycle-record), a link such as **5 migrations, 659 uses left** opens them on the **Migrations** page. It counts retirements too. When a record covers the whole package, the line also reads **Replaced by** with its replacement, or **Retired:** with the reason.
 
 ### See whether its use is growing
 
-**Uses** gives the package's uses now, how much they changed since the first day on the chart, and the chart. A repo's first scan isn't counted as a change: it reads, for example, **2 repos added**. [Editors and Admins](/docs/guides/manage-people-and-roles) can press **Open as chart** to start a [chart](/docs/guides/dashboard/charts) with the same line.
+**Uses** gives the package's uses now, how much they changed since the first day on the chart, and the chart. A repo first scanned after that day counts from its first scan, so the line can jump while the change doesn't. The page says how many joined, for example **2 repos added**. [Editors and Admins](/docs/guides/manage-people-and-roles) can press **Open as chart** to start a new [chart](/docs/guides/dashboard/charts) with this package as its series.
 
 Until the dashboard has two scans of a repo that uses the package, there's no chart, and the line under the package name gives the uses.
 
 ### See who uses it
 
-When several repos use the package, **Used in** has one row per repo and version, so a repo on two versions of `@acme/ui` gets two rows. **Commit** gives the date of the commit each repo's numbers come from.
+When several repos use the package, **Used in** has one row per repo and version, so a repo on two versions of `@acme/ui` gets two rows. It shows the first six rows, and **Show all** lists the rest. **Commit** gives the date of the commit each repo's numbers come from.
 
 Select a row to open that repo's **Components** tab filtered to this package. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
 
@@ -83,7 +83,7 @@ Different parameters must all match, and repeating `tag` matches any of the tags
 /packages?tag=acme-ui&versions=multi&deprecated=true
 ```
 
-A package page's **Components** table keeps its search, chips, and open rows in the URL the same way, using `q`, `deprecated=true`, `unused=true`, and `open` with a component's id.
+A package page's **Components** table keeps its search, chips, and open rows in the URL the same way, using `q`, `deprecated=true`, `unused=true`, and `open` with a component's id, as it appears after `/components/` in the address of the component's page. Repeat `open` to open more rows.
 
 ## Good to know
 
