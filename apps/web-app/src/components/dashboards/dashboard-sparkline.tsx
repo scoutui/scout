@@ -1,5 +1,6 @@
 import type { CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { barColors, drawnChartCohorts, expandRowShares, lineColors, savedChartCohorts, seriesToRows, visibleView } from "@/lib/dashboard-chart-data";
+import { figureView, OTHERS } from "@/lib/chart-figure";
+import { barColors, drawnChartCohorts, expandRowShares, lineColors, OTHERS_KEY, savedChartCohorts, seriesToRows, visibleView } from "@/lib/dashboard-chart-data";
 
 const W = 112;
 const H = 32;
@@ -11,7 +12,8 @@ type SparkPoint = { cohortKey: string; color: string; value: number };
 /**
  * A small SVG preview of a dashboard, sized for a list row. Each kind mirrors its
  * full chart: trend lines, with a wash under a lone one, horizontal bars, or stacked
- * share bands. A chart over time shows its saved range, with its scans spaced by date.
+ * share bands. A chart over time shows its saved range, with its scans spaced by date, and only the lines it draws,
+ * stacked with an Everything else band where it stacks.
  * `uid` namespaces the SVG gradient ids per row.
  */
 export function DashboardSparkline({
@@ -26,8 +28,8 @@ export function DashboardSparkline({
   if (!view) return <EmptySpark />;
   const gid = `spark-${uid.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
   const cohorts = savedChartCohorts(config.cohorts, drawnChartCohorts(view));
-  const colors = view.kind === "series" ? lineColors(cohorts) : barColors(cohorts);
-  const { view: shown } = visibleView(config, view, config.range ?? "all");
+  const colors = view.kind === "series" ? new Map([...lineColors(cohorts, config.lines), [OTHERS_KEY, OTHERS.color]]) : barColors(cohorts);
+  const shown = figureView(config, visibleView(config, view, config.range ?? "all").view);
   if (config.chartType === "trend") {
     return shown.kind === "series" ? <TrendSpark gid={gid} series={shown.series} colors={colors} /> : <EmptySpark />;
   }
