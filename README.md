@@ -54,7 +54,7 @@ Mark a package or component as replaced or retired, and every scan counts the us
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="./.github/assets/readme/usage-dark.png">
-    <img width="90%" alt="The page for the deprecated Button in the cal.diy web app: how often each value of its color prop is passed, filtered to the 57 uses that pass minimal, in 45 files" src="./.github/assets/readme/usage-light.png">
+    <img width="90%" alt="The page for the deprecated Button in the cal.diy web app: how often the most used values of its color prop are passed, filtered to the 57 uses that pass minimal, in 45 files" src="./.github/assets/readme/usage-light.png">
   </picture>
 </p>
 

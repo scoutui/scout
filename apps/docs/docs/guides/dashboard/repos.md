@@ -38,7 +38,7 @@ Press **See N gaps** to see each kind of problem: how many there are, the names 
 
 The **Components** tab lists every component in the scan, most-used first. Each row shows the component's **Package**, how many **Files** use it, and its total **Uses**. Select a component's name to open its page for this repo.
 
-![The Components tab of an example repo filtered to a tag for Vue UI kits, with the deprecated chip and the Filter menu open on Package](/img/dashboard/repo-components-tab.png)
+![The Components tab of the cal.diy web app filtered to a tag for React libraries, with the Filter menu open on Package and a retired component's details](/img/dashboard/repo-components-tab.png)
 
 To narrow the table:
 
@@ -110,7 +110,7 @@ Select a package to list each record in it, with how much is **Migrated** and it
 
 Select a migration or retirement to open its chart for this repo alone: uses over time, scan by scan. The repo's name at the top of the chart's page leads back to this tab. The table under the chart lists each deprecated component this repo still uses, with its uses and how many files they're in. **Open usage** shows where a component is used.
 
-![The Migrations tab of an example repo, with two migrations in progress](/img/dashboard/repo-migrations-tab.png)
+![The Migrations tab of the cal.diy web app, with one package open to show its four components, three whole packages, and Show 1 complete](/img/dashboard/repo-migrations-tab.png)
 
 If the tab reads **No migrations or retirements tracked yet.**, no [lifecycle record](/docs/reference/glossary#lifecycle-record) covers anything this repo has used. **Open Migrations** takes you to the page where you add one, and [Track a migration](/docs/guides/dashboard/track-a-migration) walks through it. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains how the dashboard counts progress.
 
