@@ -3,7 +3,7 @@ import { componentKey } from "@scoutui/scan-format";
 import type { GovernanceRecord } from "../src/dto.js";
 import {
   createProjectionContext, deriveApiUsageCounts, deriveComponentDetailHead, deriveFactScan, deriveReadModelRows, reduceComponentRows, reduceComponentsAcrossScans,
-  reduceCrossRepoComponent, reducePackageDetail, reducePackagesAcrossScans, reduceRepoSummary,
+  reducePackageDetail, reducePackagesAcrossScans, reduceRepoSummary,
 } from "../src/index.js";
 import { projectCompositionGraph } from "./helpers/composition-graph.js";
 import { genericArtifacts } from "./helpers/fixtures.ts";
@@ -118,7 +118,7 @@ describe("immutable read models", () => {
     expect(reducePackagesAcrossScans(facts, governance).find(row => row.packageName === "@example/ui")?.deprecatedCount).toBe(1);
   });
 
-  it("ranges a package's and a component's versions in SemVer order, not text order", () => {
+  it("ranges a package's versions in SemVer order, not text order", () => {
     const facts = ["1.5.0", "1.14.0", "1.10.0"].map(version => {
       const button = component(packageExport("@example/ui", "Button"), { version });
       const scan = artifact({ scanId: `scan-${version}`, repoId: `repo-${version}`, components: [button], occurrences: [resolvedAt(button, "src/App.tsx")] });
@@ -127,7 +127,6 @@ describe("immutable read models", () => {
     const range = { oldest: "1.5.0", newest: "1.14.0" };
     expect(reducePackagesAcrossScans(facts)[0]?.versionRange).toEqual(range);
     expect(reducePackageDetail(facts, "@example/ui")?.versionRange).toEqual(range);
-    expect(reduceCrossRepoComponent(facts, componentKey(packageExport("@example/ui", "Button")))?.versionRange).toEqual(range);
   });
 
   it("gives components that share a package and a name, in any repo, their entry point to tell them apart", () => {

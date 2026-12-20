@@ -152,7 +152,7 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
       expect((await driver.listPackages("repo-a"))[0]).toMatchObject({ consumerCount: 1, totalOccurrences: 1 });
       expect(await driver.getPackage("@x/wc")).toMatchObject({ consumerCount: 2, componentCount: 1 });
       const id = componentKey(tag("x-button"));
-      expect(await driver.getCrossRepoComponent(id)).toMatchObject({ repoCount: 2, totalOccurrences: 2 });
+      expect(await driver.getCrossRepoComponent(id)).toMatchObject({ totalOccurrences: 2, usages: [{}, {}] });
       expect((await driver.listComponents()).find(row => row.componentId === id)).toMatchObject({ repoCount: 2, totalOccurrences: 2 });
       expect(await driver.getPackage("missing")).toBeNull();
       expect(await driver.getCrossRepoComponent("missing")).toBeNull();
@@ -417,15 +417,13 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
         { componentId: panel.id, packageName: null, totalOccurrences: 1, repoCount: 1, repoId: "repo-a", usage: "direct" },
       ]);
       expect(await driver.getCrossRepoComponent(buttonId)).toMatchObject({
-        repoCount: 2,
         totalOccurrences: 4,
-        distinctVersionCount: 2,
         usages: [
           { repoId: "repo-b", version: "1.1.0", occurrenceCount: 3, committedAt: "2026-06-02T00:00:00.000Z" },
           { repoId: "repo-a", version: "1.0.0", occurrenceCount: 1, committedAt: "2026-06-01T00:00:00.000Z" },
         ],
       });
-      expect(await driver.getCrossRepoComponent(panel.id)).toMatchObject({ repoCount: 1, distinctVersionCount: 0, usages: [{ repoId: "repo-a", version: null }] });
+      expect(await driver.getCrossRepoComponent(panel.id)).toMatchObject({ usages: [{ repoId: "repo-a", version: null }] });
     });
   });
 

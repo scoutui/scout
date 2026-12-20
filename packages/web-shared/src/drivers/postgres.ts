@@ -252,9 +252,9 @@ export class PostgresDriver implements StorageDriver {
   }
 
   async getCrossRepoComponent(componentId: string) {
-    return this.read(async (reader, snapshot) => {
+    return this.read(async reader => {
       const facts = await reader.facts(await reader.select(undefined, { latestOnly: true }), ["id", ...identityFields, "stats", "displayName", "version"], { componentId });
-      return reduceCrossRepoComponent(facts, componentId, await snapshot.listGovernance());
+      return reduceCrossRepoComponent(facts, componentId);
     });
   }
 

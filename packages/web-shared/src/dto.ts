@@ -591,25 +591,15 @@ export const CrossRepoUsageSchema = z.object({
   packageName: z.string().nullable(),
   version: z.string().nullable(),
   occurrenceCount: z.number().int().nonnegative(),
-  deprecated: z.boolean(),
   committedAt: z.string(),
 });
 export type CrossRepoUsage = z.infer<typeof CrossRepoUsageSchema>;
 
 export const CrossRepoComponentDetailSchema = z.object({
   componentId: z.string(),
-  packageName: z.string().nullable(),
   displayName: z.string(),
-  kind: ComponentKind,
-  scope: ComponentScope,
-  repoCount: z.number().int().nonnegative(),
   totalOccurrences: z.number().int().nonnegative(),
-  distinctVersionCount: z.number().int().nonnegative(),
-  versionRange: VersionRangeSchema,
-  deprecatedAnywhere: z.boolean(),
-  migrationStatus: MigrationStatusSchema,
-  /** The record that governs this identity, for the edge back to /governance. Null when ungoverned. */
-  governedByRecordId: z.string().nullable(),
+  /** Each repo whose latest scan holds the component, most uses first. */
   usages: z.array(CrossRepoUsageSchema),
 });
 export type CrossRepoComponentDetail = z.infer<typeof CrossRepoComponentDetailSchema>;
