@@ -9,7 +9,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { chartExportTable, exportFileName, toCsv, toTsv } from "@/lib/chart-export";
 import { figureView, hasFigure } from "@/lib/chart-figure";
 import { chartPng } from "@/lib/chart-png";
-import { drawnChartCohorts, LINE_LIMIT, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
+import { chartLines, drawnChartCohorts, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -67,7 +67,8 @@ export function ChartMenu({
     if (!exported) return null;
     const { config, view, range, shown } = exported.chart;
     const drawn = visibleView(config, view, range).view;
-    const alone = savedChartCohorts(config.cohorts, drawnChartCohorts(view)).length <= LINE_LIMIT ? shown : null;
+    const cohorts = drawnChartCohorts(view);
+    const alone = chartLines(savedChartCohorts(config.cohorts, cohorts), cohorts).ticks ? null : shown;
     const part = alone === null || drawn.kind !== "series" ? drawn : { ...drawn, series: drawn.series.filter((s) => s.cohortKey === alone) };
     return { ...exported.chart, shown: alone, title: exported.title, drawn, part };
   }, [exported]);

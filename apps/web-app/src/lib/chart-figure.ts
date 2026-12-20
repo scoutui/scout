@@ -2,6 +2,7 @@ import type { CohortPoint, CohortSeries, DashboardConfig, DashboardView, RepoCov
 import {
   barOrder,
   barColors,
+  chartLines,
   dayTicks,
   deprecatedOnlyKeys,
   drawnChartCohorts,
@@ -123,7 +124,8 @@ export function hasFigure(config: DashboardConfig, view: DashboardView): boolean
  */
 export function figureView(config: DashboardConfig, view: DashboardView, whole: DashboardView = view, lines?: LineSlots): DashboardView {
   if (view.kind !== "series" || (config.chartType !== "trend" && config.chartType !== "stacked-share")) return view;
-  const drawn = drawnKeys(savedChartCohorts(config.cohorts, drawnChartCohorts(whole)), lines ?? config.lines);
+  const cohorts = drawnChartCohorts(whole);
+  const drawn = drawnKeys(chartLines(savedChartCohorts(config.cohorts, cohorts), cohorts).cohorts, lines ?? config.lines);
   const series = view.series.filter((s) => drawn.includes(s.cohortKey));
   if (config.chartType === "trend" || series.length === view.series.length) return { ...view, series };
   const { rows } = withOthers(seriesToRows(view.series), view.series.map((s) => s.cohortKey), drawn);
@@ -146,7 +148,7 @@ export function chartFigure({ title, config, view: part, whole = part, lines, ho
   };
   const saved = savedChartCohorts(config.cohorts, drawnChartCohorts(whole));
   const tokens =
-    whole.kind === "series" ? lineColors(saved, lines ?? config.lines) : barColors(saved);
+    whole.kind === "series" ? lineColors(chartLines(saved, drawnChartCohorts(whole)).cohorts, lines ?? config.lines) : barColors(saved);
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   const deprecated = new Set(saved.filter((c) => c.role === "deprecated").map((c) => c.cohortKey));
   const mark = (cohortKey: string) => (deprecatedOnly.has(cohortKey) ? DEPRECATED_ONLY : deprecated.has(cohortKey) ? "Deprecated" : undefined);

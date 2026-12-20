@@ -232,7 +232,7 @@ export function drawnChartCohorts(view: DashboardView): Array<ChartCohort & { la
 /**
  * A chart's saved cohorts in saved order, each with the colour and role of its
  * drawn cohort, then any drawn cohort none of them names. A saved cohort the view doesn't
- * draw keeps its place with no colour, or past LINE_LIMIT cohorts is left out, so it takes no line.
+ * draw keeps its place with no colour.
  * A governance chart's selectors name none of the series it draws, so those come
  * alone, in drawn order.
  */
@@ -244,8 +244,7 @@ export function savedChartCohorts(selectors: CohortSelector[], drawn: ChartCohor
     return byKey.get(key) ?? { cohortKey: key, color: "" };
   });
   const named = new Set(saved.map((c) => c.cohortKey));
-  const cohorts = [...saved, ...drawn.filter((c) => !named.has(c.cohortKey))];
-  return cohorts.length > LINE_LIMIT ? cohorts.filter((c) => byKey.has(c.cohortKey)) : cohorts;
+  return [...saved, ...drawn.filter((c) => !named.has(c.cohortKey))];
 }
 
 /** Each bar's colour in a chart of the latest scans, by cohortKey: teal, or orange for a deprecated cohort. */
@@ -280,6 +279,17 @@ export function lineSlots(cohorts: readonly ChartCohort[], lines: LineSlots | un
     }
   }
   return slots;
+}
+
+/**
+ * The cohorts of a chart over time that take lines, of `cohorts` in saved order, and whether its table ticks which of
+ * them are drawn. Past LINE_LIMIT cohorts, one that isn't among the `drawn` cohorts takes no line; the table ticks
+ * when more than LINE_LIMIT take lines.
+ */
+export function chartLines(cohorts: readonly ChartCohort[], drawn: readonly ChartCohort[]): { cohorts: ChartCohort[]; ticks: boolean } {
+  const keys = new Set(drawn.map((c) => c.cohortKey));
+  const lined = cohorts.length > LINE_LIMIT ? cohorts.filter((c) => keys.has(c.cohortKey)) : [...cohorts];
+  return { cohorts: lined, ticks: lined.length > LINE_LIMIT };
 }
 
 /** The cohortKeys a chart over time draws, in `cohorts`' order. */

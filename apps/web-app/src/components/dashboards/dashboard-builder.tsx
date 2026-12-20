@@ -8,7 +8,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { type LibraryTag, type PickableComponent, deprecatedShare, deprecatedShareText, offersDeprecatedOnly, tagsInUse } from "@/lib/chart-builder-series";
 import { searchSeries } from "@/lib/identity-search";
 import type { ReadModelUnavailable, SkippedNotices } from "@/lib/read-model-state";
-import { type ChartCohort, type LineSlots, LINE_LIMIT, barColors, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, lineSlots, tickLine } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, type LineSlots, barColors, chartLines, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, lineSlots, tickLine } from "@/lib/dashboard-chart-data";
 import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
@@ -213,7 +213,7 @@ export function DashboardBuilder({
     setCohorts((prev) => prev.filter((_, idx) => idx !== i));
     if (!removed) return;
     const removedKey = selectorKey(removed.selector);
-    if (lines || lineCohorts.length > LINE_LIMIT) setLines(lineSlots(lineCohorts, lines).map((key) => (key === removedKey ? null : key)));
+    if (lines || lined.ticks) setLines(lineSlots(lineCohorts, lines).map((key) => (key === removedKey ? null : key)));
     announce(`Removed ${legendNames(removed).spoken}`);
     setShown((key) => (key === selectorKey(removed.selector) ? null : key));
   }
@@ -274,11 +274,8 @@ export function DashboardBuilder({
     });
   }, [cohorts, libraryTags, landed, pickable, pickerDeprecatedPackages]);
   const chartCohorts = useMemo(() => rows.map((r) => r.cohort), [rows]);
-  // Past five series, one the preview leaves out takes no line, as on the saved chart.
-  const lineCohorts = useMemo(
-    () => (rows.length > LINE_LIMIT ? rows.filter((r) => !r.unknown).map((r) => r.cohort) : chartCohorts),
-    [rows, chartCohorts],
-  );
+  const lined = useMemo(() => chartLines(chartCohorts, rows.filter((r) => !r.unknown).map((r) => r.cohort)), [rows, chartCohorts]);
+  const lineCohorts = lined.cohorts;
   const overTime = chartType === "trend" || chartType === "stacked-share";
 
   const legend = useMemo<LegendSeries[]>(() => {
@@ -365,7 +362,7 @@ export function DashboardBuilder({
   const previewType = preview?.config.chartType ?? chartType;
   const lineChart = previewType === "trend" || previewType === "stacked-share";
   const trendSeries = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
-  const ticks = lineChart && lineCohorts.length > LINE_LIMIT
+  const ticks = lineChart && lined.ticks
     ? { drawn: drawnKeys(lineCohorts, lines), onTick: (key: string) => setLines(tickLine(lineCohorts, lines, key)), drawable: lineCohorts.map((c) => c.cohortKey) }
     : undefined;
   const shownLine = !ticks && trendSeries?.some((s) => s.cohortKey === shown) ? shown : null;

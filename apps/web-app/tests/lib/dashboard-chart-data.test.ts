@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { ChartRange, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { seriesToRows, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS_KEY, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, withOthers, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
+import { seriesToRows, chartLines, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS_KEY, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, withOthers, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
 import { paletteToken } from "@/lib/chart-palette";
 
 const series: CohortSeries[] = [
@@ -212,18 +212,21 @@ describe("lines drawn past five", () => {
     expect(tickLine(cohorts, lines, "tag:berry")).toEqual([key(1), "tag:berry", null, key(4), null]);
   });
 
-  it("gives no line to a saved series the view doesn't draw, past five series", () => {
+  it("gives no line to a saved series the view doesn't draw, past five series, and ticks only past five of the rest", () => {
     const saved = (count: number): CohortSelector[] => Array.from({ length: count }, (_, i) => ({ kind: "package", packageName: `p${i + 1}` }));
-    const six = savedChartCohorts(saved(6), twelve.slice(1, 6));
-    expect(six.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
-    expect(drawnKeys(six, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
-    expect(drawnKeys(six, [key(1), key(2), key(3), key(4), key(5)])).toEqual([2, 3, 4, 5, 6].map(key));
-    const seven = savedChartCohorts(saved(7), twelve.slice(1, 7));
-    expect(seven).toHaveLength(6);
-    expect(drawnKeys(seven, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
-    expect(lineSlots(seven, [key(1), key(2), key(3), key(4), key(5)])).toEqual([null, key(2), key(3), key(4), key(5)]);
-    expect(savedChartCohorts(saved(5), twelve.slice(1, 5)).map((c) => c.cohortKey)).toEqual([1, 2, 3, 4, 5].map(key));
-    expect(savedChartCohorts(saved(5), twelve.slice(1, 6)).map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
+    const linesOf = (count: number, drawn: ChartCohort[]) => chartLines(savedChartCohorts(saved(count), drawn), drawn);
+    const six = linesOf(6, twelve.slice(1, 6));
+    expect(six.cohorts.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(six.ticks).toBe(false);
+    expect(drawnKeys(six.cohorts, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(drawnKeys(six.cohorts, [key(1), key(2), key(3), key(4), key(5)])).toEqual([2, 3, 4, 5, 6].map(key));
+    const seven = linesOf(7, twelve.slice(1, 7));
+    expect(seven.cohorts).toHaveLength(6);
+    expect(seven.ticks).toBe(true);
+    expect(drawnKeys(seven.cohorts, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(lineSlots(seven.cohorts, [key(1), key(2), key(3), key(4), key(5)])).toEqual([null, key(2), key(3), key(4), key(5)]);
+    expect(linesOf(5, twelve.slice(1, 5)).cohorts.map((c) => c.cohortKey)).toEqual([1, 2, 3, 4, 5].map(key));
+    expect(linesOf(5, twelve.slice(1, 6)).cohorts.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
   });
 
   it("folds the lines a stacked chart doesn't draw into one band, so shares stay over every series", () => {

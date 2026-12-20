@@ -801,6 +801,17 @@ describe("five lines", () => {
     expect(savedConfig()).toMatchObject({ lines: [0, 5, 2, 3, 4].map(key) });
   });
 
+  it("keeps the tick of a series just added when another is removed before the preview draws it", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    fireEvent.click(tickOf("Kit01"));
+    fireEvent.change(seriesBox(), { target: { value: "kit07" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Kit07/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit02 · @example/kit" }));
+    expect(await screen.findByText("4 of 7 lines")).toBeInTheDocument();
+    expect(tickState("Kit07")).toEqual(["true", false]);
+  });
+
   it("keeps the five lines' colours when a series is added after the chart drops to five", async () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
     expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();

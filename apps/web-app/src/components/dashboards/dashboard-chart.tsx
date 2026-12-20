@@ -3,7 +3,7 @@ import { type ReactNode, useState } from "react";
 import type { ChangeByRange, ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { chartStart, rangeStart } from "@scoutui/web-shared/client";
 import { Switcher } from "@/components/ui/switcher";
-import { LINE_LIMIT, type LineSlots, barColors, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, savedChartCohorts, tickLine, visibleView } from "@/lib/dashboard-chart-data";
+import { type LineSlots, barColors, chartLines, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, savedChartCohorts, tickLine, visibleView } from "@/lib/dashboard-chart-data";
 import { useShowChart } from "./chart-export-context";
 import { CohortBarChart } from "./cohort-bar-chart";
 import { CohortShareOverTime } from "./cohort-share-over-time";
@@ -29,7 +29,7 @@ const RANGES: Array<{ value: ChartRange; label: string }> = [
  * one's change since the day the chart starts at `range`; `paths` tells same-named components apart there. On a
  * `migration` chart, each change is coloured by the way its line's role should move. With `onShownChange`, the line a
  * trend chart shows on its own is `shown`. A chart over time draws the lines `drawnKeys` gives from `lines`, the saved
- * ones unless given, coloured by `lineColors`; past LINE_LIMIT series its table ticks which, and with `onLinesChange`
+ * ones unless given, coloured by `lineColors`; when `chartLines` says, its table ticks which, and with `onLinesChange`
  * the ticks are `lines`. Any other chart colours its bars with `barColors`. `title` names a plotted chart for assistive tech. `compact` draws a trend chart short and unnamed. With `used`, a trend chart's table lists the
  * components one repo still uses behind each line.
  */
@@ -72,13 +72,15 @@ export function DashboardChart({
   if (isEmptyView(view)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Couldn't find the components in this chart.</p>;
   }
-  const cohorts = savedChartCohorts(config.cohorts, drawnChartCohorts(view));
+  const drawn = drawnChartCohorts(view);
+  const cohorts = savedChartCohorts(config.cohorts, drawn);
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   if (config.chartType === "trend" || config.chartType === "stacked-share") {
     if (view.kind !== "series") return <ChartFallback />;
     const lines = (onLinesChange ? undefined : ownLines) ?? linesProp ?? config.lines;
-    const colors = lineColors(cohorts, lines);
-    const ticks = cohorts.length > LINE_LIMIT ? { drawn: drawnKeys(cohorts, lines), onTick: (key: string) => (onLinesChange ?? setOwnLines)(tickLine(cohorts, lines, key)) } : undefined;
+    const lined = chartLines(cohorts, drawn);
+    const colors = lineColors(lined.cohorts, lines);
+    const ticks = lined.ticks ? { drawn: drawnKeys(lined.cohorts, lines), onTick: (key: string) => (onLinesChange ?? setOwnLines)(tickLine(lined.cohorts, lines, key)) } : undefined;
     const { view: visible, from } = visibleView(config, view, range);
     const since = chartStart(view.series, range);
     const shownChange = change?.[range];
