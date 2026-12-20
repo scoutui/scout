@@ -844,6 +844,23 @@ describe("DashboardChart five lines", () => {
     }
   });
 
+  it("keeps an unticked row past the first ten listed, its tick focused, until Show all", () => {
+    const all = kits(30);
+    const [config, view] = trendOf(all);
+    const saved = { ...config, lines: ["package:kit-00", "package:kit-20", "package:kit-25", null, null] };
+    render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={saved} view={view} range="all" />);
+    const tick = tickOf("kit-20");
+    tick.focus();
+    fireEvent.click(tick);
+    expect(tickOf("kit-20")).toBe(tick);
+    expect(tick).toHaveAttribute("aria-checked", "false");
+    expect(document.activeElement).toBe(tick);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 30" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(tableRow("kit-20")).toBeUndefined();
+    expect(tableRow("kit-25")).toBeDefined();
+  });
+
   it("lists the lines drawn in the tooltip, then how many more the chart has", async () => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(640);
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(320);

@@ -66,7 +66,8 @@ export const ADDED_SCROLL = "max-h-104 overflow-y-auto scroll-pt-9";
  * series of several components, or of one its name doesn't say, lists each in a row under its own, in the same sort.
  * With `lines`, each row starts with a tick that draws or hides its line, and a line above the table says how many are
  * drawn. While LINE_LIMIT are drawn the other ticks are held, and so is the tick of the last line drawn. A ticked row
- * stays among the first FIRST_ROWS rows, and an unticked one has no colour.
+ * stays among the first FIRST_ROWS rows, and so does a row unticked there until a search, a sort or Show all; an
+ * unticked row has no colour.
  */
 export function TrendLegendTable({
   series,
@@ -101,6 +102,11 @@ export function TrendLegendTable({
 }) {
   const { sortKey, sortDir, toggleSort } = useSort<SortKey, SortKey | null>(added ? null : "value", "desc", NUMERIC);
   const [expanded, setExpanded] = useState(false);
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const sortBy = (key: SortKey) => {
+    setKept([]);
+    toggleSort(key);
+  };
   const pressedAt = useRef({ x: 0, y: 0 });
   const tickId = useId();
   const latest = series.map((s) => ({ ...s, value: s.points[s.points.length - 1]?.value ?? null, delta: change?.byKey[s.cohortKey] ?? null }));
@@ -113,7 +119,7 @@ export function TrendLegendTable({
   const searching = query.trim() !== "";
   const matched = new Set(searchedSeries(series, query)?.map((s) => s.cohortKey));
   const rows = sorted.filter((s, i) =>
-    s.cohortKey === shown || (searching ? matched.has(s.cohortKey) : !capped || expanded || i < FIRST_ROWS || lines?.drawn.includes(s.cohortKey)),
+    s.cohortKey === shown || (searching ? matched.has(s.cohortKey) : !capped || expanded || i < FIRST_ROWS || lines?.drawn.includes(s.cohortKey) || kept.includes(s.cohortKey)),
   );
   const drawnCount = lines ? series.filter((s) => lines.drawn.includes(s.cohortKey)).length : 0;
 
@@ -126,7 +132,10 @@ export function TrendLegendTable({
               type="search"
               aria-label="Search series by component or package name"
               value={query}
-              onValueChange={(value) => onQueryChange?.(value)}
+              onValueChange={(value) => {
+                setKept([]);
+                onQueryChange?.(value);
+              }}
               placeholder={`Search ${series.length.toLocaleString()} series…`}
               className="max-w-sm flex-1"
             />
@@ -138,10 +147,10 @@ export function TrendLegendTable({
         <TableHeader className={cn(added ? "sticky top-0" : "pin-under-top-bar", "z-20")}>
           <TableRow>
             <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
-              <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
+              <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={sortBy} />
             </TableHead>
             <TableHead className="text-right @2xl:min-w-36" aria-sort={ariaSort("value", sortKey, sortDir)}>
-              <SortButton label={METRIC_LABEL[metric]} sortKey="value" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
+              <SortButton label={METRIC_LABEL[metric]} sortKey="value" current={sortKey} dir={sortDir} onClick={sortBy} align="right" />
             </TableHead>
             {hasDelta ? (
               <TableHead className="text-right @2xl:min-w-56" aria-sort={ariaSort("delta", sortKey, sortDir)}>
@@ -151,7 +160,7 @@ export function TrendLegendTable({
                   sortKey="delta"
                   current={sortKey}
                   dir={sortDir}
-                  onClick={toggleSort}
+                  onClick={sortBy}
                   align="right"
                 />
               </TableHead>
@@ -224,7 +233,10 @@ export function TrendLegendTable({
                   <TableCell className="max-w-0 w-full">
                     {lines ? (
                       <label htmlFor={`${tickId}${n}`} className={cn("flex w-full min-w-0 items-center gap-2", held ? "cursor-not-allowed" : "cursor-pointer")}>
-                        <Checkbox id={`${tickId}${n}`} checked={ticked} disabled={held} onCheckedChange={() => lines.onTick(s.cohortKey)} className="me-1" />
+                        <Checkbox id={`${tickId}${n}`} checked={ticked} disabled={held} onCheckedChange={() => {
+                            if (ticked) setKept([...kept, s.cohortKey]);
+                            lines.onTick(s.cohortKey);
+                          }} className="me-1" />
                         {name}
                       </label>
                     ) : toggle ? (
@@ -266,7 +278,10 @@ export function TrendLegendTable({
         </TableBody>
       </Table>
       {capped && !searching ? (
-        <Button variant="ghost" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="-ms-2.25 mt-2 text-muted-foreground">
+        <Button variant="ghost" size="xs" aria-expanded={expanded} onClick={() => {
+            setKept([]);
+            setExpanded(!expanded);
+          }} className="-ms-2.25 mt-2 text-muted-foreground">
           <ChevronDown aria-hidden className={cn("transition-transform", expanded && "rotate-180")} />
           {expanded ? "Show fewer" : `Show all ${series.length.toLocaleString()}`}
         </Button>
