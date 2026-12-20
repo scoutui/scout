@@ -1,5 +1,11 @@
 # @scoutui/cli
 
+## 0.8.1
+
+### Patch Changes
+
+- [#338](https://github.com/scoutui/scout/pull/338) [`c6e3971`](https://github.com/scoutui/scout/commit/c6e3971b8a56161e9e456c213e45db0fbe62ed2d) Thanks [@siggerzz](https://github.com/siggerzz)! - Uses of `React.Fragment` and `React.Suspense` through React's default import (`import React from "react"`) now count with `Fragment` and `Suspense`. The scan used to list them as separate components, `react.Fragment` and `react.Suspense`. Charts of `Fragment` and `Suspense` can jump at the next scan. The total number of uses stays the same.
+
 ## 0.8.0
 
 ### Minor Changes
