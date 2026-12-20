@@ -82,7 +82,7 @@ function occurrenceMatches(n: number, op: OccurrenceOp, v: number): boolean {
 }
 
 /** The written name the search text finds a row by, when its display name doesn't contain the text. */
-export function writtenNameMatch(r: ComponentRow, text: string): string | undefined {
+export function writtenNameMatch(r: Pick<ComponentRow, "displayName" | "writtenNames">, text: string): string | undefined {
   const needle = text.trim().toLowerCase();
   if (!needle || r.displayName.toLowerCase().includes(needle)) return undefined;
   return r.writtenNames?.find((name) => name.toLowerCase().includes(needle));

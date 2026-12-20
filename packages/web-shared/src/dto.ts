@@ -386,6 +386,7 @@ export const ComponentSummarySchema = z.object({
   displayName: z.string(),
   packageName: z.string().nullable(),
   scope: ComponentScope,
+  writtenNames: z.array(z.string()).optional(), // other names files render it under; absent when none
   disambiguator: z.string().nullable(),        // publicEntry (external) or filePath (local) when another row shares the package and name
   totalOccurrences: z.number().int().nonnegative(),
   repoCount: z.number().int().nonnegative(),
