@@ -328,7 +328,6 @@ export function ComponentsExplorer({
 
   const detailsToggle = (
     <Toggle
-      variant="outline"
       pressed={open}
       onPressedChange={setOpen}
       title="Show or hide details"

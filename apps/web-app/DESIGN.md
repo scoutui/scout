@@ -70,7 +70,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Pick one from a longer list in a form | `Select` |
 | Pick several from a list | `Checkbox` |
 | Offer a menu of actions | `DropdownMenu` |
-| Move between views of one page | `Tabs`, with `TabsList variant="line"` |
+| Move between views of one page | `Tabs` |
 | Show or hide part of a page | `Toggle` |
 | Take text, or filter a list | `Input`, `SearchInput` |
 | List data | `Table`, with `SortButton` in headings that sort, and `flush` when it sits straight on the page |
