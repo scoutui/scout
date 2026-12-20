@@ -221,7 +221,7 @@ export function TrendLegendTable({
                   <TableCell className="max-w-0 w-full">
                     {lines ? (
                       <label htmlFor={`${tickId}${n}`} className={cn("flex w-full min-w-0 items-center gap-2", held ? "cursor-not-allowed" : "cursor-pointer")}>
-                        <Checkbox id={`${tickId}${n}`} checked={ticked} disabled={held} onCheckedChange={() => lines.onTick(s.cohortKey)} className="me-1 data-disabled:cursor-not-allowed data-disabled:opacity-50" />
+                        <Checkbox id={`${tickId}${n}`} checked={ticked} disabled={held} onCheckedChange={() => lines.onTick(s.cohortKey)} className="me-1" />
                         {name}
                       </label>
                     ) : toggle ? (
