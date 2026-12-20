@@ -924,6 +924,7 @@ describe("DashboardChart stacked share of more than five", () => {
     const [config, view] = stackedOf(even(8));
     const { container } = render(<LinkedDashboardChart title="Share over time" pickMetric={false} config={config} view={view} range="all" />);
     expect(screen.getByText("5 of 8 lines")).toBeInTheDocument();
+    expect(within(tableRow("kit-07")).getByText("12.5%")).toBeInTheDocument();
     fireEvent.click(within(tableRow("kit-01")).getByRole("checkbox"));
     fireEvent.click(within(tableRow("kit-07")).getByRole("checkbox"));
     expect(screen.getByRole("img").getAttribute("aria-label")).toBe("kit-00 12.5%, kit-02 12.5%, kit-03 12.5%, kit-04 12.5%, kit-07 12.5%, Everything else 37.5%");

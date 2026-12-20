@@ -22,7 +22,8 @@ import { usePinnedTooltip } from "./use-pinned-tooltip";
  * timestamp itself rather than using Recharts' `stackOffset="expand"` (see its doc),
  * so overlapping series that double-count still fill exactly 100%. `title` names the chart for assistive tech. With
  * `lines`, only `lines.drawn` have bands of their own, and one Everything else band holds the rest, each a share of every
- * series; with `showLegend` too, a table under the chart ticks which series are drawn.
+ * series; with `showLegend` too, a table under the chart ticks which series are drawn and lists each one's latest share
+ * as the share bar gives it.
  */
 export function CohortShareOverTime({
   title,
@@ -58,6 +59,8 @@ export function CohortShareOverTime({
   const bandColors = new Map([...colors, [OTHERS_KEY, OTHERS.color]]);
   const lit = hovered === null || stack.keys.includes(hovered) ? hovered : OTHERS_KEY;
   const latestOf = (s: CohortSeries) => s.points[s.points.length - 1]?.value ?? 0;
+  const total = series.reduce((sum, s) => sum + latestOf(s), 0);
+  const listed = series.map((s) => ({ ...s, points: s.points.map((p, n) => (n === s.points.length - 1 ? { ...p, value: total > 0 ? p.value / total : 0 } : p)) }));
 
   const latest: ShareSegment[] = bands.map((s) => ({
     cohortKey: s.cohortKey,
@@ -126,7 +129,7 @@ export function CohortShareOverTime({
         </AreaChart>
       </ChartContainer>
       {showLegend && lines ? (
-        <TrendLegendTable series={series} colors={colors} deprecatedOnly={deprecatedOnly} metric="share" query={query} onQueryChange={setQuery} shown={null} onHover={setHovered} lines={lines} />
+        <TrendLegendTable series={listed} colors={colors} deprecatedOnly={deprecatedOnly} metric="share" query={query} onQueryChange={setQuery} shown={null} onHover={setHovered} lines={lines} />
       ) : null}
     </div>
   );
