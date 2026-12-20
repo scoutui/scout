@@ -132,7 +132,7 @@ export function DashboardBuilder({
   const [seriesError, setSeriesError] = useState(false);
   // The line a Trend preview shows on its own, and the last series added or removed, for screen readers.
   const [shown, setShown] = useState<string | null>(null);
-  // The lines a Trend or Stacked chart of more than five series draws.
+  // The lines a Trend or Stacked chart draws, once ticked or a series is removed.
   const [lines, setLines] = useState<LineSlots | undefined>(saved?.config.lines);
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 });
   // The series just added, whose row the series table scrolls into view.
@@ -203,7 +203,7 @@ export function DashboardBuilder({
       removeSeries(i);
     } else {
       setCohorts((prev) => [...prev, sel]);
-      if (activeLines) setLines(tickLine([...lineCohorts, { cohortKey: selectorKey(sel), color: tagColor(sel, libraryTags) }], activeLines, selectorKey(sel)));
+      if (lines) setLines(tickLine([...lineCohorts, { cohortKey: selectorKey(sel), color: tagColor(sel, libraryTags) }], lineSlots(lineCohorts, lines), selectorKey(sel)));
       justAdded.current = selectorKey(sel);
       announce(`Added ${cohortLabel(sel, components, libraryTags) ?? ""}`);
     }
@@ -213,8 +213,7 @@ export function DashboardBuilder({
     setCohorts((prev) => prev.filter((_, idx) => idx !== i));
     if (!removed) return;
     const removedKey = selectorKey(removed.selector);
-    const kept = lineCohorts.filter((c) => c.cohortKey !== removedKey).length > LINE_LIMIT;
-    setLines(kept ? lineSlots(lineCohorts, activeLines).map((key) => (key === removedKey ? null : key)) : undefined);
+    if (lines || lineCohorts.length > LINE_LIMIT) setLines(lineSlots(lineCohorts, lines).map((key) => (key === removedKey ? null : key)));
     announce(`Removed ${legendNames(removed).spoken}`);
     setShown((key) => (key === selectorKey(removed.selector) ? null : key));
   }
@@ -280,11 +279,10 @@ export function DashboardBuilder({
     () => (rows.length > LINE_LIMIT ? rows.filter((r) => !r.unknown).map((r) => r.cohort) : chartCohorts),
     [rows, chartCohorts],
   );
-  const activeLines = lineCohorts.length > LINE_LIMIT ? lines : undefined;
   const overTime = chartType === "trend" || chartType === "stacked-share";
 
   const legend = useMemo<LegendSeries[]>(() => {
-    const colors = overTime ? lineColors(lineCohorts, activeLines) : barColors(chartCohorts);
+    const colors = overTime ? lineColors(lineCohorts, lines) : barColors(chartCohorts);
     return rows.map(({ sel, key, drawn, role, unknown }) => {
       const saved = unknown && sel.kind === "component" ? sel.label : undefined;
       const label = drawn?.label ?? cohortLabel(sel, components, libraryTags) ?? saved ?? "";
@@ -306,7 +304,7 @@ export function DashboardBuilder({
         deprecatedOnly,
       };
     });
-  }, [rows, chartCohorts, lineCohorts, components, libraryTags, landed, pickable, savedNarrowed, overTime, activeLines]);
+  }, [rows, chartCohorts, lineCohorts, components, libraryTags, landed, pickable, savedNarrowed, overTime, lines]);
 
   useEffect(() => {
     const request = { config, retry: previewRetry };
@@ -368,7 +366,7 @@ export function DashboardBuilder({
   const lineChart = previewType === "trend" || previewType === "stacked-share";
   const trendSeries = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
   const ticks = lineChart && lineCohorts.length > LINE_LIMIT
-    ? { drawn: drawnKeys(lineCohorts, activeLines), onTick: (key: string) => setLines(tickLine(lineCohorts, activeLines, key)), drawable: lineCohorts.map((c) => c.cohortKey) }
+    ? { drawn: drawnKeys(lineCohorts, lines), onTick: (key: string) => setLines(tickLine(lineCohorts, lines, key)), drawable: lineCohorts.map((c) => c.cohortKey) }
     : undefined;
   const shownLine = !ticks && trendSeries?.some((s) => s.cohortKey === shown) ? shown : null;
   const legendColors = useMemo(() => new Map(legend.map((s) => [selectorKey(s.selector), s.color])), [legend]);
@@ -439,7 +437,7 @@ export function DashboardBuilder({
       config: {
         ...config,
         ...(overTime && range !== "all" ? { range } : {}),
-        ...(overTime && activeLines ? { lines: lineSlots(lineCohorts, activeLines) } : {}),
+        ...(overTime && lines ? { lines: lineSlots(lineCohorts, lines) } : {}),
       },
       visibility,
     });
@@ -603,7 +601,7 @@ export function DashboardBuilder({
             <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
               <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
               {lineChart || emptyPreview ? (
-                <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} shown={shownLine} onShownChange={setShown} lines={activeLines} />
+                <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} shown={shownLine} onShownChange={setShown} lines={lines} />
               ) : null}
             </div>
           ) : lineChart ? (

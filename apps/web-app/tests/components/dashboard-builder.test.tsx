@@ -783,7 +783,7 @@ describe("five lines", () => {
     await waitFor(() => expect(savedConfig()).toMatchObject({ lines: [0, 7, 2, 3, 4].map(key) }));
   });
 
-  it("frees a removed series' place, and saves no ticks once five or fewer series are left", async () => {
+  it("frees a removed series' place, and keeps every line's colour and saves the ticks once five or fewer series are left", async () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
     expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Remove Kit01 · @example/kit" }));
@@ -795,13 +795,28 @@ describe("five lines", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove Kit06 · @example/kit" }));
     await waitFor(() => expect(screen.queryByText(/ lines$/)).toBeNull());
     expect(within(screen.getByRole("table")).queryAllByRole("checkbox")).toEqual([]);
-    expect(["Kit00", "Kit02", "Kit05"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-5)"]);
+    expect(["Kit00", "Kit02", "Kit05"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-cat-3)", "var(--viz-cat-2)"]);
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     await waitFor(() => expect(actions.save).toHaveBeenCalledTimes(2));
-    expect(savedConfig()).not.toHaveProperty("lines");
+    expect(savedConfig()).toMatchObject({ lines: [0, 5, 2, 3, 4].map(key) });
   });
 
-  it("gives a series the preview leaves out no line, and saves no ticks when five or fewer of the rest are left", async () => {
+  it("keeps the five lines' colours when a series is added after the chart drops to five", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit01 · @example/kit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit06 · @example/kit" }));
+    await waitFor(() => expect(screen.queryByText(/ lines$/)).toBeNull());
+    const fills = () => ["Kit00", "Kit02", "Kit03", "Kit04", "Kit05"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"));
+    const before = fills();
+    fireEvent.change(seriesBox(), { target: { value: "kit07" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Kit07/ }));
+    expect(await screen.findByText("5 of 6 lines")).toBeInTheDocument();
+    expect(fills()).toEqual(before);
+    expect(tickState("Kit07")).toEqual(["false", true]);
+  });
+
+  it("gives a series the preview leaves out no line, and saves the slots of the rest when five or fewer are left", async () => {
     const shown = actions.preview.getMockImplementation();
     actions.preview.mockImplementation(async (config: { cohorts: Array<{ componentId: string }> }) => shown?.({ ...config, cohorts: config.cohorts.filter((c) => c.componentId !== "gone") }));
     const saved = kitsSaved(5);
@@ -810,8 +825,7 @@ describe("five lines", () => {
     expect(screen.queryByText(/ lines$/)).toBeNull();
     expect(rowOf("Kit00").querySelector("rect")?.getAttribute("fill")).toBe("var(--viz-primary)");
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
-    await waitFor(() => expect(actions.save).toHaveBeenCalled());
-    expect(savedConfig()).not.toHaveProperty("lines");
+    await waitFor(() => expect(savedConfig()).toMatchObject({ lines: [0, 1, 2, 3, 4].map(key) }));
   });
 
   it("ticks a Stacked chart's series, drawing the ticked ones as bands and the rest as Everything else, and saves the ticks", async () => {
