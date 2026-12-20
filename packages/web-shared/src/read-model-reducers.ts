@@ -280,6 +280,7 @@ export function reducePackageDetail(
     `${repoId} ${version ?? ""}`;
   const cells = new Map<string, PackageRepoVersionCell>();
   const componentBuckets = new Map<string, CrossScanBucket<PackageDetailFact>>();
+  const unlinked = new Map<string, NonNullable<PackageComponentRow["unlinkedRepos"]>>();
   const consumers = new Set<string>();
   const versions = new Set<string>();
   // Headline count = distinct used identities, not raw appearances;
@@ -292,7 +293,11 @@ export function reducePackageDetail(
     const repoId = a.meta.repo.id;
     const committedAt = a.meta.committedAt;
     for (const c of a.components) {
-      if (presentIdentity(c).packageName !== packageName) continue;
+      const heldUnder = presentIdentity(c).packageName;
+      if (heldUnder !== packageName) {
+        unlinked.set(c.id, [...(unlinked.get(c.id) ?? []), { repoId, packageName: heldUnder, occurrenceCount: c.stats.occurrenceCount }]);
+        continue;
+      }
       found = true;
 
       const dep = componentDeprecated(c, governance);
@@ -319,8 +324,25 @@ export function reducePackageDetail(
 
   const components = disambiguateCollisions(
     [...componentBuckets].map(([componentId, b]): PackageComponentRow => {
-      const { displayName, kind } = presentAcrossScans(b.usages);
-      return { componentId, displayName, kind, disambiguator: disambiguatorAcrossScans(b.usages), totalOccurrences: b.totalOccurrences, consumerCount: b.repoIds.size, deprecated: b.deprecated, usage: b.usage };
+      const { displayName, kind, scope } = presentAcrossScans(b.usages);
+      const unlinkedRepos = unlinked.get(componentId)?.sort((a, z) => z.occurrenceCount - a.occurrenceCount);
+      return {
+        componentId,
+        displayName,
+        kind,
+        scope,
+        ...writtenNamesAcrossScans(b.usages),
+        disambiguator: disambiguatorAcrossScans(b.usages),
+        totalOccurrences: b.totalOccurrences,
+        fileCount: b.usages.reduce((n, u) => n + u.component.stats.fileCount, 0),
+        consumerCount: b.repoIds.size,
+        repos: b.usages
+          .map(({ meta, component }) => ({ repoId: meta.repo.id, version: component.version ?? null, occurrenceCount: component.stats.occurrenceCount }))
+          .sort((a, z) => z.occurrenceCount - a.occurrenceCount),
+        ...(unlinkedRepos ? { unlinkedRepos } : {}),
+        deprecated: b.deprecated,
+        usage: b.usage,
+      };
     }),
     () => packageName,
   ).sort((a, b) => b.totalOccurrences - a.totalOccurrences);
@@ -409,6 +431,7 @@ export function reduceCrossRepoComponent(
     if (c.version) versions.add(c.version);
     usages.push({
       repoId: a.meta.repo.id,
+      packageName: presentIdentity(c).packageName,
       version: c.version ?? null,
       occurrenceCount: c.stats.occurrenceCount,
       deprecated: componentDeprecated(c, governance),

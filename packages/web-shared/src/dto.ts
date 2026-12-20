@@ -370,6 +370,13 @@ export const PackageComponentRowSchema = z.object({
   // Strongest usage observed across repos: `strongerUsage` picks
   // "used somewhere" over "none" when the same id spans repos.
   usage: UsageKind,
+  scope: ComponentScope,
+  writtenNames: z.array(z.string()).optional(), // other names files render it under; absent when none
+  fileCount: z.number().int().nonnegative(),
+  /** Each repo whose latest scan holds the component, most uses first. */
+  repos: z.array(z.object({ repoId: z.string(), version: z.string().nullable(), occurrenceCount: z.number().int().nonnegative() })),
+  /** A tag's repos that don't link it to this package, with the package they do link it to, most uses first. No other field counts them. Absent when there are none. */
+  unlinkedRepos: z.array(z.object({ repoId: z.string(), packageName: z.string().nullable(), occurrenceCount: z.number().int().nonnegative() })).optional(),
 });
 export type PackageComponentRow = z.infer<typeof PackageComponentRowSchema>;
 
@@ -580,6 +587,8 @@ export type ComponentDetailHead = Omit<ComponentDetail, "occurrences">;
 // ---- Cross-repo component detail (per-component, aggregated across repos) ----
 export const CrossRepoUsageSchema = z.object({
   repoId: z.string(),
+  /** The package this repo's scan holds the component under: repos can differ for a tag. */
+  packageName: z.string().nullable(),
   version: z.string().nullable(),
   occurrenceCount: z.number().int().nonnegative(),
   deprecated: z.boolean(),

@@ -93,8 +93,9 @@ export interface StorageDriver {
    * full history (trend, stacked and table charts, and the stored chart results).
    * `componentIds` keeps only those components' digests, and leaves out the scans
    * that hold none of them (bars charts read the names of components older scans hold).
+   * `packageName` keeps only the digests of components some scan holds under that package, and every scan (a package's page).
    */
-  listScanDigests(repoId?: string, opts?: { scanId?: string; latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[] }): Promise<DigestScan[]>;
+  listScanDigests(repoId?: string, opts?: { scanId?: string; latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[]; packageName?: string }): Promise<DigestScan[]>;
 
   /** Filtered components-table rows for a repo's scan (latest unless scanId given). `q` is a query string. */
   listComponentsForRepo(
