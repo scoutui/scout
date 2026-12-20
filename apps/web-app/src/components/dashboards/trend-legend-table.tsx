@@ -33,8 +33,11 @@ export type SeriesChange = { since: number; byKey: Readonly<Record<string, numbe
 /** The components `repoId` still uses behind each series, by `cohortKey`. */
 export type SeriesComponents = { repoId: string; byKey: Readonly<Record<string, UsedComponent[]>> };
 
-/** The lines a chart of more than five series draws, by `cohortKey`, and how a tick draws or hides one. */
-export type LineTicks = { drawn: readonly string[]; onTick: (cohortKey: string) => void };
+/**
+ * The lines a chart of more than five series draws, by `cohortKey`, and how a tick draws or hides one. With
+ * `drawable`, only those series can be drawn or counted; the rest are listed with a held tick.
+ */
+export type LineTicks = { drawn: readonly string[]; onTick: (cohortKey: string) => void; drawable?: readonly string[] | undefined };
 
 /**
  * The chart builder's part of each row, by `cohortKey`: whether its name reads muted, a `note` under its name and the
@@ -128,7 +131,7 @@ export function TrendLegendTable({
               className="max-w-sm flex-1"
             />
           ) : null}
-          {lines ? <p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{`${drawnCount} of ${series.length.toLocaleString()} lines`}</p> : null}
+          {lines ? <p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{`${drawnCount} of ${(lines.drawable?.length ?? series.length).toLocaleString()} lines`}</p> : null}
         </div>
       ) : null}
       <Table flush containerClassName={added && ADDED_SCROLL}>
@@ -178,7 +181,7 @@ export function TrendLegendTable({
             const named = components.length === 1 && components[0]?.displayName === splitCohortLabel(s.label).name ? components[0] : null;
             const toggle = onToggle && !(added && s.points.length === 0) ? onToggle : undefined;
             const ticked = lines?.drawn.includes(s.cohortKey) ?? false;
-            const held = ticked ? lines?.drawn.length === 1 : (lines?.drawn.length ?? 0) >= LINE_LIMIT;
+            const held = lines?.drawable?.includes(s.cohortKey) === false || (ticked ? lines?.drawn.length === 1 : (lines?.drawn.length ?? 0) >= LINE_LIMIT);
             const name = (
               <>
                 <CohortSwatch color={colors.get(s.cohortKey) ?? (s.role === "deprecated" ? "currentColor" : "transparent")} role={s.role} />

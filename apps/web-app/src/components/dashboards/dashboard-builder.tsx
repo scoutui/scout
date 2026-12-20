@@ -368,7 +368,7 @@ export function DashboardBuilder({
   const lineChart = previewType === "trend" || previewType === "stacked-share";
   const trendSeries = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
   const ticks = lineChart && lineCohorts.length > LINE_LIMIT
-    ? { drawn: drawnKeys(lineCohorts, activeLines), onTick: (key: string) => setLines(tickLine(lineCohorts, activeLines, key)) }
+    ? { drawn: drawnKeys(lineCohorts, activeLines), onTick: (key: string) => setLines(tickLine(lineCohorts, activeLines, key)), drawable: lineCohorts.map((c) => c.cohortKey) }
     : undefined;
   const shownLine = !ticks && trendSeries?.some((s) => s.cohortKey === shown) ? shown : null;
   const legendColors = useMemo(() => new Map(legend.map((s) => [selectorKey(s.selector), s.color])), [legend]);

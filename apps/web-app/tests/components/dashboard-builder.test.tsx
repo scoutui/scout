@@ -803,4 +803,32 @@ describe("five lines", () => {
     await waitFor(() => expect(actions.save).toHaveBeenCalled());
     expect(savedConfig()).not.toHaveProperty("lines");
   });
+
+  it("ticks a Stacked chart's series, drawing the ticked ones as bands and the rest as Everything else, and saves the ticks", async () => {
+    const saved = kitsSaved(7);
+    const { container } = render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={{ ...saved, config: { ...saved.config, chartType: "stacked-share", metric: "share" } }} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    const bands = () => [...container.querySelectorAll(".recharts-area-curve")].map((c) => c.getAttribute("stroke")?.replace(/^var\(--viz-(.+)\)$/, "$1"));
+    await waitFor(() => expect(bands()).toEqual(["primary", "cat-2", "cat-3", "cat-4", "cat-5", "other"]));
+    fireEvent.click(tickOf("Kit01"));
+    fireEvent.click(tickOf("Kit06"));
+    expect(screen.getByText("5 of 7 lines")).toBeInTheDocument();
+    expect(bands().sort()).toEqual(["cat-2", "cat-3", "cat-4", "cat-5", "other", "primary"]);
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(savedConfig()).toMatchObject({ chartType: "stacked-share", lines: [0, 6, 2, 3, 4].map(key) }));
+  });
+
+  it("counts and ticks only the series the preview draws, still listing one it leaves out", async () => {
+    const shown = actions.preview.getMockImplementation();
+    actions.preview.mockImplementation(async (config: { cohorts: Array<{ componentId: string }> }) => shown?.({ ...config, cohorts: config.cohorts.filter((c) => c.componentId !== "gone") }));
+    const saved = kitsSaved(7);
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={{ ...saved, config: { ...saved.config, cohorts: [...saved.config.cohorts, { kind: "component", componentId: "gone" }], lines: ["component:gone", key(1), key(2), key(3), key(4)] } }} />);
+    expect(await screen.findByText("4 of 7 lines")).toBeInTheDocument();
+    const gone = within(screen.getByRole("table")).getByText("Unknown component").closest("tr") as HTMLElement;
+    expect(within(gone).getByRole("checkbox")).toHaveAttribute("aria-disabled", "true");
+    expect(within(gone).getByRole("checkbox")).toHaveAttribute("aria-checked", "false");
+    expect(tickState("Kit00")).toEqual(["false", false]);
+    fireEvent.click(tickOf("Kit00"));
+    expect(screen.getByText("5 of 7 lines")).toBeInTheDocument();
+  });
 });
