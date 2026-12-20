@@ -279,7 +279,6 @@ describe("ComponentDetailsPanel", () => {
     expect(facts()).toEqual([["Also used in", "2 other repos"]]);
     expect(screen.getByRole("link", { name: "2 other repos" })).toHaveAttribute("href", "/packages/%40example%2Fui?open=c1");
     unmount();
-    // An older scan's package may have no page any more.
     const older = panel({ otherRepos: 2, olderScanAt: "2026-05-01T00:00:00Z" });
     expect(screen.getByRole("link", { name: "2 other repos" })).toHaveAttribute("href", "/components/c1");
     older.unmount();
