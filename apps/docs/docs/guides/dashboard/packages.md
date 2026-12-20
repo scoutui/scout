@@ -52,7 +52,7 @@ Select a row to open that repo's **Components** tab filtered to this package. Se
 
 ### See which components are used
 
-**Components** lists the package's components, most-used first, with the total **Uses** of each. It also gives how many **Repos** use each component, or how many **Files** when one repo uses the package. Search by name, press the **deprecated** chip to show only deprecated components in use, or press **no uses** to show only those nothing uses.
+**Components** lists the package's components, most-used first, with the total **Uses** of each. It also gives how many **Repos** use each component, or how many **Files** when one repo uses the package. Search by name, or by a name files write for a component, such as `Menu.Item`. Press the **deprecated** chip to show only deprecated components in use, or press **no uses** to show only those nothing uses.
 
 Components with no uses are in the table too, so it can have more rows than the header's component count.
 
