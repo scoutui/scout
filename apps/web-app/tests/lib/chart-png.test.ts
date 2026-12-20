@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { TAG_COLOURS } from "@scoutui/web-shared/client";
 import { chartFigure, type ChartFigure } from "@/lib/chart-figure";
+import { CHART_ORDER } from "@/lib/chart-palette";
 import { chartPng, type FigureContext, lightChartColors, paintFigure } from "@/lib/chart-png";
 import { type ChartCohort, lineColors } from "@/lib/dashboard-chart-data";
 import { figureTexts } from "../helpers/figure-texts";
@@ -238,7 +239,8 @@ describe("lightChartColors", () => {
       ...Array.from({ length: 7 }, (_, i) => ({ cohortKey: `package:@example/p${i}`, color: "" })),
     ];
     const resolved = lightChartColors();
-    for (const key of [...new Set(lineColors(every).values()), "var(--viz-other)", "background", "ink", "muted", "grid"]) {
+    const drawable = [...CHART_ORDER, ...every.flatMap((c) => [...lineColors([c]).values()]), "var(--viz-other)"];
+    for (const key of [...new Set(drawable), "background", "ink", "muted", "grid"]) {
       expect(resolved[key], key).toMatch(/\S/);
     }
   });
