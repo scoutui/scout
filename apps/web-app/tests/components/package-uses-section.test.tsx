@@ -20,7 +20,7 @@ function scan(repoId: string, day: string, uses: number): DigestScan {
 describe("a package's uses over time", () => {
   it("counts the change only in repos with an earlier scan, and says how many joined since the start", () => {
     const uses = packageUses("@example/ui", [scan("shop", "01", 10), scan("shop", "05", 14), scan("docs", "08", 30)], []);
-    expect(uses).toMatchObject({ now: 44, change: 4, reposAdded: 1, since: "2026-06-01T00:00:00.000Z" });
+    expect(uses).toMatchObject({ now: 44, change: 4, reposAdded: 1, since: "2026-06-01T00:00:00.000Z", changeById: { [ui.id]: 4 } });
     if (!uses) throw new Error("Expected uses");
     render(<PackageUsesSection packageName="@example/ui" uses={uses} canChart />);
     expect(screen.getByRole("region", { name: "Uses" })).toHaveTextContent(/^UsesOpen as chart44↑\s?44 more since 1 Jun.*1 repo added/);

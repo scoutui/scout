@@ -14,7 +14,6 @@ import {
   TableRowButton,
 } from "@/components/ui/table";
 import { SearchInput } from "@/components/ui/search-input";
-import { TextLink } from "@/components/ui/text-link";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { DeprecatedMark } from "@/components/deprecated-mark";
@@ -30,10 +29,14 @@ import {
   paramsToPackageComponentFilters,
   type PackageComponentFilters,
 } from "@/lib/package-facets";
+import { formatChange, formatChangeArrow, formatShortDay } from "@/lib/dashboard-format";
+import { deltaTone } from "@/lib/scan-diff-view";
 import { shortenPath } from "@/lib/shorten-path";
+import { sortByVersion, versionRangeLabel } from "@/lib/version-order";
 import { cn } from "@/lib/utils";
 
-type SortKey = "displayName" | "consumerCount" | "fileCount" | "totalOccurrences";
+type SortKey = "displayName" | "consumerCount" | "fileCount" | "totalOccurrences" | "change";
+// `change` is not here: its first click puts the biggest drop on top.
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["consumerCount", "fileCount", "totalOccurrences"]);
 const SPREAD = {
   repos: { sortKey: "consumerCount", label: "Repos", noun: "repo" },
@@ -46,14 +49,19 @@ const opens = (c: PackageComponentRow) => c.repos.length + (c.unlinkedRepos?.len
 /**
  * A package's components. One in a single repo links to its page there; one in several opens in place on those repos.
  * A row the address opens, rather than a press here, is scrolled to and focused.
- * The column before Uses counts repos for a package several repos use, else files.
+ * The column before Uses counts repos for a package several repos use, else files. A package several repos use also has a
+ * Version column, when any of them has one. With `change`, a Change column shows each component's change in uses since
+ * that day, by its id, and a line under the table counts the components that had uses then and are gone, so it adds up
+ * to the package's change.
  */
 export function PackageComponentsTable({
   components,
   severalRepos,
+  change,
 }: {
   components: PackageComponentRow[];
   severalRepos: boolean;
+  change?: { since: string; byId: Readonly<Record<string, number | null>> } | undefined;
 }) {
   const [filters, setFilters] = useQueryParamsState<PackageComponentFilters>(PACKAGE_COMPONENT_FILTER_PARAMS, paramsToPackageComponentFilters, packageComponentFiltersToParams);
   // Default: most-used first (matches the projection's own ordering).
@@ -62,6 +70,7 @@ export function PackageComponentsTable({
 
   const deprecatedCount = useMemo(() => components.filter(c => c.deprecated && isUsed(c)).length, [components]);
   const unusedCount = useMemo(() => components.filter(c => !isUsed(c)).length, [components]);
+  const versioned = severalRepos && components.some(c => c.repos.some(r => r.version !== null));
   const anyOpens = useMemo(() => components.some(opens), [components]);
   const toggles = useRef(new Map<string, HTMLElement>());
   const opened = useRef<string[]>([]);
@@ -82,8 +91,13 @@ export function PackageComponentsTable({
       if (filters.unused && isUsed(c)) return false;
       return true;
     });
-    return sortRows(filtered, sortKey, sortDir, (r, k) => r[k]);
-  }, [components, filters, sortKey, sortDir]);
+    return sortRows(filtered, sortKey, sortDir, (r, k) => k === "change" ? change?.byId[r.componentId] : r[k]);
+  }, [components, filters, sortKey, sortDir, change]);
+
+  const gone = useMemo(() => {
+    const listed = new Set(components.map(c => c.componentId));
+    return Object.entries(change?.byId ?? {}).flatMap(([id, delta]) => (delta && !listed.has(id) ? [delta] : []));
+  }, [components, change]);
 
   if (components.length === 0) {
     return <p className="mt-2 text-sm text-muted-foreground">No components found.</p>;
@@ -140,12 +154,18 @@ export function PackageComponentsTable({
               <TableHead className="w-full" aria-sort={ariaSort("displayName", sortKey, sortDir)}>
                 <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
               </TableHead>
+              {versioned ? <TableHead>Version</TableHead> : null}
               <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort(spread.sortKey, sortKey, sortDir)}>
                 <SortButton label={spread.label} sortKey={spread.sortKey} current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
               <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
                 <SortButton label="Uses" sortKey="totalOccurrences" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
+              {change ? (
+                <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("change", sortKey, sortDir)}>
+                  <SortButton label="Change" title={`Change since ${formatShortDay(change.since)}`} sortKey="change" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
+                </TableHead>
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody className="max-sm:*:border-b">
@@ -154,6 +174,8 @@ export function PackageComponentsTable({
                 key={c.componentId}
                 component={c}
                 spread={spread}
+                versioned={versioned}
+                change={change ? change.byId[c.componentId] ?? null : undefined}
                 search={filters.text}
                 indent={anyOpens}
                 open={filters.open.includes(c.componentId)}
@@ -167,16 +189,28 @@ export function PackageComponentsTable({
           </TableBody>
         </Table>
       )}
+      {change && gone.length > 0 && !filtering ? (
+        <p className="pt-1 text-sm text-muted-foreground tabular-nums">
+          {gone.length.toLocaleString()} {gone.length === 1 ? "component" : "components"} gone since {formatShortDay(change.since)} · {formatChangeArrow(gone.reduce((sum, delta) => sum + delta, 0))}
+        </p>
+      ) : null}
     </div>
   );
 }
 
-const NAME_CELL = "group block w-full min-w-0 px-3 py-2 max-sm:ps-0";
+const ROW = "relative cursor-pointer";
+/** Covers its row, so a press anywhere on the row is a press on it. */
+const COVERS_ROW = "focus-row after:absolute after:inset-0";
+const NAME_CELL = cn("group block w-full min-w-0 px-3 py-2 max-sm:ps-0", COVERS_ROW);
+const VERSION_CELL = "font-mono text-xs tabular-nums text-muted-foreground max-sm:hidden";
 
 /** A component's row, then while it's open, one for each of its repos. `indent` leaves room for the arrow other rows have. */
-function ComponentRows({ component: c, spread, search, indent, open, onToggle, toggleRef }: {
+function ComponentRows({ component: c, spread, versioned, change, search, indent, open, onToggle, toggleRef }: {
   component: PackageComponentRow;
   spread: (typeof SPREAD)[keyof typeof SPREAD];
+  versioned: boolean;
+  /** Its change in uses, null when that isn't known; absent when the table has no Change column. */
+  change: number | null | undefined;
   search: string;
   indent: boolean;
   open: boolean;
@@ -184,6 +218,9 @@ function ComponentRows({ component: c, spread, search, indent, open, onToggle, t
   toggleRef: (el: HTMLButtonElement | null) => void;
 }) {
   const [first] = c.repos;
+  const versions = sortByVersion(c.repos, "asc").flatMap(r => r.version ?? []);
+  const [oldest] = versions;
+  const newest = versions.at(-1);
   const title = c.deprecated ? `${c.displayName} (deprecated)` : c.displayName;
   const name = (
     <span className={cn("block min-w-0 flex-1", indent && !opens(c) && "ps-6")}>
@@ -202,33 +239,36 @@ function ComponentRows({ component: c, spread, search, indent, open, onToggle, t
   );
   return (
     <>
-      <TableRow>
+      <TableRow className={ROW}>
         <TableCell className="w-full max-w-0 p-0">
           {opens(c) ? (
-            <TableRowButton ref={toggleRef} aria-expanded={open} title={title} onClick={onToggle} className={cn(NAME_CELL, "focus-panel-row flex items-start")}>
+            <TableRowButton ref={toggleRef} aria-expanded={open} title={title} onClick={onToggle} className={cn(NAME_CELL, "flex items-start")}>
               <ChevronRight aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-90")} />
               {name}
             </TableRowButton>
           ) : (
-            <Link href={componentHref(first?.repoId ?? "", c.componentId)} title={title} className={cn(NAME_CELL, "focus-panel-row")}>
+            <Link href={componentHref(first?.repoId ?? "", c.componentId)} title={title} className={NAME_CELL}>
               {name}
             </Link>
           )}
         </TableCell>
+        {versioned ? <TableCell className={VERSION_CELL}>{oldest && newest ? versionRangeLabel({ oldest, newest }) : "—"}</TableCell> : null}
         <TableCell className="text-right tabular-nums text-muted-foreground max-sm:hidden">{c[spread.sortKey].toLocaleString()}</TableCell>
         <TableCell className="text-right font-medium tabular-nums max-sm:pe-0"><Uses n={c.totalOccurrences} /></TableCell>
+        {change !== undefined ? (
+          <TableCell className={cn("text-right tabular-nums max-sm:hidden", change ? deltaTone(change, c.deprecated) : "text-faint")}>
+            <span aria-hidden>{change === null ? "—" : formatChangeArrow(change)}</span>
+            <span className="sr-only">{change === null ? "unknown" : formatChange(change)}</span>
+          </TableCell>
+        ) : null}
       </TableRow>
       {open && opens(c) ? (
         <>
           {c.repos.map(r => (
-            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount}>
-              {r.version ? <span className="font-mono tabular-nums">{r.version}</span> : null}
-            </RepoRow>
+            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} version={r.version} changes={change !== undefined} />
           ))}
           {c.unlinkedRepos?.map(r => (
-            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} uncounted>
-              {r.packageName === null ? "not linked, so not counted" : `counted in ${r.packageName}`}
-            </RepoRow>
+            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} changes={change !== undefined} note={r.packageName === null ? "not linked, so not counted" : `counted in ${r.packageName}`} />
           ))}
         </>
       ) : null}
@@ -241,23 +281,29 @@ function Uses({ n }: { n: number }) {
   return <>{n.toLocaleString()}<span className="sr-only sm:hidden"> {n === 1 ? "use" : "uses"}</span></>;
 }
 
-function RepoRow({ repoId, componentId, uses, uncounted = false, children }: {
+/** `note` says why the repo's uses aren't in the component's count. */
+function RepoRow({ repoId, componentId, uses, versioned, changes, version = null, note }: {
   repoId: string;
   componentId: string;
   uses: number;
-  uncounted?: boolean;
-  children: React.ReactNode;
+  versioned: boolean;
+  changes: boolean;
+  version?: string | null;
+  note?: string;
 }) {
   return (
-    <TableRow>
+    <TableRow className={ROW}>
       <TableCell className="w-full max-w-0 ps-9 max-sm:ps-6">
         <span className="flex flex-wrap items-baseline gap-x-3 whitespace-normal">
-          <TextLink href={componentHref(repoId, componentId)} className="min-w-0 wrap-anywhere">{repoId}</TextLink>
-          <span className="text-xs text-muted-foreground">{children}</span>
+          <Link href={componentHref(repoId, componentId)} className={cn("min-w-0 wrap-anywhere hover:underline", COVERS_ROW)}>{repoId}</Link>
+          {version ? <span className="font-mono text-xs tabular-nums text-muted-foreground sm:hidden">{version}</span> : null}
+          {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
         </span>
       </TableCell>
+      {versioned ? <TableCell className={VERSION_CELL}>{version ?? "—"}</TableCell> : null}
       <TableCell className="max-sm:hidden" />
-      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", uncounted && "text-muted-foreground")}><Uses n={uses} /></TableCell>
+      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", note && "text-muted-foreground")}><Uses n={uses} /></TableCell>
+      {changes ? <TableCell className="max-sm:hidden" /> : null}
     </TableRow>
   );
 }

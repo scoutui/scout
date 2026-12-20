@@ -84,7 +84,7 @@ export default async function PackageDetailPage({
       <Section title="Components">
         {/* No key needed: the table reads its filters from the live URL through
             useQueryParamsState. */}
-        <PackageComponentsTable components={detail.components} severalRepos={severalRepos} />
+        <PackageComponentsTable components={detail.components} severalRepos={severalRepos} change={uses ? { since: uses.since, byId: uses.changeById } : undefined} />
       </Section>
     </div>
   );

@@ -320,10 +320,29 @@ describe("PackageComponentsTable", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(window.location.search).toBe("?open=c1");
-    expect(screen.getAllByRole("row").map(r => r.textContent)).toEqual(["ComponentReposUses", "Address2 repos28 uses", "acme/shop19.1.06 uses", "acme/docs2 uses", "Button1 repo13 uses"]);
+    expect(screen.getAllByRole("row").map(r => r.textContent)).toEqual(["ComponentVersionReposUses", "Address2 repos19.1.028 uses", "acme/shop19.1.019.1.06 uses", "acme/docs—2 uses", "Button1 repo—13 uses"]);
     expect(screen.getByRole("link", { name: "acme/docs" })).toHaveAttribute("href", "/repos/acme%2Fdocs/components/c1");
     fireEvent.click(toggle);
     expect(window.location.search).toBe("");
+  });
+
+  it("shows each component's change, biggest drop first when sorted, and leaves the column out with no history", () => {
+    const components = [row("c1", "Address", 8, ["acme/shop"]), row("c2", "Button", 3, ["acme/shop"]), row("c3", "Card", 2, ["acme/shop"]), row("c4", "Dialog", 1, ["acme/docs"])];
+    const { rerender } = render(<PackageComponentsTable severalRepos={false} components={components} change={{ since: "2026-06-01T00:00:00.000Z", byId: { c1: 5, c2: -127, c3: 0, c4: null } }} />);
+    const header = screen.getByRole("button", { name: /^Change/ });
+    expect(header).toHaveAttribute("title", "Change since 1 Jun");
+    fireEvent.click(header);
+    expect(screen.getAllByRole("row").slice(1).map(r => within(r).getAllByRole("cell").at(-1)?.textContent)).toEqual(["↓\u202F127127 fewer", "–no change", "↑\u202F55 more", "—unknown"]);
+    rerender(<PackageComponentsTable severalRepos={false} components={components} />);
+    expect(screen.queryByRole("columnheader", { name: /^Change/ })).toBeNull();
+  });
+
+  it("counts the components gone since then under the table, until a search hides rows", () => {
+    const change = { since: "2026-06-01T00:00:00.000Z", byId: { c1: 5, c2: -12, c3: -4, c4: 0 } };
+    render(<PackageComponentsTable severalRepos={false} components={[row("c1", "Address", 8, ["acme/shop"])]} change={change} />);
+    expect(screen.getByText(/gone since/)).toHaveTextContent("2 components gone since 1 Jun · ↓ 16");
+    fireEvent.change(screen.getByLabelText("Search components by name"), { target: { value: "addr" } });
+    expect(screen.queryByText(/gone since/)).toBeNull();
   });
 
   it("scrolls to and focuses a row a link opens, on arrival or while the page is up, but not one opened here", () => {

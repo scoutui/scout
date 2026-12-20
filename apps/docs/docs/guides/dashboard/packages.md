@@ -54,6 +54,10 @@ Select a row to open that repo's **Components** tab filtered to this package. Se
 
 **Components** lists the package's components, most-used first, with the total **Uses** of each. It also gives how many **Repos** use each component, or how many **Files** when one repo uses the package. Search by name, or by a name files write for a component, such as `Menu.Item`. Press the **deprecated** chip to show only deprecated components in use, or press **no uses** to show only those nothing uses.
 
+When several repos use the package, **Version** gives the version each component is on, or the oldest and newest when its repos are on different ones.
+
+**Change** gives how much each component's uses changed since the first day on the chart, such as **↑ 59** or **↓ 127**. Select the heading to put the biggest drops first, and again for the biggest rises. A line under the table, such as **11 components gone since 15 Nov 2025 · ↓ 28**, counts the components that had uses then and aren't in the latest scans, so the rows and that line add up to the change under **Uses**. A component whose file moved counts as gone, and has a new row for its new file. Like the chart, **Change** needs two scans of a repo that uses the package.
+
 Components with no uses are in the table too, so it can have more rows than the header's component count.
 
 The same name can appear on two rows when repos import a component through two entry points, such as `@acme/ui` and `@acme/ui/button`. They're two components, and the subpath row shows `button` under the name.
