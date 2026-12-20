@@ -1,5 +1,4 @@
 
-import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import type { MigrationStatus, PackageDetail, Tag } from "@scoutui/web-shared";
 import { friendlyKind, plural } from "@scoutui/web-shared/client";
@@ -11,9 +10,8 @@ import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { packageRecordsHref } from "@/lib/governance-map";
 import { versionRangeLabel } from "@/lib/version-order";
 import { PageHeader } from "@/components/ui/page-header";
+import { TextLink } from "@/components/ui/text-link";
 import { MigrationLine } from "@/components/governance/migration-line";
-
-const LINK = "text-foreground underline decoration-border underline-offset-3 hover:decoration-current";
 
 export function PackageDetailHeader({
   detail,
@@ -56,7 +54,7 @@ export function PackageDetailHeader({
           {frameworks ? <span>{frameworks}</span> : null}
           {detail.consumerCount === 1 && only ? (
             <>
-              <Link href={`/repos/${encodeURIComponent(only.repoId)}`} className={LINK}>{only.repoId}</Link>
+              <TextLink href={`/repos/${encodeURIComponent(only.repoId)}`}>{only.repoId}</TextLink>
               <span title={formatAbsoluteUtc(only.committedAt)}>{formatShortDay(only.committedAt)}</span>
             </>
           ) : (
@@ -76,7 +74,7 @@ export function PackageDetailHeader({
               deprecated in use
             </span>
           ) : null}
-          {records ? <Link href={packageRecordsHref(detail.packageName)} className={LINK}>{records}</Link> : null}
+          {records ? <TextLink href={packageRecordsHref(detail.packageName)}>{records}</TextLink> : null}
           <MigrationLine status={migrationStatus} className="text-xs" />
         </>
       }

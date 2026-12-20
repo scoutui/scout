@@ -15,7 +15,7 @@ export function DeprecatedMark() {
   );
 }
 
-/** The Deprecated badge beside a component's name at the top of its page, in one repo or across repos. */
+/** The Deprecated badge beside a component's name at the top of its page. */
 export function DeprecatedBadge() {
   return (
     <Badge variant="warning">

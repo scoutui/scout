@@ -154,14 +154,11 @@ export function deprecatedComponentsHref(packageName: string): string {
   return hrefWithQuery(`/packages/${encodeURIComponent(packageName)}`, packageComponentFiltersToParams({ text: "", deprecated: true, unused: false, open: [] }));
 }
 
-/** The id of a component's row in its package's table. */
-export const componentRowId = (componentId: string) => `component-${componentId}`;
-
 /**
- * Where a component several repos use opens: its row on its package's page, open on those repos. A tag with no package
- * here may have one in another repo, so `/components` works out where it goes.
+ * Where a component several repos use opens: its row on its package's page, open on those repos. With no package, `/components`
+ * works out where it goes: a tag's may be known only in another repo, and an older scan's may no longer have a page.
  */
 export function componentAcrossReposHref({ componentId, packageName }: { componentId: string; packageName: string | null }): string {
   if (packageName === null) return `/components/${encodeURIComponent(componentId)}`;
-  return `${hrefWithQuery(`/packages/${encodeURIComponent(packageName)}`, [["open", componentId]])}#${componentRowId(componentId)}`;
+  return hrefWithQuery(`/packages/${encodeURIComponent(packageName)}`, [["open", componentId]]);
 }

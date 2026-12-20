@@ -1,5 +1,5 @@
 "use client";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ChevronRight, CircleDashed } from "lucide-react";
 import type { PackageComponentRow } from "@scoutui/web-shared";
@@ -14,6 +14,7 @@ import {
   TableRowButton,
 } from "@/components/ui/table";
 import { SearchInput } from "@/components/ui/search-input";
+import { TextLink } from "@/components/ui/text-link";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { DeprecatedMark } from "@/components/deprecated-mark";
@@ -24,7 +25,6 @@ import { NoMatches } from "@/components/ui/no-matches";
 import { writtenNameMatch } from "@/lib/component-facets";
 import { componentHref } from "@/lib/component-href";
 import {
-  componentRowId,
   PACKAGE_COMPONENT_FILTER_PARAMS,
   packageComponentFiltersToParams,
   paramsToPackageComponentFilters,
@@ -45,6 +45,7 @@ const opens = (c: PackageComponentRow) => c.repos.length + (c.unlinkedRepos?.len
 
 /**
  * A package's components. One in a single repo links to its page there; one in several opens in place on those repos.
+ * A row the address opens, rather than a press here, is scrolled to and focused.
  * The column before Uses counts repos for a package several repos use, else files.
  */
 export function PackageComponentsTable({
@@ -62,6 +63,16 @@ export function PackageComponentsTable({
   const deprecatedCount = useMemo(() => components.filter(c => c.deprecated && isUsed(c)).length, [components]);
   const unusedCount = useMemo(() => components.filter(c => !isUsed(c)).length, [components]);
   const anyOpens = useMemo(() => components.some(opens), [components]);
+  const toggles = useRef(new Map<string, HTMLElement>());
+  const opened = useRef<string[]>([]);
+  const linked = filters.open.at(-1);
+  useEffect(() => {
+    if (linked === undefined || opened.current.includes(linked)) return;
+    opened.current = [linked];
+    const toggle = toggles.current.get(linked);
+    toggle?.scrollIntoView({ block: "center" });
+    toggle?.focus({ preventScroll: true });
+  }, [linked]);
 
   const visible = useMemo(() => {
     const text = filters.text.trim().toLowerCase();
@@ -79,8 +90,11 @@ export function PackageComponentsTable({
   }
 
   const filtering = filters.text.trim() !== "" || filters.deprecated || filters.unused;
-  const toggleOpen = (id: string) =>
-    setFilters({ ...filters, open: filters.open.includes(id) ? filters.open.filter(o => o !== id) : [...filters.open, id] });
+  const toggleOpen = (id: string) => {
+    const open = filters.open.includes(id) ? filters.open.filter(o => o !== id) : [...filters.open, id];
+    opened.current = open;
+    setFilters({ ...filters, open });
+  };
 
   return (
     <div className="mt-2 space-y-2">
@@ -144,6 +158,10 @@ export function PackageComponentsTable({
                 indent={anyOpens}
                 open={filters.open.includes(c.componentId)}
                 onToggle={() => toggleOpen(c.componentId)}
+                toggleRef={(el) => {
+                  if (el) toggles.current.set(c.componentId, el);
+                  else toggles.current.delete(c.componentId);
+                }}
               />
             ))}
           </TableBody>
@@ -153,16 +171,17 @@ export function PackageComponentsTable({
   );
 }
 
-const NAME_CELL = "group block w-full min-w-0 scroll-mt-24 px-3 py-2 max-sm:ps-0";
+const NAME_CELL = "group block w-full min-w-0 px-3 py-2 max-sm:ps-0";
 
 /** A component's row, then while it's open, one for each of its repos. `indent` leaves room for the arrow other rows have. */
-function ComponentRows({ component: c, spread, search, indent, open, onToggle }: {
+function ComponentRows({ component: c, spread, search, indent, open, onToggle, toggleRef }: {
   component: PackageComponentRow;
   spread: (typeof SPREAD)[keyof typeof SPREAD];
   search: string;
   indent: boolean;
   open: boolean;
   onToggle: () => void;
+  toggleRef: (el: HTMLButtonElement | null) => void;
 }) {
   const [first] = c.repos;
   const title = c.deprecated ? `${c.displayName} (deprecated)` : c.displayName;
@@ -183,10 +202,10 @@ function ComponentRows({ component: c, spread, search, indent, open, onToggle }:
   );
   return (
     <>
-      <TableRow id={componentRowId(c.componentId)} className="scroll-mt-24">
+      <TableRow>
         <TableCell className="w-full max-w-0 p-0">
           {opens(c) ? (
-            <TableRowButton aria-expanded={open} title={title} onClick={onToggle} className={cn(NAME_CELL, "focus-panel-row flex items-start")}>
+            <TableRowButton ref={toggleRef} aria-expanded={open} title={title} onClick={onToggle} className={cn(NAME_CELL, "focus-panel-row flex items-start")}>
               <ChevronRight aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-90")} />
               {name}
             </TableRowButton>
@@ -197,7 +216,7 @@ function ComponentRows({ component: c, spread, search, indent, open, onToggle }:
           )}
         </TableCell>
         <TableCell className="text-right tabular-nums text-muted-foreground max-sm:hidden">{c[spread.sortKey].toLocaleString()}</TableCell>
-        <TableCell className="text-right font-medium tabular-nums max-sm:pe-0">{c.totalOccurrences.toLocaleString()}</TableCell>
+        <TableCell className="text-right font-medium tabular-nums max-sm:pe-0"><Uses n={c.totalOccurrences} /></TableCell>
       </TableRow>
       {open && opens(c) ? (
         <>
@@ -217,6 +236,11 @@ function ComponentRows({ component: c, spread, search, indent, open, onToggle }:
   );
 }
 
+/** A count of uses, named for screen readers on a phone, where the table has no headings. */
+function Uses({ n }: { n: number }) {
+  return <>{n.toLocaleString()}<span className="sr-only sm:hidden"> {n === 1 ? "use" : "uses"}</span></>;
+}
+
 function RepoRow({ repoId, componentId, uses, uncounted = false, children }: {
   repoId: string;
   componentId: string;
@@ -228,14 +252,12 @@ function RepoRow({ repoId, componentId, uses, uncounted = false, children }: {
     <TableRow>
       <TableCell className="w-full max-w-0 ps-9 max-sm:ps-6">
         <span className="flex flex-wrap items-baseline gap-x-3 whitespace-normal">
-          <Link href={componentHref(repoId, componentId)} className="min-w-0 underline decoration-border underline-offset-3 wrap-anywhere hover:decoration-current">
-            {repoId}
-          </Link>
+          <TextLink href={componentHref(repoId, componentId)} className="min-w-0 wrap-anywhere">{repoId}</TextLink>
           <span className="text-xs text-muted-foreground">{children}</span>
         </span>
       </TableCell>
       <TableCell className="max-sm:hidden" />
-      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", uncounted && "text-muted-foreground")}>{uses.toLocaleString()}</TableCell>
+      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", uncounted && "text-muted-foreground")}><Uses n={uses} /></TableCell>
     </TableRow>
   );
 }

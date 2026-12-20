@@ -11,7 +11,7 @@ const none: PackageComponentFilters = { text: "", deprecated: false, unused: fal
 
 describe("componentAcrossReposHref", () => {
   it.each([
-    ["its package's page, open at its row", "@example/ui", "/packages/%40example%2Fui?open=%40example%2Fui%3AButton#component-@example/ui:Button"],
+    ["its package's page, open at its row", "@example/ui", "/packages/%40example%2Fui?open=%40example%2Fui%3AButton"],
     ["the component's address when this repo gives it no package", null, "/components/%40example%2Fui%3AButton"],
   ])("opens %s", (_case, packageName, href) => {
     expect(decodeURIComponent(componentAcrossReposHref({ componentId: "@example/ui:Button", packageName }))).toBe(decodeURIComponent(href));

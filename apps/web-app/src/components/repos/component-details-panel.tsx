@@ -128,7 +128,7 @@ export function ComponentDetailsPanel({
     ...(otherRepos !== null && otherRepos > 0
       ? [
           <Fact key="repos" name="Also used in">
-            <Link href={componentAcrossReposHref(row)} className={LINK} title={`Opens ${row.displayName} across all repos`}>
+            <Link href={componentAcrossReposHref(olderScanAt === null ? row : { componentId: row.componentId, packageName: null })} className={LINK} title={`Opens ${row.displayName} across all repos`}>
               {plural(otherRepos, "other repo")}
             </Link>
           </Fact>,

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, within } from "@testing-library/react";
 
 // The header hosts QuickTag, whose server actions pull in next-auth, which does
 // not resolve under vitest.
@@ -242,8 +242,8 @@ describe("PackageComponentsTable", () => {
     render(<PackageComponentsTable severalRepos components={baseDetail.components} />);
     expect(screen.getByText("Address")).toBeInTheDocument();
     expect(screen.getByText("Button")).toBeInTheDocument();
-    expect(screen.getByText("8")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "8 uses" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "3 uses" })).toBeInTheDocument();
   });
 
   it("marks the column it sorts by, Uses by default", () => {
@@ -320,10 +320,25 @@ describe("PackageComponentsTable", () => {
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     expect(window.location.search).toBe("?open=c1");
-    expect(screen.getAllByRole("row").map(r => r.textContent)).toEqual(["ComponentReposUses", "Address2 repos28", "acme/shop19.1.06", "acme/docs2", "Button1 repo13"]);
+    expect(screen.getAllByRole("row").map(r => r.textContent)).toEqual(["ComponentReposUses", "Address2 repos28 uses", "acme/shop19.1.06 uses", "acme/docs2 uses", "Button1 repo13 uses"]);
     expect(screen.getByRole("link", { name: "acme/docs" })).toHaveAttribute("href", "/repos/acme%2Fdocs/components/c1");
     fireEvent.click(toggle);
     expect(window.location.search).toBe("");
+  });
+
+  it("scrolls to and focuses a row a link opens, on arrival or while the page is up, but not one opened here", () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    const shared = (id: string, name: string) => row(id, name, 4, ["acme/shop", "acme/docs"]);
+    window.history.replaceState(null, "", "http://localhost:3000/packages/x?open=b");
+    render(<PackageComponentsTable severalRepos components={[shared("a", "Address"), shared("b", "Button"), shared("c", "Card")]} />);
+    expect(screen.getByRole("button", { name: /^Button/ })).toHaveFocus();
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: /^Card/ }));
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    act(() => window.history.pushState(null, "", "http://localhost:3000/packages/x?open=a"));
+    expect(screen.getByRole("button", { name: /^Address/ })).toHaveFocus();
+    expect(scrolled).toHaveBeenCalledTimes(2);
   });
 
   it("lists a tag's repos that don't link it to the package apart, and leaves them out of its counts", () => {
@@ -333,7 +348,7 @@ describe("PackageComponentsTable", () => {
     ]} />);
     expect(screen.getByRole("button", { name: /^acme-button/ })).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("row").map(r => r.textContent)).toEqual([
-      "ComponentFilesUses", "acme-button3 files33", "acme/shop3", "acme/adminnot linked, so not counted5", "acme/docscounted in @acme/legacy2",
+      "ComponentFilesUses", "acme-button3 files33 uses", "acme/shop3 uses", "acme/adminnot linked, so not counted5 uses", "acme/docscounted in @acme/legacy2 uses",
     ]);
   });
 

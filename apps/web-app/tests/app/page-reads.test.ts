@@ -280,7 +280,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
         const error: unknown = await address(componentAddress(identity)).then(() => null, (e: unknown) => e);
         return error instanceof Error && "digest" in error ? decodeURIComponent(decodeURIComponent(String(error.digest).split(";")[2] ?? "")) : null;
       };
-      const inPackage = (tagName: string) => `/packages/@acme/elements?open=${componentKey(tag(tagName))}#component-${componentKey(tag(tagName))}`;
+      const inPackage = (tagName: string) => `/packages/@acme/elements?open=${componentKey(tag(tagName))}`;
       expect(await goesTo(tag("acme-only"))).toBe(`/repos/acme/shop/components/${componentKey(tag("acme-only"))}`);
       expect(await goesTo(tag("acme-card"))).toBe(inPackage("acme-card"));
       // The newest scan and the most uses are in acme/admin, which links the tag to nothing.

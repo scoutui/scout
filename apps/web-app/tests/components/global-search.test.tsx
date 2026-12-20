@@ -188,11 +188,11 @@ describe("GlobalSearch", () => {
     expect(shown()).toEqual([
       [
         "Components 6",
-        "Button@example/ui1,204 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:Button#component-@example/ui:Button",
-        "ButtonOldDeprecated@example/ui318 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonOld#component-@example/ui:ButtonOld",
+        "Button@example/ui1,204 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:Button",
+        "ButtonOldDeprecated@example/ui318 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonOld",
         "ButtonLocalLocal · acme/admin14 uses · 1 repo > /repos/acme%2Fadmin/components/acme%2Fadmin%3Asrc%2FButtonLocal.tsx",
-        "ButtonGroup@example/ui12 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonGroup#component-@example/ui:ButtonGroup",
-        "ButtonBar@example/ui11 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonBar#component-@example/ui:ButtonBar",
+        "ButtonGroup@example/ui12 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonGroup",
+        "ButtonBar@example/ui11 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonBar",
       ],
       [
         "Packages 2",
@@ -221,12 +221,12 @@ describe("GlobalSearch", () => {
     render(<GlobalSearch person="ana" canEdit />);
     await search("butt");
     await screen.findByRole("group", { name: "Repos 1" });
-    expect(await highlighted()).toBe("/packages/%40example%2Fui?open=@example/ui:Button#component-@example/ui:Button");
+    expect(await highlighted()).toBe("/packages/%40example%2Fui?open=@example/ui:Button");
     fireEvent.keyDown(await field(), { key: "ArrowDown" });
-    expect(await highlighted()).toBe("/packages/%40example%2Fui?open=@example/ui:ButtonOld#component-@example/ui:ButtonOld");
+    expect(await highlighted()).toBe("/packages/%40example%2Fui?open=@example/ui:ButtonOld");
     fireEvent.keyDown(await field(), { key: "ArrowUp" });
     fireEvent.keyDown(await field(), { key: "Enter" });
-    expect(push).toHaveBeenCalledExactlyOnceWith("/packages/%40example%2Fui?open=@example/ui:Button#component-@example/ui:Button");
+    expect(push).toHaveBeenCalledExactlyOnceWith("/packages/%40example%2Fui?open=@example/ui:Button");
     await waitFor(() => expect(searchWindow()).toBeNull());
   });
 
@@ -247,7 +247,7 @@ describe("GlobalSearch", () => {
     await search("butt");
     const row = within(await screen.findByRole("group", { name: "Repos 1" })).getByRole("option");
     fireEvent.keyDown(await field(), { key: "Enter", ...modifier });
-    expect(openTab).toHaveBeenCalledExactlyOnceWith("/packages/%40example%2Fui?open=@example/ui:Button#component-@example/ui:Button", "_blank", "noopener");
+    expect(openTab).toHaveBeenCalledExactlyOnceWith("/packages/%40example%2Fui?open=@example/ui:Button", "_blank", "noopener");
 
     let left = false;
     document.addEventListener("click", (e) => {

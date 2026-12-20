@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { DashboardChart } from "@/components/dashboards/dashboard-chart";
+import { TextLink } from "@/components/ui/text-link";
 import { formatChange, formatChangeArrow, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
 import { hrefWithQuery } from "@/lib/query-string";
 import type { PackageUses } from "@/lib/package-uses";
@@ -17,9 +17,7 @@ export function PackageUsesSection({ packageName, uses, canChart }: {
       <div className="flex items-baseline justify-between gap-4">
         <h2 className="text-base font-semibold">Uses</h2>
         {canChart ? (
-          <Link href={hrefWithQuery("/charts/new", [["package", packageName]])} className="text-xs underline decoration-border underline-offset-3 hover:decoration-current">
-            Open as chart
-          </Link>
+          <TextLink href={hrefWithQuery("/charts/new", [["package", packageName]])} className="text-xs">Open as chart</TextLink>
         ) : null}
       </div>
       <p className="mb-2 flex flex-wrap items-baseline gap-x-3 text-xs/6 tabular-nums text-muted-foreground">
