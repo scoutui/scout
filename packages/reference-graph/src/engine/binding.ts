@@ -2,7 +2,7 @@ import type { Known, UnresolvedReason } from "@scoutui/scan-format";
 import type { BindingDecl, ExportRecord, FileGraph, Graph, ImportRecord, InferredType, Reference, ScopeId } from "../index.js";
 import { MODULE_SCOPE } from "../index.js";
 import { createCycleGuard, type CycleGuard } from "./cycle-detection.js";
-import { libraryStubFor } from "./library-stubs.js";
+import { libraryStubFor, packageExportNamed } from "./library-stubs.js";
 import { compoundExportName, effectiveExportName, residualMemberChain } from "./member-identity.js";
 import { packageNameFromSpecifier } from "./specifier.js";
 import type { TerminalIdentity } from "./wrapper-folding.js";
@@ -245,8 +245,7 @@ function moduleExport(
  *  `unparsed`, whatever the specifier's shape. Anything else is a package
  *  export for a specifier that names a valid package, resolved or not, or for
  *  a resolved file inside an installed package (`inInstalledPackage`), and a
- *  failed import for any other. A member of the `react` package's default
- *  export is the named export of that name. */
+ *  failed import for any other. */
 function moduleTarget(
   graph: Graph,
   fromFile: string,
@@ -264,13 +263,11 @@ function moduleTarget(
   }
   const namesPackage =
     packageNameFromSpecifier(specifier) !== null || (abs !== null && graph.inInstalledPackage?.(fromFile, abs) === true);
-  const imported = specifier === "react" && exportName === "default" && path.length > 0 ? "*" : exportName;
   const binding: Binding = namesPackage
     ? {
         kind: "package-export",
         specifier,
-        exportName: effectiveExportName(imported, path),
-        path: residualMemberChain(imported, path),
+        ...packageExportNamed(specifier, exportName, path),
         stub: null,
         fromFile,
         resolved: abs !== null,
