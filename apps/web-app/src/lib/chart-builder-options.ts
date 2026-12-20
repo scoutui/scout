@@ -38,6 +38,7 @@ export async function pickableSeries(snapshot: StorageDriver, repoId?: string): 
       displayName: c.displayName,
       packageName: c.packageName,
       disambiguator: c.disambiguator,
+      ...(c.writtenNames ? { writtenNames: c.writtenNames } : {}),
       deprecated: c.deprecated,
       occurrences: c.totalOccurrences,
       local: c.scope === "local",

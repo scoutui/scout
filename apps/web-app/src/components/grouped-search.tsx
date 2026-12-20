@@ -22,6 +22,11 @@ export function marked(name: string, ranges: Array<[number, number]>): ReactNode
   return parts;
 }
 
+/** Says which written name a search found a component by. */
+export function WrittenAs({ written }: { written: NonNullable<ComponentRow<unknown>["written"]> }) {
+  return <span title={written.name} className="block truncate font-sans text-xs text-muted-foreground">written as {marked(written.name, written.matched)}</span>;
+}
+
 export const rowHover = "transition-colors hover:bg-muted/60 has-checked:bg-muted/40";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -265,6 +270,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
     const path = row.disambiguator ? (
       <span title={row.disambiguator} className="font-mono text-xs text-muted-foreground"> {shortenPath(row.disambiguator)}</span>
     ) : null;
+    const written = row.written ? <WrittenAs written={row.written} /> : null;
     return (
       <div key={`component:${rowKey(row)}`} className={cn("flex min-w-0", rowHover)}>
         {renderComponent(row, {
@@ -273,6 +279,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
             row.local && !underPackage ? (
               <span className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="truncate">{marked(row.exportName, row.matched)}{path}</span>
+                {written}
                 <span className="truncate font-sans text-xs text-muted-foreground">{localLabel(row)}</span>
               </span>
             ) : (
@@ -283,6 +290,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
                 ) : null}
                 {row.local ? <span className="sr-only"> {localLabel(row)}</span> : null}
                 {path}
+                {written}
               </span>
             ),
         })}

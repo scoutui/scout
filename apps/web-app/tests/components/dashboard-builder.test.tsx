@@ -410,6 +410,14 @@ describe("series search", () => {
     expect(screen.getByRole("checkbox", { name: /^Button\s*@example\s*\/ui\s*…\/button\/index$/ })).toBeInTheDocument();
   });
 
+  it("says which written name it found a component by", () => {
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[
+      { componentId: "i1", displayName: "Item", packageName: "@example/ui", disambiguator: null, writtenNames: ["Menu.Item"], deprecated: false, occurrences: 2, local: true, repoId: "react-app", lastSeenAt: null },
+    ]} packages={[]} deprecatedPackages={[]} />);
+    fireEvent.change(seriesBox(), { target: { value: "menu.item" } });
+    expect(screen.getByRole("checkbox", { name: /^Item .*written as Menu\.Item$/ })).toBeInTheDocument();
+  });
+
   const sections = () => within(screen.getByRole("region", { name: "Series" })).getAllByRole("group").map((g) => g.querySelector("legend")?.textContent);
 
   it("lists Tags, Your code and Packages before typing, and while typing each match under its package, open until closed or the search changes", () => {

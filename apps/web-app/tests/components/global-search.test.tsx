@@ -217,6 +217,14 @@ describe("GlobalSearch", () => {
     ]);
   });
 
+  it("says which written name it found a component by", async () => {
+    answers["/api/components"] = [component("Item", 4, { writtenNames: ["Menu.Item"] }), component("MenuBar", 2)];
+    render(<GlobalSearch person="ana" canEdit />);
+    await search("menu");
+    await screen.findByRole("group", { name: "Components 2" });
+    expect(shown()[0]?.slice(1).map((row) => row?.split("@")[0])).toEqual(["MenuBar", "Itemwritten as Menu.Item"]);
+  });
+
   it("opens the first row on Enter and closes, with the arrow keys moving to the others", async () => {
     render(<GlobalSearch person="ana" canEdit />);
     await search("butt");

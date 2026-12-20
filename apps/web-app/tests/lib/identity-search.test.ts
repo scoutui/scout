@@ -254,6 +254,13 @@ describe("searchSeries", () => {
       expect(grouped({ components: kit, packages: ["@example/button-kit"], query: "button" })).toEqual(["@example/button-kit 1/7+: KitButton"]);
     });
 
+    it("finds a component under its package by a name files write", () => {
+      const item = { ...comp("menu-item", "Item", "@example/menu", 4), writtenNames: ["Menu.Item"] };
+      expect(groupSeries({ components: [item, comp("menu-bar", "Bar", "@example/menu", 2)], packages: [], query: "menu.it", added: new Set() }).groups).toMatchObject([
+        { packageName: "@example/menu", matched: 1, components: 2, rows: [{ exportName: "Item", written: { name: "Menu.Item", matched: [[0, 7]] } }] },
+      ]);
+    });
+
     it("lists components no package holds apart from the packages", () => {
       expect(groupSeries({ components: charted, packages, query: "header", added: new Set() })).toMatchObject({ groups: [], unpackaged: [{ exportName: "Header" }] });
     });
@@ -290,6 +297,21 @@ describe("searchEverything", () => {
     expect(find("button", { components }).components.map((r) => [r.exportName, r.matched, r.pick.totalOccurrences])).toEqual([
       ["Button", [[0, 6]], 60], ["ButtonGroup", [[0, 6]], 6], ["IconButton", [[4, 10]], 90],
     ]);
+  });
+
+  it("finds a component by a name files write when its own doesn't match as well, after own names that match as well, and says which", () => {
+    const written = (displayName: string, uses: number, writtenNames: string[]) => ({ ...component(displayName, "@example/ui", uses), writtenNames });
+    const components = [written("Item", 90, ["RowItem", "Menu.Item", "MenuItem"]), written("Root", 50, ["Menu.Root"]), component("MenuBar", "@example/ui", 2), component("Submenu", "@example/ui", 1)];
+    const found = (query: string) => find(query, { components }).components.map((r) => [r.exportName, r.matched, r.written]);
+    expect(found("menu.item")).toEqual([["Item", [], { name: "Menu.Item", matched: [[0, 9]] }]]);
+    expect(found("menu")).toEqual([
+      ["MenuBar", [[0, 4]], undefined],
+      ["Item", [], { name: "Menu.Item", matched: [[0, 4]] }], ["Root", [], { name: "Menu.Root", matched: [[0, 4]] }],
+      ["Submenu", [[3, 7]], undefined],
+    ]);
+    expect(found("root")).toEqual([["Root", [[0, 4]], undefined]]);
+    const items = [["List.Item", 90], ["Menu.Item", 5]].map(([name, uses]) => ({ ...component("Item", "@example/menu", Number(uses)), writtenNames: [String(name)] }));
+    expect(find("menu item", { components: items }).components.map((r) => [r.pick.totalOccurrences, r.written?.name])).toEqual([[5, "Menu.Item"], [90, undefined]]);
   });
 
   it("lists packages every word matches, the best match first, then the most used, with the parts that matched", () => {

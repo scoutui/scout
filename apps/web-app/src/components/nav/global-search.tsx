@@ -6,7 +6,7 @@ import { Plus, Search, X } from "lucide-react";
 import type { ComponentSummary, PackageSummary, RepoSummary } from "@scoutui/web-shared";
 import { typing } from "@/components/component-detail/usage/usage-layout-hooks";
 import { DeprecatedBadge } from "@/components/deprecated-mark";
-import { ANNOUNCE_AFTER_MS, count, localLabel, marked } from "@/components/grouped-search";
+import { ANNOUNCE_AFTER_MS, count, localLabel, marked, WrittenAs } from "@/components/grouped-search";
 import { PackageName } from "@/components/package-name";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
@@ -387,12 +387,15 @@ function resultGroups(scanned: Loaded<ScanLists>, saved: Loaded<[SavedLists]> | 
 
 /**
  * A row's name and badge, which share the first of two lines below sm. From sm the badge comes after the row's other
- * text. The name is an identifier, unless `prose`.
+ * text. The name is an identifier, unless `prose`. `below` goes under it.
  */
-function RowName({ children, badge, prose = false }: { children: ReactNode; badge?: ReactNode; prose?: boolean }) {
+function RowName({ children, badge, below, prose = false }: { children: ReactNode; badge?: ReactNode; below?: ReactNode; prose?: boolean }) {
   return (
     <span className="flex min-w-0 items-center gap-2 max-sm:basis-full sm:contents">
-      <span className={cn("truncate text-sm", !prose && "font-mono")}>{children}</span>
+      <span className="grid min-w-0">
+        <span className={cn("truncate text-sm", !prose && "font-mono")}>{children}</span>
+        {below}
+      </span>
       {badge ? <span className="flex shrink-0 sm:order-1">{badge}</span> : null}
     </span>
   );
@@ -408,7 +411,7 @@ function componentRow(row: ComponentRow<ComponentSummary>): Row {
     href: repoId === null ? componentAcrossReposHref(row.pick) : componentHref(repoId, componentId),
     content: (
       <>
-        <RowName badge={deprecated ? <DeprecatedBadge /> : null}>
+        <RowName badge={deprecated ? <DeprecatedBadge /> : null} below={row.written ? <WrittenAs written={row.written} /> : null}>
           {marked(row.exportName, row.matched)}
           {row.disambiguator ? (
             <span title={row.disambiguator} className="text-muted-foreground"> {shortenPath(row.disambiguator)}</span>
