@@ -25,6 +25,7 @@ import { resolveGovernance, isDeprecated, governingRecord, componentDeprecated, 
 import { parseQuery, matchesQuery } from "./query.js";
 import { isUsed, strongerUsage } from "./usage.js";
 import type { DigestScan } from "./digest.js";
+import { shownWrittenName } from "./display-name.js";
 import { disambiguatorOf, governanceKey, presentIdentity, tagClaimants, type GovernanceIdentity, type PresentableComponent } from "./present-identity.js";
 import { displayNameCollisionKey } from "./projection-context.js";
 import { representativeUsage } from "./representative.js";
@@ -37,7 +38,7 @@ import type { CompositionGraph } from "./composition-graph.js";
 type IdentityFact = Pick<ComponentFact, keyof PresentableComponent>;
 export type RepoFact = IdentityFact & Pick<ComponentFact, "id" | "stats" | "usage">;
 export type ComponentRowFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames" | "disambiguator" | "version" | "usedIn" | "apiUsage">;
-export type SummaryFact = RepoFact & Pick<ComponentFact, "displayName">;
+export type SummaryFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames">;
 export type PackageDetailFact = SummaryFact & Pick<ComponentFact, "version" | "usedIdentityKey">;
 export type CrossRepoFact = IdentityFact & Pick<ComponentFact, "id" | "stats" | "displayName" | "version">;
 export type PackageFact = IdentityFact & Pick<ComponentFact, "id" | "packages" | "usedIdentityKey" | "stats">;
@@ -61,6 +62,15 @@ function presentAcrossScans(usages: ScanUsage<IdentityFact & Pick<ComponentFact,
 function disambiguatorAcrossScans(usages: ScanUsage<IdentityFact>[]): string | null {
   const usage = representativeUsage(usages);
   return usage === null ? null : disambiguatorOf(presentIdentity(usage.component));
+}
+
+/** The other names files render a component seen in several scans under: those of the usage `presentAcrossScans` presents, then the rest. No field when there are none. */
+function writtenNamesAcrossScans(usages: ScanUsage<IdentityFact & Pick<ComponentFact, "displayName" | "writtenNames">>[]): { writtenNames?: string[] } {
+  const presented = representativeUsage(usages)?.component;
+  if (!presented) return {};
+  const names = new Set([presented, ...usages.map(u => u.component)].flatMap(c => c.writtenNames));
+  const writtenNames = [...names].filter(name => shownWrittenName(name, presented.displayName) !== undefined);
+  return writtenNames.length > 0 ? { writtenNames } : {};
 }
 
 /** Rows keep their disambiguator only where another row shares their package and name. */
@@ -342,6 +352,7 @@ export function reduceComponentsAcrossScans(
       return {
         componentId,
         ...presentAcrossScans(b.usages),
+        ...writtenNamesAcrossScans(b.usages),
         disambiguator: disambiguatorAcrossScans(b.usages),
         totalOccurrences: b.totalOccurrences,
         repoCount: b.repoIds.size,
