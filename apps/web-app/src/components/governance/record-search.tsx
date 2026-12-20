@@ -2,7 +2,7 @@
 import { SearchInput } from "@/components/ui/search-input";
 
 /**
- * In-panel record filter. Filters on the client and isn't kept in the URL.
+ * Record filter. Filters on the client.
  */
 export function RecordSearch({
   value,

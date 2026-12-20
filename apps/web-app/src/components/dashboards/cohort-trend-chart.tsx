@@ -56,7 +56,8 @@ const LINE_REACH = 10;
  * matches; with `onQueryChange`, the search is `query`, and with `onShownChange`, the line shown on its own is `shown`.
  * With `from`, the x-axis starts there and points before it fall outside the plot. `title` names the chart for
  * assistive tech. With `used`, the legend is that table whatever the number of series, with the components one repo
- * still uses behind each; it also shows while there are too few scans to draw a line.
+ * still uses behind each; it also shows while there are too few scans to draw a line. `compact` draws a short chart
+ * with no names on it, for a section that already names its one line.
  */
 export function CohortTrendChart({
   title,
@@ -74,6 +75,7 @@ export function CohortTrendChart({
   shown: shownProp,
   onShownChange,
   used,
+  compact = false,
 }: {
   title: string;
   series: CohortSeries[];
@@ -90,6 +92,7 @@ export function CohortTrendChart({
   shown?: string | null | undefined;
   onShownChange?: ((cohortKey: string | null) => void) | undefined;
   used?: SeriesComponents | undefined;
+  compact?: boolean;
 }) {
   const motion = useLineMotion(`${metric} ${from}`);
   const [hovered, setHovered] = useState<string | null>(null);
@@ -150,7 +153,7 @@ export function CohortTrendChart({
   // its width and while the names take LABEL_SHARE of it or less and the plot keeps PLOT_FLOOR px.
   const labelRoom = width === null ? 0 : width * LABEL_SHARE;
   const named =
-    width !== null && series.length <= END_LABELS_UP_TO
+    !compact && width !== null && series.length <= END_LABELS_UP_TO
       ? endLabelLines(series, {
           shared,
           mark,
@@ -171,7 +174,7 @@ export function CohortTrendChart({
     return { cohortKey, role: s?.role, color: colors.get(cohortKey) ?? "", ts: Date.parse(end?.t ?? ""), value: end?.value ?? 0, lines };
   });
   const lit = series.find((s) => s.cohortKey === highlighted);
-  const inside = width === null || beside ? [] : [...(lit ? [lit] : []), ...(series.length <= END_LABELS_UP_TO ? series.filter((s) => s !== lit) : [])];
+  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(series.length <= END_LABELS_UP_TO ? series.filter((s) => s !== lit) : [])];
   const names = endLabelLines(inside, { shared, mark, paths: {}, column: Number.POSITIVE_INFINITY, width: () => 0, beside: () => 0 }).map(({ cohortKey, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
     const points = s?.points ?? [];
@@ -188,11 +191,11 @@ export function CohortTrendChart({
 
   return (
     <div ref={box} className="@container">
-      <ChartContainer ref={pin.ref} onKeyDown={pin.onKeyDown} config={config} className={cn(CHART_HEIGHT, "w-full", pin.className)}>
+      <ChartContainer ref={pin.ref} onKeyDown={pin.onKeyDown} config={config} className={cn(compact ? "h-30 sm:h-37.5" : CHART_HEIGHT, "w-full", pin.className)}>
         <AreaChart
           title={title}
           data={rows}
-          margin={{ left: 0, right: beside ? labelSpace : NO_LABELS_MARGIN, top: beside ? 8 : 24, bottom: 0 }}
+          margin={{ left: 0, right: beside ? labelSpace : NO_LABELS_MARGIN, top: beside || compact ? 8 : 24, bottom: 0 }}
           onMouseMove={(state) => setLineHovered(lineAt(state))}
           onMouseLeave={() => setLineHovered(null)}
           onClick={pin.onClick}
@@ -207,7 +210,7 @@ export function CohortTrendChart({
           ) : null}
           <CartesianGrid vertical={false} stroke="var(--border)" />
           <DayAxis rows={rows} from={from} />
-          <ValueAxis tickCount={width !== null && width < 448 ? 3 : 5} format={(v) => (metric === "share" ? `${Math.round(v * 100)}%` : formatAxisCount(v))} />
+          <ValueAxis tickCount={compact || (width !== null && width < 448) ? 3 : 5} format={(v) => (metric === "share" ? `${Math.round(v * 100)}%` : formatAxisCount(v))} />
           <ScaleProbe into={yScale} />
           <ChartTooltip
             cursor={{ stroke: "var(--border)", strokeWidth: 1 }}

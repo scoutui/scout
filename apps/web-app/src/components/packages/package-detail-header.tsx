@@ -5,8 +5,12 @@ import { friendlyKind, plural } from "@scoutui/web-shared/client";
 import { kindLabel } from "@/lib/component-facets";
 import { TagChips } from "@/components/tags/tag-chip";
 import { QuickTag } from "@/components/tags/quick-tag";
+import { formatShortDay } from "@/lib/dashboard-format";
+import { formatAbsoluteUtc } from "@/lib/format-absolute";
+import { packageRecordsHref } from "@/lib/governance-map";
 import { versionRangeLabel } from "@/lib/version-order";
 import { PageHeader } from "@/components/ui/page-header";
+import { TextLink } from "@/components/ui/text-link";
 import { MigrationLine } from "@/components/governance/migration-line";
 
 export function PackageDetailHeader({
@@ -14,11 +18,17 @@ export function PackageDetailHeader({
   allTags = [],
   canEdit,
   migrationStatus,
+  records = null,
+  showUses = false,
 }: {
   detail: PackageDetail;
   allTags?: Tag[];
   canEdit: boolean;
   migrationStatus: MigrationStatus;
+  /** What the package's lifecycle records have left, linked to them, or null when it has none. */
+  records?: string | null;
+  /** Counts the package's uses here, for a page with no chart of them. */
+  showUses?: boolean;
 }) {
   // A package is single-framework, so derive it once from its components and
   // show it here instead of repeating a uniform "Kind" column on every row.
@@ -27,6 +37,7 @@ export function PackageDetailHeader({
     .join(" · ");
 
   const versions = versionRangeLabel(detail.versionRange);
+  const [only] = detail.cells;
 
   return (
     <PageHeader
@@ -41,10 +52,17 @@ export function PackageDetailHeader({
       meta={
         <>
           {frameworks ? <span>{frameworks}</span> : null}
-          <span className="tabular-nums">{detail.consumerCount.toLocaleString()} {detail.consumerCount === 1 ? "repo" : "repos"}</span>
+          {detail.consumerCount === 1 && only ? (
+            <>
+              <TextLink href={`/repos/${encodeURIComponent(only.repoId)}`}>{only.repoId}</TextLink>
+              <span title={formatAbsoluteUtc(only.committedAt)}>{formatShortDay(only.committedAt)}</span>
+            </>
+          ) : (
+            <span>{plural(detail.consumerCount, "repo")}</span>
+          )}
           {versions ? <span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span> : null}
-          <span className="tabular-nums">{detail.componentCount.toLocaleString()} components</span>
-          <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
+          <span>{plural(detail.componentCount, "component")} in use</span>
+          {showUses ? <span>{plural(detail.totalOccurrences, "use")}</span> : null}
         </>
       }
       warnings={
@@ -53,9 +71,10 @@ export function PackageDetailHeader({
             <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
               <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
               <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
-              {detail.deprecatedCount === 1 ? "deprecated component in use" : "deprecated components in use"}
+              deprecated in use
             </span>
           ) : null}
+          {records ? <TextLink href={packageRecordsHref(detail.packageName)}>{records}</TextLink> : null}
           <MigrationLine status={migrationStatus} className="text-xs" />
         </>
       }

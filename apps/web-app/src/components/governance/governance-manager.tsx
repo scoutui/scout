@@ -44,6 +44,7 @@ import {
 } from "@/lib/governance-map";
 import { SEARCH_PAST } from "@/lib/tracking-rows";
 import { hrefFrom } from "@/lib/usage-url";
+import { useQuerySyncedState } from "@/lib/use-query-synced-state";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -190,7 +191,8 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
   });
   const router = useRouter();
   const addInUrl = useSearchParams().get("add") === "record";
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useQuerySyncedState(asTyped, asTyped);
+  const [openedFiltered] = useState(query !== "");
   /**
    * Packages the user opened (true) or folded (false). The rest start folded, or open under Show N complete.
    * A search shows its matches open without changing this.
@@ -249,7 +251,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
     arrive();
     window.addEventListener("hashchange", arrive);
     return () => window.removeEventListener("hashchange", arrive);
-  }, []);
+  }, [setQuery]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -341,7 +343,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
         </div>
       ) : (
         <div className="@container space-y-3">
-          {records.length > SEARCH_PAST || query !== "" ? (
+          {records.length > SEARCH_PAST || query !== "" || openedFiltered ? (
             <RecordSearch value={query} onChange={search} count={matches.length} />
           ) : null}
 
@@ -389,6 +391,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
 }
 
 const ALL_REPOS = { kind: "all" } as const;
+const asTyped = (text: string) => text;
 
 // ---------------------------------------------------------------------------
 // Add / Edit dialog

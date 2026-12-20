@@ -96,7 +96,7 @@ The tag's `attribution` is `resolved` to your package, its `version` is set, and
 }
 ```
 
-Once you upload a scan with `npx scout scan`, open the tag's page in the dashboard. The line under its name now reads **Web component**, then your package and version: **From** `@acme/elements · v2.1.0`. The tag also appears in the **Components** table of the package's page, and a lifecycle record on `@acme/elements` now covers it. See [Read a package page](/docs/guides/dashboard/packages#read-a-package-page).
+Once you upload a scan with `npx scout scan`, open the tag's page for that repo in the dashboard. The line under its name now reads **Web component**, then your package and version: **From** `@acme/elements · v2.1.0`. The tag also appears in the **Components** table of the package's page, and a lifecycle record on `@acme/elements` now covers it. See [Read a package page](/docs/guides/dashboard/packages#read-a-package-page).
 
 :::note
 The scan reads only two things from the manifest: which package a tag belongs to and which props it declares. Descriptions, events, and deprecation notes in it don't reach the scan or the dashboard. A tag's prop and event counts come from what each place in the code passes, and only a lifecycle record marks it [deprecated](/docs/reference/glossary#deprecated).

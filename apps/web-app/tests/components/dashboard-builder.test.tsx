@@ -430,7 +430,7 @@ describe("series search", () => {
     expect(sections()).toEqual(["Packages"]);
     expect(screen.getByRole("checkbox", { name: /^Submit\s*Button/ })).toHaveAccessibleName(/^Submit\s*Button\s*@example\/app\s*Local · react-app$/);
 
-    const disclosure = () => screen.getByRole("button", { name: "Show 1 of 2 components in ant-design-vue" });
+    const disclosure = () => screen.getByRole("button", { name: "Show components in ant-design-vue, 1 match" });
     expect(disclosure()).toHaveAttribute("aria-expanded", "true");
     expect(document.getElementById(disclosure().getAttribute("aria-controls") ?? "")).toContainElement(screen.getByRole("checkbox", { name: /^A\s*Button\s*ant-design-vue$/ }));
     expect(screen.queryByRole("checkbox", { name: /^ACard/ })).toBeNull();
@@ -443,7 +443,7 @@ describe("series search", () => {
 
   it("opens a package's components under its row and closes them again, the package still added whole from its own row", () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[vueKits]} repos={[]} components={kitComponents} packages={["ant-design-vue", "naive-ui"]} />);
-    const disclosure = screen.getByRole("button", { name: "Show the 2 components in ant-design-vue" });
+    const disclosure = screen.getByRole("button", { name: "Show components in ant-design-vue, 2 in use" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(disclosure);
     expect(disclosure).toHaveAttribute("aria-expanded", "true");
@@ -466,7 +466,7 @@ describe("series search", () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={parts} packages={["@example/kit"]} />);
     const listed = (disclosure: HTMLElement) =>
       within(document.getElementById(disclosure.getAttribute("aria-controls") ?? "") as HTMLElement).getAllByRole("checkbox").map((c) => c.closest("label")?.textContent?.replace(" @example/kit", ""));
-    const closed = screen.getByRole("button", { name: "Show the 7 components in @example/kit" });
+    const closed = screen.getByRole("button", { name: "Show components in @example/kit, 7 in use" });
     fireEvent.click(closed);
     expect(listed(closed)).toEqual(["Part6", "Part5", "Part4", "Part3", "Part2"]);
     fireEvent.click(screen.getByRole("button", { name: "Show all 7 components in @example/kit" }));
@@ -475,11 +475,25 @@ describe("series search", () => {
     expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
 
     fireEvent.change(seriesBox(), { target: { value: "kit" } });
-    const matched = screen.getByRole("button", { name: "Show 1 of 7 components in @example/kit" });
+    const matched = screen.getByRole("button", { name: "Show components in @example/kit, 1 match" });
     expect(listed(matched)).toEqual(["KitPart"]);
     fireEvent.click(screen.getByRole("button", { name: "Show all 7 components in @example/kit" }));
     expect(listed(matched)).toEqual(["KitPart", "Part6", "Part5", "Part4", "Part3", "Part2", "Part1"]);
     expect(screen.getByRole("checkbox", { name: "Part6 @example/kit" })).toHaveFocus();
+  });
+
+  it("counts the components of a package in use, and still lists those only older scans hold", () => {
+    const kit = (id: string, occurrences: number, lastSeenAt: string | null) => ({ componentId: id, displayName: id, packageName: "@example/kit", disambiguator: null, deprecated: false, occurrences, local: false, lastSeenAt });
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={[kit("Kept", 4, null), kit("Idle", 0, null), kit("Gone", 0, "2026-06-01T00:00:00.000Z")]} packages={["@example/kit"]} />);
+    const disclosure = screen.getByRole("button", { name: "Show components in @example/kit, 1 in use" });
+    expect(disclosure).toHaveTextContent(/^1 in use$/);
+    fireEvent.change(seriesBox(), { target: { value: "gone" } });
+    expect(screen.getByRole("checkbox", { name: /^Gone/ })).toBeInTheDocument();
+  });
+
+  it("opens a new chart on the series it's given", () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kitComponents} packages={["ant-design-vue"]} startWith={[{ kind: "package", packageName: "ant-design-vue" }]} />);
+    expect(screen.getByRole("button", { name: "Remove ant-design-vue" })).toBeInTheDocument();
   });
 
   it("adds a series when its row is checked and removes it when unchecked, and says which once", () => {

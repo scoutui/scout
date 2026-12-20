@@ -1,11 +1,11 @@
 ---
-description: "Open a component to see every repo that uses it and which version each is on, then the props, values, files, and lines that use it in one repo."
+description: "Find every repo that uses a component and which version each is on, then the props, values, files, and lines that use it in one repo."
 sidebar_label: "Find where a component is used"
 ---
 
 # Find where a component is used
 
-Every [component](/docs/reference/glossary#component) has a page that shows which code uses it: across every repo, and inside one repo down to the file and line. For example, open `Button` from `@acme/ui` to see that `storefront` and `checkout` both use it and which version each is on, then which files in `storefront` still set `variant="secondary"`.
+The dashboard shows which code uses a [component](/docs/reference/glossary#component): which repos have it, then which files and lines in each repo. For example, open `Button` from `@acme/ui` to see that `storefront` and `checkout` both use it and which version each is on, then which files in `storefront` still set `variant="secondary"`.
 
 This page assumes the dashboard already has scans uploaded. If it has none, start with [Explore the dashboard](/docs/tutorials/explore-the-dashboard).
 
@@ -15,7 +15,7 @@ Search finds components, packages, repos, [lifecycle records](/docs/reference/gl
 
 1. Select **Search** in the top bar, which is a magnifying glass icon on a phone. From the keyboard, press **⌘K** on a Mac or **Ctrl+K** elsewhere. Those keys work even while you're typing in a field.
 2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, **Repos**, **Migrations**, and **Charts**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`.
-3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its [page across repos](#open-a-component-across-repos). A lifecycle record opens on [its chart](/docs/guides/dashboard/charts#migration-and-retirement-charts), or on the **Migrations** page if it has none.
+3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its package's page, with [its repos listed](#see-which-repos-use-a-component). A lifecycle record opens on [its chart](/docs/guides/dashboard/charts#migration-and-retirement-charts), or on the **Migrations** page if it has none.
 
 **Components** also finds a component by a name files write for it, so `Menu.Item` finds a component named `Item` that files write as `<Menu.Item>`. The result then reads `written as Menu.Item`.
 
@@ -31,23 +31,15 @@ Below it, search offers [Editors and Admins](/docs/guides/manage-people-and-role
 
 Search loads components, packages, and repos the first time you open it, and keeps them until you reload the page. Reload to find anything uploaded since. Lifecycle records and charts are up to date each time you open search.
 
-## Open a component across repos
+## See which repos use a component
 
 1. Select **Packages** in the top navigation.
 2. Type `@acme/ui` into the search box and open the package's row.
-3. In the package page's **Components** table, search for `Button` and select its name.
+3. In the package page's **Components** table, search for `Button` and select it.
 
-![The cross-repo page for the Option component from react-select, with its Deprecated badge, Retired line, and the Used in table with two repos](/img/dashboard/component-across-repos.png)
+If one repo has the component, its page for that repo opens. If several do, the row opens to list them, most [uses](/docs/reference/glossary#use) first, with the [version](/docs/reference/glossary#version) installed in each. Select a repo to open the component's page there.
 
-The header gives the component's type, how many repos use it, and its total [uses](/docs/reference/glossary#use). For a component from a package, it also gives the range of [versions](/docs/reference/glossary#version) those repos are on, such as `3.1.0 – 4.2.0`. If the component is [deprecated](/docs/reference/glossary#deprecated) in any repo, a **Deprecated** badge sits beside its name, and a line under the counts names its replacement or reads **Retired**.
-
-The **Used in** table has one row per repo whose latest scan includes the component, heaviest users first:
-
-- **Version**: the version installed in that repo.
-- **Deprecated**: whether a [lifecycle record](/docs/reference/glossary#lifecycle-record) covers the component.
-- **Committed**: the date of the commit that repo's numbers come from.
-
-Select a row to open the component's page for that repo.
+A [web component](/docs/reference/glossary#web-component) that no scan links to a package isn't on any package page. [Search](#search-from-any-page) for its tag instead: if several repos use it, its page lists them.
 
 Scout lists a component [defined in the repo](/docs/reference/glossary#local) under its workspace package, or under the repo's [root package](/docs/reference/artifact#root-package) when it's outside every workspace package. A scan from an older CLI version doesn't list such a component under any package: open it from the repo, or scan again with the latest CLI.
 

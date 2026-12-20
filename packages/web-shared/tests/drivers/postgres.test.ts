@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { componentKey, type Component, type ScanArtifact, type TagAttribution } from "@scoutui/scan-format";
 import { PostgresDriver } from "../../src/drivers/postgres.js";
-import { projectCohortSeries } from "../../src/cohorts.js";
+import { projectCohortSeries, resolveCohort } from "../../src/cohorts.js";
+import type { DigestScan } from "../../src/digest.js";
+import type { PackageComponentRow } from "../../src/dto.js";
 import { artifact, component, packageExport, repoDeclaration, resolvedAt, tag } from "../helpers/builders.js";
 import { tinyArtifact } from "../fixtures/tiny-artifact.js";
 import { withReadModelDatabase } from "../../../../apps/web-app/tests/helpers/read-model-db.ts";
@@ -150,7 +152,7 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
       expect((await driver.listPackages("repo-a"))[0]).toMatchObject({ consumerCount: 1, totalOccurrences: 1 });
       expect(await driver.getPackage("@x/wc")).toMatchObject({ consumerCount: 2, componentCount: 1 });
       const id = componentKey(tag("x-button"));
-      expect(await driver.getCrossRepoComponent(id)).toMatchObject({ repoCount: 2, totalOccurrences: 2 });
+      expect(await driver.getCrossRepoComponent(id)).toMatchObject({ totalOccurrences: 2, usages: [{}, {}] });
       expect((await driver.listComponents()).find(row => row.componentId === id)).toMatchObject({ repoCount: 2, totalOccurrences: 2 });
       expect(await driver.getPackage("missing")).toBeNull();
       expect(await driver.getCrossRepoComponent("missing")).toBeNull();
@@ -342,8 +344,9 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
         uiTotals,
         { packageName: "@example/icons", consumerCount: 1, componentCount: 1, totalOccurrences: 2, deprecatedCount: 0, distinctVersionCount: 1, versionRange: { oldest: "2.0.0", newest: "2.0.0" } },
       ]);
-      const row = (exportName: string, totalOccurrences: number, consumerCount: number, usage: Component["usage"]) => ({
-        componentId: componentKey(packageExport("@example/ui", exportName)), displayName: exportName, kind: "react-component", disambiguator: null, totalOccurrences, consumerCount, deprecated: false, usage,
+      const row = (exportName: string, usage: Component["usage"], fileCount: number, ...repos: PackageComponentRow["repos"]) => ({
+        componentId: componentKey(packageExport("@example/ui", exportName)), displayName: exportName, kind: "react-component", scope: "external", disambiguator: null,
+        totalOccurrences: repos.reduce((n, r) => n + r.occurrenceCount, 0), consumerCount: repos.length, fileCount, repos, deprecated: false, usage,
       });
       expect(await driver.getPackage("@example/ui")).toEqual({
         ...uiTotals,
@@ -351,8 +354,51 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
           { repoId: "repo-a", version: "1.0.0", occurrenceCount: 4, committedAt: scannedAt },
           { repoId: "repo-b", version: "1.1.0", occurrenceCount: 2, committedAt: scannedAt },
         ],
-        components: [row("Button", 5, 2, "direct"), row("Card", 1, 1, "direct"), row("Tooltip", 0, 1, "none")],
+        components: [
+          row("Button", "direct", 2, { repoId: "repo-a", version: "1.0.0", occurrenceCount: 3 }, { repoId: "repo-b", version: "1.1.0", occurrenceCount: 2 }),
+          row("Card", "direct", 1, { repoId: "repo-a", version: "1.0.0", occurrenceCount: 1 }),
+          row("Tooltip", "none", 0, { repoId: "repo-a", version: "1.0.0", occurrenceCount: 0 }),
+        ],
       });
+    });
+  });
+
+  it("counts a tag in a package only where a repo's scan links it, and lists the repos that don't apart", async () => {
+    await withReadModelDatabase(async pool => {
+      const acmeButton = (attribution: TagAttribution) => component(tag("acme-button"), { attribution });
+      const acmeCard = component(tag("acme-card"), { attribution: attributedTo("@acme/elements") });
+      const id = componentKey(tag("acme-button"));
+      await publishScan(pool, scanOf("acme/shop", "2026-06-01T00:00:00.000Z", [[acmeButton(attributedTo("@acme/elements")), 3], [acmeCard, 1]]), { uploadedByUserId: null });
+      await publishScan(pool, scanOf("acme/docs", "2026-06-02T00:00:00.000Z", [[acmeButton(attributedTo("@acme/legacy")), 2]]), { uploadedByUserId: null });
+      await publishScan(pool, scanOf("acme/admin", "2026-06-03T00:00:00.000Z", [[acmeButton(unattributed), 5]]), { uploadedByUserId: null });
+      const driver = new PostgresDriver(pool);
+
+      const elements = await driver.getPackage("@acme/elements");
+      expect(elements).toMatchObject({ consumerCount: 1, componentCount: 2, totalOccurrences: 4, cells: [{ repoId: "acme/shop", occurrenceCount: 4 }] });
+      expect(elements?.components.map(c => [c.displayName, c.totalOccurrences, c.repos.map(r => r.repoId), c.unlinkedRepos])).toEqual([
+        ["acme-button", 3, ["acme/shop"], [{ repoId: "acme/admin", packageName: null, occurrenceCount: 5 }, { repoId: "acme/docs", packageName: "@acme/legacy", occurrenceCount: 2 }]],
+        ["acme-card", 1, ["acme/shop"], undefined],
+      ]);
+      expect((await driver.getCrossRepoComponent(id))?.usages.map(u => [u.repoId, u.packageName, u.occurrenceCount])).toEqual([
+        ["acme/admin", null, 5], ["acme/shop", "@acme/elements", 3], ["acme/docs", "@acme/legacy", 2],
+      ]);
+    });
+  });
+
+  it("reads one package's history as the whole history counts it, keeping the scans without it", async () => {
+    await withReadModelDatabase(async pool => {
+      const button = component(packageExport("@example/ui", "Button"));
+      const icon = component(packageExport("@example/icons", "Icon"));
+      const card = (attribution: TagAttribution) => component(tag("x-card"), { attribution });
+      await publishScan(pool, scanOf("repo-a", "2026-06-01T00:00:00.000Z", [[icon, 4]], "a-old"), { uploadedByUserId: null });
+      await publishScan(pool, scanOf("repo-a", "2026-06-02T00:00:00.000Z", [[icon, 4], [button, 2], [card(attributedTo("@example/ui")), 1]], "a-new"), { uploadedByUserId: null });
+      await publishScan(pool, scanOf("repo-b", "2026-06-03T00:00:00.000Z", [[button, 5], [card(unattributed), 7]], "b-new"), { uploadedByUserId: null });
+      const driver = new PostgresDriver(pool);
+      const uses = (scans: DigestScan[]) => scans.map(s => [s.meta.scanId, resolveCohort({ kind: "package", packageName: "@example/ui" }, s, []).occurrences]);
+      const only = await driver.listScanDigests(undefined, { packageName: "@example/ui" });
+      expect(uses(only)).toEqual(uses(await driver.listScanDigests()));
+      expect(new Map(uses(only) as [string, number][])).toEqual(new Map([["a-old", 0], ["a-new", 3], ["b-new", 5]]));
+      expect(only.flatMap(s => s.components.map(c => c.id))).not.toContain(icon.id);
     });
   });
 
@@ -373,15 +419,13 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver published scans", () 
         { componentId: panel.id, packageName: null, totalOccurrences: 1, repoCount: 1, repoId: "repo-a", usage: "direct" },
       ]);
       expect(await driver.getCrossRepoComponent(buttonId)).toMatchObject({
-        repoCount: 2,
         totalOccurrences: 4,
-        distinctVersionCount: 2,
         usages: [
           { repoId: "repo-b", version: "1.1.0", occurrenceCount: 3, committedAt: "2026-06-02T00:00:00.000Z" },
           { repoId: "repo-a", version: "1.0.0", occurrenceCount: 1, committedAt: "2026-06-01T00:00:00.000Z" },
         ],
       });
-      expect(await driver.getCrossRepoComponent(panel.id)).toMatchObject({ repoCount: 1, distinctVersionCount: 0, usages: [{ repoId: "repo-a", version: null }] });
+      expect(await driver.getCrossRepoComponent(panel.id)).toMatchObject({ usages: [{ repoId: "repo-a", version: null }] });
     });
   });
 

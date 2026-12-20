@@ -16,6 +16,7 @@ import { derivedChartHref } from "@/lib/derived-dashboards";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { type ChartSummary, type ComponentRow, type RecordMatch, type SavedLists, searchEverything, type SummaryMatch } from "@/lib/identity-search";
 import { type ReadModelUnavailable, readModelTitle } from "@/lib/read-model-state";
+import { componentAcrossReposHref } from "@/lib/package-facets";
 import { claimRecentPages, dropRecentPages, PAGE_KIND_LABEL, type RecentPage, recentHref, recentPages } from "@/lib/recent-pages";
 import { relativeTime } from "@/lib/relative-time";
 import { shortenPath } from "@/lib/shorten-path";
@@ -403,11 +404,11 @@ function RowName({ children, badge, below, prose = false }: { children: ReactNod
 const CONTEXT = "min-w-0 flex-1 truncate text-xs text-muted-foreground sm:flex-initial sm:shrink-9999";
 const FACTS = "shrink-0 text-xs text-muted-foreground tabular-nums sm:order-2 sm:ms-auto";
 
-/** A component in one repo opens that repo's page for it, and one in several opens its page across repos. */
+/** A component in one repo opens that repo's page for it, and one in several opens its row on its package's page. */
 function componentRow(row: ComponentRow<ComponentSummary>): Row {
   const { componentId, deprecated, totalOccurrences, repoCount, repoId } = row.pick;
   return {
-    href: repoId === null ? `/components/${encodeURIComponent(componentId)}` : componentHref(repoId, componentId),
+    href: repoId === null ? componentAcrossReposHref(row.pick) : componentHref(repoId, componentId),
     content: (
       <>
         <RowName badge={deprecated ? <DeprecatedBadge /> : null} below={row.written ? <WrittenAs written={row.written} /> : null}>

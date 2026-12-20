@@ -178,8 +178,11 @@ export class PostgresDriver implements StorageDriver {
     }));
   }
 
-  async listScanDigests(repoId?: string, opts?: { scanId?: string; latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[] }) {
-    return this.read(async reader => reader.digests(await reader.select(repoId, { ...opts, record: !opts?.componentIds }), opts?.componentIds));
+  async listScanDigests(repoId?: string, opts?: { scanId?: string; latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[]; packageName?: string }) {
+    return this.read(async reader => {
+      const scans = await reader.select(repoId, { ...opts, record: !opts?.componentIds });
+      return opts?.packageName === undefined ? reader.digests(scans, opts?.componentIds) : reader.packageDigests(scans, opts.packageName);
+    });
   }
 
   async listComponentsForRepo(repoId: string, q: string, scanId?: string) {
@@ -249,9 +252,9 @@ export class PostgresDriver implements StorageDriver {
   }
 
   async getCrossRepoComponent(componentId: string) {
-    return this.read(async (reader, snapshot) => {
+    return this.read(async reader => {
       const facts = await reader.facts(await reader.select(undefined, { latestOnly: true }), ["id", ...identityFields, "stats", "displayName", "version"], { componentId });
-      return reduceCrossRepoComponent(facts, componentId, await snapshot.listGovernance());
+      return reduceCrossRepoComponent(facts, componentId);
     });
   }
 

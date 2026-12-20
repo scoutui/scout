@@ -448,7 +448,7 @@ describe("ComponentsExplorer details", () => {
     fireEvent.keyDown(link("Same"), { key: "ArrowUp" });
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(requested().slice(2)).toEqual(["/api/repos/r1/components/fresh?scan=S2"]);
-    expect(screen.getByRole("link", { name: "1 other repo" })).toHaveAttribute("href", "/components/grew");
+    expect(screen.getByRole("link", { name: "1 other repo" })).toHaveAttribute("href", "/packages/%40x%2Flib?open=grew");
   });
 
   const used = { occurrenceCount: 1, fileCount: 1 };

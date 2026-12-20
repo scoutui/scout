@@ -6,6 +6,9 @@ import {
   groupRecords,
   leftOf,
   leftText,
+  matchesRecordQuery,
+  packageRecordsHref,
+  packageRecordsLine,
   progressLabels,
   recordCountLabel,
   recordRepoHref,
@@ -66,6 +69,23 @@ const complete = stat("complete", { left: 0, leftIn: [] });
 const unseen = stat("unseen", { left: 0, leftIn: [] });
 
 const rowsOf = (g: PackageGroup | undefined): MapRow[] => g?.rows ?? [];
+
+describe("packageRecordsLine", () => {
+  const lookalike = rec("l", "@acme/old-kit", "Button", by("@acme/old", "Button"));
+  const left = (...stats: Array<[GovernanceRecord, RecordStat]>) => ({ snapshotAt: "2999-01-01T00:00:00.000Z", stats: Object.fromEntries(stats.map(([r, s]) => [r.id, s])), repoCount: 1, sources: [] });
+
+  it("totals the package's own records, as the page it links to groups them, leaving out packages that only mention its name", () => {
+    const records = [button, badge, toast, lookalike];
+    const href = new URL(packageRecordsHref("@acme/old"), "http://localhost");
+    expect(records.filter((r) => matchesRecordQuery(r, href.searchParams.get("q") ?? "")).map((r) => r.id)).toEqual(["b", "g", "t"]);
+    const registry = left([button, stat("active", { left: 1200 })], [badge, stat("active", { left: 34 })], [toast, complete], [lookalike, stat("active", { left: 7 })]);
+    expect(packageRecordsLine("@acme/old", records, registry)).toBe("3 migrations, 1,234 uses left");
+    expect(packageRecordsLine("@acme/old-kit", records, registry)).toBe("1 migration, 7 uses left");
+    expect(packageRecordsLine("@acme/old", [toast], registry)).toBe("1 migration, none left");
+    expect(packageRecordsLine("@acme/old", records, null)).toBe("3 migrations");
+    expect(packageRecordsLine("@acme/new", records, null)).toBeNull();
+  });
+});
 
 describe("groupRecords", () => {
   it("groups records by source package, one record or several, whatever each covers", () => {

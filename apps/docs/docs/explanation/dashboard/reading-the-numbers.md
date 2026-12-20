@@ -18,7 +18,7 @@ When a repo's latest scan isn't ready, its numbers come from its newest scan tha
 Two places read more than the latest scan:
 
 - A repo page opened on an older scan shows that scan.
-- Charts over time, including the migration and retirement charts opened from a repo's **Migrations** tab, read the whole history. Each point in time uses every repo's most recent ready scan as of that moment.
+- Charts over time, including the one under **Uses** on a package page and the migration and retirement charts opened from a repo's **Migrations** tab, read the whole history. Each point in time uses every repo's most recent ready scan as of that moment.
 
 A repo joins a chart over time at its first scan. A line starts at the first scan of a repo that uses it, and when another repo that uses it has its first scan, the line can jump though no code changed. A small ring marks that point.
 
@@ -49,7 +49,7 @@ Whether a component counts once across all your repos, or once per repo, depends
 
 The [version](/docs/reference/glossary#version) shown for a package is the one installed in the repo when the scan ran, not the version range your `package.json` asks for. Components defined in the repo, and web components that belong to no package, have no version and show as unversioned.
 
-The packages list, a package page, and a component's page across repos show the versions in use as a range, from the oldest to the newest, such as `3.1.0 – 4.2.0`. A wide range means some repos are several versions behind others.
+The packages list and a package page show the versions in use as a range, from the oldest to the newest, such as `3.1.0 – 4.2.0`. A wide range means some repos are several versions behind others.
 
 The dashboard doesn't check what's published on npm, so the newest version in the range can be behind the newest release. If every repo is on `4.2.0` and `5.0.0` is out, the range reads `4.2.0`.
 
@@ -66,7 +66,7 @@ Deprecation is recorded once, on the **Migrations** page, not reported by each s
 - A record applies to every repo at once, and to every scan already uploaded. You don't need to rescan, and a migration chart can show the full history from the first scan that used the deprecated component.
 - Nothing in your code or your packages marks a component deprecated, not even a `@deprecated` comment.
 
-On every page, a deprecated count counts each component once, however many repos use it, and only while it has at least one use. A deprecated component a scan lists without using it, such as one the repo defines but never renders, keeps its warning icon but isn't counted. On a component's page across repos, the **Deprecated** column marks each repo where it's deprecated.
+On every page, a deprecated count counts each component once, however many repos use it, and only while it has at least one use. A deprecated component a scan lists without using it, such as one the repo defines but never renders, keeps its warning icon but isn't counted.
 
 ## How a migration's progress is counted
 

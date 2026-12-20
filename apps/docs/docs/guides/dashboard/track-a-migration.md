@@ -65,7 +65,7 @@ Each row on the **Migrations** page reads how much is **Migrated** and how many 
 
 **Change** reads how the uses left have changed since the first day on the record's chart, as an arrow and a number: **↓ 6** in green for fewer, or **↑ 2** in red for more. When every row counts from the same day, the column's heading names it, such as **Since 31 Jul**. Otherwise each row names its own day beside its change, and inside a package, the records leave out the day when they all share the package's. A package's change includes records that have finished. [How the change is counted](/docs/explanation/dashboard/reading-the-numbers#how-the-change-is-counted) explains what it compares.
 
-With more than 10 records, search at the top of the list for a component or package.
+With more than 10 records, search at the top of the list for a component or package. A package's whole name in quotes, such as `"@acme/ui"`, finds only that package's own records. The page URL keeps the search, so you can share the filtered list.
 
 Select a record to open its chart. A migration's chart shows uses over time of `LegacyButton` and `Button`, added up across the repos that have used `LegacyButton`. Each side counts its component from every import path, together with its parts. Until one of those repos uses `Button`, the `Button` line stays at 0. A retirement's chart shows the retired component alone.
 
@@ -81,7 +81,7 @@ To follow one repo, open it from **Repos** and go to its **Migrations** tab. The
 
 No button marks a record complete. It reads **None left** once no repo's latest scan uses `LegacyButton`, so finishing a migration means:
 
-1. Remove the last uses of `LegacyButton` from each repo. To find them, open `LegacyButton` from its package page and see [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used).
+1. Remove the last uses of `LegacyButton` from each repo. To find them, select `LegacyButton` on its package's page and see [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used).
 2. Scan each of those repos and upload the scan. Every repo counts with its latest scan, however old, so a repo not scanned since it last used `LegacyButton` still counts its old uses. [Run in CI](/docs/guides/run-in-ci) keeps scans coming.
 
 Once every record in a package reads **None left**, the package moves behind **Show N complete** at the bottom of the list. If a later scan uses `LegacyButton` again, the record counts it again. Keep the record once it's complete: it still marks any new use as deprecated.
