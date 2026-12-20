@@ -50,7 +50,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 
 - Motion is small and shows what changed. There are no page transitions, staggered rows, or counting numbers.
 - A bare `transition-*` class has the shared speed and curve: 150ms, ease-out. Don't add `duration-*` or `ease-*`.
-- A chart's lines take 200ms to move to their new shape when the range or metric changes. They change at once for a search.
+- A chart's lines take 200ms to move to their new shape when the range or metric changes. They change at once when a tick draws or hides one.
 - `globals.css` turns every transition and animation off under reduced motion. Motion that a script starts has to check the setting itself.
 
 ## Icons
