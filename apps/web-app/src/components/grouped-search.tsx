@@ -206,6 +206,9 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
     const open = toggled.get(name) ?? browsing;
     const listed = all.has(name) ? [...group.rows, ...(listings.get(name) ?? []).filter((r) => !group.rows.some((g) => rowKey(g) === rowKey(r)))] : group.rows;
     const components = count(group.components, "component");
+    const shown = group.matched === null
+      ? group.inUse === undefined ? components : `${group.inUse.toLocaleString()} in use`
+      : group.inUse === undefined ? `${group.matched.toLocaleString()} of ${group.components.toLocaleString()}` : `${group.matched.toLocaleString()} ${group.matched === 1 ? "match" : "matches"}`;
     const local = group.rows.find((r) => r.local);
     return (
       <div key={`package:${name}`}>
@@ -225,11 +228,11 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
               type="button"
               aria-expanded={open}
               aria-controls={id}
-              aria-label={group.matched === null ? `Show the ${components} in ${name}` : `Show ${group.matched.toLocaleString()} of ${components} in ${name}`}
+              aria-label={group.inUse !== undefined ? `Show components in ${name}, ${shown}` : group.matched === null ? `Show the ${components} in ${name}` : `Show ${shown} components in ${name}`}
               onClick={() => setToggled(new Map(toggled).set(name, !open))}
               className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-sm ps-1.5 pe-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
             >
-              {group.matched === null ? components : `${group.matched.toLocaleString()} of ${group.components.toLocaleString()}`}
+              {shown}
               <ChevronRight aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
             </button>
           ) : null}

@@ -211,6 +211,8 @@ export type SearchGroup<T> = {
   packageName: string;
   /** How many components the package holds. */
   components: number;
+  /** How many of them are in use, for a search that shows that instead. */
+  inUse?: number;
   /** How many of its components the search matches by their own names, or null when only the package's name matches. */
   matched: number | null;
   /** The components it lists while open: those matches, or else its FIRST_COMPONENTS most used. */
@@ -396,9 +398,12 @@ function seriesCandidates(components: PickableComponent[], added: ReadonlySet<st
   });
 }
 
-/** The chart builder's search over components, grouped by package, as `groupByPackage` groups them. */
+/** The chart builder's search over components, grouped by package, as `groupByPackage` groups them, with how many of each package's are in use. */
 export function groupSeries(input: Pick<SeriesSearchInput, "components" | "packages" | "query" | "added">): GroupedRows<CohortSelector> {
-  return groupByPackage({ candidates: seriesCandidates(input.components, input.added), packages: input.packages, query: input.query });
+  const result = groupByPackage({ candidates: seriesCandidates(input.components, input.added), packages: input.packages, query: input.query });
+  const inUse = new Map<string | null, number>();
+  for (const c of input.components) if (c.occurrences > 0) inUse.set(c.packageName, (inUse.get(c.packageName) ?? 0) + 1);
+  return { ...result, groups: result.groups.map((g) => ({ ...g, inUse: inUse.get(g.packageName) ?? 0 })) };
 }
 
 /**

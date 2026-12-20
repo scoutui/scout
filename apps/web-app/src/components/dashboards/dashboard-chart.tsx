@@ -30,7 +30,7 @@ const RANGES: Array<{ value: ChartRange; label: string }> = [
  * `migration` chart, each change is coloured by the way its line's role should move. With `onQueryChange`, the
  * table's search is `query`, and a trend chart draws only the series it matches. With `onShownChange`, the line a
  * trend chart shows on its own is `shown`. A chart over time colours its lines with `lineColors`, any other chart with
- * `barColors`. `title` names a plotted chart for assistive tech. With `used`, a trend chart's table lists the
+ * `barColors`. `title` names a plotted chart for assistive tech. `compact` draws a trend chart short and unnamed. With `used`, a trend chart's table lists the
  * components one repo still uses behind each line.
  */
 export function DashboardChart({
@@ -49,6 +49,7 @@ export function DashboardChart({
   shown,
   onShownChange,
   used,
+  compact,
 }: {
   title: string;
   label?: ReactNode;
@@ -65,6 +66,7 @@ export function DashboardChart({
   shown?: string | null | undefined;
   onShownChange?: ((cohortKey: string | null) => void) | undefined;
   used?: SeriesComponents | undefined;
+  compact?: boolean;
 }) {
   if (isEmptyView(view)) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Couldn't find the components in this chart.</p>;
@@ -81,7 +83,7 @@ export function DashboardChart({
       <div>
         <ChartHeading label={label} view={view} range={range} onRangeChange={onRangeChange} />
         {config.chartType === "trend" ? (
-          <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} used={used} />
+          <CohortTrendChart title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} metric={config.metric} showLegend={showLegend} from={from} change={shownChange && since !== null ? { since, byKey: shownChange, byRole: migration } : undefined} paths={paths} query={query} onQueryChange={onQueryChange} shown={shown} onShownChange={onShownChange} used={used} compact={compact ?? false} />
         ) : (
           <CohortShareOverTime title={title} series={visible.series} coverage={view.coverage} colors={colors} deprecatedOnly={deprecatedOnly} showLegend={showLegend} from={from} />
         )}

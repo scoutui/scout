@@ -90,6 +90,7 @@ export function DashboardBuilder({
   deprecatedPackages,
   saved,
   duplicate = false,
+  startWith = [],
 }: {
   libraryTags: LibraryTag[];
   repos: string[];
@@ -100,13 +101,15 @@ export function DashboardBuilder({
   /** A saved chart to edit: the builder opens with it and saves back to it, or with `duplicate`, saves a new chart. */
   saved?: Pick<Dashboard, "id" | "name" | "description" | "config" | "visibility">;
   duplicate?: boolean;
+  /** The series a new chart opens with. */
+  startWith?: CohortSelector[];
 }) {
   const [name, setName] = useState(saved?.name ?? "");
   const [description, setDescription] = useState(saved?.description ?? "");
   const [scopeRepoId, setScopeRepoId] = useState<string | null>(
     saved?.config.scope.kind === "repo" ? saved.config.scope.repoId : null,
   );
-  const [cohorts, setCohorts] = useState<CohortSelector[]>(saved?.config.cohorts ?? []);
+  const [cohorts, setCohorts] = useState<CohortSelector[]>(saved?.config.cohorts ?? startWith);
   const [chartType, setChartType] = useState<ChartType>(saved?.config.chartType ?? "trend");
   const [metric, setMetric] = useState<DashboardMetric>(saved?.config.metric ?? "count");
   const [range, setRange] = useState<ChartRange>(saved?.config.range ?? "all");
