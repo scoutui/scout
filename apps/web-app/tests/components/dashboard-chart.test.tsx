@@ -830,15 +830,18 @@ describe("DashboardChart five lines", () => {
     await waitFor(() => expect(curve(container, "package:kit-00")?.getAttribute("stroke-opacity")).toBe("1"));
   });
 
-  it("names up to four lines drawn at their ends, and does nothing more than light a line when its name is clicked", () => {
+  it("names no line at its end and keeps the plot as wide whatever the number of lines ticked", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
     const [config, view] = trendOf(kits(6));
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
-    fireEvent.click(tickOf("kit-04"));
     const surface = container.querySelector(".recharts-surface") as HTMLElement;
-    const name = within(surface).getByText("kit-00");
-    expect(within(surface).queryByRole("button")).toBeNull();
-    fireEvent.click(name);
-    expect(drawn(container)).toHaveLength(4);
+    const plotWidth = () => container.querySelector(".recharts-cartesian-grid-horizontal line")?.getAttribute("x2");
+    const wide = plotWidth();
+    for (const kit of ["kit-04", "kit-03", "kit-02"]) {
+      fireEvent.click(tickOf(kit));
+      expect(surface.textContent).not.toContain("kit-");
+      expect(plotWidth()).toBe(wide);
+    }
   });
 
   it("lists the lines drawn in the tooltip, then how many more the chart has", async () => {

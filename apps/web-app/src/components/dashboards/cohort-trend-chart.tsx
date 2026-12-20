@@ -53,8 +53,8 @@ const LINE_REACH = 10;
  * series' latest value; with `change`, it is that table from two series, with each series' change since
  * `change.since`. `paths` tells same-named components apart there and at the lines' ends. With no table, a row of names
  * under the chart names the lines when the names can't sit beside it. With `onShownChange`, the line shown on its own is
- * `shown`. With `lines`, the chart draws only `lines.drawn`, the table ticks which, no line shows on its own, and the
- * tooltip says how many more the chart has. A search in the table finds rows and leaves the lines drawn as they are.
+ * `shown`. With `lines`, the chart draws only `lines.drawn`, the table ticks which, no line shows on its own, only a lit
+ * line is named on the plot whatever the number drawn, and the tooltip says how many more the chart has. A search in the table finds rows and leaves the lines drawn as they are.
  * With `from`, the x-axis starts there and points before it fall outside the plot. `title` names the chart for
  * assistive tech. With `used`, the legend is that table whatever the number of series, with the components one repo
  * still uses behind each; it also shows while there are too few scans to draw a line. `compact` draws a short chart
@@ -148,9 +148,10 @@ export function CohortTrendChart({
   const markRoom = (key: string) => (series.find((x) => x.cohortKey === key)?.role === "deprecated" ? MARK_ROOM : 0);
   // Up to END_LABELS_UP_TO lines drawn, each line's name sits beside the plot at its end, once the chart has measured
   // its width and while the names take LABEL_SHARE of it or less and the plot keeps PLOT_FLOOR px.
+  const labelled = !lines && series.length <= END_LABELS_UP_TO;
   const labelRoom = width === null ? 0 : width * LABEL_SHARE;
   const named =
-    !compact && width !== null && series.length <= END_LABELS_UP_TO
+    !compact && width !== null && labelled
       ? endLabelLines(series, {
           shared,
           mark,
@@ -171,7 +172,7 @@ export function CohortTrendChart({
     return { cohortKey, role: s?.role, color: colors.get(cohortKey) ?? "", ts: Date.parse(end?.t ?? ""), value: end?.value ?? 0, lines };
   });
   const lit = series.find((s) => s.cohortKey === highlighted);
-  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(series.length <= END_LABELS_UP_TO ? series.filter((s) => s !== lit) : [])];
+  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(labelled ? series.filter((s) => s !== lit) : [])];
   const names = endLabelLines(inside, { shared, mark, paths: {}, column: Number.POSITIVE_INFINITY, width: () => 0, beside: () => 0 }).map(({ cohortKey, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
     const points = s?.points ?? [];
@@ -270,7 +271,7 @@ export function CohortTrendChart({
               />
             );
           })}
-          {beside ? <EndLabels labels={ends} shown={shown} dimmed={(key) => highlighted !== null && highlighted !== key} onHover={setHovered} onToggle={lines ? undefined : toggleShown} /> : null}
+          {beside ? <EndLabels labels={ends} shown={shown} dimmed={(key) => highlighted !== null && highlighted !== key} onHover={setHovered} onToggle={toggleShown} /> : null}
           {names.length > 0 ? <InsideNames names={names} lit={lit !== undefined} dimmed={(key) => highlighted !== null && highlighted !== key} /> : null}
         </AreaChart>
       </ChartContainer>
@@ -372,8 +373,8 @@ function usePlotScales() {
 
 /**
  * Each label beside the plot at its line's end, moved down or up just clear of the others. A label that moved is joined
- * to its line's end by a leader in the line's colour. Hovering a label lights its line. With `onToggle`, each label is a
- * button: focusing it lights its line too, and clicking it, Enter or Space shows that line on its own.
+ * to its line's end by a leader in the line's colour. Each label is a button: hovering or focusing it lights its line,
+ * and clicking it, Enter or Space shows that line on its own.
  */
 function EndLabels({
   labels,
@@ -386,7 +387,7 @@ function EndLabels({
   shown: string | null;
   dimmed: (cohortKey: string) => boolean;
   onHover: (cohortKey: string | null) => void;
-  onToggle?: ((cohortKey: string) => void) | undefined;
+  onToggle: (cohortKey: string) => void;
 }) {
   const scales = usePlotScales();
   if (!scales) return null;
@@ -404,24 +405,6 @@ function EndLabels({
       {ends.map((end, i) => {
         const top = placed[i] ?? end.cy;
         const parts = end.lines.flat();
-        const label = (
-          <>
-            {labelMoved(end.cy, top) ? (
-              <polyline points={`${end.cx + 6},${end.cy} ${end.cx + 10},${end.cy} ${left - 4},${top}`} fill="none" stroke={end.color} strokeWidth={1} />
-            ) : null}
-            {end.role === "deprecated" ? <AlertTriangle aria-hidden x={left} y={top - MARK / 2} size={MARK} color={end.color} /> : null}
-            {end.lines.map((line, n) => (
-              <NameText key={line.join(" ")} parts={line} line={n} x={left + (n === 0 && end.role === "deprecated" ? MARK_ROOM : 0)} y={top + n * LABEL_LINE} dy={5} />
-            ))}
-          </>
-        );
-        if (!onToggle) {
-          return (
-            <g key={end.cohortKey} onMouseEnter={() => onHover(end.cohortKey)} onMouseLeave={() => onHover(null)} opacity={dimmed(end.cohortKey) ? 0.25 : 1} className="transition-opacity">
-              {label}
-            </g>
-          );
-        }
         return (
           <g
             key={end.cohortKey}
@@ -454,7 +437,13 @@ function EndLabels({
             opacity={dimmed(end.cohortKey) ? 0.25 : 1}
             className="cursor-pointer transition-opacity"
           >
-            {label}
+            {labelMoved(end.cy, top) ? (
+              <polyline points={`${end.cx + 6},${end.cy} ${end.cx + 10},${end.cy} ${left - 4},${top}`} fill="none" stroke={end.color} strokeWidth={1} />
+            ) : null}
+            {end.role === "deprecated" ? <AlertTriangle aria-hidden x={left} y={top - MARK / 2} size={MARK} color={end.color} /> : null}
+            {end.lines.map((line, n) => (
+              <NameText key={line.join(" ")} parts={line} line={n} x={left + (n === 0 && end.role === "deprecated" ? MARK_ROOM : 0)} y={top + n * LABEL_LINE} dy={5} />
+            ))}
           </g>
         );
       })}
