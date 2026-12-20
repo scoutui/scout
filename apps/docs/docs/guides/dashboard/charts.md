@@ -58,10 +58,10 @@ If the preview reads **Trends appear once these repos have been scanned more tha
 The **Series** list charts more than tags. With nothing typed, it lists your tags under **Tags**, **Local components** under **Your code**, and packages under **Packages**. Type in **Add a series** to search components too, including ones your repos no longer use.
 
 - **Local components** counts every component [defined in the repo](/docs/reference/glossary#local) rather than imported from a package.
-- A package, such as `@acme/icons`, adds the whole package as one series. To pick from its components instead, press its component count, such as **52 components**: its five most used components open under it, and **Show all 52** lists the rest. Press the count again to close the package.
+- A package, such as `@acme/icons`, adds the whole package as one series. To pick from its components instead, press its count, such as **52 in use**: its five most used components open under it, and **Show all 60** lists the rest, including those no longer used. Press the count again to close the package.
 - A component adds just that component, such as `Button` from `@acme/ui`. A component defined in your own code reads **Local** and its repo, such as **Local · storefront**, in place of a package. When two components in a package share a name, each shows the entry point or file that distinguishes them, such as `button`.
 
-While you type, each matching component shows under its package, whose count says how many of its components match, such as **4 of 126**. A package whose name matches shows its five most used components instead, with **Show all** for the rest. A component with no package shows under **No package**.
+While you type, each matching component shows under its package, whose count says how many of its components match, such as **4 matches**. A package whose name matches shows its five most used components instead, with **Show all** for the rest. A component with no package shows under **No package**.
 
 To find a component in one package, type a word from the package's name, then the start of the component's, such as `icons arrow` for the arrow icons in `@acme/icons`. A search shows at most 50 components: keep typing to narrow it, or clear the search and open a package to see all of its components.
 

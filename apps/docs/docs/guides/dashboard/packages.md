@@ -1,5 +1,5 @@
 ---
-description: "See which packages your repos use, which are on more than one version, and which carry deprecated components, then open a package to see who uses it and how."
+description: "See which packages your repos use, which are on more than one version, and which carry deprecated components, then open a package to see whether its use is growing, who uses it, and which components."
 sidebar_label: "Packages"
 ---
 
@@ -34,25 +34,31 @@ If the list reads **No packages tracked yet.**, no one has uploaded a scan. [Run
 
 Select a row to open the package's page.
 
-The line under the package name gives its framework, how many repos use it, the range of versions they're on, and how many components and uses it has. [Versions](/docs/explanation/dashboard/reading-the-numbers#versions) explains where the versions come from.
+The line under the package name gives its framework, how many repos use it, the range of versions they're on, and how many of its components are in use. When only one repo uses the package, the line names that repo and the date of its commit instead of a repo count. [Versions](/docs/explanation/dashboard/reading-the-numbers#versions) explains where the versions come from.
 
-When deprecated components are in use, a **deprecated components in use** line counts them. When a [lifecycle record](/docs/reference/glossary#lifecycle-record) covers the whole package, a line reads **Replaced by** with its replacement, or **Retired:** with the reason.
+When deprecated components are in use, **deprecated in use** counts them. When the package has [lifecycle records](/docs/reference/glossary#lifecycle-record), a link such as **5 migrations, 659 uses left** opens the **Migrations** page on those records. When a record covers the whole package, the line also reads **Replaced by** with its replacement, or **Retired:** with the reason.
+
+### See whether its use is growing
+
+**Uses** gives the package's uses now, how much they changed since the first day on the chart, and the chart. A repo's first scan isn't counted as a change: it reads, for example, **2 repos added**. [Editors and Admins](/docs/guides/manage-people-and-roles) can press **Open as chart** to start a [chart](/docs/guides/dashboard/charts) with the same line.
+
+Until the dashboard has two scans of a repo that uses the package, there's no chart, and the line under the package name gives the uses.
 
 ### See who uses it
 
-**Used in** has one row per repo and version, so a repo on two versions of `@acme/ui` gets two rows. **Commit** gives the date of the commit each repo's numbers come from.
+When several repos use the package, **Used in** has one row per repo and version, so a repo on two versions of `@acme/ui` gets two rows. **Commit** gives the date of the commit each repo's numbers come from.
 
 Select a row to open that repo's **Components** tab filtered to this package. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
 
 ### See which components are used
 
-**Components** lists the package's components, most-used first, with how many **Repos** use each and their total **Uses**. Search by name, or press the **deprecated** chip to show only deprecated components in use.
+**Components** lists the package's components, most-used first, with the total **Uses** of each. It also gives how many **Repos** use each component, or how many **Files** when one repo uses the package. Search by name, press the **deprecated** chip to show only deprecated components in use, or press **no uses** to show only those nothing uses.
 
-The table also lists components with no uses, so it can have more rows than the header's component count.
+Components with no uses are in the table too, so it can have more rows than the header's component count.
 
 The same name can appear on two rows when repos import a component through two entry points, such as `@acme/ui` and `@acme/ui/button`. They're two components, and the subpath row shows `button` under the name.
 
-Select a component to open its page across repos. See [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used).
+Select a component to see the files that use it. If several repos have it, its row opens to list them, and you select a repo there. See [Find where a component is used](/docs/guides/dashboard/find-where-a-component-is-used).
 
 ## Tag a package from its page
 
@@ -77,13 +83,13 @@ Different parameters must all match, and repeating `tag` matches any of the tags
 /packages?tag=acme-ui&versions=multi&deprecated=true
 ```
 
-A package page's **Components** table keeps its search and **deprecated** chip in the URL the same way, using `q` and `deprecated=true`.
+A package page's **Components** table keeps its search, chips, and open rows in the URL the same way, using `q`, `deprecated=true`, `unused=true`, and `open` with a component's id.
 
 ## Good to know
 
 - A package that only re-exports components from another package isn't listed. If your code imports `Button` through `@acme/all`, which re-exports it from `@acme/ui`, `Button` counts under `@acme/ui`, at the installed version of `@acme/ui`.
 - A dash (`—`) in **Version** means the scans recorded no version. The package either holds components [defined in the repo](/docs/reference/glossary#local), as a workspace package or the repo's [root package](/docs/reference/artifact#root-package) does, or it's an installed package whose version the scan couldn't read.
-- A [web component](/docs/reference/glossary#web-component) appears under a package only when the scan links the tag to it. [Link web components to your package](/docs/guides/link-web-components-to-your-package) shows how.
+- A [web component](/docs/reference/glossary#web-component) appears under a package only when the scan links the tag to it. When some repos' scans link a tag and others don't, the package counts only the repos that link it. The tag's open row lists the others as **not linked, so not counted**. [Link web components to your package](/docs/guides/link-web-components-to-your-package) shows how.
 
 ## Next step
 
