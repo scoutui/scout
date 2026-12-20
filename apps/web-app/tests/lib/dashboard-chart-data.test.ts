@@ -217,6 +217,19 @@ describe("lines drawn past five", () => {
     expect(renameLine(undefined, key(3), "package:x")).toBeUndefined();
   });
 
+  it("gives no line to a saved series the view doesn't draw, past five saved", () => {
+    const saved = (count: number): CohortSelector[] => Array.from({ length: count }, (_, i) => ({ kind: "package", packageName: `p${i + 1}` }));
+    const six = savedChartCohorts(saved(6), twelve.slice(1, 6));
+    expect(six.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(drawnKeys(six, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(drawnKeys(six, [key(1), key(2), key(3), key(4), key(5)])).toEqual([2, 3, 4, 5, 6].map(key));
+    const seven = savedChartCohorts(saved(7), twelve.slice(1, 7));
+    expect(seven).toHaveLength(6);
+    expect(drawnKeys(seven, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(lineSlots(seven, [key(1), key(2), key(3), key(4), key(5)])).toEqual([null, key(2), key(3), key(4), key(5)]);
+    expect(savedChartCohorts(saved(5), twelve.slice(1, 5)).map((c) => c.cohortKey)).toEqual([1, 2, 3, 4, 5].map(key));
+  });
+
   it("folds the lines a stacked chart doesn't draw into one band, so shares stay over every series", () => {
     const rows = [{ t: "2026-01-01", ts: 1, a: 4, b: 2, c: 1, d: 3 }];
     const folded = withOthers(rows, ["a", "b", "c", "d"], ["a", "c"]);

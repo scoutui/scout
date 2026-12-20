@@ -885,12 +885,13 @@ describe("DashboardChart five lines", () => {
     expect(drawn(container).map(([key]) => key)).toEqual(["package:kit-06"]);
   });
 
-  it.fails("draws every line a chart has when one of its six saved series is gone from the view", () => {
+  it("draws every line a chart has when one of its six saved series is gone from the view", () => {
     const all = kits(6);
     const [config] = trendOf(all);
     const view: DashboardView = { kind: "series", series: all.slice(1), coverage: yearCoverage };
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(drawn(container)).toHaveLength(5);
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 });
 

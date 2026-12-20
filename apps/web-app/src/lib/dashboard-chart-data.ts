@@ -231,16 +231,17 @@ export function drawnChartCohorts(view: DashboardView): Array<ChartCohort & { la
 
 /**
  * A chart's saved cohorts in saved order, each with the colour and role of its
- * drawn cohort. A saved cohort the view doesn't draw keeps its place with no colour.
+ * drawn cohort. A saved cohort the view doesn't draw keeps its place with no colour,
+ * or past LINE_LIMIT saved is left out, so it takes no line.
  * A governance chart's selectors name none of the series it draws, so those come
  * alone, in drawn order.
  */
 export function savedChartCohorts(selectors: CohortSelector[], drawn: ChartCohort[]): ChartCohort[] {
   const byKey = new Map(drawn.map((c) => [c.cohortKey, c]));
   if (!selectors.some((selector) => byKey.has(cohortKey(selector)))) return drawn;
-  const saved = selectors.map((selector) => {
+  const saved = selectors.flatMap((selector) => {
     const key = cohortKey(selector);
-    return byKey.get(key) ?? { cohortKey: key, color: "" };
+    return byKey.get(key) ?? (selectors.length > LINE_LIMIT ? [] : { cohortKey: key, color: "" });
   });
   const named = new Set(saved.map((c) => c.cohortKey));
   return [...saved, ...drawn.filter((c) => !named.has(c.cohortKey))];
