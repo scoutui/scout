@@ -393,11 +393,11 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
           ) : null}
           {mark?.kind === "added" ? <Badge variant="outline" className={MARK_BADGE}>Added</Badge> : null}
         </div>
-        <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <div className="flex flex-wrap items-baseline gap-x-3.5 overflow-x-clip">
           <WrittenName component={r} search={search} />
-          {r.disambiguator ? <SeparatorDot className="first:hidden" /> : null}
           {r.disambiguator ? (
-            <div className="min-w-0 whitespace-normal wrap-anywhere text-code text-muted-foreground">
+            <div className="relative min-w-0 whitespace-normal wrap-anywhere text-code text-muted-foreground">
+              <SeparatorDot className="absolute -start-3" />
               {shortPath === undefined || shortPath === r.disambiguator ? (
                 <SlashBreaks text={r.disambiguator} />
               ) : (

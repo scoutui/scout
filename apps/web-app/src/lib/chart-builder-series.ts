@@ -7,7 +7,7 @@ export type PickableComponent = {
   displayName: string;
   packageName: string | null;
   disambiguator: string | null;
-  /** The other names files render it under, the most used first. */
+  /** The other names files render it under. */
   writtenNames?: readonly string[] | undefined;
   deprecated: boolean;
   occurrences: number;

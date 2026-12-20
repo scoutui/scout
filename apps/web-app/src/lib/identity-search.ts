@@ -21,9 +21,9 @@ export type SearchRow<T = IdentityPick> =
       repoId?: string | undefined;
       refusal: string | null;
       matched: Array<[number, number]>;
-      /** The other names files render it under, the most used first. */
+      /** The other names files render it under. */
       writtenNames?: readonly string[] | undefined;
-      /** The written name the search finds it by when its own name doesn't match, with the parts that matched. */
+      /** The written name the search finds it by when its own name doesn't match as well, with the parts that matched. */
       written?: { name: string; matched: Array<[number, number]> };
       pick: T;
       added?: boolean;
@@ -56,7 +56,7 @@ export const LOCAL_COMPONENTS = "Local components";
 type Range = [number, number];
 type Word = { start: number; text: string };
 type Match = { tier: number; matched: Range[] };
-/** A component's match, with the written name that matched when its own name doesn't. */
+/** A component's match, with the written name that matched when its own name doesn't match as well. */
 type ComponentMatch = Match & { written?: { name: string; matched: Range[] } };
 
 /** A name's words, lower-cased: split at anything but letters and digits, at capitals and at digits (`NButton` is `n`, `button`). */
@@ -145,17 +145,16 @@ function matchName(terms: string[], name: string, packageName: string | null): M
 }
 
 /**
- * How a component matches: by its own name, or else by the written name that matches best, which ranks just after an
- * own name that matches as well.
+ * How a component matches: by whichever of its own name and its written names matches best. A written name ranks just
+ * after an own name that matches as well.
  */
 function matchComponent<T>(terms: string[], row: ComponentRow<T>): ComponentMatch | null {
   const own = matchName(terms, row.exportName, row.packageName);
-  if (own) return own;
   const written = (row.writtenNames ?? []).flatMap((name): ComponentMatch[] => {
     const m = matchName(terms, name, row.packageName);
     return m ? [{ tier: m.tier + 0.5, matched: [], written: { name, matched: m.matched } }] : [];
   });
-  return written.sort((a, b) => a.tier - b.tier)[0] ?? null;
+  return [...(own ? [own] : []), ...written].sort((a, b) => a.tier - b.tier)[0] ?? null;
 }
 
 /** The ranges sorted by start, overlapping ones joined. */
@@ -293,11 +292,11 @@ export function listPackage<T>(candidates: Candidate<T>[], packageName: string):
 /**
  * A search over components, grouped by package. With nothing typed, it lists every package in `packages` by use,
  * closed: with no components under it. Otherwise a package is listed when every word matches its name, or when it
- * holds components the search matches: every word matches the component's name or its package's, and at least one
- * matches the component's, where the name is its own or else a written one. A package listed for its components lists those, best first; one listed only for
- * its name lists its FIRST_COMPONENTS most used. Packages list by their best match across their name and their
- * components, then by use. Components no package holds follow. Past `MAX_COMPONENT_ROWS` components across the list,
- * it stops. `refuseWhole` says why a package can't be picked whole.
+ * holds components the search matches: every word matches one name of the component's, its own or a written one, or its
+ * package's name, and at least one matches the component's. A package listed for its components lists those, best
+ * first; one listed only for its name lists its FIRST_COMPONENTS most used. Packages list by their best match across
+ * their name and their components, then by use. Components no package holds follow. Past `MAX_COMPONENT_ROWS`
+ * components across the list, it stops. `refuseWhole` says why a package can't be picked whole.
  */
 export function groupByPackage<T>(input: {
   candidates: Candidate<T>[];
