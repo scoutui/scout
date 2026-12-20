@@ -270,8 +270,8 @@ describe("editing a saved chart", () => {
     expect(await swatch("KitA")).toContain("var(--viz-primary)");
     expect(await swatch("KitC")).toContain("var(--viz-cat-3)");
     expect(await swatch("KitE")).toContain("var(--viz-cat-5)");
-    expect(await swatch("KitF")).not.toContain("var(--viz");
-    expect(await swatch("KitH")).not.toContain("var(--viz");
+    expect(await swatch("KitF")).toBe("transparent");
+    expect(await swatch("KitH")).toBe("transparent");
   });
 });
 
@@ -785,8 +785,22 @@ describe("five lines", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remove Kit06 · @example/kit" }));
     await waitFor(() => expect(screen.queryByText(/ lines$/)).toBeNull());
     expect(within(screen.getByRole("table")).queryAllByRole("checkbox")).toEqual([]);
+    expect(["Kit00", "Kit02", "Kit05"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-5)"]);
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     await waitFor(() => expect(actions.save).toHaveBeenCalledTimes(2));
+    expect(savedConfig()).not.toHaveProperty("lines");
+  });
+
+  it("gives a series the preview leaves out no line, and saves no ticks when five or fewer of the rest are left", async () => {
+    const shown = actions.preview.getMockImplementation();
+    actions.preview.mockImplementation(async (config: { cohorts: Array<{ componentId: string }> }) => shown?.({ ...config, cohorts: config.cohorts.filter((c) => c.componentId !== "gone") }));
+    const saved = kitsSaved(5);
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(5)} packages={[]} saved={{ ...saved, config: { ...saved.config, cohorts: [...saved.config.cohorts, { kind: "component", componentId: "gone" }], lines: ["component:gone", key(1), key(2), key(3), key(4)] } }} />);
+    expect(await screen.findByText("Unknown component")).toBeInTheDocument();
+    expect(screen.queryByText(/ lines$/)).toBeNull();
+    expect(rowOf("Kit00").querySelector("rect")?.getAttribute("fill")).toBe("var(--viz-primary)");
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(actions.save).toHaveBeenCalled());
     expect(savedConfig()).not.toHaveProperty("lines");
   });
 });
