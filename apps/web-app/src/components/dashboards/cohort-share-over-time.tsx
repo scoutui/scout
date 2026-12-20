@@ -49,21 +49,24 @@ export function CohortShareOverTime({
   const pin = usePinnedTooltip();
 
   const rows = useMemo(() => seriesToRows(series), [series]);
-  const bands = stackBands(series, lines?.drawn ?? series.map((s) => s.cohortKey));
-  const stack = bands.map((s) => s.cohortKey);
-  const latestOf = (s: CohortSeries) => s.points[s.points.length - 1]?.value ?? 0;
-  const total = series.reduce((sum, s) => sum + latestOf(s), 0);
-  const rest = series.filter((s) => !stack.includes(s.cohortKey));
-  const latest: ShareSegment[] = bands.map((s) => ({
-    cohortKey: s.cohortKey,
-    label: s.label,
-    value: s.cohortKey === OTHERS_KEY ? rest.reduce((sum, r) => sum + latestOf(r), 0) : latestOf(s),
-    role: s.role,
-    deprecatedOnly: deprecatedOnly.has(s.cohortKey),
-  }));
-  const listed = series.map((s) => ({ ...s, points: s.points.map((p, n) => (n === s.points.length - 1 ? { ...p, value: total > 0 ? p.value / total : 0 } : p)) }));
-  const shareRows = expandRowShares(seriesToRows(bands), stack);
-  const bandColors = new Map([...colors, [OTHERS_KEY, OTHERS.color]]);
+  const drawn = lines?.drawn;
+  const { bands, stack, shareRows, latest, listed } = useMemo(() => {
+    const bands = stackBands(series, drawn ?? series.map((s) => s.cohortKey));
+    const stack = bands.map((s) => s.cohortKey);
+    const latestOf = (s: CohortSeries) => s.points[s.points.length - 1]?.value ?? 0;
+    const total = series.reduce((sum, s) => sum + latestOf(s), 0);
+    const rest = series.filter((s) => !stack.includes(s.cohortKey));
+    const latest: ShareSegment[] = bands.map((s) => ({
+      cohortKey: s.cohortKey,
+      label: s.label,
+      value: s.cohortKey === OTHERS_KEY ? rest.reduce((sum, r) => sum + latestOf(r), 0) : latestOf(s),
+      role: s.role,
+      deprecatedOnly: deprecatedOnly.has(s.cohortKey),
+    }));
+    const listed = series.map((s) => ({ ...s, points: s.points.map((p, n) => (n === s.points.length - 1 ? { ...p, value: total > 0 ? p.value / total : 0 } : p)) }));
+    return { bands, stack, shareRows: expandRowShares(seriesToRows(bands), stack), latest, listed };
+  }, [series, drawn, deprecatedOnly]);
+  const bandColors = useMemo(() => new Map([...colors, [OTHERS_KEY, OTHERS.color]]), [colors]);
   const lit = hovered === null || stack.includes(hovered) ? hovered : OTHERS_KEY;
 
   if (rows.length < 2) {
