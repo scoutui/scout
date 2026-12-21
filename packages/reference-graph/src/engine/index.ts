@@ -1,6 +1,6 @@
 import type { Graph, FileGraph, JsxUsage, TagUsage, BindingDecl, ImportRecord, Reference, InferredType } from "../index.js";
 import type { Dialect, UsageKind } from "../types/file-graph.js";
-import { isTemplateDialect } from "../types/file-graph.js";
+import { dialectProfile, isTemplateFile } from "../types/file-graph.js";
 import type { OccurrenceVia } from "../types/occurrence-via.js";
 import type { ChainBailedCode, Known, PropValueState, UnresolvedReason } from "@scoutui/scan-format";
 import { parseCompoundExport } from "@scoutui/scan-format";
@@ -312,7 +312,7 @@ export function resolve(graph: Graph, opts?: ResolveOpts): ResolvedGraph {
   // through `excludeFoldedHolders` at the return below.
   const folded = new Map<string, FoldedHolder>();
   for (const [filePath, fileGraph] of graph.files) {
-    if (isTemplateDialect(fileGraph.dialect)) continue;
+    if (isTemplateFile(fileGraph)) continue;
     for (const decl of fileGraph.declarations.values()) {
       if (decl.scope !== MODULE_SCOPE || decl.value.kind !== "ReturnTypeOf") continue;
       if (!registry.hasLocal(filePath, decl.symbol)) continue;
@@ -360,7 +360,7 @@ export function resolve(graph: Graph, opts?: ResolveOpts): ResolvedGraph {
     return renderCredits.get(`${filePath}:${usageIdx}`);
   };
   for (const [filePath, fileGraph] of graph.files) {
-    if (isTemplateDialect(fileGraph.dialect)) continue;
+    if (isTemplateFile(fileGraph)) continue;
     let productRenders: Map<string, number[]> | undefined;
     for (const bodyCall of fileGraph.bodyCalls) {
       if (!HOOK_NAME.test(bodyCall.callee.symbol) || bodyCall.args.length === 0) continue;
@@ -879,7 +879,7 @@ function evaluateJsxUsage(
   usage: JsxUsage,
   argMap: ArgumentMap,
 ): TagEvaluation {
-  if (fileGraph.dialect === "react" && isHostElementRoot(usage.ref)) {
+  if ((fileGraph.profile ?? dialectProfile(fileGraph.dialect)).model === "jsx" && isHostElementRoot(usage.ref)) {
     return isValidCustomElementName(canonicalTagName(usage.ref.symbol)) ? { kind: "custom-element" } : { kind: "host-element" };
   }
   const binding = resolveBinding(graph, fileGraph, usage.ref);
@@ -903,7 +903,7 @@ function evaluateJsxUsage(
     case "import-failed":
       return imp !== undefined ? unresolvedImport(imp, { kind: "module-not-found" }) : walked();
     case "no-export":
-      return isTemplateDialect(fileGraph.dialect) && imp !== undefined
+      return isTemplateFile(fileGraph) && imp !== undefined
         ? unboundWrittenName(usage, { kind: "direct-import", specifier: imp.specifier, import: imp.imported })
         : walked();
     case "unfollowed":
@@ -933,7 +933,7 @@ function evaluateJsxUsage(
             ...(terminal.identity === null ? { ...(definition !== undefined ? { definition } : {}), ...rendered } : {}),
           }),
         );
-      if (isTemplateDialect(fileGraph.dialect) && credits.length === 0 && provablyLacksMember(graph, binding)) {
+      if (isTemplateFile(fileGraph) && credits.length === 0 && provablyLacksMember(graph, binding)) {
         return unboundWrittenName(usage, outerVia);
       }
       return { kind: "evaluated", evaluation, value, credits };
@@ -1201,19 +1201,20 @@ function callFoldShape(jsx: readonly Terminal[]): "product" | "wrapper" | null {
  *  identity's kind. Any other identity is not the registry's to judge. */
 function registryHolds(registry: ComponentRegistry, graph: Graph, id: ComponentId, declaration?: BindingDecl): boolean {
   if (id.kind === "custom-element" || id.source.type !== "local") return true;
-  const dialect = graph.files.get(id.source.filePath)?.dialect;
-  if (dialect === undefined || isTemplateDialect(dialect)) return true;
+  const declaringFile = graph.files.get(id.source.filePath);
+  if (declaringFile === undefined || isTemplateFile(declaringFile)) return true;
   return registry.isComponent(id.source.filePath, id.export, declaration);
 }
 
-/** A local, non-compound `react-component` identity declared in a parsed
- *  React-dialect file is what a `callable` credit names only when tagged
+/** A local, non-compound identity of a JSX-model kind (`react-component`)
+ *  declared in a parsed JSX-model file is what a `callable` credit names only when tagged
  *  membership marked the declaration the credit carries (`isTagged`). Any
  *  other identity is not the registry's to judge. */
 function registryTagged(registry: ComponentRegistry, graph: Graph, id: ComponentId, declaration?: BindingDecl): boolean {
-  if (id.kind !== "react-component" || id.source.type !== "local") return true;
-  const dialect = graph.files.get(id.source.filePath)?.dialect;
-  if (dialect === undefined || isTemplateDialect(dialect)) return true;
+  // The kind names the dialect of the file that wrote the use: only a use written in JSX is judged here.
+  if (id.kind === "custom-element" || !isJsxKind(id.kind) || id.source.type !== "local") return true;
+  const declaringFile = graph.files.get(id.source.filePath);
+  if (declaringFile === undefined || isTemplateFile(declaringFile)) return true;
   if (parseCompoundExport(id.export).isCompound) return true;
   return registry.isTagged(declaration);
 }
@@ -1356,26 +1357,24 @@ function pushTagOccurrence(
 
 /** JSX-emission ComponentId kinds. Excludes `"custom-element"`, which only
  *  TagUsage paths emit, whatever the dialect. */
-type JsxComponentKind = "react-component" | "vue-component" | "angular-component";
+type JsxComponentKind = `${string}-component`;
 
 /**
  * Decide the `kind` for a JSX-emitted ComponentId. A concrete
- * `manifestKindHint` is used verbatim; otherwise the file's dialect decides,
- * one kind per `Dialect` member (exhaustive, so a new dialect fails to
- * build here until it's given a kind). No caller supplies a hint. Tag-usage
- * paths (custom-element) don't call this helper.
+ * `manifestKindHint` is used verbatim; otherwise the file's dialect decides:
+ * `${dialect}-component` ("react-component", "vue-component", and so on for
+ * any adapter's dialect). No caller supplies a hint. Tag-usage paths
+ * (custom-element) don't call this helper.
  */
+/** Whether a component kind is a JSX-model dialect's (`react-component`): the
+ *  kind names the dialect of the file whose use produced it. */
+function isJsxKind(kind: JsxComponentKind): boolean {
+  return dialectProfile(kind.slice(0, -"-component".length)).model === "jsx";
+}
+
 function componentKindFor(
   fileDialect: Dialect,
   manifestKindHint?: JsxComponentKind,
 ): JsxComponentKind {
-  if (manifestKindHint !== undefined) return manifestKindHint;
-  switch (fileDialect) {
-    case "vue":
-      return "vue-component";
-    case "angular":
-      return "angular-component";
-    case "react":
-      return "react-component";
-  }
+  return manifestKindHint ?? `${fileDialect}-component`;
 }
