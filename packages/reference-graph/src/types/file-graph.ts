@@ -61,20 +61,50 @@ export type TagUsage = {
   events?: string[];
 };
 
-/** Source-file dialect understood by the engine. Drives the default
- *  identity kind for occurrences whose resolution doesn't find a concrete
- *  manifest entry. */
-export type Dialect = "react" | "vue" | "angular";
+/** Source-file dialect: the framework id of the adapter that emitted the
+ *  file ("react", "vue", "angular", or another adapter's id). Drives the
+ *  default identity kind (`${dialect}-component`) for occurrences whose
+ *  resolution doesn't find a concrete manifest entry. */
+export type Dialect = string;
+
+/** How a dialect's components relate to the file's code. */
+export type DialectProfile = {
+  /** `jsx`: components are written as JSX in the file's own code, so the
+   *  registry's shape-and-consumption rules judge them. `template`: the parser
+   *  declares each component itself (a Vue SFC's default export, an Angular
+   *  component class), and the engine admits its identity unconditionally. */
+  readonly model: "jsx" | "template";
+  /** For a template dialect, which declarations own a template:
+   *  `default-export` (a Vue SFC; any other declaration is a script helper,
+   *  judged like a React one) or `every-declaration` (an Angular file, whose
+   *  parser declares nothing but component classes). */
+  readonly templateOwner?: "default-export" | "every-declaration";
+};
+
+/** The dialects built into Scout. Another adapter registers its own through
+ *  `CreateGraphBuilderOptions.dialects`. */
+export const BUILT_IN_DIALECTS: Readonly<Record<string, DialectProfile>> = {
+  react: { model: "jsx" },
+  vue: { model: "template", templateOwner: "default-export" },
+  angular: { model: "template", templateOwner: "every-declaration" },
+};
+
+/** A dialect's profile: a registered one, a built-in one, else a template
+ *  dialect whose declarations are judged like React's. */
+export function dialectProfile(dialect: Dialect, registered?: Readonly<Record<string, DialectProfile>>): DialectProfile {
+  return registered?.[dialect] ?? BUILT_IN_DIALECTS[dialect] ?? { model: "template" };
+}
 
 /** Whether `dialect`'s components come from a template rather than from JSX
- *  written in the file's own code: the parser declares each one itself (a
- *  Vue SFC's default export, an Angular component class), so the registry's
- *  React shape-and-consumption rules don't judge it and the engine admits
- *  its identity unconditionally. One predicate so a new template framework
- *  is a one-line addition to `Dialect` plus its parser, not a new branch at
- *  every site that used to special-case `"vue"` for this meaning. */
+ *  written in the file's own code (see `DialectProfile.model`). */
 export function isTemplateDialect(dialect: Dialect): boolean {
-  return dialect !== "react";
+  return dialectProfile(dialect).model === "template";
+}
+
+/** Whether a file's components come from a template: its own profile, else
+ *  its dialect's built-in one. */
+export function isTemplateFile(fileGraph: Pick<FileGraph, "dialect" | "profile">): boolean {
+  return (fileGraph.profile ?? dialectProfile(fileGraph.dialect)).model === "template";
 }
 
 /** Discriminator for shared `ownership[i]` entries: whether the entry
@@ -88,6 +118,9 @@ export type FileGraph = {
   /** Dialect of the source file. Controls the default identity kind for
    *  occurrences whose resolution doesn't find a concrete manifest entry. */
   dialect: Dialect;
+  /** The dialect's profile, fixed when the file began. Absent on a graph
+   *  built by hand (tests); readers fall back to `dialectProfile(dialect)`. */
+  profile?: DialectProfile;
   scopes: Map<ScopeId, { parent: ScopeId | null }>;
   /** Keyed by `${scopeId}::${symbol}` for O(1) scope-aware lookup. */
   declarations: Map<string, BindingDecl>;
