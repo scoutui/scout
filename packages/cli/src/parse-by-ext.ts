@@ -34,36 +34,40 @@ export function isParsable(filePath: string): boolean {
 
 export function parseByExt(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile {
   const ext = extname(filePath);
-  const report = onSyntaxErrors && ((messages: string[]) => onSyntaxErrors(filePath, messages));
-
-  if (SCRIPT_EXTENSIONS.has(ext)) {
-    const { program, errors } = parseOxc(filePath, source, ext);
-    // oxc returns an empty Program when it can't recover from a syntax error.
-    if (errors.length > 0 && program.body.length === 0) throw new Error(errors.join("; "));
-    if (errors.length > 0) report?.(errors);
-    return { kind: "babel", ast: program, source };
-  }
-
-  if (ext === ".vue") {
-    const { descriptor } = parseVueSfc(source);
-    const scriptContent =
-      descriptor.scriptSetup?.content ?? descriptor.script?.content;
-    if (scriptContent && scriptContent.length > 0) {
-      // `scriptAst` is the `<script setup>` block when there is one; the
-      // plain `<script>` beside it is parsed as `plainScriptAst`.
-      const plainContent = descriptor.scriptSetup ? descriptor.script?.content : undefined;
-      return {
-        kind: "vue",
-        descriptor,
-        scriptAst: parseScriptBlock(`${filePath}.ts`, scriptContent, report),
-        ...(plainContent ? { plainScriptAst: parseScriptBlock(`${filePath}.ts`, plainContent, report) } : {}),
-        source: scriptContent,
-      };
-    }
-    return { kind: "vue", descriptor, source: "" };
-  }
-
+  if (SCRIPT_EXTENSIONS.has(ext)) return parseScriptFile(filePath, source, onSyntaxErrors);
+  if (ext === ".vue") return parseVueFile(filePath, source, onSyntaxErrors);
   return { kind: "unsupported" };
+}
+
+/** A script file (`.ts`, `.tsx`, `.js` and the rest) parsed with oxc-parser. */
+export function parseScriptFile(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): Extract<ParsedFile, { kind: "babel" }> {
+  const report = onSyntaxErrors && ((messages: string[]) => onSyntaxErrors(filePath, messages));
+  const { program, errors } = parseOxc(filePath, source, extname(filePath));
+  // oxc returns an empty Program when it can't recover from a syntax error.
+  if (errors.length > 0 && program.body.length === 0) throw new Error(errors.join("; "));
+  if (errors.length > 0) report?.(errors);
+  return { kind: "babel", ast: program, source };
+}
+
+/** A Vue single-file component, with its script blocks parsed with oxc-parser. */
+export function parseVueFile(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): Extract<ParsedFile, { kind: "vue" }> {
+  const report = onSyntaxErrors && ((messages: string[]) => onSyntaxErrors(filePath, messages));
+  const { descriptor } = parseVueSfc(source);
+  const scriptContent =
+    descriptor.scriptSetup?.content ?? descriptor.script?.content;
+  if (scriptContent && scriptContent.length > 0) {
+    // `scriptAst` is the `<script setup>` block when there is one; the
+    // plain `<script>` beside it is parsed as `plainScriptAst`.
+    const plainContent = descriptor.scriptSetup ? descriptor.script?.content : undefined;
+    return {
+      kind: "vue",
+      descriptor,
+      scriptAst: parseScriptBlock(`${filePath}.ts`, scriptContent, report),
+      ...(plainContent ? { plainScriptAst: parseScriptBlock(`${filePath}.ts`, plainContent, report) } : {}),
+      source: scriptContent,
+    };
+  }
+  return { kind: "vue", descriptor, source: "" };
 }
 
 function parseScriptBlock(filePath: string, source: string, report?: (messages: string[]) => void): Program {

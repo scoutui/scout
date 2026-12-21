@@ -2,19 +2,51 @@
  * The built-in framework adapters, in claim order: the first adapter whose
  * `claim` returns true reads the file.
  */
-import type { FileRef, FrameworkAdapter } from "./adapter.js";
+import { extname } from "node:path";
+import type { SyntaxErrorReporter, ParsedFile } from "../parse-by-ext.js";
+import type { FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
 import { reactAdapter } from "./react.js";
+import { vueAdapter } from "./vue.js";
 
-export const ADAPTERS: readonly FrameworkAdapter[] = [reactAdapter];
+export const ADAPTERS: readonly FrameworkAdapter[] = [reactAdapter, vueAdapter];
 
 /** The adapter that reads this file, or `undefined` when none claims it. */
 export function adapterFor(file: FileRef, adapters: readonly FrameworkAdapter[] = ADAPTERS): FrameworkAdapter | undefined {
   return adapters.find((a) => a.claim(file));
 }
 
-/** Every extension some adapter reads, from the manifests alone. */
+/** The adapter whose manifest has this id (a component row's framework), if any. */
+export function adapterById(id: string | undefined, adapters: readonly FrameworkAdapter[] = ADAPTERS): FrameworkAdapter | undefined {
+  return id === undefined ? undefined : adapters.find((a) => a.manifest.id === id);
+}
+
+/** Every extension some adapter parses, from the manifests alone. */
 export function adapterExtensions(adapters: readonly FrameworkAdapter[] = ADAPTERS): Set<string> {
   return new Set(adapters.flatMap((a) => a.manifest.extensions));
+}
+
+const extensionsOf = new WeakMap<readonly FrameworkAdapter[], Set<string>>();
+
+/** Whether some adapter parses files with this path's extension. */
+export function isScannable(filePath: string, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
+  let extensions = extensionsOf.get(adapters);
+  if (extensions === undefined) {
+    extensions = adapterExtensions(adapters);
+    extensionsOf.set(adapters, extensions);
+  }
+  return extensions.has(extname(filePath));
+}
+
+/** Parse a file with the adapter that owns its extension; `unsupported` when none does. */
+export function parseFile(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter, adapters: readonly FrameworkAdapter[] = ADAPTERS): ParsedFile {
+  const ext = extname(filePath);
+  const owner = adapters.find((a) => a.manifest.extensions.includes(ext));
+  return owner === undefined ? { kind: "unsupported" } : owner.parse(filePath, source, onSyntaxErrors);
+}
+
+/** Whether a shared package-API reader applies to components of this framework. */
+export function readsPackageApi(framework: string | undefined, reader: PackageApiReader, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
+  return adapterById(framework, adapters)?.manifest.packageApi?.includes(reader) === true;
 }
 
 /** Whether some adapter treats this output-root-relative path as a framework entry point. */

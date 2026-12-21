@@ -9,6 +9,7 @@ import { extractReactDeclaredProps } from "../local-index/declared-props.js";
 import { detectVueComponents } from "../local-index/detect-vue.js";
 import { detectWebComponents } from "../local-index/detect-wc.js";
 import { isFrameworkRootPath } from "../scan/framework-root.js";
+import { parseScriptFile } from "../parse-by-ext.js";
 import type { FrameworkAdapter } from "./adapter.js";
 
 export const reactAdapter: FrameworkAdapter = {
@@ -16,7 +17,9 @@ export const reactAdapter: FrameworkAdapter = {
     id: "react",
     model: "jsx",
     extensions: [".tsx", ".jsx", ".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"],
+    packageApi: ["wrapper-tags", "props-option", "prop-types", "wrapper-events"],
   },
+  parse: parseScriptFile,
   claim: (file) => file.parsed.kind === "babel",
   async indexLocal(file, services) {
     if (file.parsed.kind !== "babel") return { definitions: [] };
@@ -31,10 +34,8 @@ export const reactAdapter: FrameworkAdapter = {
     };
   },
   emit(file, graph) {
-    if (file.parsed.kind === "babel") {
-      emitReact({ file: file.graphKey, source: file.source, ast: file.parsed.ast, fileBuilder: graph.beginFile(file.graphKey) });
-    }
-    return undefined;
+    if (file.parsed.kind !== "babel") return;
+    emitReact({ file: file.graphKey, source: file.source, ast: file.parsed.ast, fileBuilder: graph.beginFile(file.graphKey) });
   },
   isEntryPoint: isFrameworkRootPath,
 };
