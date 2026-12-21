@@ -5,9 +5,8 @@ import { statSync } from "node:fs";
 import { loadConfig, ConfigError } from "../config/loader.js";
 import { createLazyResolver, findPackageRoot } from "../barrels/lazy-resolver.js";
 import { buildLocalIndex } from "../local-index/index.js";
-import { extractReactDeclaredProps } from "../local-index/declared-props.js";
-import { detectVueComponents } from "../local-index/detect-vue.js";
-import { detectWebComponents } from "../local-index/detect-wc.js";
+import { adapterFor } from "../adapters/registry.js";
+import type { FileRef, ScanServices } from "../adapters/adapter.js";
 import type { LocalDefinition } from "../local-index/types.js";
 import { isParsable, parseByExt, syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
 import { emitVueFile } from "../emit-vue-file.js";
@@ -35,7 +34,6 @@ import { DEFAULT_INCLUDE, excludeEntriesMatchingNothing, nestedRepositoriesMatch
 import { createImportResolver } from "../walker/resolve-import.js";
 import { resolveTsconfigPath } from "../walker/tsconfig-discovery.js";
 import { buildPackageAliasLayers } from "../walker/package-alias-layers.js";
-import { emitReact } from "@scoutui/parser-react";
 import { writeJson } from "../reporter/json.js";
 import { printSummary } from "../reporter/stdout.js";
 import { readCheckout, readCliPackage, stampMeta, type StampedMeta } from "../scan/meta.js";
@@ -532,6 +530,7 @@ export async function scanRepository(input: {
     }
     return major;
   };
+  const scanServices: ScanServices = { reactMajorFor };
 
   // ── Phase 1: read + parse + emit local definitions ──────────────────────
   let filesScanned = 0;
@@ -602,24 +601,6 @@ export async function scanRepository(input: {
         imports: importsOf(parsed.ast),
         importedModules: importedModulesOf(parsed.ast),
       });
-    } else if (parsed.kind === "babel") {
-      declaredByFile.set(outRel, extractReactDeclaredProps(parsed.ast, { reactMajor: await reactMajorFor(outRel) }));
-      localDefs.push(...detectWebComponents(parsed.ast, source, outRel));
-      // Script mode finds Vue `defineComponent` calls in plain .ts/.js files, as
-      // local-index/index.ts does for non-SFC files.
-      localDefs.push(...detectVueComponents({ kind: "script", program: parsed.ast, source: parsed.source }, outRel));
-      // relPath is scanRoot-relative POSIX, the form graph keys use.
-      try {
-        const fileBuilder = graphBuilder.beginFile(relPath);
-        emitReact({
-          file: relPath,
-          source,
-          ast: parsed.ast,
-          fileBuilder,
-        });
-      } catch (err) {
-        log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
-      }
     } else if (parsed.kind === "vue") {
       try {
         emitVueFile({
@@ -632,6 +613,23 @@ export async function scanRepository(input: {
         });
       } catch (err) {
         log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
+      }
+    } else {
+      // relPath is scanRoot-relative POSIX, the form graph keys use; outRel is the form ids use.
+      const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, source, parsed };
+      const adapter = adapterFor(fileRef);
+      if (adapter !== undefined) {
+        if (adapter.indexLocal) {
+          const indexed = await adapter.indexLocal(fileRef, scanServices);
+          if (indexed.declaredProps) declaredByFile.set(outRel, indexed.declaredProps);
+          localDefs.push(...indexed.definitions);
+        }
+        try {
+          const found = adapter.emit(fileRef, graphBuilder, scanServices);
+          if (found) localDefs.push(...found);
+        } catch (err) {
+          log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
+        }
       }
     }
     parseProgress.tick();
