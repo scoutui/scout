@@ -405,6 +405,7 @@ export async function scanRepository(input: {
     ...(cfg.tsconfigPath !== undefined ? { tsconfigPath: cfg.tsconfigPath } : {}),
   });
   if (tsconfigPath) resolveImportOpts.tsconfigPath = tsconfigPath;
+  if (cfg.moduleSuffixes) resolveImportOpts.moduleSuffixes = cfg.moduleSuffixes;
   const resolveImport = createImportResolver(resolveImportOpts);
   const collector = createDiagnosticCollector();
   const graphKeyCollector: DiagnosticCollector = {

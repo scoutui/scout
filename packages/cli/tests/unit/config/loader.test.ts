@@ -118,6 +118,14 @@ describe("loadConfig", () => {
     expect(cfg.tsconfigPath).toBe("tsconfig.base.json");
   });
 
+  it("accepts moduleSuffixes, and rejects an empty list or one that isn't strings", async () => {
+    const path = writeConfig(tmp(), { include: ["src/**/*.tsx"], moduleSuffixes: [".ios", ".native", ""] });
+    expect((await loadConfig(path)).moduleSuffixes).toEqual([".ios", ".native", ""]);
+    await expect(loadConfig(writeConfig(tmp(), { moduleSuffixes: [] }))).rejects.toMatchObject({ code: "CONFIG_INVALID" });
+    await expect(loadConfig(writeConfig(tmp(), { moduleSuffixes: [".ios", 1] }))).rejects.toMatchObject({ code: "CONFIG_INVALID" });
+    expect((await loadConfig(writeConfig(tmp(), { include: ["src/**/*.ts"] }))).moduleSuffixes).toBeUndefined();
+  });
+
   it("accepts aliases as Record<string, string[]>", async () => {
     const dir = tmp();
     const path = writeConfig(dir, {

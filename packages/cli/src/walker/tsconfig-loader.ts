@@ -18,6 +18,11 @@ export type LoadTsconfigChainResult = {
   entries: AliasEntry[];
   /** Absolute effective `baseUrl` directory of the chain; undefined when no file in it sets `baseUrl`. */
   baseUrlDir: string | undefined;
+  /**
+   * `compilerOptions.moduleSuffixes` of the chain (React Native's `[".ios", ".android", ".native", ""]`):
+   * suffixes tried before each extension, in order, the way `tsc` does. Undefined when no file in it sets them.
+   */
+  moduleSuffixes: string[] | undefined;
   warnings: string[];
 };
 
@@ -25,6 +30,7 @@ type ParsedTsconfig = {
   compilerOptions?: {
     baseUrl?: string;
     paths?: Record<string, string[]>;
+    moduleSuffixes?: unknown;
   };
   extends?: string | string[];
   files?: string[];
@@ -67,10 +73,12 @@ export function loadTsconfigChain(absPath: string, root?: string): LoadTsconfigC
   const entries: AliasEntry[] = [];
   const declared = new Set<string>();
   let baseUrlDir: string | undefined;
+  let moduleSuffixes: string[] | undefined;
   for (const project of solutionProjects(absPath)) {
     const merged = loadChainInner(project, undefined, new Set<string>(), warnings, show);
     if (!merged) continue;
     baseUrlDir ??= merged.baseUrlDir;
+    moduleSuffixes ??= merged.moduleSuffixes;
     for (const [pattern, targets] of Object.entries(merged.paths ?? {})) {
       if (declared.has(pattern)) continue;
       declared.add(pattern);
@@ -81,7 +89,7 @@ export function loadTsconfigChain(absPath: string, root?: string): LoadTsconfigC
       });
     }
   }
-  return { entries, baseUrlDir, warnings };
+  return { entries, baseUrlDir, moduleSuffixes, warnings };
 }
 
 /** The existing projects a solution-style tsconfig references, then the tsconfig itself; or just the tsconfig. */
@@ -104,6 +112,8 @@ type MergedPaths = {
   baseDir: string;
   /** Directory of the nearest `baseUrl` in the chain; undefined when none sets it. */
   baseUrlDir: string | undefined;
+  /** The nearest `moduleSuffixes` in the chain; undefined when none sets them. */
+  moduleSuffixes: string[] | undefined;
 };
 
 /** `path` relative to `root`, with `/` separators, when `root` holds it; otherwise `path`. */
@@ -150,6 +160,7 @@ function loadChainInner(
     paths: parsed.compilerOptions?.paths,
     baseDir: ownBaseDir,
     baseUrlDir: parsed.compilerOptions?.baseUrl ? ownBaseDir : undefined,
+    moduleSuffixes: suffixList(parsed.compilerOptions?.moduleSuffixes),
   };
   return mergeOverride(inherited, own);
 }
@@ -228,9 +239,17 @@ function mergeOverride(parent: MergedPaths | null, child: MergedPaths): MergedPa
   // the *paths* it owns. `baseUrlDir` is replaced independently: the child's
   // own `baseUrl` wins, otherwise the parent's flows through.
   const baseUrlDir = child.baseUrlDir ?? parent?.baseUrlDir;
-  if (child.paths) return { ...child, baseUrlDir };
-  if (parent?.paths) return { ...parent, baseUrlDir };
-  return { ...child, baseUrlDir };
+  // `moduleSuffixes` is replaced the same way: the child's own wins.
+  const moduleSuffixes = child.moduleSuffixes ?? parent?.moduleSuffixes;
+  if (child.paths) return { ...child, baseUrlDir, moduleSuffixes };
+  if (parent?.paths) return { ...parent, baseUrlDir, moduleSuffixes };
+  return { ...child, baseUrlDir, moduleSuffixes };
+}
+
+/** A `moduleSuffixes` value as a list of strings, or undefined when it isn't one (or is empty). */
+function suffixList(value: unknown): string[] | undefined {
+  if (!Array.isArray(value) || value.length === 0 || !value.every((v) => typeof v === "string")) return undefined;
+  return value as string[];
 }
 
 /** Compile a TS-paths-style alias pattern into an anchored RegExp. The single
