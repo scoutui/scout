@@ -5,10 +5,23 @@
 import { extname } from "node:path";
 import type { SyntaxErrorReporter, ParsedFile } from "../parse-by-ext.js";
 import type { FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
+import { createAngularAdapter } from "./angular.js";
 import { reactAdapter } from "./react.js";
 import { vueAdapter } from "./vue.js";
 
-export const ADAPTERS: readonly FrameworkAdapter[] = [reactAdapter, vueAdapter];
+/**
+ * A fresh set of adapters for one scan. Angular comes before React: it claims the script files that declare
+ * Angular components, and React reads every other one.
+ */
+export function createAdapters(): readonly FrameworkAdapter[] {
+  return [createAngularAdapter(), reactAdapter, vueAdapter];
+}
+
+/** The adapters for lookups that hold no scan state (manifests, package readers, prop names, entry points). */
+export const ADAPTERS: readonly FrameworkAdapter[] = createAdapters();
+
+/** The adapters that emit a file as soon as it is read: the bounded definition resolver's, which has no prepare phase. */
+export const IMMEDIATE_ADAPTERS: readonly FrameworkAdapter[] = ADAPTERS.filter((a) => a.prepare === undefined);
 
 /** The adapter that reads this file, or `undefined` when none claims it. */
 export function adapterFor(file: FileRef, adapters: readonly FrameworkAdapter[] = ADAPTERS): FrameworkAdapter | undefined {
@@ -40,8 +53,8 @@ export function isScannable(filePath: string, adapters: readonly FrameworkAdapte
 /** Parse a file with the adapter that owns its extension; `unsupported` when none does. */
 export function parseFile(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter, adapters: readonly FrameworkAdapter[] = ADAPTERS): ParsedFile {
   const ext = extname(filePath);
-  const owner = adapters.find((a) => a.manifest.extensions.includes(ext));
-  return owner === undefined ? { kind: "unsupported" } : owner.parse(filePath, source, onSyntaxErrors);
+  const owner = adapters.find((a) => a.parse !== undefined && a.manifest.extensions.includes(ext));
+  return owner?.parse === undefined ? { kind: "unsupported" } : owner.parse(filePath, source, onSyntaxErrors);
 }
 
 /** Whether a shared package-API reader applies to components of this framework. */

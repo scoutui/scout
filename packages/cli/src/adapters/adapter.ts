@@ -12,7 +12,7 @@
  * supply the same record from its package.json later.
  */
 import type { EmitVueTemplateOpts } from "@scoutui/parser-vue";
-import type { GraphBuilder } from "@scoutui/reference-graph";
+import type { ComponentId, GraphBuilder } from "@scoutui/reference-graph";
 import type { DeclaredPropApi } from "@scoutui/scan-format";
 import type { Diagnostic } from "../diagnostic.js";
 import type { LocalDefinition } from "../local-index/types.js";
@@ -32,7 +32,7 @@ export interface AdapterManifest {
   readonly id: string;
   /** The engine's switch: JSX value analysis, or template uses only. */
   readonly model: "jsx" | "template";
-  /** File extensions the adapter parses, with the leading dot. */
+  /** File extensions the adapter parses, with the leading dot. Empty for an adapter that only claims files another parses. */
   readonly extensions: readonly string[];
   /** The shared package-API readers that apply to this framework's package exports. */
   readonly packageApi?: readonly PackageApiReader[];
@@ -44,6 +44,8 @@ export interface FileRef {
   readonly graphKey: string;
   /** Output-root-relative POSIX path, the form ids and occurrences use. In the bounded resolver, an absolute path. */
   readonly definitionPath: string;
+  /** The file's absolute path. */
+  readonly absPath: string;
   readonly source: string;
   readonly parsed: ParsedFile;
 }
@@ -58,6 +60,8 @@ export interface LocalIndexResult {
 export interface ScanServices {
   /** React's installed major version for a file's folder, or `null` when unknown. */
   readonly reactMajorFor?: (definitionPath: string) => Promise<number | null>;
+  /** React's installed major version as a package's file sees it (`undefined`: the output root's). */
+  readonly packageReactMajor?: (fromFile: string | undefined) => Promise<number | null>;
   /** Components a framework makes available without an import (Nuxt, unplugin-vue-components). */
   readonly resolveAutoImport?: EmitVueTemplateOpts["resolveAutoImport"];
   /** The generated declaration those auto-imports were read from, for tag evidence. */
@@ -75,12 +79,53 @@ export interface LibraryContext {
   readonly warn: (diagnostic: Extract<Diagnostic, { severity: "warning" }>) => void;
 }
 
+/** What an adapter that defers its files (`prepare`) gets once every file has been read. */
+export interface PrepareContext {
+  /** The folder holding the scan's config. */
+  readonly scanRoot: string;
+  readonly graph: GraphBuilder;
+  /** Add local definitions to the scan's index. */
+  readonly define: (definitions: readonly LocalDefinition[]) => void;
+  /**
+   * Where an import written in a file lands inside the repo: the declaring file's graph key and the name it has
+   * there, following relative paths, tsconfig `paths` and other aliases, then re-exports. `null` for an import
+   * that leaves the repo (an installed package's).
+   */
+  readonly resolveReference: (fromGraphKey: string, specifier: string, imported: string) => { graphKey: string; name: string } | null;
+  readonly emitDiagnostic: (diagnostic: Diagnostic) => void;
+  /** Shows a warning diagnostic at scan time, besides recording it. */
+  readonly warn: (diagnostic: Extract<Diagnostic, { severity: "warning" }>) => void;
+  /** Shows a one-line scan warning (once), with no diagnostic. */
+  readonly scanWarning: (message: string) => void;
+  /** A scan-root-relative path as an output-root-relative one, the form diagnostics use. */
+  readonly rebase: (scanRelative: string) => string;
+  /** A file the adapter couldn't finish emitting: the scan warns and carries on. */
+  readonly onEmitError: (absPath: string, error: unknown) => void;
+}
+
+/** What preparing found that later stages ask about. */
+export interface Prepared {
+  /** Declared props for a component identity the adapter read from an installed library, if it did. */
+  declaredFor?(componentId: ComponentId): DeclaredPropApi | undefined;
+}
+
 export interface FrameworkAdapter {
   readonly manifest: AdapterManifest;
-  /** Parse a file with one of the manifest's extensions. Throws on a syntax error it can't recover from. */
-  parse(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile;
+  /**
+   * Parse a file with one of the manifest's extensions. Throws on a syntax error it can't recover from. An adapter
+   * that owns no extension (Angular claims script files the React adapter parsed) has none.
+   */
+  parse?(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile;
   /** Whether this adapter reads the file. The registry asks adapters in order; the first to claim it wins. */
   claim(file: FileRef): boolean;
+  /** Sees every parsed file, whoever claims it, to build cross-file indexes before `prepare`. */
+  collect?(file: FileRef): void;
+  /**
+   * Run once after every file has been read, with the files this adapter claimed, in order. An adapter with
+   * `prepare` defers its files: the scan calls neither `indexLocal` nor `emit` for them, and `prepare` defines
+   * and emits them itself (Angular needs every selector and NgModule before it can read one template).
+   */
+  prepare?(claimed: readonly FileRef[], context: PrepareContext): Prepared;
   /** Read scan-wide libraries once, before any file: the services returned reach every adapter. */
   indexLibraries?(context: LibraryContext): Partial<ScanServices>;
   /** The file's local definitions and declared props. Optional: an adapter may only emit uses. */

@@ -27,8 +27,6 @@ export function scanIdOf(componentId: ComponentId, repoId: string): string {
 
 /** The framework a component is written for; tags carry none. */
 export function frameworkOf(kind: ComponentKind): Framework | undefined {
-  if (kind === "react-component") return "react";
-  if (kind === "vue-component") return "vue";
-  if (kind === "angular-component") return "angular";
-  return undefined;
+  // `${framework}-component`, for every adapter's framework; a custom element has none.
+  return kind === "custom-element" ? undefined : kind.slice(0, -"-component".length);
 }

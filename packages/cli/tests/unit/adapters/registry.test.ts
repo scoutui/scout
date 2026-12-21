@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { FrameworkAdapter } from "../../../src/adapters/adapter.js";
-import { ADAPTERS, adapterById, adapterExtensions, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
+import { ADAPTERS, IMMEDIATE_ADAPTERS, createAdapters, adapterById, adapterExtensions, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
 import { isParsable, parseByExt } from "../../../src/parse-by-ext.js";
 
-const fileRef = (path: string, source: string) => ({ graphKey: path, definitionPath: path, source, parsed: parseByExt(path, source) });
+const fileRef = (path: string, source: string) => ({ graphKey: path, definitionPath: path, absPath: `/repo/${path}`, source, parsed: parseByExt(path, source) });
 
 describe("adapter registry", () => {
   it("gives every adapter a manifest of plain data: an id, a model and dotted extensions", () => {
     for (const adapter of ADAPTERS) {
       expect(adapter.manifest.id).toMatch(/^[a-z][a-z0-9-]*$/);
       expect(["jsx", "template"]).toContain(adapter.manifest.model);
-      expect(adapter.manifest.extensions.length).toBeGreaterThan(0);
+      // An adapter that parses files owns at least one extension; one that only claims another's files (Angular) owns none.
+      expect(adapter.manifest.extensions.length > 0).toBe(adapter.parse !== undefined);
       for (const ext of adapter.manifest.extensions) expect(ext).toMatch(/^\.[a-z]+$/);
       // A manifest must survive a round trip through JSON, as one read from a package.json would.
       expect(JSON.parse(JSON.stringify(adapter.manifest))).toEqual(adapter.manifest);
@@ -27,8 +28,23 @@ describe("adapter registry", () => {
   });
 
   it("has every optional member called by at least one adapter, so no member is speculative", () => {
-    const optional: (keyof FrameworkAdapter)[] = ["indexLibraries", "indexLocal", "isEntryPoint", "normalisePropName"];
+    const optional: (keyof FrameworkAdapter)[] = ["parse", "collect", "prepare", "indexLibraries", "indexLocal", "isEntryPoint", "normalisePropName"];
     for (const member of optional) expect(ADAPTERS.some((a) => a[member] !== undefined), member).toBe(true);
+  });
+
+  it("hands a script file that declares an Angular component to the Angular adapter, and any other to React", () => {
+    const ng = `import { Component } from "@angular/core";\n@Component({ selector: "app-x", template: "" })\nexport class X {}`;
+    expect(adapterFor(fileRef("src/x.component.ts", ng), createAdapters())?.manifest.id).toBe("angular");
+    // The decorator alone isn't Angular's: Stencil uses the same name.
+    const stencil = `import { Component } from "@stencil/core";\n@Component({ tag: "my-x" })\nexport class X {}`;
+    expect(adapterFor(fileRef("src/x.tsx", stencil), createAdapters())?.manifest.id).toBe("react");
+  });
+
+  it("gives each scan its own Angular adapter, so no state leaks between scans", () => {
+    const [a] = createAdapters();
+    const [b] = createAdapters();
+    expect(a).not.toBe(b);
+    expect(IMMEDIATE_ADAPTERS.some((x) => x.prepare !== undefined)).toBe(false);
   });
 
   it("hands a script file to the React adapter", () => {
@@ -56,7 +72,8 @@ describe("adapter registry", () => {
 
   it("finds an adapter by a component row's framework", () => {
     expect(adapterById("vue")?.manifest.id).toBe("vue");
-    expect(adapterById("angular")).toBeUndefined();
+    expect(adapterById("angular")?.manifest.id).toBe("angular");
+    expect(adapterById("svelte")).toBeUndefined();
     expect(adapterById(undefined)).toBeUndefined();
   });
 

@@ -29,7 +29,7 @@ import {
 } from "@scoutui/reference-graph";
 import type { Graph, ResolveImport } from "@scoutui/reference-graph";
 import { isTemplateDialect } from "@scoutui/reference-graph";
-import { adapterFor, parseFile } from "../adapters/registry.js";
+import { adapterFor, IMMEDIATE_ADAPTERS, parseFile } from "../adapters/registry.js";
 import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 
 export type BoundedDefinitionResolver = {
@@ -82,8 +82,9 @@ export function createBoundedDefinitionResolver(opts: {
     if (file.kind === "unsupported") return false;
     // Only the graph matters here: the adapter's local definitions are not indexed,
     // and no scan-wide services (auto-imports) apply.
-    const fileRef = { graphKey: absFile, definitionPath: absFile, source, parsed: file };
-    const adapter = adapterFor(fileRef);
+    // Only adapters that emit at once: a deferred adapter's (Angular's) file is read as a script, as before.
+    const fileRef = { graphKey: absFile, definitionPath: absFile, absPath: absFile, source, parsed: file };
+    const adapter = adapterFor(fileRef, IMMEDIATE_ADAPTERS);
     if (adapter === undefined) return false;
     try {
       adapter.emit(fileRef, builder, {}, () => {});

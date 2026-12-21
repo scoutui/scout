@@ -7,7 +7,7 @@
  */
 
 import { join } from "node:path";
-import type { ComponentId } from "@scoutui/reference-graph";
+import type { ComponentId, FrameworkComponentKind } from "@scoutui/reference-graph";
 import { componentKey, type DeclaredPropApi } from "@scoutui/scan-format";
 import { frameworkOf, scanIdOf, toIdentity } from "./artifact/identity.js";
 import type { LocalDefinitionIndex } from "./local-index/types.js";
@@ -74,7 +74,7 @@ export type RosterRegistry = {
     filePath: string;
     symbol: string;
     exportName: string;
-    kind: "react-component" | "vue-component" | "angular-component";
+    kind: FrameworkComponentKind;
     loc: { line: number; column: number };
     isDefault: boolean;
   }[];
