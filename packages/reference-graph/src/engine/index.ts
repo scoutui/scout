@@ -291,6 +291,23 @@ export function resolve(graph: Graph, opts?: ResolveOpts): ResolvedGraph {
       );
       stampComposition(tagLengthBefore, "tag", i);
     }
+
+    // Keyed usages: the adapter resolved the key and the owner, so each is
+    // one occurrence under that owner.
+    const keyedUsages = fileGraph.keyedUsages ?? [];
+    for (let i = 0; i < keyedUsages.length; i++) {
+      const usage = keyedUsages[i];
+      if (!usage) continue;
+      const keyedLengthBefore = occurrences.length;
+      emitOccurrence(
+        occurrences,
+        { filePath, line: usage.loc.line, column: usage.loc.column, props: projectPropUsages(usage.props), events: [] },
+        { rawComponentId: usage.componentId },
+        [{ rawOwnerComponentId: usage.owner ?? undefined, viaPrefix: [] }],
+        [{ kind: "keyed", key: usage.key }],
+      );
+      stampComposition(keyedLengthBefore, "keyed", i);
+    }
   }
 
   // Argument-site seeding. A module-scope registry member whose value is a

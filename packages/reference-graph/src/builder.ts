@@ -16,7 +16,7 @@ import type {
   ScopeId,
 } from "./index.js";
 import { MODULE_SCOPE } from "./index.js";
-import type { Dialect, DialectProfile, GraphHostHooks, TagUsage } from "./types/file-graph.js";
+import type { Dialect, DialectProfile, GraphHostHooks, KeyedUsage, TagUsage } from "./types/file-graph.js";
 import { dialectProfile } from "./types/file-graph.js";
 import type { OccurrenceVia } from "./types/occurrence-via.js";
 
@@ -54,6 +54,9 @@ export interface FileBuilder {
   /** Record a Vue tag-based element reference. Pushes a parallel ownership
    *  entry with `kind: "tag"`. */
   addTagUsage(usage: { tagName: string; loc: { line: number; column: number }; props: PropUsage[]; events?: string[] }): void;
+  /** Record a use the adapter found by a key and resolved itself (see
+   *  `KeyedUsage`). It carries its own owner, so it takes no ownership entry. */
+  addKeyedUsage(usage: KeyedUsage): void;
   /** Wire the owner of the last-emitted JsxUsage. Optionally override the
    *  `via` the engine emits for this occurrence (see FileGraph.ownership). */
   setOwner(ownerSymbolRef: Reference | null, viaOverride?: OccurrenceVia): void;
@@ -135,6 +138,7 @@ export function createGraphBuilder(opts: CreateGraphBuilderOptions): GraphBuilde
       const exports: ExportRecord[] = [];
       const jsxUsages: JsxUsage[] = [];
       const tagUsages: TagUsage[] = [];
+      const keyedUsages: KeyedUsage[] = [];
       const ownership: FileGraph["ownership"] = [];
       const bodyCalls: Array<{ ownerSymbol: string; callee: Reference; args: InferredType[] }> = [];
       const heldRefs: Reference[] = [];
@@ -152,7 +156,7 @@ export function createGraphBuilder(opts: CreateGraphBuilderOptions): GraphBuilde
       const keyedScopes = new Map<string, ScopeId>();
 
       const profile = dialectProfile(dialect, opts.dialects);
-      const fg: FileGraph = { filePath, dialect, profile, scopes, declarations, imports, importsByLocal, importedModules, exports, jsxUsages, tagUsages, ownership, bodyCalls, heldRefs, memberAssignments, unrecordedMemberWrites };
+      const fg: FileGraph = { filePath, dialect, profile, scopes, declarations, imports, importsByLocal, importedModules, exports, jsxUsages, tagUsages, keyedUsages, ownership, bodyCalls, heldRefs, memberAssignments, unrecordedMemberWrites };
       files.set(filePath, fg);
 
       return {
@@ -217,6 +221,9 @@ export function createGraphBuilder(opts: CreateGraphBuilderOptions): GraphBuilde
         addTagUsage(usage): void {
           tagUsages.push({ tagName: usage.tagName, loc: usage.loc, props: usage.props, events: usage.events ?? [] });
           ownership.push({ usageIdx: tagUsages.length - 1, kind: "tag", ownerSymbolRef: null });
+        },
+        addKeyedUsage(usage): void {
+          keyedUsages.push({ ...usage });
         },
         setOwner(ownerSymbolRef, viaOverride): void {
           if (ownership.length === 0) return;

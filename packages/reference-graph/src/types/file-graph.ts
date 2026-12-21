@@ -3,6 +3,7 @@ import type { ResolveImport } from "./resolve-import.js";
 import type { InferredType } from "./inferred-type.js";
 import type { OccurrenceVia } from "./occurrence-via.js";
 import type { Reference, ScopeId } from "./reference.js";
+import type { ComponentId } from "./component-id.js";
 
 /** A binding declared in a file (variable, function, class, import alias). */
 export type BindingDecl = {
@@ -61,6 +62,21 @@ export type TagUsage = {
   events?: string[];
 };
 
+/** A use found by a key the adapter resolved, not by an import or a tag: an
+ *  AEM content node or HTL include, keyed by its resource type. The adapter
+ *  resolves the key to the component (and the enclosing use's component, its
+ *  owner) when it emits the file, so the engine only records it. */
+export type KeyedUsage = {
+  /** The key as written, such as `wknd/components/teaser`. */
+  key: string;
+  /** The component the key resolved to. */
+  componentId: ComponentId;
+  loc: { line: number; column: number };
+  props: PropUsage[];
+  /** The enclosing use's component, or null for a use nothing encloses. */
+  owner: ComponentId | null;
+};
+
 /** Source-file dialect: the framework id of the adapter that emitted the
  *  file ("react", "vue", "angular", or another adapter's id). Drives the
  *  default identity kind (`${dialect}-component`) for occurrences whose
@@ -110,7 +126,7 @@ export function isTemplateFile(fileGraph: Pick<FileGraph, "dialect" | "profile">
 /** Discriminator for shared `ownership[i]` entries: whether the entry
  *  references a `jsxUsages[i]` (symbol-resolved) or `tagUsages[i]`
  *  (tag-name-resolved) emission. */
-export type UsageKind = "jsx" | "tag";
+export type UsageKind = "jsx" | "tag" | "keyed";
 
 export type FileGraph = {
   /** Repo-relative POSIX path. */
@@ -139,6 +155,9 @@ export type FileGraph = {
    *  by ownership entries whose `kind === "tag"`. Empty for files whose
    *  parser doesn't emit tag-shaped references (e.g. parser-react). */
   tagUsages: TagUsage[];
+  /** Keyed usages (see `KeyedUsage`). They carry their owner, so they take no
+   *  `ownership` entry. Absent on a graph built by hand (tests). */
+  keyedUsages?: KeyedUsage[];
   /** Per-usage owner attribution. `usageIdx` aligns with either
    *  `jsxUsages[i]` or `tagUsages[i]` depending on `kind`. Both usage
    *  arrays share this single ownership stream so the engine can iterate
