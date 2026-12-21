@@ -19,6 +19,8 @@ import { useQueryParamsState, useQuerySyncedState } from "@/lib/use-query-synced
 import { componentHref } from "@/lib/component-href";
 import { packageArea } from "@/lib/usage-url";
 import { NoMatches } from "@/components/ui/no-matches";
+import { PlatformSwitch } from "@/components/platform-switch";
+import { platformSummary, usePlatformShown, withoutPlatform } from "@/lib/platform-components";
 import {
   deprecatedInUse,
   emptyFacets,
@@ -154,7 +156,7 @@ function announcement(row: ComponentRow, change: string | null): string {
 export function ComponentsExplorer({
   repoId,
   scanId,
-  rows,
+  rows: allRows,
   notInLatest,
   deprecatedTotal,
   diff,
@@ -185,6 +187,11 @@ export function ComponentsExplorer({
 }) {
   const notInLatestIds = useMemo(() => new Set(notInLatest), [notInLatest]);
   const [facets, setFacets] = useQueryParamsState<FacetState>(FACET_PARAMS, paramsToFacets, facetsToParams);
+  // Platform components (React Native's View, Text…) leave the rows before every facet, count and sort unless
+  // shown, like HTML elements; the switch says how many it leaves out.
+  const [platformShown, setPlatformShown] = usePlatformShown();
+  const platform = useMemo(() => platformSummary(allRows, (r) => r.occurrenceCount), [allRows]);
+  const rows = useMemo(() => withoutPlatform(allRows, platformShown), [allRows, platformShown]);
 
   // `usedIn` narrows the rows to one package's, with that package's uses and
   // files, before every other facet, count and sort.
@@ -326,6 +333,8 @@ export function ComponentsExplorer({
       />
     ) : null;
 
+  const platformSwitch =
+    platform.count > 0 ? <PlatformSwitch shown={platformShown} onChange={setPlatformShown} count={platform.count} uses={platform.uses} /> : null;
   const detailsToggle = (
     <Toggle
       pressed={open}
@@ -349,11 +358,11 @@ export function ComponentsExplorer({
         packageFolders={packageFolders}
         resultCount={filtered.length}
         total={scoped.length}
-        deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
+        deprecatedTotal={facets.usedIn || rows !== allRows ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
         diffShown={diffShown}
         filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
         canEdit={canEdit}
-        actions={detailsToggle}
+        actions={<>{platformSwitch}{detailsToggle}</>}
       />
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>

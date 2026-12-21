@@ -13,7 +13,7 @@ import { RepoMigrationsPanel } from "@/components/repos/repo-migrations-panel";
 import { ComponentsExplorer } from "@/components/repos/components-explorer";
 import { EmptyState } from "@/components/ui/empty-state";
 import { parseGitRemote } from "@scoutui/scan-format/git-remote";
-import { scanOrderTime } from "@scoutui/web-shared";
+import { isPlatformPackage, scanOrderTime } from "@scoutui/web-shared";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 
@@ -77,6 +77,7 @@ export default async function RepoDetailPage({
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
       <RepoTabs
         componentCount={rows.length}
+        platformCount={rows.filter(row => isPlatformPackage(row.packageName)).length}
         migrationCount={tracking?.length ?? null}
         components={
           <div className="pt-4">

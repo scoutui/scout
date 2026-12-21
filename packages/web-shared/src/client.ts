@@ -16,3 +16,4 @@ export * from "./usage.js";
 export * from "./usage-view.js";
 export * from "./use-visibility.js";
 export * from "./scan-diff.js";
+export * from "./platform-packages.js";

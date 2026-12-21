@@ -3,10 +3,12 @@ import { type KeyboardEvent, type MouseEvent, type RefCallback, type RefObject, 
 import Link from "next/link";
 import { observeWindowOffset, useWindowVirtualizer } from "@tanstack/react-virtual";
 import type { ComponentRow, DiffMark } from "@scoutui/web-shared";
+import { isPlatformPackage } from "@scoutui/web-shared/client";
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { PlatformTag } from "@/components/platform-switch";
 import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { DeprecatedMark } from "@/components/deprecated-mark";
 import { PackageName } from "@/components/package-name";
@@ -386,6 +388,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
             </Link>
           )}
           {deprecated ? <DeprecatedMark /> : null}
+          {isPlatformPackage(r.packageName) ? <PlatformTag /> : null}
           {/* Only while the unused props filter is on: most rows have none, so
               a column for it was mostly blank (#179). */}
           {showUnusedProps && r.apiUsage && hasUnusedProps(r) ? (

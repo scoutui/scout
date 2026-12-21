@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { FacetedFilterBar, tagFacet, tagPills, type Facet, type FilterPill } from "@/components/faceted-filter-bar";
 import {
@@ -17,12 +18,15 @@ export function PackageFilterBar({
   options,
   resultCount,
   canEdit,
+  actions,
 }: {
   facets: PackageFacetState;
   onChange: (next: PackageFacetState) => void;
   options: PackageFacetOptions;
   resultCount: number;
   canEdit: boolean;
+  /** Controls after the Filter menu, such as the Platform components switch. */
+  actions?: ReactNode;
 }) {
   const setTags = (tags: string[]) => onChange({ ...facets, tags });
 
@@ -84,6 +88,7 @@ export function PackageFilterBar({
       }
       pills={pills}
       onClearAll={() => onChange(emptyPackageFacets())}
+      actions={actions}
     />
   );
 }
