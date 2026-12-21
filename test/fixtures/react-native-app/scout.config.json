@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/@scoutui/cli/schema/config.schema.json",
+  "repoId": "react-native-app",
+  "include": ["src/**/*.{ts,tsx}"],
+  "tsconfigPath": "tsconfig.ios.json"
+}
