@@ -42,6 +42,13 @@ describe("DashboardConfigSchema", () => {
     expect(cfg.scope).toEqual({ kind: "repo", repoId: "example-web" });
     expect(cfg.cohorts).toHaveLength(2);
   });
+
+  it("keeps the drawn lines as up to five slots, empty ones null", () => {
+    const base = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "trend", metric: "count" };
+    expect(DashboardConfigSchema.parse({ ...base, lines: ["local", null, "tag:web"] }).lines).toEqual(["local", null, "tag:web"]);
+    expect(DashboardConfigSchema.parse(base).lines).toBeUndefined();
+    expect(() => DashboardConfigSchema.parse({ ...base, lines: ["a", "b", "c", "d", "e", "f"] })).toThrow();
+  });
 });
 
 describe("DashboardInputSchema", () => {

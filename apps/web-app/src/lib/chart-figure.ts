@@ -2,15 +2,21 @@ import type { CohortPoint, CohortSeries, DashboardConfig, DashboardView, RepoCov
 import {
   barOrder,
   barColors,
+  chartLines,
   dayTicks,
   deprecatedOnlyKeys,
   drawnChartCohorts,
+  drawnKeys,
   expandRowShares,
   isEmptyView,
   labelledDays,
   lineColors,
+  type LineSlots,
+  OTHERS,
+  OTHERS_KEY,
   savedChartCohorts,
   seriesToRows,
+  stackBands,
 } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, type EndLabelLines, dayTickFormatter, endLabelLines, formatAxisCount, formatDay, formatMetric, formatPct, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 
@@ -32,7 +38,6 @@ const LEGEND_GAP = 16;
 const Y_LABELS = 56;
 const X_LABELS = 36;
 const X_LABEL_GAP = 140;
-const LABELLED_LINES = 10;
 const END_LABEL_LINE = 18;
 const LEADER = 28;
 const LEADER_START = 7;
@@ -89,6 +94,8 @@ export type ChartFigureInput = {
   view: DashboardView;
   /** The whole chart, when `view` draws only some of its series: each line keeps the colour it has there. */
   whole?: DashboardView;
+  /** The lines a chart over time draws, or undefined for its config's `lines`. */
+  lines?: LineSlots | undefined;
   host: string;
   exportedAt: Date;
   /** A CSS colour for each chart colour token the chart uses and for each `FigureColorRole`. */
@@ -109,11 +116,25 @@ export function hasFigure(config: DashboardConfig, view: DashboardView): boolean
 }
 
 /**
+ * What a chart's image draws of `view`, a part of `whole`: of a trend, only the lines `lines` draws; of a stacked
+ * chart, those series and, when some of `view`'s aren't drawn, an Everything else series holding their sum. Any other
+ * chart's view as it is.
+ */
+export function figureView(config: DashboardConfig, view: DashboardView, whole: DashboardView = view, lines?: LineSlots): DashboardView {
+  if (view.kind !== "series" || (config.chartType !== "trend" && config.chartType !== "stacked-share")) return view;
+  const cohorts = drawnChartCohorts(whole);
+  const drawn = drawnKeys(chartLines(savedChartCohorts(config.cohorts, cohorts), cohorts).cohorts, lines ?? config.lines);
+  if (config.chartType === "stacked-share") return { ...view, series: stackBands(view.series, drawn) };
+  return { ...view, series: view.series.filter((s) => drawn.includes(s.cohortKey)) };
+}
+
+/**
  * The layout of a chart's image in 1280 × 720 units, or taller for a bar chart whose bars need more room, with every
  * colour resolved, or null for a chart `hasFigure` gives no image. A title or subtitle too wide for one line wraps, and
  * the image grows taller by the lines it adds.
  */
-export function chartFigure({ title, config, view, whole = view, host, exportedAt, colors, nameWidth, headingWidth, paths = {} }: ChartFigureInput): ChartFigure | null {
+export function chartFigure({ title, config, view: part, whole = part, lines, host, exportedAt, colors, nameWidth, headingWidth, paths = {} }: ChartFigureInput): ChartFigure | null {
+  const view = figureView(config, part, whole, lines);
   if (!hasFigure(config, view)) return null;
   const resolve = (key: string): string => {
     const value = colors[key];
@@ -122,13 +143,14 @@ export function chartFigure({ title, config, view, whole = view, host, exportedA
   };
   const saved = savedChartCohorts(config.cohorts, drawnChartCohorts(whole));
   const tokens =
-    whole.kind === "series" ? lineColors(saved) : barColors(saved);
+    whole.kind === "series" ? lineColors(chartLines(saved, drawnChartCohorts(whole)).cohorts, lines ?? config.lines) : barColors(saved);
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   const deprecated = new Set(saved.filter((c) => c.role === "deprecated").map((c) => c.cohortKey));
   const mark = (cohortKey: string) => (deprecatedOnly.has(cohortKey) ? DEPRECATED_ONLY : deprecated.has(cohortKey) ? "Deprecated" : undefined);
-  const shared = sharedPackage(drawnChartCohorts(view).map((c) => c.label));
+  const held = drawnChartCohorts(view).some((c) => c.cohortKey === OTHERS_KEY) ? part : view;
+  const shared = sharedPackage(drawnChartCohorts(held).map((c) => c.label));
   const style = {
-    seriesColor: (cohortKey: string) => resolve(tokens.get(cohortKey) ?? cohortKey),
+    seriesColor: (cohortKey: string) => resolve(cohortKey === OTHERS_KEY ? OTHERS.color : (tokens.get(cohortKey) ?? cohortKey)),
     label: ({ cohortKey, label }: { cohortKey: string; label: string }) => {
       const word = mark(cohortKey);
       return { label: shared === null ? label : splitCohortLabel(label).name, mark: word && ` · ${word}` };
@@ -189,12 +211,12 @@ function byLatest(series: CohortSeries[]): Array<{ series: CohortSeries; latest:
 }
 
 /**
- * A trend's lines, with the ten largest named at their ends, largest first. When any name's package won't fit beside it
+ * A trend's lines, each named at its end, largest first. When any name's package won't fit beside it
  * within NAME_COLUMN, every package goes on the line beneath its name, beside the part of its path that tells it from a
  * line of the same name, and the label column is as wide as its widest line, so no name is cut.
  */
 function trendLayout(series: CohortSeries[], metric: "count" | "share", style: SeriesStyle, body: Body): Layout {
-  const labelled = byLatest(series).slice(0, LABELLED_LINES);
+  const labelled = byLatest(series);
   const values = new Map(labelled.map(({ series: s, latest }) => [s.cohortKey, formatMetric(latest, metric)]));
   const named = style
     .endLabels(
@@ -246,11 +268,12 @@ function trendLayout(series: CohortSeries[], metric: "count" | "share", style: S
   return { ...axesFigure(axes), marks: { kind: "lines", lines, endLabels }, legend: [] };
 }
 
-/** A stacked chart's bands, with a legend of the LABELLED_LINES largest. */
+/** A stacked chart's bands, with a legend of them largest first, and Everything else last. */
 function stackedLayout(series: CohortSeries[], style: SeriesStyle, body: Body): Layout {
   const latestTotal = series.reduce((sum, s) => sum + (s.points.at(-1)?.value ?? 0), 0);
+  const others = (s: CohortSeries) => Number(s.cohortKey === OTHERS_KEY);
   const { legend, top: legendTop } = placeLegend(
-    byLatest(series).map(({ series: s, latest }) => ({
+    byLatest(series).sort((a, b) => others(a.series) - others(b.series)).map(({ series: s, latest }) => ({
       ...style.label(s),
       value: formatPct(latestTotal > 0 ? latest / latestTotal : 0),
       color: style.seriesColor(s.cohortKey),
@@ -360,13 +383,12 @@ function barsLayout(points: CohortPoint[], style: SeriesStyle, body: Body): Layo
   };
 }
 
-/** The legend of the first LABELLED_LINES entries, in rows of LEGEND_COLUMNS ending at `bottom`. */
+/** The legend of `entries`, in rows of LEGEND_COLUMNS ending at `bottom`. */
 function placeLegend(entries: Array<{ label: string; mark: string | undefined; value: string; color: string }>, bottom: number): { legend: FigureLegendEntry[]; top: number } {
-  const listed = entries.slice(0, LABELLED_LINES);
-  const top = bottom - Math.ceil(listed.length / LEGEND_COLUMNS) * LEGEND_ROW;
+  const top = bottom - Math.ceil(entries.length / LEGEND_COLUMNS) * LEGEND_ROW;
   const column = (FIGURE_WIDTH - 2 * PAD) / LEGEND_COLUMNS;
   const at = (i: number) => ({ x: PAD + (i % LEGEND_COLUMNS) * column, y: top + Math.floor(i / LEGEND_COLUMNS) * LEGEND_ROW + LEGEND_ROW / 2 });
-  return { top, legend: listed.map((entry, i) => ({ ...entry, ...at(i), width: column - LEGEND_GUTTER })) };
+  return { top, legend: entries.map((entry, i) => ({ ...entry, ...at(i), width: column - LEGEND_GUTTER })) };
 }
 
 function niceTicks(max: number, minStep: number): number[] {

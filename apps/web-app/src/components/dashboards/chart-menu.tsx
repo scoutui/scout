@@ -7,9 +7,9 @@ import type { ChartVisibility, DashboardView } from "@scoutui/web-shared";
 import { deleteDashboard, setDashboardVisibility } from "@/app/charts/dashboard-actions";
 import { actionErrorMessage } from "@/lib/action-error";
 import { chartExportTable, exportFileName, toCsv, toTsv } from "@/lib/chart-export";
-import { hasFigure } from "@/lib/chart-figure";
+import { figureView, hasFigure } from "@/lib/chart-figure";
 import { chartPng } from "@/lib/chart-png";
-import { shownView, visibleView } from "@/lib/dashboard-chart-data";
+import { chartLines, drawnChartCohorts, savedChartCohorts, visibleView } from "@/lib/dashboard-chart-data";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -28,7 +28,7 @@ const UTF8_BOM = "\uFEFF";
 /** How long a download's file stays readable after its link is clicked. */
 const DOWNLOAD_URL_MS = 60_000;
 
-type ExportedChart = ShownChart & { title: string; drawn: DashboardView };
+type ExportedChart = ShownChart & { title: string; drawn: DashboardView; part: DashboardView };
 
 /**
  * A chart's actions: an Export menu with its image and table for the chart on screen, and a "⋯" menu with Duplicate
@@ -63,15 +63,15 @@ export function ChartMenu({
     restoreFocus.current = false;
   }, [confirming]);
   const exported = useChartExport();
-  const chart = useMemo<ExportedChart | null>(
-    () =>
-      exported && {
-        ...exported.chart,
-        title: exported.title,
-        drawn: visibleView(exported.chart.config, exported.chart.view, exported.chart.range).view,
-      },
-    [exported],
-  );
+  const chart = useMemo<ExportedChart | null>(() => {
+    if (!exported) return null;
+    const { config, view, range, shown } = exported.chart;
+    const drawn = visibleView(config, view, range).view;
+    const cohorts = drawnChartCohorts(view);
+    const alone = chartLines(savedChartCohorts(config.cohorts, cohorts), cohorts).ticks ? null : shown;
+    const part = alone === null || drawn.kind !== "series" ? drawn : { ...drawn, series: drawn.series.filter((s) => s.cohortKey === alone) };
+    return { ...exported.chart, shown: alone, title: exported.title, drawn, part };
+  }, [exported]);
 
   const showCopied = (message: string) => {
     clearTimeout(copiedTimer.current);
@@ -126,17 +126,17 @@ export function ChartMenu({
     );
   const downloadCsv = (shown: ExportedChart) => {
     setError(null);
-    save(new Blob([UTF8_BOM, toCsv(chartExportTable(shown.config, shown.view, shown.range, shown.query, shown.shown))], { type: "text/csv;charset=utf-8" }), exportFileName(shown.title, "csv"));
+    save(new Blob([UTF8_BOM, toCsv(chartExportTable(shown.config, shown.view, shown.range, shown.shown))], { type: "text/csv;charset=utf-8" }), exportFileName(shown.title, "csv"));
   };
   const copyTable = (shown: ExportedChart) =>
-    navigator.clipboard.writeText(toTsv(chartExportTable(shown.config, shown.view, shown.range, shown.query, shown.shown))).then(
+    navigator.clipboard.writeText(toTsv(chartExportTable(shown.config, shown.view, shown.range, shown.shown))).then(
       () => showCopied("Table copied"),
       () => showError("Couldn't copy the table. Try again."),
     );
 
   const sharing = visibility === "private" || visibility === "everyone";
   if (!chart && !sharing && !canDuplicate && !canDelete) return null;
-  const image = chart !== null && hasFigure(chart.config, shownView(chart.drawn, chart.query, chart.shown));
+  const image = chart !== null && hasFigure(chart.config, figureView(chart.config, chart.part, chart.drawn, chart.lines));
   const canCopyImage = image && typeof ClipboardItem !== "undefined" && typeof navigator.clipboard?.write === "function";
   const canCopyTable = chart !== null && typeof navigator.clipboard?.writeText === "function";
   const exportItems = chart ? (
@@ -208,8 +208,9 @@ function imageOf(shown: ExportedChart): Promise<Blob> {
   return chartPng({
     title: shown.title,
     config: shown.config,
-    view: shownView(shown.drawn, shown.query, shown.shown),
+    view: shown.part,
     whole: shown.drawn,
+    lines: shown.lines,
     paths: shown.paths,
     host: window.location.host,
     exportedAt: new Date(),

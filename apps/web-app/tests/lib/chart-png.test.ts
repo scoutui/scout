@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
 import { TAG_COLOURS } from "@scoutui/web-shared/client";
 import { chartFigure, type ChartFigure } from "@/lib/chart-figure";
+import { CHART_ORDER } from "@/lib/chart-palette";
 import { chartPng, type FigureContext, lightChartColors, paintFigure } from "@/lib/chart-png";
 import { type ChartCohort, lineColors } from "@/lib/dashboard-chart-data";
 import { figureTexts } from "../helpers/figure-texts";
@@ -39,6 +40,7 @@ const colors: Record<string, string> = {
   "var(--viz-cat-4)": "#b0306a",
   "var(--viz-cat-5)": "#c45bd6",
   "var(--viz-local)": "#b5b8bd",
+  "var(--viz-other)": "#8a8d93",
   background: "#ffffff",
   ink: "#1c1d20",
   muted: "#5d6067",
@@ -110,9 +112,9 @@ const manyConfig = (chartType: DashboardConfig["chartType"]): DashboardConfig =>
 describe("paintFigure", () => {
   const cases: Array<[string, DashboardConfig, DashboardView]> = [
     ["a trend", config("trend"), { kind: "series", series: countSeries, coverage }],
-    ["a trend with more lines than it names", manyConfig("trend"), { kind: "series", series: many, coverage }],
+    ["a trend with more lines than it draws", manyConfig("trend"), { kind: "series", series: many, coverage }],
     ["a stacked chart", config("stacked-share"), { kind: "series", series: shareSeries, coverage }],
-    ["a stacked chart with more series than its legend lists", manyConfig("stacked-share"), { kind: "series", series: many, coverage }],
+    ["a stacked chart with more series than it draws, under Everything else", manyConfig("stacked-share"), { kind: "series", series: many, coverage }],
     ["bars", config("bars"), { kind: "snapshot", points }],
   ];
 
@@ -196,6 +198,33 @@ describe("chartPng", () => {
     expect(titleLines.join(" ")).toBe(title);
   });
 
+  const painted = async (chartConfig: DashboardConfig, lines?: Array<string | null>) => {
+    addStyle(paletteCss());
+    Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() }, configurable: true });
+    const { ctx, calls } = recorder(1);
+    const fills: unknown[] = [];
+    const fill = ctx.fill;
+    ctx.fill = (...args: unknown[]) => {
+      fills.push(ctx.fillStyle);
+      return (fill as (...a: unknown[]) => void)(...args);
+    };
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(() => ctx as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["png"], { type: "image/png" })));
+    await chartPng({ title: "Kits", config: chartConfig, view: { kind: "series", series: many, coverage }, lines, host: "scout.example.com", exportedAt: new Date(2026, 9, 4) });
+    return { texts: textsDrawn(calls), fills };
+  };
+
+  it("draws only the ticked lines of a trend", async () => {
+    const { texts } = await painted(manyConfig("trend"), [null, "package:@example/p9", null, "package:@example/p7", null]);
+    expect(texts.filter((t) => t.startsWith("@example/")).sort()).toEqual(["@example/p7", "@example/p9"]);
+  });
+
+  it("draws a stacked chart's drawn bands and an Everything else band in the palette's grey", async () => {
+    const { texts, fills } = await painted(manyConfig("stacked-share"));
+    expect(texts.filter((t) => t.startsWith("@example/") || t === "Everything else")).toEqual(["@example/p4", "@example/p3", "@example/p2", "@example/p1", "@example/p0", "Everything else"]);
+    expect(fills.at(-1)).toBe(lightChartColors()["var(--viz-other)"]);
+  });
+
   it("draws each bar's whole name, however wide the page's mono face sets it", async () => {
     addStyle(paletteCss());
     Object.defineProperty(document, "fonts", { value: { ready: Promise.resolve() }, configurable: true });
@@ -214,8 +243,8 @@ describe("lightChartColors", () => {
   });
 
   it("reads each colour's light value from the page's :root palette, past a sheet it can't read, even when the page is dark", () => {
-    addStyle(`:root { --pal-teal-graphic: #0a7f8c; --pal-neutral-panel: #ffffff; }
-.dark { --pal-teal-graphic: #5fd4dc; --pal-neutral-panel: #1c1d20; }`);
+    addStyle(`:root { --pal-teal-graphic: #0a7f8c; --pal-grey-faint: #8a8d93; --pal-neutral-panel: #ffffff; }
+.dark { --pal-teal-graphic: #5fd4dc; --pal-grey-faint: #6b6e74; --pal-neutral-panel: #1c1d20; }`);
     document.documentElement.classList.add("dark");
     const unreadable = {
       get cssRules(): CSSRuleList {
@@ -224,6 +253,7 @@ describe("lightChartColors", () => {
     } as CSSStyleSheet;
     expect(lightChartColors([unreadable, ...document.styleSheets])).toMatchObject({
       "var(--viz-primary)": "#0a7f8c",
+      "var(--viz-other)": "#8a8d93",
       background: "#ffffff",
     });
   });
@@ -238,7 +268,8 @@ describe("lightChartColors", () => {
       ...Array.from({ length: 7 }, (_, i) => ({ cohortKey: `package:@example/p${i}`, color: "" })),
     ];
     const resolved = lightChartColors();
-    for (const key of [...new Set(lineColors(every).values()), "background", "ink", "muted", "grid"]) {
+    const drawable = [...CHART_ORDER, ...every.flatMap((c) => [...lineColors([c]).values()]), "var(--viz-other)"];
+    for (const key of [...new Set(drawable), "background", "ink", "muted", "grid"]) {
       expect(resolved[key], key).toMatch(/\S/);
     }
   });
