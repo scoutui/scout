@@ -299,10 +299,17 @@ const componentSchema = z
     /** Repository declarations only: the package its file belongs to, the deepest workspace package holding it or else the root package. */
     owningPackage: z.string().optional(),
     version: z.string().nullable(),
+    /**
+     * The component this one is based on and inherits from: an AEM component's `sling:resourceSuperType`, a project
+     * component or a Core Component. Carries the identity (and a package's version), so a reader can show a component
+     * used only through the ones based on it. Absent when it is based on nothing a scan can name.
+     */
+    basedOn: z.object({ id: z.string(), identity: identitySchema, version: z.string().nullable() }).optional(),
   })
   .superRefine((component, ctx) => {
     const onTag = component.identity.kind === "tag";
     if (component.id !== componentKey(component.identity)) fail(ctx, ["id"]);
+    if (component.basedOn !== undefined && component.basedOn.id !== componentKey(component.basedOn.identity)) fail(ctx, ["basedOn", "id"]);
     if (component.attribution !== undefined && !onTag) fail(ctx, ["attribution"]);
     if (onTag ? component.framework !== undefined : component.framework === undefined) fail(ctx, ["framework"]);
     const declaredProps = component.declared?.props;

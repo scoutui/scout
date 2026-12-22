@@ -28,6 +28,9 @@ export type LocalDefinition = {
   declared?: DeclaredPropApi;
   /** True when the app starts by rendering this component, such as Angular's `bootstrapApplication(AppComponent)`. */
   isBootstrapped?: boolean;
+  /** The component this one is based on and inherits from (an AEM `sling:resourceSuperType`), with a package's
+   *  version; a local one's `filePath` is output-root-relative, as `componentId`'s is. */
+  basedOn?: { componentId: ComponentId; version: string | null };
 };
 
 export type LocalDefinitionIndex = {

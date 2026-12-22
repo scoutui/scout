@@ -579,6 +579,7 @@ export async function scanRepository(input: {
         emitDiagnostic: (d) => collector.emit(d),
         warn: (d) => log.warn(formatWarning(d)),
         scanWarning,
+        config: cfg.aem !== undefined ? { aem: cfg.aem } : {},
         rebase,
         onEmitError: (absPath, err) => log.warn(`Couldn't finish reading ${absPath} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err)),
       }),

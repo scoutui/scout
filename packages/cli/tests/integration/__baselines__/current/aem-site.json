@@ -20,7 +20,9 @@
         "**/jcr_root/**/*.{xml,html}",
         "ui.frontend/**/*.html"
       ],
-      "exclude": [],
+      "exclude": [
+        "core-components/**"
+      ],
       "packages": [
         {
           "name": "aem-site",
@@ -66,7 +68,8 @@
       "composition": {
         "rendersByCount": {
           "6420ce8466c9198a": 3,
-          "e349760c1bf03df2": 1
+          "e349760c1bf03df2": 1,
+          "f414fe415f8ba6d5": 1
         },
         "renderedByCount": {
           "fbed742ea756a67c": 2
@@ -90,12 +93,28 @@
       },
       "usage": "direct",
       "props": {},
+      "declared": {
+        "props": {
+          "navTitle": {}
+        },
+        "hasRest": true
+      },
       "definition": {
         "line": 2,
         "column": 1
       },
       "owningPackage": "aem-site",
       "version": null,
+      "basedOn": {
+        "id": "220f675f917b11c1",
+        "identity": {
+          "kind": "package-export",
+          "packageName": "com.adobe.cq/core.wcm.components",
+          "publicEntry": "",
+          "exportName": "page/v3"
+        },
+        "version": "2.23.0"
+      },
       "composition": {
         "rendersByCount": {
           "5e32a666237f001a": 2
@@ -103,6 +122,82 @@
         "renderedByCount": {},
         "isRootCount": 2,
         "isLeafCount": 0
+      }
+    },
+    {
+      "id": "f414fe415f8ba6d5",
+      "identity": {
+        "kind": "repository-declaration",
+        "repoId": "aem-site",
+        "filePath": "ui.apps/src/main/content/jcr_root/apps/example-site/components/teaser",
+        "exportName": "Teaser"
+      },
+      "framework": "htl",
+      "stats": {
+        "occurrenceCount": 1,
+        "fileCount": 1
+      },
+      "usage": "direct",
+      "props": {
+        "linkURL": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": "/content/example-site/en",
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 0
+        },
+        "variant": {
+          "values": [
+            {
+              "provenance": "written",
+              "value": "wide",
+              "count": 1
+            }
+          ],
+          "dynamic": 0,
+          "omitted": 0
+        }
+      },
+      "declared": {
+        "props": {
+          "titleFromPage": {},
+          "linkURL": {
+            "required": true
+          },
+          "actionsEnabled": {
+            "default": true
+          },
+          "variant": {}
+        },
+        "hasRest": false
+      },
+      "definition": {
+        "line": 2,
+        "column": 1
+      },
+      "owningPackage": "aem-site",
+      "version": null,
+      "basedOn": {
+        "id": "c1b687c214f1b634",
+        "identity": {
+          "kind": "package-export",
+          "packageName": "com.adobe.cq/core.wcm.components",
+          "publicEntry": "",
+          "exportName": "teaser/v2"
+        },
+        "version": "2.23.0"
+      },
+      "composition": {
+        "rendersByCount": {},
+        "renderedByCount": {
+          "5e32a666237f001a": 1
+        },
+        "isRootCount": 0,
+        "isLeafCount": 1
       }
     },
     {
@@ -177,7 +272,7 @@
             "default": 2
           }
         },
-        "hasRest": true
+        "hasRest": false
       },
       "definition": {
         "line": 2,
@@ -185,6 +280,16 @@
       },
       "owningPackage": "aem-site",
       "version": null,
+      "basedOn": {
+        "id": "65bb2fa463cefb42",
+        "identity": {
+          "kind": "repository-declaration",
+          "repoId": "aem-site",
+          "filePath": "ui.apps/src/main/content/jcr_root/apps/example-site/components/base-title",
+          "exportName": "Base Title"
+        },
+        "version": null
+      },
       "composition": {
         "rendersByCount": {},
         "renderedByCount": {
@@ -397,6 +502,31 @@
             "team",
             "history"
           ]
+        }
+      },
+      "ownerComponentId": "5e32a666237f001a"
+    },
+    {
+      "occurrenceId": "6011be4dbec47647",
+      "resolution": {
+        "status": "resolved",
+        "componentId": "f414fe415f8ba6d5"
+      },
+      "filePath": "ui.content/src/main/content/jcr_root/content/example-site/en/about/.content.xml",
+      "line": 16,
+      "column": 13,
+      "credit": {
+        "kind": "render"
+      },
+      "trace": [],
+      "props": {
+        "linkURL": {
+          "tier": "written",
+          "value": "/content/example-site/en"
+        },
+        "variant": {
+          "tier": "written",
+          "value": "wide"
         }
       },
       "ownerComponentId": "5e32a666237f001a"

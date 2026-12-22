@@ -13,6 +13,11 @@
                 sling:resourceType="example-site/components/title"
                 text="About us, the people who make the example site, and how we came to build it over many years"
                 tags="[team,history]"/>
+            <promo
+                jcr:primaryType="nt:unstructured"
+                sling:resourceType="example-site/components/teaser"
+                linkURL="/content/example-site/en"
+                variant="wide"/>
             <legacy
                 jcr:primaryType="nt:unstructured"
                 sling:resourceType="example-site/components/retired-banner"/>

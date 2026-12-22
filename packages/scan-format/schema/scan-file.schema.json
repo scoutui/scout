@@ -832,6 +832,103 @@
               "string",
               "null"
             ]
+          },
+          "basedOn": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "identity": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "package-export"
+                      },
+                      "packageName": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "publicEntry": {
+                        "type": "string"
+                      },
+                      "exportName": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "packageName",
+                      "publicEntry",
+                      "exportName"
+                    ],
+                    "additionalProperties": true
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "repository-declaration"
+                      },
+                      "repoId": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "filePath": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "exportName": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "repoId",
+                      "filePath",
+                      "exportName"
+                    ],
+                    "additionalProperties": true
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "tag"
+                      },
+                      "tagName": {
+                        "type": "string",
+                        "minLength": 1
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "tagName"
+                    ],
+                    "additionalProperties": true
+                  }
+                ]
+              },
+              "version": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "identity",
+              "version"
+            ],
+            "additionalProperties": true
           }
         },
         "required": [

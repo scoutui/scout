@@ -92,29 +92,160 @@ type AemComponent = {
   id: ComponentId;
   definition: LocalDefinition;
   superType: string | null;
+  dialog: XmlElement | undefined;
 };
 
-/** A dialog's fields (`name="./x"`) as declared props, or undefined when it has none. */
-function dialogProps(dialog: XmlElement | undefined): DeclaredPropApi | undefined {
-  if (dialog === undefined) return undefined;
-  const props: Record<string, DeclaredProp> = {};
-  const visit = (el: XmlElement) => {
-    const name = attr(el, "name");
-    if (name?.startsWith("./") && !name.includes("@")) {
-      const prop: DeclaredProp = {};
-      if (attr(el, "required") === "{Boolean}true") prop.required = true;
-      const fieldDefault = attr(el, "value");
-      if (fieldDefault !== undefined) {
-        const typed = typedValue(fieldDefault);
-        prop.default = "value" in typed ? typed.value : null;
-      }
-      props[name.slice(2)] = prop;
+/**
+ * One dialog's contribution to a component's props, keyed by each field node's path in the dialog, as AEM's Sling
+ * Resource Merger merges a component's dialog with its super types': a field at the same path overrides, a node marked
+ * `sling:hideResource` removes the super type's node there, and `sling:hideChildren` removes the named children.
+ */
+type DialogLevel = {
+  fields: Map<string, { prop: string; declared: DeclaredProp }>;
+  hidden: string[];
+  hiddenChildren: Map<string, readonly string[] | "*">;
+  /** The dialog includes fields from elsewhere that Scout can't read (other than AEM's style tab, whose only field is the reserved `cq:styleIds`). */
+  includesUnread: boolean;
+};
+
+const STYLE_TAB = /\/cq\/gui\/components\/authoring\/dialog\/style\//;
+
+export function dialogLevel(dialog: XmlElement | undefined): DialogLevel {
+  const level: DialogLevel = { fields: new Map(), hidden: [], hiddenChildren: new Map(), includesUnread: false };
+  if (dialog === undefined) return level;
+  const visit = (el: XmlElement, path: string) => {
+    if (attr(el, "sling:hideResource") === "{Boolean}true") level.hidden.push(path);
+    const hideChildren = attr(el, "sling:hideChildren");
+    if (hideChildren !== undefined) {
+      const typed = typedValue(hideChildren);
+      const names = "valueSet" in typed ? typed.valueSet.map(String) : [String(typed.value)];
+      level.hiddenChildren.set(path, names.includes("*") ? "*" : names);
     }
-    for (const child of el.children) visit(child);
+    if (attr(el, "sling:resourceType") === "granite/ui/components/coral/foundation/include" && !STYLE_TAB.test(attr(el, "path") ?? "")) {
+      level.includesUnread = true;
+    }
+    const prop = fieldProp(attr(el, "name"));
+    if (prop !== undefined) level.fields.set(path, { prop, declared: fieldDeclared(el) });
+    for (const child of el.children) visit(child, path === "" ? child.name : `${path}/${child.name}`);
   };
-  visit(dialog);
-  // A dialog lists the fields it adds; a component that inherits takes its super type's too.
-  return Object.keys(props).length > 0 ? { props, hasRest: true } : undefined;
+  visit(dialog, "");
+  return level;
+}
+
+/**
+ * The prop a dialog field writes (`name="./title"` → `title`), or undefined for one a use never records as a prop
+ * value: a helper (`./x@Delete`), a child node's property (`./image/file`), or a reserved JCR, Sling or CQ name.
+ */
+function fieldProp(name: string | undefined): string | undefined {
+  if (!name?.startsWith("./")) return undefined;
+  const prop = name.slice(2);
+  return prop === "" || prop.includes("@") || prop.includes("/") || RESERVED.test(prop) ? undefined : prop;
+}
+
+const CHECKBOX = /\/form\/(?:checkbox|switch)$/;
+
+/**
+ * A dialog field's declared prop. A checkbox's default is its `checked` state (its `value` is what it submits when
+ * ticked); any other field's is its `value`. A default written as an expression (`${…}`) is a default that isn't a
+ * literal; an empty one is none.
+ */
+function fieldDeclared(el: XmlElement): DeclaredProp {
+  const declared: DeclaredProp = {};
+  if (attr(el, "required") === "{Boolean}true") declared.required = true;
+  const checkbox = CHECKBOX.test(attr(el, "sling:resourceType") ?? "");
+  const raw = attr(el, checkbox ? "checked" : "value");
+  if (raw === undefined || raw === "") return declared;
+  if (raw.includes("${")) {
+    declared.hasDefault = true;
+    return declared;
+  }
+  const typed = typedValue(raw);
+  if (checkbox) declared.default = "value" in typed && (typed.value === true || typed.value === "true");
+  else declared.default = "value" in typed ? typed.value : null;
+  return declared;
+}
+
+const under = (path: string, parent: string) => path === parent || path.startsWith(`${parent}/`);
+
+/** The props a chain of dialogs declares, the component's own first, merged from the furthest super type down. */
+export function mergedProps(levels: readonly DialogLevel[]): Record<string, DeclaredProp> {
+  const merged = new Map<string, { prop: string; declared: DeclaredProp }>();
+  for (const level of [...levels].reverse()) {
+    for (const hidden of level.hidden) for (const path of [...merged.keys()]) if (under(path, hidden)) merged.delete(path);
+    for (const [parent, names] of level.hiddenChildren) {
+      for (const path of [...merged.keys()]) {
+        if (!path.startsWith(`${parent}/`)) continue;
+        const child = path.slice(parent.length + 1).split("/")[0] ?? "";
+        if (names === "*" || names.includes(child)) merged.delete(path);
+      }
+    }
+    for (const [path, field] of level.fields) merged.set(path, field);
+  }
+  const props: Record<string, DeclaredProp> = {};
+  for (const { prop, declared } of merged.values()) props[prop] = declared;
+  return props;
+}
+
+/** A resource type as Scout can read it: a project component, a Core Component in a checkout, a folder (nothing to inherit), or nothing it can read. */
+type SuperType =
+  | { kind: "component"; dialog: XmlElement | undefined; superType: string | null }
+  | { kind: "folder" }
+  | null;
+
+/** Reads Core Components' component definitions and dialogs from a checkout, once each. */
+function coreComponentsReader(checkout: string | undefined, warn: (message: string) => void): (resourceType: string) => SuperType {
+  const apps = checkout === undefined ? undefined : join(checkout, "content", "src", "content", "jcr_root", "apps");
+  if (checkout !== undefined && (apps === undefined || !existsSync(apps))) {
+    warn(`"aem.coreComponents" in scout.config.json is ${checkout}, which isn't an AEM Core Components checkout (no content/src/content/jcr_root/apps), so components based on Core Components may have props Scout can't list.`);
+  }
+  const cache = new Map<string, SuperType>();
+  const readXml = (path: string): XmlElement | undefined => {
+    try {
+      return existsSync(path) ? parseXml(readFileSync(path, "utf8")) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  return (resourceType) => {
+    if (apps === undefined || !existsSync(apps) || !resourceType.startsWith("core/")) return null;
+    const cached = cache.get(resourceType);
+    if (cached !== undefined) return cached;
+    const definition = readXml(join(apps, resourceType, ".content.xml"));
+    const read: SuperType =
+      definition === undefined
+        ? null
+        : attr(definition, "jcr:primaryType") === "cq:Component"
+          ? { kind: "component", dialog: readXml(join(apps, resourceType, "_cq_dialog", ".content.xml")), superType: attr(definition, "sling:resourceSuperType") ?? null }
+          : { kind: "folder" };
+    cache.set(resourceType, read);
+    return read;
+  };
+}
+
+/**
+ * A component's declared props: its dialog's fields merged with its super types', or undefined when the chain
+ * declares none. `hasRest` when the chain leaves what Scout can read (a super type in neither the project nor the
+ * Core Components checkout) or a dialog includes fields Scout can't read.
+ */
+function declaredProps(own: XmlElement | undefined, superType: string | null, lookup: (resourceType: string) => SuperType): DeclaredPropApi | undefined {
+  const levels = [dialogLevel(own)];
+  let complete = true;
+  const seen = new Set<string>();
+  for (let next = superType; next !== null; ) {
+    if (seen.has(next) || seen.size > 20) break;
+    seen.add(next);
+    const found = lookup(next);
+    if (found === null) {
+      complete = false;
+      break;
+    }
+    if (found.kind === "folder") break;
+    levels.push(dialogLevel(found.dialog));
+    next = found.superType;
+  }
+  const props = mergedProps(levels);
+  if (Object.keys(props).length === 0) return undefined;
+  return { props, hasRest: !complete || levels.some((l) => l.includesUnread) };
 }
 
 /** The Core Component a resource type names (`core/wcm/components/teaser/v2/teaser` → `teaser/v2`), if it does. */
@@ -162,11 +293,11 @@ export const aemAdapter: FrameworkAdapter = {
       const component = (filePath: string): ComponentId => ({ kind: `${DIALECT}-component`, export: name, source: { type: "local", filePath } });
       const id = component(posix.dirname(file.graphKey));
       const dialog = byPath.get(`${folder}/_cq_dialog/.content.xml`)?.parsed;
-      const declared = dialogProps(dialog?.kind === "aem-xml" ? dialog.root : undefined);
       components.set(resourceType, {
         resourceType,
         id,
         superType: attr(parsed.root, "sling:resourceSuperType") ?? null,
+        dialog: dialog?.kind === "aem-xml" ? dialog.root : undefined,
         // A local definition names its file output-root-relative, the form seeds use.
         definition: {
           componentId: component(folder),
@@ -174,9 +305,24 @@ export const aemAdapter: FrameworkAdapter = {
           isDefault: false,
           detector: "aem-component",
           loc: { file: file.definitionPath, line: parsed.root.line, column: parsed.root.column },
-          ...(declared !== undefined ? { declared } : {}),
         },
       });
+    }
+
+    // Declared props through each component's super types, and what it is based on.
+    const coreVersion = coreComponentsVersion(context.scanRoot);
+    const readCore = coreComponentsReader(context.config.aem?.coreComponents, context.scanWarning);
+    const lookup = (resourceType: string): SuperType => {
+      const local = components.get(resourceType);
+      return local !== undefined ? { kind: "component", dialog: local.dialog, superType: local.superType } : readCore(resourceType);
+    };
+    for (const c of components.values()) {
+      const declared = declaredProps(c.dialog, c.superType, lookup);
+      if (declared !== undefined) c.definition.declared = declared;
+      const base = c.superType === null ? undefined : components.get(c.superType);
+      const core = c.superType === null ? null : coreComponentId(c.superType);
+      if (base !== undefined) c.definition.basedOn = { componentId: base.definition.componentId, version: null };
+      else if (core !== null) c.definition.basedOn = { componentId: core, version: coreVersion };
     }
     context.define([...components.values()].map((c) => c.definition));
 
@@ -191,7 +337,6 @@ export const aemAdapter: FrameworkAdapter = {
       }
     }
 
-    const coreVersion = coreComponentsVersion(context.scanRoot);
     const prepared: Prepared = {
       packageVersion: (packageName) => (packageName === CORE_COMPONENTS_PACKAGE ? coreVersion : undefined),
     };

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { validateArtifact } from "../src/validate.js";
+import { componentKey } from "../src/component-key.js";
 
 const fixture = () => JSON.parse(readFileSync(new URL("./fixtures/minimal.json", import.meta.url), "utf8"));
 const invalidAt = (path: string) => ({ ok: false, reason: "invalid_artifact", path });
@@ -53,6 +54,16 @@ describe("validateArtifact", () => {
   it("rejects an unresolved occurrence that names a component", () => {
     const a = fixture(); a.occurrences[2].resolution.componentId = a.components[0].id;
     expect(validateArtifact(a)).toEqual(invalidAt("occurrences[2].resolution.componentId"));
+  });
+  it("accepts basedOn whose id is its identity's key, with a version or null, and rejects any other id", () => {
+    const identity = { kind: "package-export" as const, packageName: "com.adobe.cq/core.wcm.components", publicEntry: "", exportName: "teaser/v2" };
+    const ok = fixture(); ok.components[0].basedOn = { id: componentKey(identity), identity, version: "2.23.0" };
+    expect(validateArtifact(ok).ok).toBe(true);
+    const local = fixture(); const localIdentity = { kind: "repository-declaration" as const, repoId: "r", filePath: "apps/site/components/base", exportName: "Base" };
+    local.components[0].basedOn = { id: componentKey(localIdentity), identity: localIdentity, version: null };
+    expect(validateArtifact(local).ok).toBe(true);
+    const wrong = fixture(); wrong.components[0].basedOn = { id: "not-its-key", identity, version: null };
+    expect(validateArtifact(wrong)).toEqual(invalidAt("components[0].basedOn.id"));
   });
   it("rejects attribution on a non-tag component", () => {
     const a = fixture(); a.components[0].attribution = { status: "unknown", reason: "absent", evidence: [] };

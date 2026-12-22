@@ -15,6 +15,7 @@ import type { EmitVueTemplateOpts } from "@scoutui/parser-vue";
 import type { ComponentId, GraphBuilder } from "@scoutui/reference-graph";
 import type { DeclaredPropApi } from "@scoutui/scan-format";
 import type { Diagnostic } from "../diagnostic.js";
+import type { ResolvedConfig } from "../types.js";
 import type { LocalDefinition } from "../local-index/types.js";
 import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 import type { GlobalComponentsRegistry } from "../scan/global-components.js";
@@ -97,6 +98,8 @@ export interface PrepareContext {
   readonly warn: (diagnostic: Extract<Diagnostic, { severity: "warning" }>) => void;
   /** Shows a one-line scan warning (once), with no diagnostic. */
   readonly scanWarning: (message: string) => void;
+  /** The config's framework settings (`aem`). */
+  readonly config: Readonly<Pick<ResolvedConfig, "aem">>;
   /** A scan-root-relative path as an output-root-relative one, the form diagnostics use. */
   readonly rebase: (scanRelative: string) => string;
   /** A file the adapter couldn't finish emitting: the scan warns and carries on. */

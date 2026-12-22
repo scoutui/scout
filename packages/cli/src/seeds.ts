@@ -32,6 +32,8 @@ export type SeedContext = {
   isDefaultExport?: boolean;
   /** True when the app starts by rendering this component (root eligibility). */
   isBootstrapped?: boolean;
+  /** What the component is based on (see `LocalDefinition.basedOn`). */
+  basedOn?: { componentId: ComponentId; version: string | null };
 };
 
 /**
@@ -56,7 +58,13 @@ export function seedFor(componentId: ComponentId, ctx: SeedContext): ComponentSe
     ...(owningPackage !== undefined ? { owningPackage } : {}),
     ...(ctx.isDefaultExport !== undefined ? { isDefaultExport: ctx.isDefaultExport } : {}),
     ...(ctx.isBootstrapped === true ? { isBootstrapped: true } : {}),
+    ...(ctx.basedOn !== undefined ? { basedOn: basedOnOf(ctx.basedOn, ctx.repoId) } : {}),
   };
+}
+
+function basedOnOf(basedOn: { componentId: ComponentId; version: string | null }, repoId: string): NonNullable<ComponentSeed["basedOn"]> {
+  const identity = toIdentity(basedOn.componentId, repoId);
+  return { id: componentKey(identity), identity, version: basedOn.version };
 }
 /** Output-space view of the engine's component registry. Paths
  *  are outputRoot-relative POSIX, the same space `LocalDefinition` uses,
@@ -124,6 +132,7 @@ export function buildComponentSeeds(
           ...(def.declared ? { declared: def.declared } : {}),
           ...(def.isDefault !== undefined ? { isDefaultExport: def.isDefault } : {}),
           ...(def.isBootstrapped === true ? { isBootstrapped: true } : {}),
+          ...(def.basedOn !== undefined ? { basedOn: def.basedOn } : {}),
         });
         seedsById.set(seed.id, seed);
       }

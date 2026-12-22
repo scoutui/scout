@@ -12,17 +12,19 @@ const CONTENT = "ui.content/src/main/content/jcr_root/content/example-site";
 
 describe("integration: an AEM project", () => {
   let scan: ScanArtifact;
+  let withoutCore: ScanArtifact;
 
   beforeAll(async () => {
     ({ artifact: scan } = await scanFixture("aem-site", { args: ["--quiet"] }));
-  }, 120_000);
+    ({ artifact: withoutCore } = await scanFixture("aem-site", { args: ["--quiet", "--config", "scout.nocore.config.json"] }));
+  }, 180_000);
 
   const component = (folder: string) =>
     scan.components.find((c) => c.identity.kind === "repository-declaration" && c.identity.filePath === `${APPS}/${folder}`);
   const usesOf = (id: string | undefined) => scan.occurrences.filter((o) => o.resolution.status === "resolved" && o.resolution.componentId === id);
 
   it("records each used component folder as an htl component named by its title", () => {
-    for (const [folder, name, uses] of [["page", "Page", 2], ["container", "Container", 2], ["title", "Title", 3]] as const) {
+    for (const [folder, name, uses] of [["page", "Page", 2], ["container", "Container", 2], ["title", "Title", 3], ["teaser", "Teaser", 1]] as const) {
       const c = component(folder);
       expect(c?.identity).toMatchObject({ kind: "repository-declaration", exportName: name });
       expect(c?.framework).toBe("htl");
@@ -30,13 +32,48 @@ describe("integration: an AEM project", () => {
     }
   });
 
-  it("leaves out components nothing uses, as for any framework (a proxy's base, an unused teaser)", () => {
+  it("leaves out components nothing uses, as for any framework (a proxy's base)", () => {
     expect(component("base-title")).toBeUndefined();
-    expect(component("teaser")).toBeUndefined();
   });
 
   it("reads a dialog's fields as declared props: required, a typed default, and none from @-suffixed helpers", () => {
-    expect(component("title")?.declared).toEqual({ props: { text: { required: true }, level: { default: 2 } }, hasRest: true });
+    // Title's chain (Title → Base Title, which has no dialog and no super type) is read to its end: nothing unlisted.
+    expect(component("title")?.declared).toEqual({ props: { text: { required: true }, level: { default: 2 } }, hasRest: false });
+  });
+
+  it("merges a proxy's dialog with its Core Component's, as AEM does: hidden fields gone, style tab ignored", () => {
+    // A checkbox's default is its `checked` state: Actions is ticked by default; Title from page only says what it submits.
+    expect(component("teaser")?.declared).toEqual({
+      props: { titleFromPage: {}, linkURL: { required: true }, actionsEnabled: { default: true }, variant: {} },
+      hasRest: false,
+    });
+  });
+
+  it("says a component may have unlisted props when its chain leaves what Scout can read", () => {
+    // Page → Core Page v3 → wcm/foundation, which no checkout holds.
+    expect(component("page")?.declared).toEqual({ props: { navTitle: {} }, hasRest: true });
+    expect(component("container")?.declared).toBeUndefined();
+  });
+
+  it("without a Core Components checkout, lists only a proxy's own fields and flags the rest", () => {
+    const teaser = withoutCore.components.find((c) => c.identity.kind === "repository-declaration" && c.identity.exportName === "Teaser");
+    expect(teaser?.declared).toEqual({ props: { variant: {} }, hasRest: true });
+    expect(withoutCore.components.find((c) => c.identity.kind === "repository-declaration" && c.identity.exportName === "Page")?.declared).toBeUndefined();
+  });
+
+  it("records what each component is based on: a Core Component at the pom's version, or a project component", () => {
+    expect(component("teaser")?.basedOn).toMatchObject({
+      identity: { kind: "package-export", packageName: "com.adobe.cq/core.wcm.components", exportName: "teaser/v2" },
+      version: "2.23.0",
+    });
+    expect(component("page")?.basedOn?.identity).toMatchObject({ kind: "package-export", exportName: "page/v3" });
+    expect(component("title")?.basedOn).toMatchObject({
+      identity: { kind: "repository-declaration", filePath: `${APPS}/base-title`, exportName: "Base Title" },
+      version: null,
+    });
+    expect(component("container")?.basedOn).toBeUndefined();
+    // basedOn names, it doesn't count: the Core Teaser has no row of its own and no uses were added.
+    expect(scan.components.some((c) => c.identity.kind === "package-export" && c.identity.exportName === "teaser/v2")).toBe(false);
   });
 
   it("finds uses in exported pages, owned by the enclosing component node, through nodes that name no component", () => {
@@ -79,7 +116,8 @@ describe("integration: an AEM project", () => {
   it("reads nothing outside jcr_root, nothing under DAM, and no use of a resource type no component has", () => {
     expect(scan.occurrences.some((o) => o.filePath.startsWith("ui.frontend/"))).toBe(false);
     expect(scan.occurrences.some((o) => o.filePath.includes("/content/dam/"))).toBe(false);
-    expect(scan.occurrences).toHaveLength(8);
+    expect(scan.occurrences).toHaveLength(9);
+    expect(scan.occurrences.some((o) => o.filePath.startsWith("core-components/"))).toBe(false);
     expect(scan.occurrences.every((o) => o.resolution.status === "resolved")).toBe(true);
   });
 });
