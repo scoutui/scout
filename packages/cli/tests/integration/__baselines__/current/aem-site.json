@@ -113,7 +113,8 @@
           "publicEntry": "",
           "exportName": "page/v3"
         },
-        "version": "2.23.0"
+        "version": "2.23.0",
+        "title": "Page (v3)"
       },
       "composition": {
         "rendersByCount": {
@@ -189,7 +190,8 @@
           "publicEntry": "",
           "exportName": "teaser/v2"
         },
-        "version": "2.23.0"
+        "version": "2.23.0",
+        "title": "Teaser (v2)"
       },
       "composition": {
         "rendersByCount": {},

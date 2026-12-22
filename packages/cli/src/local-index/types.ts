@@ -30,7 +30,7 @@ export type LocalDefinition = {
   isBootstrapped?: boolean;
   /** The component this one is based on and inherits from (an AEM `sling:resourceSuperType`), with a package's
    *  version; a local one's `filePath` is output-root-relative, as `componentId`'s is. */
-  basedOn?: { componentId: ComponentId; version: string | null };
+  basedOn?: { componentId: ComponentId; version: string | null; title?: string };
 };
 
 export type LocalDefinitionIndex = {

@@ -921,6 +921,9 @@
                   "string",
                   "null"
                 ]
+              },
+              "title": {
+                "type": "string"
               }
             },
             "required": [

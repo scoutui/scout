@@ -302,9 +302,10 @@ const componentSchema = z
     /**
      * The component this one is based on and inherits from: an AEM component's `sling:resourceSuperType`, a project
      * component or a Core Component. Carries the identity (and a package's version), so a reader can show a component
-     * used only through the ones based on it. Absent when it is based on nothing a scan can name.
+     * used only through the ones based on it. Absent when it is based on nothing a scan can name. `title` is the base's
+     * own title where the scan could read it (an AEM Core Component's `jcr:title`, "Content Fragment (v1)").
      */
-    basedOn: z.object({ id: z.string(), identity: identitySchema, version: z.string().nullable() }).optional(),
+    basedOn: z.object({ id: z.string(), identity: identitySchema, version: z.string().nullable(), title: z.string().optional() }).optional(),
   })
   .superRefine((component, ctx) => {
     const onTag = component.identity.kind === "tag";

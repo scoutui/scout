@@ -65,7 +65,13 @@ describe("integration: an AEM project", () => {
     expect(component("teaser")?.basedOn).toMatchObject({
       identity: { kind: "package-export", packageName: "com.adobe.cq/core.wcm.components", exportName: "teaser/v2" },
       version: "2.23.0",
+      // Core's own title, from the checkout: its resource path can't say where words break.
+      title: "Teaser (v2)",
     });
+    expect(component("page")?.basedOn?.title).toBe("Page (v3)");
+    // A project base has no Core title; without a checkout there is none either.
+    expect(component("title")?.basedOn?.title).toBeUndefined();
+    expect(withoutCore.components.find((c) => c.identity.kind === "repository-declaration" && c.identity.exportName === "Teaser")?.basedOn?.title).toBeUndefined();
     expect(component("page")?.basedOn?.identity).toMatchObject({ kind: "package-export", exportName: "page/v3" });
     expect(component("title")?.basedOn).toMatchObject({
       identity: { kind: "repository-declaration", filePath: `${APPS}/base-title`, exportName: "Base Title" },

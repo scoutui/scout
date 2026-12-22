@@ -1,4 +1,5 @@
 import { displayNameOf, resolvedOccurrences, type Component, type ResolvedOccurrence, type ScanArtifact } from "@scoutui/scan-format";
+import { baseTitle } from "./display-name.js";
 import { presentIdentity } from "./present-identity.js";
 import { unseenBy } from "./use-visibility.js";
 
@@ -17,6 +18,8 @@ export type ComponentProjectionContext = {
   artifact: ScanArtifact;
   components: Map<string, Component>;
   names: Map<string, string>;
+  /** A base component's title from a component based on it (`baseTitle`), by the base's id. */
+  titles: Map<string, string>;
   collisions: Map<string, number>;
   /** Each package export's id by `packageExportKey`, the first listed when several entries share one. */
   packageExports: Map<string, string>;
@@ -41,6 +44,7 @@ export function packageExportKey(packageName: string, exportName: string): strin
 export function createComponentProjectionContext(artifact: ScanArtifact): ComponentProjectionContext {
   const components = new Map<string, Component>();
   const names = new Map<string, string>();
+  const titles = new Map<string, string>();
   const collisions = new Map<string, number>();
   const packageExports = new Map<string, string>();
   for (const component of artifact.components) {
@@ -55,7 +59,17 @@ export function createComponentProjectionContext(artifact: ScanArtifact): Compon
       if (!packageExports.has(exportKey)) packageExports.set(exportKey, component.id);
     }
   }
-  return { artifact, components, names, collisions, packageExports };
+  // A base's own title, where a component based on it carried one (AEM Core's jcr:title), names it everywhere in the
+  // scan: its resource path can't say where words break ("contentfragment/v1").
+  for (const component of artifact.components) {
+    const base = component.basedOn;
+    if (base?.title === undefined) continue;
+    const exportName = base.identity.kind === "tag" ? null : base.identity.exportName;
+    const titled = baseTitle(base.title, exportName);
+    titles.set(base.id, titled);
+    if (names.has(base.id)) names.set(base.id, titled);
+  }
+  return { artifact, components, names, collisions, packageExports, titles };
 }
 
 export function createProjectionContext(artifact: ScanArtifact): ProjectionContext {

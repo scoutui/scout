@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { componentKey } from "@scoutui/scan-format";
 import type { Component } from "@scoutui/scan-format";
 import { deriveFactScan, deriveReadModelRows, createProjectionContext, reduceComponentRows, reducePackageDetail, reducePackagesAcrossScans } from "../src/index.js";
+import { baseTitle } from "../src/display-name.js";
 import { artifact, component, packageExport, received, repoDeclaration, resolvedAt } from "./helpers/builders.js";
 
 const CORE = "com.adobe.cq/core.wcm.components";
@@ -77,5 +78,25 @@ describe("based on: a component credits the component it's based on", () => {
     expect(rows.filter((r) => "through" in r && r.through)).toEqual([
       expect.objectContaining({ packageName: CORE, componentId: componentKey(repoDeclaration("wknd", "apps/wknd/components/teaser", "Teaser")), versions: ["2.23.0"], occurrenceCount: 3 }),
     ]);
+  });
+
+  it("names a base by its own title where the scan carries one, here and on its direct row", () => {
+    const fragment = core("contentfragment/v1");
+    const proxy = aem(repoDeclaration("wknd", "apps/wknd/components/contentfragment", "Content Fragment"), 4, { ...basedOn(fragment), title: "Content Fragment (v1)" });
+    const direct = aem(fragment, 1);
+    const scan = artifact({ repoId: "wknd", components: [proxy.c, direct.c], occurrences: [...proxy.occurrences, ...direct.occurrences] });
+    const fact = { ...deriveFactScan(scan), meta: received(scan).meta };
+    expect(reduceComponentRows(fact, "").find((r) => r.displayName === "Content Fragment")?.basedOn?.displayName).toBe("Content Fragment v1");
+    const row = reducePackageDetail([fact], CORE)?.components[0];
+    expect(row).toMatchObject({ displayName: "Content Fragment v1", directOccurrences: 1, totalOccurrences: 5 });
+  });
+});
+
+describe("baseTitle", () => {
+  it("reads a Core title's version as the export's, adding it when the title has none", () => {
+    expect(baseTitle("Content Fragment (v1)", "contentfragment/v1")).toBe("Content Fragment v1");
+    expect(baseTitle("ContentAI Supported Search", "contentaisearch/v1")).toBe("ContentAI Supported Search v1");
+    expect(baseTitle("Teaser v2", "teaser/v2")).toBe("Teaser v2");
+    expect(baseTitle("Base Title", "Base Title")).toBe("Base Title");
   });
 });

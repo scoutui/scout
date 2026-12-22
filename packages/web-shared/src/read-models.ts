@@ -169,15 +169,15 @@ function deriveComponentFact(context: ComponentProjectionContext, component: Com
       ? { usedIn: Object.fromEntries([...stats.byPackage].map(([name, inPackage]) => [name, { occurrenceCount: inPackage.count, fileCount: inPackage.files.size }])) }
       : {}),
     ...(apiUsage ? { apiUsage: { declaredCount: apiUsage.declaredCount, neverUsedCount: apiUsage.neverUsedCount, ...verdictCounts } } : {}),
-    ...(component.basedOn !== undefined ? { basedOn: basedOnFact(component.basedOn) } : {}),
+    ...(component.basedOn !== undefined ? { basedOn: basedOnFact(component.basedOn, context.titles) } : {}),
   };
 }
 
-function basedOnFact(basedOn: NonNullable<Component["basedOn"]>): BasedOnFact {
+function basedOnFact(basedOn: NonNullable<Component["basedOn"]>, titles: ReadonlyMap<string, string>): BasedOnFact {
   const { identity } = basedOn;
   return {
     componentId: basedOn.id,
-    displayName: displayNameOf({ identity }),
+    displayName: titles.get(basedOn.id) ?? displayNameOf({ identity }),
     packageName: identity.kind === "package-export" ? identity.packageName : null,
     version: basedOn.version,
   };

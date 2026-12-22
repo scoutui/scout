@@ -188,7 +188,7 @@ export function mergedProps(levels: readonly DialogLevel[]): Record<string, Decl
 
 /** A resource type as Scout can read it: a project component, a Core Component in a checkout, a folder (nothing to inherit), or nothing it can read. */
 type SuperType =
-  | { kind: "component"; dialog: XmlElement | undefined; superType: string | null }
+  | { kind: "component"; dialog: XmlElement | undefined; superType: string | null; title?: string }
   | { kind: "folder" }
   | null;
 
@@ -215,7 +215,12 @@ function coreComponentsReader(checkout: string | undefined, warn: (message: stri
       definition === undefined
         ? null
         : attr(definition, "jcr:primaryType") === "cq:Component"
-          ? { kind: "component", dialog: readXml(join(apps, resourceType, "_cq_dialog", ".content.xml")), superType: attr(definition, "sling:resourceSuperType") ?? null }
+          ? {
+              kind: "component",
+              dialog: readXml(join(apps, resourceType, "_cq_dialog", ".content.xml")),
+              superType: attr(definition, "sling:resourceSuperType") ?? null,
+              ...(attr(definition, "jcr:title") ? { title: attr(definition, "jcr:title") as string } : {}),
+            }
           : { kind: "folder" };
     cache.set(resourceType, read);
     return read;
@@ -322,7 +327,12 @@ export const aemAdapter: FrameworkAdapter = {
       const base = c.superType === null ? undefined : components.get(c.superType);
       const core = c.superType === null ? null : coreComponentId(c.superType);
       if (base !== undefined) c.definition.basedOn = { componentId: base.definition.componentId, version: null };
-      else if (core !== null) c.definition.basedOn = { componentId: core, version: coreVersion };
+      else if (core !== null && c.superType !== null) {
+        // Core's own title ("Content Fragment (v1)") when a checkout holds it: its resource path can't say where words break.
+        const read = readCore(c.superType);
+        const title = read?.kind === "component" ? read.title : undefined;
+        c.definition.basedOn = { componentId: core, version: coreVersion, ...(title !== undefined ? { title } : {}) };
+      }
     }
     context.define([...components.values()].map((c) => c.definition));
 

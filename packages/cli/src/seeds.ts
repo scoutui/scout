@@ -33,7 +33,7 @@ export type SeedContext = {
   /** True when the app starts by rendering this component (root eligibility). */
   isBootstrapped?: boolean;
   /** What the component is based on (see `LocalDefinition.basedOn`). */
-  basedOn?: { componentId: ComponentId; version: string | null };
+  basedOn?: { componentId: ComponentId; version: string | null; title?: string };
 };
 
 /**
@@ -62,9 +62,9 @@ export function seedFor(componentId: ComponentId, ctx: SeedContext): ComponentSe
   };
 }
 
-function basedOnOf(basedOn: { componentId: ComponentId; version: string | null }, repoId: string): NonNullable<ComponentSeed["basedOn"]> {
+function basedOnOf(basedOn: { componentId: ComponentId; version: string | null; title?: string }, repoId: string): NonNullable<ComponentSeed["basedOn"]> {
   const identity = toIdentity(basedOn.componentId, repoId);
-  return { id: componentKey(identity), identity, version: basedOn.version };
+  return { id: componentKey(identity), identity, version: basedOn.version, ...(basedOn.title !== undefined ? { title: basedOn.title } : {}) };
 }
 /** Output-space view of the engine's component registry. Paths
  *  are outputRoot-relative POSIX, the same space `LocalDefinition` uses,
