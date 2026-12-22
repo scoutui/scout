@@ -46,6 +46,11 @@ describe("scanConfig", () => {
   });
 });
 
+test("threads the aem settings when present", () => {
+  expect(scanConfig({ ...scan, aem: { coreComponents: "../core" } })).toMatchObject({ aem: { coreComponents: "../core" } });
+  expect(scanConfig(scan)).not.toHaveProperty("aem");
+});
+
 describe("scanArgs", () => {
   test("adds --host when host set", () => {
     expect(scanArgs("/c.json", "https://h")).toEqual([

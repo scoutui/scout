@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
             "guides/run-in-ci",
             "guides/fill-in-a-repos-history",
             "guides/link-web-components-to-your-package",
+            "guides/scan-an-aem-project",
             "guides/troubleshoot-a-scan",
           ],
         },

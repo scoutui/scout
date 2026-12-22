@@ -1,26 +1,26 @@
 ---
-description: "What a Scout scan reads in React, Vue, and Angular files: which files it reads, how it recognises React, Vue, Angular, and web components, whether it tracks renders and rendered by, and the known gaps."
+description: "What a Scout scan reads in React, Vue, Angular, and AEM projects: which files it reads, how it recognises React, Vue, Angular, and web components, whether it tracks renders and rendered by, and the known gaps."
 sidebar_label: "Framework support"
 ---
 
 # Framework support reference
 
-A scan reads React, Vue, and Angular. This page lists, for each, which files the scan reads, how it recognises a [component](/docs/reference/glossary#component), what else it records, and what it doesn't find. [Web components](#web-components) such as `<acme-button>` count in all three. The scan reads a file only when your config's `include` patterns match it, or when the config has no `include`. See [Config reference](/docs/reference/config).
+A scan reads React, Vue, Angular, and AEM. This page lists, for each, which files the scan reads, how it recognises a [component](/docs/reference/glossary#component), what else it records, and what it doesn't find. [Web components](#web-components) such as `<acme-button>` count in React, Vue, and Angular. The scan reads a file only when your config's `include` patterns match it, or when the config has no `include`. See [Config reference](/docs/reference/config).
 
-The scan doesn't read HTML files or Lit templates.
+The scan doesn't read Lit templates, or HTML files other than an Angular component's template and an AEM project's HTL templates.
 
 ## At a glance
 
-| | React | Vue | Angular |
-| --- | --- | --- | --- |
-| Files | `.tsx`, `.jsx`, `.ts`, `.js`, `.mts`, `.mjs`, `.cts`, `.cjs` | `.vue` | `.ts` component classes, and the `.html` a `templateUrl` points at |
-| What the scan reads | JSX anywhere in the file | The `<template>` and `<script>` blocks | Each `@Component` class and its template, inline or via `templateUrl` |
-| Components found | Imported or locally defined components used as JSX tags, and web components | Imported components, auto-imported components, and web components | `@Component` classes matched to template elements and attribute selectors, and web components |
-| Prop values | Yes | Yes | Yes |
-| Events | Props named `on` plus a capital letter, such as `onClick`, unless their value is written, as in `onLabel="On"` | `@name`, `v-on:name`, and props bound with a name like `:onClick`, unless their value is written | `(name)` output bindings |
-| Renders and rendered by | Yes | Yes | Yes |
+| | React | Vue | Angular | AEM |
+| --- | --- | --- | --- | --- |
+| Files | `.tsx`, `.jsx`, `.ts`, `.js`, `.mts`, `.mjs`, `.cts`, `.cjs` | `.vue` | `.ts` component classes, and the `.html` a `templateUrl` points at | `.content.xml` and other `.xml` under a `jcr_root` folder, and HTL (`.html` under `jcr_root/apps`) |
+| What the scan reads | JSX anywhere in the file | The `<template>` and `<script>` blocks | Each `@Component` class and its template, inline or via `templateUrl` | Component definitions and dialogs, exported content, and `data-sly-resource` includes |
+| Components found | Imported or locally defined components used as JSX tags, and web components | Imported components, auto-imported components, and web components | `@Component` classes matched to template elements and attribute selectors, and web components | Component folders, and Core Components used directly |
+| Prop values | Yes | Yes | Yes | Yes |
+| Events | Props named `on` plus a capital letter, such as `onClick`, unless their value is written, as in `onLabel="On"` | `@name`, `v-on:name`, and props bound with a name like `:onClick`, unless their value is written | `(name)` output bindings | No |
+| Renders and rendered by | Yes | Yes | Yes | Yes |
 
-The scan skips files with any other extension, such as `.html` or `.svelte`, even when `include` matches them.
+The scan skips files with any other extension, such as `.svelte`, even when `include` matches them. It reads `.html` and `.xml` files only where the table says.
 
 *Renders and rendered by* is what `composition` holds in the [scan file](/docs/reference/artifact#composition): which components a component's own code renders, and which components render it. The dashboard shows the second as **Rendered by** in a component's list of uses. [Renders and rendered by](/docs/explanation/composition-and-ownership) explains both.
 
@@ -98,6 +98,31 @@ A native HTML attribute, such as `required`, `maxlength`, or `dir`, never makes 
   Scout reads its default from the library's shipped JavaScript: `showProgress = input(false)` gives `false`. It doesn't read the default of an input behind a getter and setter, such as `MatButton`'s `disabled`. A library component whose typings don't list all its inputs, because it's built on a base class Scout can't read or takes more inputs through host directives, has no declared props rather than a partial list.
 
   A library's directives, such as `<mat-error>` or `matTooltip`, count as uses of the library, and so do Angular's own, such as `NgModel` and `RouterLink`. When several of a library's entry points export the same component, Scout credits a use to the entry point your file imports from.
+
+## AEM
+
+The scan reads an AEM project from git: the FileVault XML and HTL its content packages hold, not a running AEM instance. Your config's `include` must name `.content.xml` files, since the scan skips files whose names start with a dot unless a pattern names them. See [Scan an AEM project](/docs/guides/scan-an-aem-project).
+
+**Recognised:** a folder under `jcr_root/apps` whose `.content.xml` is a `cq:Component`. It's a component defined in the repo, named by its `jcr:title`, with the folder as its path. A Core Component used directly, such as `core/wcm/components/image/v3/image`, is a component of the package `com.adobe.cq/core.wcm.components`, at the version your root `pom.xml` names in `core.wcm.components.version`. The scan reads `.html` only under `jcr_root/apps` and only when it holds `data-sly-` attributes, and never reads `jcr_root/content/dam` or a file over 2 MB.
+
+**Uses:**
+
+- A node in exported content (under `jcr_root/content` or `jcr_root/conf`) whose `sling:resourceType` names a component. The node's own properties are its prop values: AEM's typed values such as `{Boolean}true` and `{Long}2` read as booleans and numbers, a list such as `[a,b]` as a list, and rich text or text over 80 characters as a value the use sets without listing it. Names AEM reserves, starting `jcr:`, `sling:` or `cq:`, aren't props.
+- A `data-sly-resource` include in an HTL template that names a `resourceType`, as in `${'heading' @ resourceType='wknd/components/title'}`.
+
+**Renders and rendered by:** a node's use counts for the nearest component node that holds it, passing over nodes such as a layout grid that name no component. An HTL include counts for the component whose template it's in.
+
+**Based on:** a component whose `sling:resourceSuperType` names another, such as a proxy of a Core Component, records it as [`basedOn`](/docs/reference/artifact#components). The dashboard shows "Based on Core Teaser v2" under the component's name, and credits the Core Component with the uses of every component based on it. A page's use still counts once in the repo's total.
+
+**Declared props:** a component's dialog fields (`name="./text"`), merged with its super types' dialogs the way AEM merges them: a field at the same place replaces the super type's, and `sling:hideResource` and `sling:hideChildren` remove fields. A checkbox's default is its `checked` state; a default written as an expression (`${…}`) is a default the scan doesn't list. To read Core Components' dialogs, set [`aem.coreComponents`](/docs/reference/config#aem-fields) to a checkout at the version you use. Without one, a component based on a Core Component says it may take props its own dialog doesn't list.
+
+**Known gaps:**
+
+- A component nothing uses is left out, as in every framework.
+- `data-sly-include`, `data-sly-use`, and an include whose `resourceType` isn't written literally aren't counted.
+- A node whose `sling:resourceType` names no component in the project and no Core Component, such as AEM's own `wcm/foundation` or a DAM type, isn't counted, and the scan doesn't report it.
+- Content that lives only in a running instance, and isn't exported to the repo, isn't read.
+- A dialog field included from elsewhere with `granite/ui/components/coral/foundation/include` isn't read, apart from AEM's style tab, whose only field is the reserved `cq:styleIds`.
 
 ## Web components
 

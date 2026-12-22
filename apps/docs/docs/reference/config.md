@@ -74,6 +74,16 @@ How `aliases` entries match:
 }
 ```
 
+### AEM fields
+
+| Field | Type | Default | Behavior |
+| --- | --- | --- | --- |
+| `aem.coreComponents` | non-empty string | none | A checkout of [AEM Core Components](https://github.com/adobe/aem-core-wcm-components) at the version the project uses, absolute or relative to the config folder. The scan reads its dialogs, so a component based on a Core Component lists the props it inherits, and its definitions, so the dashboard names Core Components by their titles. Leave it out of `include`. If the folder isn't a checkout, the scan prints a warning and carries on without it. See [Scan an AEM project](/docs/guides/scan-an-aem-project). |
+
+```json
+"aem": { "coreComponents": "../aem-core-wcm-components" }
+```
+
 ### Other fields
 
 | Field | Type | Default | Behavior |

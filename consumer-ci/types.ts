@@ -15,6 +15,8 @@ export interface ScanSpec {
   tsconfigPath?: string;
   /** Optional: inline alias map (relative to the app dir), layered ahead of Node resolution. */
   aliases?: Record<string, string[]>;
+  /** Optional: AEM settings, as scout.config.json's `aem` (paths relative to the app dir). */
+  aem?: { coreComponents: string };
 }
 
 /** A cloned target repo and the app-dir scans run against it. */
