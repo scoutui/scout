@@ -18,6 +18,15 @@ describe("displayNameOf: default-export labelling", () => {
     expect(displayNameOf({ identity: packageExport("somepkg", "default") })).toBe("somepkg");
   });
 
+  it("an AEM Core Component reads as words and its version", () => {
+    const core = (exportName: string) => ({ identity: { kind: "package-export" as const, packageName: "com.adobe.cq/core.wcm.components", publicEntry: "", exportName } });
+    expect(displayNameOf(core("teaser/v2"))).toBe("Teaser v2");
+    expect(displayNameOf(core("form/text/v2"))).toBe("Form Text v2");
+    expect(displayNameOf(core("language-navigation/v1"))).toBe("Language Navigation v1");
+    // Not a versioned resource path: unchanged.
+    expect(displayNameOf(core("teaser"))).toBe("teaser");
+    expect(displayNameOf(core("Teaser/v2"))).toBe("Teaser/v2");
+  });
   it("named package export is unchanged", () => {
     expect(displayNameOf({ identity: packageExport("next", "ExampleButton", "link") })).toBe("ExampleButton");
   });

@@ -13,7 +13,7 @@ import { usedComponentKey, isUsed } from "./usage.js";
 // PROJECTION_VERSION alone, bumped for an additive change (a new optional field
 // a reader can treat as absent), reprojects every scan without making its
 // current rows unreadable in the meantime.
-export const PROJECTION_VERSION: number = 13;
+export const PROJECTION_VERSION: number = 14;
 export const READ_MODEL_FORMAT_VERSION: number = 6;
 
 export type ImmutableDetailHead = Omit<ComponentDetailHead, "claimedBy" | "deprecated" | "migrationStatus" | "governedByRecordId">;
@@ -29,7 +29,11 @@ export type ComponentFact = Pick<Component, "id" | "identity" | "framework" | "a
   usedIn?: Record<string, PackageCounts>;
   /** Declared-prop counts, from `deriveApiUsageCounts`; absent when the component has no declared API. */
   apiUsage?: ComponentApiUsage;
+  /** The component this one is based on (an AEM component's super type), as pages name it; absent when none. */
+  basedOn?: BasedOnFact;
 };
+/** A component another is based on: its id, display name, package (null for a repo's own) and version. */
+export type BasedOnFact = { componentId: string; displayName: string; packageName: string | null; version: string | null };
 /** A stored scan's meta as pages read it: the scan file's, with the commit date and arrival time of its `scans` row in place of the file's `scannedAt`. */
 export type StoredScanMeta = Omit<ScanArtifact["meta"], "scannedAt"> & { committedAt: string; arrivedAt: string };
 export type FactScan<T = ComponentFact> = {
@@ -47,6 +51,8 @@ export type PackageContributionRow = RowKey & {
   usedIdentityKey: string | null;
   occurrenceCount: number;
   governanceTarget: GovernanceIdentity;
+  /** The component is based on one from this package and credits it its uses (`ComponentFact.basedOn`); absent for the component's own package. */
+  through?: true;
 };
 export type DetailRow = RowKey & { kind: "detail"; selector: string; head: ImmutableDetailHead; governanceTarget: GovernanceIdentity };
 export type OccurrenceModelRow = RowKey & { kind: "occurrence"; componentId: string; occurrence: OccurrenceRow };
@@ -163,6 +169,17 @@ function deriveComponentFact(context: ComponentProjectionContext, component: Com
       ? { usedIn: Object.fromEntries([...stats.byPackage].map(([name, inPackage]) => [name, { occurrenceCount: inPackage.count, fileCount: inPackage.files.size }])) }
       : {}),
     ...(apiUsage ? { apiUsage: { declaredCount: apiUsage.declaredCount, neverUsedCount: apiUsage.neverUsedCount, ...verdictCounts } } : {}),
+    ...(component.basedOn !== undefined ? { basedOn: basedOnFact(component.basedOn) } : {}),
+  };
+}
+
+function basedOnFact(basedOn: NonNullable<Component["basedOn"]>): BasedOnFact {
+  const { identity } = basedOn;
+  return {
+    componentId: basedOn.id,
+    displayName: displayNameOf({ identity }),
+    packageName: identity.kind === "package-export" ? identity.packageName : null,
+    version: basedOn.version,
   };
 }
 
@@ -205,6 +222,15 @@ export function* deriveReadModelRows(artifact: ScanArtifact, context: Projection
     yield { kind: "component", scanId, ordinal, componentId: component.id, fact };
     for (const contribution of fact.packages) {
       yield { kind: "package", scanId, ordinal, componentId: component.id, ...contribution, usedIdentityKey: fact.usedIdentityKey, occurrenceCount: component.stats.occurrenceCount, governanceTarget: governanceIdentity(component) };
+    }
+    // A component based on a package's component credits that package its uses, so the package's page finds it.
+    const base = fact.basedOn;
+    if (base?.packageName != null && !fact.packages.some((p) => p.packageName === base.packageName)) {
+      yield {
+        kind: "package", scanId, ordinal, componentId: component.id, packageName: base.packageName,
+        versions: base.version !== null ? [base.version] : [], usedIdentityKey: fact.usedIdentityKey,
+        occurrenceCount: component.stats.occurrenceCount, governanceTarget: governanceIdentity(component), through: true,
+      };
     }
   }
   for (const [ordinal, component] of artifact.components.entries()) {

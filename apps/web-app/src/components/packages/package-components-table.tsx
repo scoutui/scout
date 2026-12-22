@@ -13,6 +13,7 @@ import {
   TableRow,
   TableRowButton,
 } from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
 import { SearchInput } from "@/components/ui/search-input";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
@@ -43,6 +44,9 @@ const SPREAD = {
   files: { sortKey: "fileCount", label: "Files", noun: "file" },
 } as const;
 
+/** Whether a component is used only through components based on it (an AEM Core Component used through a project's proxies). */
+const onlyThrough = (c: PackageComponentRow) => c.directOccurrences === 0 && (c.through?.length ?? 0) > 0;
+
 /** Whether a component's row opens on its repos: it's in several, counting those that don't link a tag to this package. */
 const opens = (c: PackageComponentRow) => c.repos.length + (c.unlinkedRepos?.length ?? 0) > 1;
 
@@ -71,6 +75,8 @@ export function PackageComponentsTable({
   const deprecatedCount = useMemo(() => components.filter(c => c.deprecated && isUsed(c)).length, [components]);
   const unusedCount = useMemo(() => components.filter(c => !isUsed(c)).length, [components]);
   const versioned = severalRepos && components.some(c => c.repos.some(r => r.version !== null));
+  // Components credited with uses through others (AEM Core Components) add the Used through and Direct columns.
+  const via = useMemo(() => components.some(c => (c.through?.length ?? 0) > 0), [components]);
   const anyOpens = useMemo(() => components.some(opens), [components]);
   const toggles = useRef(new Map<string, HTMLElement>());
   const opened = useRef<string[]>([]);
@@ -154,10 +160,12 @@ export function PackageComponentsTable({
               <TableHead className="w-full" aria-sort={ariaSort("displayName", sortKey, sortDir)}>
                 <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
               </TableHead>
+              {via ? <TableHead className="max-sm:hidden">Used through</TableHead> : null}
               {versioned ? <TableHead>Version</TableHead> : null}
               <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort(spread.sortKey, sortKey, sortDir)}>
                 <SortButton label={spread.label} sortKey={spread.sortKey} current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
+              {via ? <TableHead className="text-right sm:min-w-20 max-sm:hidden">Direct</TableHead> : null}
               <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
                 <SortButton label="Uses" sortKey="totalOccurrences" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
@@ -175,6 +183,7 @@ export function PackageComponentsTable({
                 component={c}
                 spread={spread}
                 versioned={versioned}
+                via={via}
                 change={change ? change.byId[c.componentId] ?? null : undefined}
                 search={filters.text}
                 indent={anyOpens}
@@ -205,10 +214,12 @@ const NAME_CELL = cn("group block w-full min-w-0 px-3 py-2 max-sm:ps-0", COVERS_
 const VERSION_CELL = "font-mono text-xs tabular-nums text-muted-foreground max-sm:hidden";
 
 /** A component's row, then while it's open, one for each of its repos. `indent` leaves room for the arrow other rows have. */
-function ComponentRows({ component: c, spread, versioned, change, search, indent, open, onToggle, toggleRef }: {
+function ComponentRows({ component: c, spread, versioned, via, change, search, indent, open, onToggle, toggleRef }: {
   component: PackageComponentRow;
   spread: (typeof SPREAD)[keyof typeof SPREAD];
   versioned: boolean;
+  /** The table has the Used through and Direct columns. */
+  via: boolean;
   /** Its change in uses, null when that isn't known; absent when the table has no Change column. */
   change: number | null | undefined;
   search: string;
@@ -234,6 +245,11 @@ function ComponentRows({ component: c, spread, versioned, change, search, indent
         </span>
       ) : null}
       <WrittenName component={c} search={search} />
+      {c.through?.length ? (
+        <span className="block truncate text-xs text-muted-foreground sm:hidden">
+          {c.through.map(t => `via ${t.displayName} ${t.occurrenceCount.toLocaleString()}`).join(" · ")}
+        </span>
+      ) : null}
       <span className="block text-xs text-muted-foreground tabular-nums sm:hidden">{plural(c[spread.sortKey], spread.noun)}</span>
     </span>
   );
@@ -247,13 +263,27 @@ function ComponentRows({ component: c, spread, versioned, change, search, indent
               {name}
             </TableRowButton>
           ) : (
-            <Link href={componentHref(first?.repoId ?? "", c.componentId)} title={title} className={NAME_CELL}>
+            <Link href={onlyThrough(c) && c.through?.[0] ? componentHref(c.through[0].repoId, c.through[0].componentId) : componentHref(first?.repoId ?? "", c.componentId)} title={title} className={NAME_CELL}>
               {name}
             </Link>
           )}
         </TableCell>
+        {via ? (
+          <TableCell className="max-sm:hidden">
+            {c.through?.length ? (
+              <span className="relative z-1 flex flex-wrap gap-1.5">
+                {c.through.map(t => (
+                  <Badge key={`${t.repoId} ${t.componentId}`} variant="secondary" className="tabular-nums" render={<Link href={componentHref(t.repoId, t.componentId)} />}>
+                    via {t.displayName} {t.occurrenceCount.toLocaleString()}
+                  </Badge>
+                ))}
+              </span>
+            ) : <span className="text-muted-foreground">—</span>}
+          </TableCell>
+        ) : null}
         {versioned ? <TableCell className={VERSION_CELL}>{oldest && newest ? versionRangeLabel({ oldest, newest }) : "—"}</TableCell> : null}
         <TableCell className="text-right tabular-nums text-muted-foreground max-sm:hidden">{c[spread.sortKey].toLocaleString()}</TableCell>
+        {via ? <TableCell className="text-right tabular-nums text-muted-foreground max-sm:hidden">{(c.directOccurrences ?? c.totalOccurrences).toLocaleString()}</TableCell> : null}
         <TableCell className="text-right font-medium tabular-nums max-sm:pe-0"><Uses n={c.totalOccurrences} /></TableCell>
         {change !== undefined ? (
           <TableCell className={cn("text-right tabular-nums max-sm:hidden", change ? deltaTone(change, c.deprecated) : "text-faint")}>
@@ -264,11 +294,15 @@ function ComponentRows({ component: c, spread, versioned, change, search, indent
       </TableRow>
       {open && opens(c) ? (
         <>
-          {c.repos.map(r => (
-            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} version={r.version} changes={change !== undefined} />
-          ))}
+          {onlyThrough(c)
+            ? c.through?.map(t => (
+              <RepoRow key={`${t.repoId} ${t.componentId}`} repoId={t.repoId} componentId={t.componentId} uses={t.occurrenceCount} versioned={versioned} via={via} changes={change !== undefined} note={`via ${t.displayName}`} counted />
+            ))
+            : c.repos.map(r => (
+              <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} via={via} version={r.version} changes={change !== undefined} />
+            ))}
           {c.unlinkedRepos?.map(r => (
-            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} changes={change !== undefined} note={r.packageName === null ? "not linked, so not counted" : `counted in ${r.packageName}`} />
+            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} via={via} changes={change !== undefined} note={r.packageName === null ? "not linked, so not counted" : `counted in ${r.packageName}`} />
           ))}
         </>
       ) : null}
@@ -281,15 +315,17 @@ function Uses({ n }: { n: number }) {
   return <>{n.toLocaleString()}<span className="sr-only sm:hidden"> {n === 1 ? "use" : "uses"}</span></>;
 }
 
-/** `note` says why the repo's uses aren't in the component's count. */
-function RepoRow({ repoId, componentId, uses, versioned, changes, version = null, note }: {
+/** `note` says why the repo's uses aren't in the component's count, unless `counted` (it says what they're through). */
+function RepoRow({ repoId, componentId, uses, versioned, via, changes, version = null, note, counted = false }: {
   repoId: string;
   componentId: string;
   uses: number;
   versioned: boolean;
+  via: boolean;
   changes: boolean;
   version?: string | null;
   note?: string;
+  counted?: boolean;
 }) {
   return (
     <TableRow className={ROW}>
@@ -300,9 +336,11 @@ function RepoRow({ repoId, componentId, uses, versioned, changes, version = null
           {note ? <span className="text-xs text-muted-foreground">{note}</span> : null}
         </span>
       </TableCell>
+      {via ? <TableCell className="max-sm:hidden" /> : null}
       {versioned ? <TableCell className={VERSION_CELL}>{version ?? "—"}</TableCell> : null}
       <TableCell className="max-sm:hidden" />
-      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", note && "text-muted-foreground")}><Uses n={uses} /></TableCell>
+      {via ? <TableCell className="max-sm:hidden" /> : null}
+      <TableCell className={cn("text-right tabular-nums max-sm:pe-0", note && !counted && "text-muted-foreground")}><Uses n={uses} /></TableCell>
       {changes ? <TableCell className="max-sm:hidden" /> : null}
     </TableRow>
   );

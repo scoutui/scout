@@ -30,17 +30,17 @@ import { displayNameCollisionKey } from "./projection-context.js";
 import { representativeUsage } from "./representative.js";
 import { diffForScan, repoDelta } from "./scan-diff.js";
 import { scanOrderTime } from "./scan-order.js";
-import type { ComponentFact, FactScan, DetailRow, OccurrenceModelRow, GraphRow } from "./read-models.js";
+import type { BasedOnFact, ComponentFact, FactScan, DetailRow, OccurrenceModelRow, GraphRow } from "./read-models.js";
 import type { CompositionGraph } from "./composition-graph.js";
 
 /** The fact fields `presentIdentity` reads. */
 type IdentityFact = Pick<ComponentFact, keyof PresentableComponent>;
 export type RepoFact = IdentityFact & Pick<ComponentFact, "id" | "stats" | "usage">;
-export type ComponentRowFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames" | "disambiguator" | "version" | "usedIn" | "apiUsage">;
+export type ComponentRowFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames" | "disambiguator" | "version" | "usedIn" | "apiUsage" | "basedOn">;
 export type SummaryFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames">;
-export type PackageDetailFact = SummaryFact & Pick<ComponentFact, "version" | "usedIdentityKey">;
+export type PackageDetailFact = SummaryFact & Pick<ComponentFact, "version" | "usedIdentityKey" | "basedOn">;
 export type CrossRepoFact = IdentityFact & Pick<ComponentFact, "id" | "stats" | "displayName" | "version">;
-export type PackageFact = IdentityFact & Pick<ComponentFact, "id" | "packages" | "usedIdentityKey" | "stats">;
+export type PackageFact = IdentityFact & Pick<ComponentFact, "id" | "packages" | "usedIdentityKey" | "stats" | "basedOn">;
 
 /** The governance lookup a stored row carries; null when its component is ungovernable. */
 const storedLookup = ({ packageName, exportName }: GovernanceIdentity): GovernanceLookup | null =>
@@ -216,6 +216,8 @@ export function reduceComponentRows(
       // no cross-repo or cross-scan count to reconcile here (unlike `usage` or
       // `totalOccurrences` elsewhere in this file, which do add up across scans).
       ...(c.apiUsage ? { apiUsage: c.apiUsage } : {}),
+      // A fact projected before `basedOn` existed reads it as null.
+      ...(c.basedOn != null ? { basedOn: { componentId: c.basedOn.componentId, displayName: c.basedOn.displayName, packageName: c.basedOn.packageName } } : {}),
     });
   }
   return rows;
@@ -240,20 +242,32 @@ export function reducePackagesAcrossScans(artifacts: FactScan<PackageFact>[], go
     versions: Set<string>;
   }>();
 
+  const entryOf = (pkg: string) => {
+    let entry = acc.get(pkg);
+    if (!entry) {
+      entry = { consumers: new Set(), usedKeys: new Set(), totalOccurrences: 0, deprecatedIds: new Set(), versions: new Set() };
+      acc.set(pkg, entry);
+    }
+    return entry;
+  };
   for (const a of artifacts) {
     for (const c of a.components) {
       for (const { packageName: pkg, versions } of c.packages) {
-        let entry = acc.get(pkg);
-        if (!entry) {
-          entry = { consumers: new Set(), usedKeys: new Set(), totalOccurrences: 0, deprecatedIds: new Set(), versions: new Set() };
-          acc.set(pkg, entry);
-        }
+        const entry = entryOf(pkg);
         entry.consumers.add(a.meta.repo.id);
         if (c.usedIdentityKey !== null) entry.usedKeys.add(c.usedIdentityKey);
         entry.totalOccurrences += c.stats.occurrenceCount;
         if (c.usedIdentityKey !== null && componentDeprecated(c, governance)) entry.deprecatedIds.add(c.id);
         for (const version of versions) entry.versions.add(version);
       }
+      // A component based on a package's component credits that package its uses (`throughCredit`).
+      const credit = throughCredit(c);
+      if (credit === null) continue;
+      const entry = entryOf(credit.packageName);
+      entry.consumers.add(a.meta.repo.id);
+      if (c.usedIdentityKey !== null) entry.usedKeys.add(credit.componentId);
+      entry.totalOccurrences += c.stats.occurrenceCount;
+      if (credit.version !== null) entry.versions.add(credit.version);
     }
   }
 
@@ -268,6 +282,16 @@ export function reducePackagesAcrossScans(artifacts: FactScan<PackageFact>[], go
       versionRange: versionRangeOf(e.versions),
     }))
     .sort((a, b) => b.totalOccurrences - a.totalOccurrences);
+}
+
+/**
+ * The package component a component credits its uses to because it's based on it (an AEM proxy of a Core Component),
+ * or null. A component based on one in its own package credits nothing more: its uses are the package's already.
+ */
+function throughCredit(c: Pick<ComponentFact, "basedOn" | "identity" | "framework" | "attribution" | "owningPackage">): (BasedOnFact & { packageName: string }) | null {
+  const base = c.basedOn;
+  if (base == null || base.packageName === null || base.packageName === presentIdentity(c).packageName) return null;
+  return { ...base, packageName: base.packageName };
 }
 
 export function reducePackageDetail(
@@ -288,10 +312,31 @@ export function reducePackageDetail(
   let totalOccurrences = 0;
   let found = false;
 
+  // Components based on one of this package's: base id → its name and version, and the uses each credits it.
+  const throughBases = new Map<string, { base: BasedOnFact; kind: string; credits: NonNullable<PackageComponentRow["through"]>; repoIds: Set<string>; fileCount: number; used: boolean }>();
   for (const a of artifacts) {
     const repoId = a.meta.repo.id;
     const committedAt = a.meta.committedAt;
     for (const c of a.components) {
+      const credit = throughCredit(c);
+      if (credit?.packageName === packageName) {
+        found = true;
+        consumers.add(repoId);
+        if (c.usedIdentityKey !== null) usedKeys.add(credit.componentId);
+        totalOccurrences += c.stats.occurrenceCount;
+        if (credit.version !== null) versions.add(credit.version);
+        const cKey = cellKey(repoId, credit.version);
+        const cell = cells.get(cKey);
+        if (cell) cell.occurrenceCount += c.stats.occurrenceCount;
+        else cells.set(cKey, { repoId, version: credit.version, occurrenceCount: c.stats.occurrenceCount, committedAt });
+        const entry = throughBases.get(credit.componentId) ?? { base: credit, kind: presentIdentity(c).kind, credits: [], repoIds: new Set<string>(), fileCount: 0, used: false };
+        entry.credits.push({ componentId: c.id, displayName: c.displayName, repoId, occurrenceCount: c.stats.occurrenceCount });
+        entry.repoIds.add(repoId);
+        entry.fileCount += c.stats.fileCount;
+        entry.used ||= c.usedIdentityKey !== null;
+        throughBases.set(credit.componentId, entry);
+        continue;
+      }
       const heldUnder = presentIdentity(c).packageName;
       if (heldUnder !== packageName) {
         unlinked.set(c.id, [...(unlinked.get(c.id) ?? []), { repoId, packageName: heldUnder, occurrenceCount: c.stats.occurrenceCount }]);
@@ -321,8 +366,7 @@ export function reducePackageDetail(
 
   if (!found) return null;
 
-  const components = disambiguateCollisions(
-    [...componentBuckets].map(([componentId, b]): PackageComponentRow => {
+  const direct = [...componentBuckets].map(([componentId, b]): PackageComponentRow => {
       const { displayName, kind, scope } = presentAcrossScans(b.usages);
       const unlinkedRepos = unlinked.get(componentId)?.sort((a, z) => z.occurrenceCount - a.occurrenceCount);
       return {
@@ -342,9 +386,21 @@ export function reducePackageDetail(
         deprecated: b.deprecated,
         usage: b.usage,
       };
-    }),
-    () => packageName,
-  ).sort((a, b) => b.totalOccurrences - a.totalOccurrences);
+    });
+  // A base credited through others: its row gains those uses, or it gets a row of its own when no scan holds it.
+  const rows = direct.map((row) => {
+    const via = throughBases.get(row.componentId);
+    if (via === undefined) return row;
+    throughBases.delete(row.componentId);
+    return withThrough(row, via.credits, via.repoIds, via.fileCount, via.used);
+  });
+  for (const [componentId, via] of throughBases) {
+    rows.push(withThrough({
+      componentId, displayName: via.base.displayName, kind: via.kind, scope: "external", disambiguator: null,
+      totalOccurrences: 0, fileCount: 0, consumerCount: 0, repos: [], deprecated: false, usage: "none",
+    }, via.credits, via.repoIds, via.fileCount, via.used));
+  }
+  const components = disambiguateCollisions(rows, () => packageName).sort((a, b) => b.totalOccurrences - a.totalOccurrences);
 
   return {
     packageName,
@@ -412,6 +468,33 @@ function addToBucket<C extends Pick<ComponentFact, "id" | "stats" | "usage">>(
   bucket.usage = strongerUsage(bucket.usage, c.usage);
   bucket.usages.push({ meta, component: c });
   buckets.set(c.id, bucket);
+}
+
+/** `row` with the uses components based on it credit it: in its total, its repos and its own `through` list. */
+function withThrough(
+  row: PackageComponentRow,
+  credits: NonNullable<PackageComponentRow["through"]>,
+  repoIds: ReadonlySet<string>,
+  fileCount: number,
+  used: boolean,
+): PackageComponentRow {
+  const throughCount = credits.reduce((n, c) => n + c.occurrenceCount, 0);
+  const repos = new Map(row.repos.map((r) => [r.repoId, { ...r }]));
+  for (const credit of credits) {
+    const r = repos.get(credit.repoId) ?? { repoId: credit.repoId, version: null, occurrenceCount: 0 };
+    r.occurrenceCount += credit.occurrenceCount;
+    repos.set(credit.repoId, r);
+  }
+  return {
+    ...row,
+    directOccurrences: row.totalOccurrences,
+    totalOccurrences: row.totalOccurrences + throughCount,
+    fileCount: row.fileCount + fileCount,
+    consumerCount: new Set([...row.repos.map((r) => r.repoId), ...repoIds]).size,
+    repos: [...repos.values()].sort((a, z) => z.occurrenceCount - a.occurrenceCount),
+    through: [...credits].sort((a, z) => z.occurrenceCount - a.occurrenceCount),
+    usage: used ? "direct" : row.usage,
+  };
 }
 
 export function reduceCrossRepoComponent(latestArtifacts: FactScan<CrossRepoFact>[], componentId: string): CrossRepoComponentDetail | null {
