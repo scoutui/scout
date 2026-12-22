@@ -18,7 +18,7 @@ import { writeJson } from "../reporter/json.js";
 import { printSummary } from "../reporter/stdout.js";
 import { readCheckout, readCliPackage, stampMeta, type StampedMeta } from "../scan/meta.js";
 import { checkGitState, uncommittedRefusal, type TrackedBranch } from "../upload-policy/git-state.js";
-import { installedVersionReader } from "../scan/stamp-version.js";
+import { installedVersionReader, type PackageVersionReader } from "../scan/stamp-version.js";
 // Re-exported for callers that read it here.
 export { majorVersion } from "../scan/stamp-version.js";
 import { buildCemIndex } from "../scan/cem-index.js";
@@ -515,6 +515,11 @@ export async function scanRepository(input: {
       parseProgress.tick();
       continue;
     }
+    // An adapter parses only the files of its extension it reads (AEM: `.html` and `.xml` under `jcr_root`).
+    if (parsed.kind === "unsupported") {
+      parseProgress.tick();
+      continue;
+    }
     filesScanned++;
     // relPath is scanRoot-relative POSIX, the form graph keys use; outRel is the form ids use.
     const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, absPath: file, source, parsed };
@@ -774,7 +779,7 @@ export async function scanRepository(input: {
     // Scan-file paths are outputRoot-relative, so versions are read from
     // outputRoot, not cfg.configDir.
     root: outputRoot,
-    readVersion: installedVersionReader(outputRoot),
+    readVersion: projectOrInstalledVersion(prepared, installedVersionReader(outputRoot)),
     readPackageFramework: packageFrameworkReader({ root: outputRoot, declaredIn }),
     readPackageApi: packageApiReader({ cemIndex, root: outputRoot, reactMajor: packageReactMajor }),
     readPackageTypes: packageTypesReader({ configDir: cfg.configDir, root: outputRoot, reactMajor: packageReactMajor }),
@@ -813,6 +818,17 @@ export async function scanRepository(input: {
  * in the path. A link at `target` that points at nothing yet counts as outside: writing
  * would create the file wherever it points.
  */
+/** A package's version from an adapter that read it from the project (AEM's pom), else from its install. */
+function projectOrInstalledVersion(prepared: readonly Prepared[], installed: PackageVersionReader): PackageVersionReader {
+  return async (packageName, fromFile) => {
+    for (const p of prepared) {
+      const version = p.packageVersion?.(packageName);
+      if (version !== undefined) return version;
+    }
+    return installed(packageName, fromFile);
+  };
+}
+
 async function writesInside(dir: string, target: string): Promise<boolean> {
   const physical = await physicalPath(target);
   if (physical === null) return false;

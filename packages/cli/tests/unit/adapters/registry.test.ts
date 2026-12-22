@@ -23,8 +23,12 @@ describe("adapter registry", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("reads only extensions the parser can parse", () => {
-    for (const ext of adapterExtensions()) expect(isParsable(`file${ext}`)).toBe(true);
+  it("has an adapter that parses every extension a manifest lists", () => {
+    for (const ext of adapterExtensions()) {
+      expect(ADAPTERS.some((a) => a.parse !== undefined && a.manifest.extensions.includes(ext)), ext).toBe(true);
+    }
+    // Script and Vue files are still parsed by the shared parser.
+    for (const ext of [".tsx", ".ts", ".jsx", ".js", ".vue"]) expect(isParsable(`file${ext}`), ext).toBe(true);
   });
 
   it("has every optional member called by at least one adapter, so no member is speculative", () => {
@@ -64,10 +68,20 @@ describe("adapter registry", () => {
     expect(parseFile("src/A.svelte", "<div/>").kind).toBe("unsupported");
   });
 
-  it("scans the files the parser can parse, and no others", () => {
-    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue", "a.svelte", "a.html", "a.css"]) {
-      expect(isScannable(path), path).toBe(isParsable(path));
+  it("scans the files some adapter parses, and no others", () => {
+    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue", "a.html", "a.xml"]) {
+      expect(isScannable(path), path).toBe(true);
     }
+    for (const path of ["a.svelte", "a.css", "a.json"]) expect(isScannable(path), path).toBe(false);
+  });
+
+  it("leaves HTML and XML outside an AEM jcr_root unparsed, so they are not scanned", () => {
+    expect(parseFile("src/app/app.component.html", "<div data-sly-test></div>").kind).toBe("unsupported");
+    expect(parseFile("pom.xml", "<project/>").kind).toBe("unsupported");
+    expect(parseFile("ui.apps/jcr_root/apps/site/components/x/x.html", "<div></div>").kind).toBe("unsupported");
+    expect(parseFile("ui.apps/jcr_root/apps/site/components/x/x.html", "<div data-sly-test></div>").kind).toBe("htl");
+    expect(parseFile("ui.apps/jcr_root/apps/site/.content.xml", "<jcr:root/>").kind).toBe("aem-xml");
+    expect(parseFile("ui.content/jcr_root/content/dam/site/.content.xml", "<jcr:root/>").kind).toBe("unsupported");
   });
 
   it("finds an adapter by a component row's framework", () => {

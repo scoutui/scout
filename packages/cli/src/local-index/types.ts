@@ -7,7 +7,8 @@ export type DetectorId =
   | "vue-functional"
   | "wc-decorator"
   | "wc-customelements-define"
-  | "angular-component";
+  | "angular-component"
+  | "aem-component";
 
 export type LocalDefinition = {
   /** componentId.source is always { type: "local", filePath }. */

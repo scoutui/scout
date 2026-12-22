@@ -107,6 +107,9 @@ export interface PrepareContext {
 export interface Prepared {
   /** Declared props for a component identity the adapter read from an installed library, if it did. */
   declaredFor?(componentId: ComponentId): DeclaredPropApi | undefined;
+  /** A package's version the adapter read from the project (AEM's Maven pom), when it isn't installed in
+   *  `node_modules`; `undefined` for a package it knows nothing about. */
+  packageVersion?(packageName: string): string | null | undefined;
 }
 
 export interface FrameworkAdapter {

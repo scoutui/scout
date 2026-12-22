@@ -1,0 +1,5 @@
+{
+  "$schema": "https://unpkg.com/@scoutui/cli/schema/config.schema.json",
+  "repoId": "aem-site",
+  "include": ["**/jcr_root/**/.content.xml", "**/jcr_root/**/*.{xml,html}", "ui.frontend/**/*.html"]
+}

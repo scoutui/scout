@@ -5,16 +5,17 @@
 import { extname } from "node:path";
 import type { SyntaxErrorReporter, ParsedFile } from "../parse-by-ext.js";
 import type { FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
+import { aemAdapter } from "./aem.js";
 import { createAngularAdapter } from "./angular.js";
 import { reactAdapter } from "./react.js";
 import { vueAdapter } from "./vue.js";
 
 /**
  * A fresh set of adapters for one scan. Angular comes before React: it claims the script files that declare
- * Angular components, and React reads every other one.
+ * Angular components, and React reads every other one. AEM reads only the FileVault XML and HTL it parsed.
  */
 export function createAdapters(): readonly FrameworkAdapter[] {
-  return [createAngularAdapter(), reactAdapter, vueAdapter];
+  return [createAngularAdapter(), reactAdapter, vueAdapter, aemAdapter];
 }
 
 /** The adapters for lookups that hold no scan state (manifests, package readers, prop names, entry points). */
