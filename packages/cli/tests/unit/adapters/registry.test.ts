@@ -1,0 +1,82 @@
+import { describe, expect, it } from "vitest";
+import type { FrameworkAdapter } from "../../../src/adapters/adapter.js";
+import { ADAPTERS, adapterById, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
+import { parseByExt } from "../../../src/parse-by-ext.js";
+
+const fileRef = (path: string, source: string) => ({ graphKey: path, definitionPath: path, source, parsed: parseByExt(path, source) });
+
+describe("adapter registry", () => {
+  it("gives every adapter a manifest of plain data: an id, a model and dotted extensions", () => {
+    for (const adapter of ADAPTERS) {
+      expect(adapter.manifest.id).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(["jsx", "template"]).toContain(adapter.manifest.model);
+      expect(adapter.manifest.extensions.length).toBeGreaterThan(0);
+      for (const ext of adapter.manifest.extensions) expect(ext).toMatch(/^\.[a-z]+$/);
+      // A manifest must survive a round trip through JSON, as one read from a package.json would.
+      expect(JSON.parse(JSON.stringify(adapter.manifest))).toEqual(adapter.manifest);
+    }
+  });
+
+  it("gives each id to one adapter only", () => {
+    const ids = ADAPTERS.map((a) => a.manifest.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("has every optional member called by at least one adapter, so no member is speculative", () => {
+    const optional: (keyof FrameworkAdapter)[] = ["indexLibraries", "indexLocal", "isEntryPoint", "normalisePropName"];
+    for (const member of optional) expect(ADAPTERS.some((a) => a[member] !== undefined), member).toBe(true);
+  });
+
+  it("hands a script file to the React adapter", () => {
+    expect(adapterFor(fileRef("src/Button.tsx", "export const Button = () => <button />;"))?.manifest.id).toBe("react");
+    expect(adapterFor(fileRef("src/util.js", "export const x = 1;"))?.manifest.id).toBe("react");
+  });
+
+  it("hands a Vue single-file component to the Vue adapter", () => {
+    expect(adapterFor(fileRef("src/Button.vue", "<template><button /></template>"))?.manifest.id).toBe("vue");
+  });
+
+  it("gives each extension to one adapter, which parses it", () => {
+    const owners = ADAPTERS.flatMap((a) => a.manifest.extensions);
+    expect(new Set(owners).size).toBe(owners.length);
+    expect(parseFile("src/A.tsx", "export const A = () => <div/>;").kind).toBe("babel");
+    expect(parseFile("src/A.vue", "<template><div/></template>").kind).toBe("vue");
+    expect(parseFile("src/A.svelte", "<div/>").kind).toBe("unsupported");
+  });
+
+  it("scans the files some adapter parses, and no others", () => {
+    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue"]) expect(isScannable(path), path).toBe(true);
+    for (const path of ["a.svelte", "a.html", "a.css"]) expect(isScannable(path), path).toBe(false);
+  });
+
+  it("finds an adapter by a component row's framework", () => {
+    expect(adapterById("vue")?.manifest.id).toBe("vue");
+    expect(adapterById("angular")).toBeUndefined();
+    expect(adapterById(undefined)).toBeUndefined();
+  });
+
+  it("applies the shared package-API readers by framework", () => {
+    expect(readsPackageApi("react", "prop-types")).toBe(true);
+    expect(readsPackageApi("vue", "props-option")).toBe(true);
+    expect(readsPackageApi("vue", "prop-types")).toBe(false);
+    expect(readsPackageApi("vue", "wrapper-events")).toBe(false);
+    expect(readsPackageApi("angular", "wrapper-tags")).toBe(false);
+  });
+
+  it("normalises written prop names for Vue only", () => {
+    expect(adapterById("vue")?.normalisePropName?.("foo-bar")).toBe("fooBar");
+    expect(adapterById("react")?.normalisePropName).toBeUndefined();
+  });
+
+  it("asks the adapters which files are framework entry points", () => {
+    expect(isEntryPointPath("apps/web/app/dashboard/page.tsx")).toBe(true);
+    expect(isEntryPointPath("apps/web/pages/index.tsx")).toBe(true);
+    expect(isEntryPointPath("apps/web/pages/api/hello.tsx")).toBe(false);
+    expect(isEntryPointPath("src/components/Button.tsx")).toBe(false);
+  });
+
+  it("returns no adapter from an empty registry", () => {
+    expect(adapterFor(fileRef("src/Button.tsx", "export const a = 1;"), [])).toBeUndefined();
+    expect(isEntryPointPath("pages/index.tsx", [])).toBe(false);
+  });
+});

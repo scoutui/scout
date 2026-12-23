@@ -29,9 +29,8 @@ import {
 } from "@scoutui/reference-graph";
 import type { Graph, ResolveImport } from "@scoutui/reference-graph";
 import { isTemplateDialect } from "@scoutui/reference-graph";
-import { emitReact } from "@scoutui/parser-react";
-import { parseByExt, type ParsedFile, type SyntaxErrorReporter } from "../parse-by-ext.js";
-import { emitVueFile } from "../emit-vue-file.js";
+import { adapterFor, parseFile } from "../adapters/registry.js";
+import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 
 export type BoundedDefinitionResolver = {
   /** The graph's `resolveLocalDefinition` hook: the definition file and
@@ -76,18 +75,17 @@ export function createBoundedDefinitionResolver(opts: {
     }
     let file: ParsedFile;
     try {
-      file = parseByExt(absFile, source, opts.onSyntaxErrors);
+      file = parseFile(absFile, source, opts.onSyntaxErrors);
     } catch {
       return false;
     }
     if (file.kind === "unsupported") return false;
+    const fileRef = { graphKey: absFile, definitionPath: absFile, source, parsed: file };
+    const adapter = adapterFor(fileRef);
+    if (adapter === undefined) return false;
     try {
-      if (file.kind === "vue") {
-        emitVueFile({ graphBuilder: builder, graphKey: absFile, definitionPath: absFile, parsed: file });
-      } else {
-        const fb = builder.beginFile(absFile);
-        emitReact({ file: absFile, source, ast: file.ast, fileBuilder: fb });
-      }
+      // Only the graph is wanted: no scan services, and the file's definitions are dropped.
+      adapter.emit(fileRef, builder, {}, () => {});
     } catch {
       return false;
     }
