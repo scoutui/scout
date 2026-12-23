@@ -18,10 +18,7 @@ export type LoadTsconfigChainResult = {
   entries: AliasEntry[];
   /** Absolute effective `baseUrl` directory of the chain; undefined when no file in it sets `baseUrl`. */
   baseUrlDir: string | undefined;
-  /**
-   * `compilerOptions.moduleSuffixes` of the chain (React Native's `[".ios", ".android", ".native", ""]`):
-   * suffixes tried before each extension, in order, the way `tsc` does. Undefined when no file in it sets them.
-   */
+  /** The chain's `compilerOptions.moduleSuffixes` (React Native's `[".ios", ".native", ""]`); undefined when no file in it sets them. */
   moduleSuffixes: string[] | undefined;
   warnings: string[];
 };
@@ -239,17 +236,16 @@ function mergeOverride(parent: MergedPaths | null, child: MergedPaths): MergedPa
   // the *paths* it owns. `baseUrlDir` is replaced independently: the child's
   // own `baseUrl` wins, otherwise the parent's flows through.
   const baseUrlDir = child.baseUrlDir ?? parent?.baseUrlDir;
-  // `moduleSuffixes` is replaced the same way: the child's own wins.
   const moduleSuffixes = child.moduleSuffixes ?? parent?.moduleSuffixes;
   if (child.paths) return { ...child, baseUrlDir, moduleSuffixes };
   if (parent?.paths) return { ...parent, baseUrlDir, moduleSuffixes };
   return { ...child, baseUrlDir, moduleSuffixes };
 }
 
-/** A `moduleSuffixes` value as a list of strings, or undefined when it isn't one (or is empty). */
+/** A `moduleSuffixes` value; undefined when it isn't a list of strings. An empty list means no suffixes, as it does to `tsc`. */
 function suffixList(value: unknown): string[] | undefined {
-  if (!Array.isArray(value) || value.length === 0 || !value.every((v) => typeof v === "string")) return undefined;
-  return value as string[];
+  if (!Array.isArray(value) || !value.every((v) => typeof v === "string")) return undefined;
+  return value.length === 0 ? [""] : value;
 }
 
 /** Compile a TS-paths-style alias pattern into an anchored RegExp. The single
