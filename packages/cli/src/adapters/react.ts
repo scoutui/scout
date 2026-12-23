@@ -1,8 +1,6 @@
 /**
- * React, and everything else written as script files: the fallthrough for a
- * parsed script that no earlier adapter claimed. Besides React components it
- * indexes web components and Vue `defineComponent` calls declared in plain
- * .ts/.js files, as the local index does for non-SFC files.
+ * Every script file no earlier adapter claimed. Besides React components, it indexes the web components and Vue
+ * `defineComponent` calls a script declares.
  */
 import { emitReact } from "@scoutui/parser-react";
 import { extractReactDeclaredProps } from "../local-index/declared-props.js";
@@ -31,10 +29,8 @@ export const reactAdapter: FrameworkAdapter = {
     };
   },
   emit(file, graph) {
-    if (file.parsed.kind === "babel") {
-      emitReact({ file: file.graphKey, source: file.source, ast: file.parsed.ast, fileBuilder: graph.beginFile(file.graphKey) });
-    }
-    return undefined;
+    if (file.parsed.kind !== "babel") return;
+    emitReact({ file: file.graphKey, source: file.source, ast: file.parsed.ast, fileBuilder: graph.beginFile(file.graphKey) });
   },
   isEntryPoint: isFrameworkRootPath,
 };

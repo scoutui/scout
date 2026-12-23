@@ -615,7 +615,6 @@ export async function scanRepository(input: {
         log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
       }
     } else {
-      // relPath is scanRoot-relative POSIX, the form graph keys use; outRel is the form ids use.
       const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, source, parsed };
       const adapter = adapterFor(fileRef);
       if (adapter !== undefined) {
@@ -625,8 +624,7 @@ export async function scanRepository(input: {
           localDefs.push(...indexed.definitions);
         }
         try {
-          const found = adapter.emit(fileRef, graphBuilder, scanServices);
-          if (found) localDefs.push(...found);
+          adapter.emit(fileRef, graphBuilder, scanServices);
         } catch (err) {
           log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
         }

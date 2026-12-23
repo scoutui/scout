@@ -85,10 +85,10 @@ export function createBoundedDefinitionResolver(opts: {
       if (file.kind === "vue") {
         emitVueFile({ graphBuilder: builder, graphKey: absFile, definitionPath: absFile, parsed: file });
       } else {
-        // Only the graph matters here: the adapter's local definitions are not indexed.
-        const adapter = adapterFor({ graphKey: absFile, definitionPath: absFile, source, parsed: file });
+        const fileRef = { graphKey: absFile, definitionPath: absFile, source, parsed: file };
+        const adapter = adapterFor(fileRef);
         if (adapter === undefined) return false;
-        adapter.emit({ graphKey: absFile, definitionPath: absFile, source, parsed: file }, builder, {});
+        adapter.emit(fileRef, builder, {});
       }
     } catch {
       return false;
