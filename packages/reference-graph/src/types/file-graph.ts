@@ -61,20 +61,31 @@ export type TagUsage = {
   events?: string[];
 };
 
-/** Source-file dialect understood by the engine. Drives the default
- *  identity kind for occurrences whose resolution doesn't find a concrete
- *  manifest entry. */
-export type Dialect = "react" | "vue" | "angular";
+/** The framework a file is written in: "react", "vue", "angular", or another adapter's id. */
+export type Dialect = string;
 
-/** Whether `dialect`'s components come from a template rather than from JSX
- *  written in the file's own code: the parser declares each one itself (a
- *  Vue SFC's default export, an Angular component class), so the registry's
- *  React shape-and-consumption rules don't judge it and the engine admits
- *  its identity unconditionally. One predicate so a new template framework
- *  is a one-line addition to `Dialect` plus its parser, not a new branch at
- *  every site that used to special-case `"vue"` for this meaning. */
-export function isTemplateDialect(dialect: Dialect): boolean {
-  return dialect !== "react";
+export type DialectProfile = {
+  /** `jsx`: the registry judges which declarations are components. `template`: the parser declares them, and the engine admits them unconditionally. */
+  readonly model: "jsx" | "template";
+  /** Which declarations of a template file are components: the default export (a Vue SFC) or every one (an Angular file). Any other is judged like a JSX file's. */
+  readonly templateOwner?: "default-export" | "every-declaration";
+};
+
+export type DialectProfiles = Readonly<Record<Dialect, DialectProfile>>;
+
+export const BUILT_IN_DIALECTS: DialectProfiles = {
+  react: { model: "jsx" },
+  vue: { model: "template", templateOwner: "default-export" },
+  angular: { model: "template", templateOwner: "every-declaration" },
+};
+
+/** A registered profile, else a built-in one, else a template dialect with no template owner. */
+export function dialectProfile(dialect: Dialect, registered?: DialectProfiles): DialectProfile {
+  return registered?.[dialect] ?? BUILT_IN_DIALECTS[dialect] ?? { model: "template" };
+}
+
+export function isTemplateFile(fileGraph: Pick<FileGraph, "profile">): boolean {
+  return fileGraph.profile.model === "template";
 }
 
 /** Discriminator for shared `ownership[i]` entries: whether the entry
@@ -85,9 +96,9 @@ export type UsageKind = "jsx" | "tag";
 export type FileGraph = {
   /** Repo-relative POSIX path. */
   filePath: string;
-  /** Dialect of the source file. Controls the default identity kind for
-   *  occurrences whose resolution doesn't find a concrete manifest entry. */
+  /** Names the kind of the components its uses resolve to: `${dialect}-component`. */
   dialect: Dialect;
+  profile: DialectProfile;
   scopes: Map<ScopeId, { parent: ScopeId | null }>;
   /** Keyed by `${scopeId}::${symbol}` for O(1) scope-aware lookup. */
   declarations: Map<string, BindingDecl>;
@@ -182,6 +193,8 @@ export type FileGraph = {
 
 export type Graph = {
   files: Map<string, FileGraph>;
+  /** The profiles registered with the builder, for dialects beyond the built-in ones. */
+  dialects?: DialectProfiles;
   moduleResolver: ResolveImport;
   /**
    * Normalises an absolute path into the repo-relative POSIX key format used

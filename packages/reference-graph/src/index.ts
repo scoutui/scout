@@ -4,7 +4,8 @@ export type { Reference, ScopeId } from "./types/reference.js";
 export { MODULE_SCOPE } from "./types/reference.js";
 export type { InferredType } from "./types/inferred-type.js";
 export type { OccurrenceVia } from "./types/occurrence-via.js";
-export type { ComponentId, ComponentKind } from "./types/component-id.js";
+export type { ComponentId, ComponentKind, FrameworkComponentKind } from "./types/component-id.js";
+export { frameworkOfKind } from "./types/component-id.js";
 export type { PropUsage } from "./types/prop-usage.js";
 export { isHandlerName } from "./types/prop-usage.js";
 export type { ResolveImport } from "./types/resolve-import.js";
@@ -20,7 +21,8 @@ export type {
   TagUsage,
   UsageKind,
 } from "./types/file-graph.js";
-export { isTemplateDialect } from "./types/file-graph.js";
+export { BUILT_IN_DIALECTS, dialectProfile, isTemplateFile } from "./types/file-graph.js";
+export type { DialectProfile, DialectProfiles } from "./types/file-graph.js";
 
 export { createGraphBuilder } from "./builder.js";
 export type { GraphBuilder, FileBuilder, CreateGraphBuilderOptions } from "./builder.js";
