@@ -1,5 +1,9 @@
 # scout chart
 
+## 0.23.0
+
+- Run web app 0.16.0 by default.
+
 ## 0.22.0
 
 - Run web app 0.15.0 by default.
