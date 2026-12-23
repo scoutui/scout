@@ -122,3 +122,11 @@ async function resolvePackageVersion(startDir: string, packageName: string): Pro
     return null;
   }
 }
+
+/** A version's leading major number (`19.0.0-rc.1` → 19), or `null` for none,
+ *  an unreadable one, or `0.0.0-…` (React's experimental and canary builds). */
+export function majorVersion(version: string | null): number | null {
+  const match = version === null ? null : /^\s*v?(\d+)\./.exec(version);
+  const major = match ? Number(match[1]) : 0;
+  return major > 0 ? major : null;
+}

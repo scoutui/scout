@@ -6,8 +6,9 @@ export type OccurrenceVia =
   | { kind: "html-tag" }
   | { kind: "react-wrapper"; specifier: string; import: string }
   | { kind: "direct-import"; specifier: string; import: string }
-  | { kind: "vue-template"; specifier: string; import: string }
-  | { kind: "angular-template"; specifier: string; import: string }
+  // A use written in a framework's template ("vue-template", "angular-template",
+  // or another adapter's `${framework}-template`).
+  | { kind: `${string}-template`; specifier: string; import: string }
   // Compound JSX rooted in a locally-declared `createContext()` / `React.createContext()`
   // binding (e.g. `<MyContext.Provider>`). The component identity uses the local
   // lane (`source.type === "local"`); this `via` kind is the filterable signal so
