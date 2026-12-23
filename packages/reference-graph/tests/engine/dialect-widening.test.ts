@@ -1,13 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { createGraphBuilder, resolve, MODULE_SCOPE, isTemplateDialect } from "../../src/index.js";
+import { createGraphBuilder, resolve, MODULE_SCOPE, isTemplateFile } from "../../src/index.js";
 
-describe("isTemplateDialect", () => {
+describe("isTemplateFile", () => {
   it.each([
     { dialect: "react" as const, expected: false },
     { dialect: "vue" as const, expected: true },
     { dialect: "angular" as const, expected: true },
   ])("$dialect → $expected", ({ dialect, expected }) => {
-    expect(isTemplateDialect(dialect)).toBe(expected);
+    const gb = createGraphBuilder({ moduleResolver: () => null });
+    gb.beginFile("file", dialect);
+    expect(isTemplateFile(gb.build().files.get("file")!)).toBe(expected);
   });
 });
 

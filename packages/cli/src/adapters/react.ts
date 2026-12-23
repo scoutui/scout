@@ -1,16 +1,14 @@
 /**
- * React, and everything else written as script files: the fallthrough for a
- * parsed script that no earlier adapter claimed. Besides React components it
- * indexes web components and Vue `defineComponent` calls declared in plain
- * .ts/.js files, as the local index does for non-SFC files.
+ * Every script file no earlier adapter claimed. Besides React components, it indexes the web components and Vue
+ * `defineComponent` calls a script declares.
  */
+import { dirname } from "node:path";
 import { emitReact } from "@scoutui/parser-react";
 import { extractReactDeclaredProps } from "../local-index/declared-props.js";
 import { detectVueComponents } from "../local-index/detect-vue.js";
 import { detectWebComponents } from "../local-index/detect-wc.js";
+import { parseScriptFile, SCRIPT_EXTENSIONS } from "../parse-by-ext.js";
 import { isFrameworkRootPath } from "../scan/framework-root.js";
-import { parseScriptFile } from "../parse-by-ext.js";
-import { dirname } from "node:path";
 import { installedVersionReader, majorVersion } from "../scan/stamp-version.js";
 import type { FrameworkAdapter } from "./adapter.js";
 
@@ -18,27 +16,26 @@ export const reactAdapter: FrameworkAdapter = {
   manifest: {
     id: "react",
     model: "jsx",
-    extensions: [".tsx", ".jsx", ".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"],
+    extensions: [...SCRIPT_EXTENSIONS],
     packageApi: ["wrapper-tags", "props-option", "prop-types", "wrapper-events"],
   },
   parse: parseScriptFile,
   claim: (file) => file.parsed.kind === "babel",
   indexLibraries({ outputRoot }) {
-    // React's installed major version, from a file's folder: React 19 ignores a
-    // function component's `defaultProps`. One lookup per folder.
+    // React 19 ignores a function component's `defaultProps`, so declared props depend on the installed major.
     const readVersion = installedVersionReader(outputRoot);
-    const reactMajorByDir = new Map<string, Promise<number | null>>();
-    const reactMajorFor = (outRel: string): Promise<number | null> => {
-      const dir = dirname(outRel);
-      let major = reactMajorByDir.get(dir);
+    const reactMajor = (fromFile: string | undefined) => readVersion("react", fromFile).then(majorVersion);
+    const majorByFolder = new Map<string, Promise<number | null>>();
+    const reactMajorFor = (definitionPath: string) => {
+      const folder = dirname(definitionPath);
+      let major = majorByFolder.get(folder);
       if (major === undefined) {
-        major = readVersion("react", outRel).then(majorVersion);
-        reactMajorByDir.set(dir, major);
+        major = reactMajor(definitionPath);
+        majorByFolder.set(folder, major);
       }
       return major;
     };
-    const packageReactMajor = (fromFile: string | undefined) => installedVersionReader(outputRoot)("react", fromFile).then(majorVersion);
-    return { reactMajorFor, packageReactMajor };
+    return { reactMajorFor, packageReactMajor: reactMajor };
   },
   async indexLocal(file, services) {
     if (file.parsed.kind !== "babel") return { definitions: [] };

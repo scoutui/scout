@@ -1,15 +1,7 @@
 /**
- * Framework adapters: one interface each framework plugs into at scan time.
- *
- * The scan reads every file, has the adapter that owns its extension parse it,
- * and hands it to the first adapter that claims it. That adapter lists the
- * file's local definitions and emits its uses into the reference graph.
- * `scanRepository` and the bounded definition resolver run the same
- * parse-claim-emit path, so neither names a framework.
- *
- * The manifest is plain data (no functions), so the registry can build its
- * lists without calling an adapter, and an adapter declared outside Scout can
- * supply the same record from its package.json later.
+ * The interface each framework plugs into the scan through. The scan has the adapter that owns a file's extension
+ * parse it, then hands it to the first adapter that claims it, which lists the file's local definitions and emits
+ * its uses into the reference graph.
  */
 import type { EmitVueTemplateOpts } from "@scoutui/parser-vue";
 import type { ComponentId, GraphBuilder } from "@scoutui/reference-graph";
@@ -19,129 +11,113 @@ import type { LocalDefinition } from "../local-index/types.js";
 import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 import type { GlobalComponentsRegistry } from "../scan/global-components.js";
 
-/**
- * A shared package-API reader a framework's package exports can be read with:
- * `wrapper-tags` (a component wrapping a custom element, with props from the element's manifest),
- * `props-option` (a shipped component object's `props`), `prop-types` (React's `propTypes` and typings),
- * `wrapper-events` (a wrapper's options mapping events to listener props).
- */
-export type PackageApiReader = "wrapper-tags" | "props-option" | "prop-types" | "wrapper-events";
+/** A reader of a package's declared props that a framework's package exports can be read with. */
+export type PackageApiReader =
+  /** A component wrapping a custom element: props from the element's manifest. */
+  | "wrapper-tags"
+  /** A shipped component object's `props`. */
+  | "props-option"
+  /** React's `propTypes` and typings. */
+  | "prop-types"
+  /** A wrapper's options mapping events to listener props. */
+  | "wrapper-events";
 
+/** Plain data, so it can be read without calling the adapter. */
 export interface AdapterManifest {
-  /** Recorded as the component's framework where the adapter defines one. */
+  /** The framework its components are recorded under. */
   readonly id: string;
-  /** The engine's switch: JSX value analysis, or template uses only. */
   readonly model: "jsx" | "template";
-  /** File extensions the adapter parses, with the leading dot. Empty for an adapter that only claims files another parses. */
+  /** The extensions it parses, with the leading dot. None for an adapter that claims files another parses. */
   readonly extensions: readonly string[];
-  /** The shared package-API readers that apply to this framework's package exports. */
   readonly packageApi?: readonly PackageApiReader[];
 }
 
-/** A file the scan has read and parsed. */
+/** A parsed file. Both relative paths are absolute in the bounded definition resolver. */
 export interface FileRef {
-  /** Scan-root-relative POSIX path, the form graph keys use. In the bounded resolver, an absolute path. */
+  /** Scan-root-relative POSIX path, as graph keys are. */
   readonly graphKey: string;
-  /** Output-root-relative POSIX path, the form ids and occurrences use. In the bounded resolver, an absolute path. */
+  /** Output-root-relative POSIX path, as ids and occurrences are. */
   readonly definitionPath: string;
-  /** The file's absolute path. */
   readonly absPath: string;
   readonly source: string;
   readonly parsed: ParsedFile;
 }
 
-/** What indexing a file found: its local definitions and, per declaring symbol, its declared props. */
 export interface LocalIndexResult {
   readonly definitions: readonly LocalDefinition[];
+  /** By declaring symbol. */
   readonly declaredProps?: Map<string, DeclaredPropApi>;
 }
 
-/** Scan-wide services an adapter may ask for. Every field is optional, so the bounded resolver can pass none. */
+/** What the scan offers adapters. The bounded definition resolver offers nothing. */
 export interface ScanServices {
-  /** React's installed major version for a file's folder, or `null` when unknown. */
+  /** React's installed major version for a file's folder; `null` when unknown. */
   readonly reactMajorFor?: (definitionPath: string) => Promise<number | null>;
-  /** React's installed major version as a package's file sees it (`undefined`: the output root's). */
+  /** The same, as a package's file sees it; from the output root for `undefined`. */
   readonly packageReactMajor?: (fromFile: string | undefined) => Promise<number | null>;
-  /** Components a framework makes available without an import (Nuxt, unplugin-vue-components). */
+  /** Components available without an import (Nuxt, unplugin-vue-components). */
   readonly resolveAutoImport?: EmitVueTemplateOpts["resolveAutoImport"];
-  /** The generated declaration those auto-imports were read from, for tag evidence. */
+  /** The generated declaration those auto-imports were read from. */
   readonly globalComponents?: GlobalComponentsRegistry;
 }
 
-/** What an adapter gets to read the scan's libraries before any file is parsed. */
 export interface LibraryContext {
-  /** The folder holding the scan's config. */
+  /** The config's folder. */
   readonly scanRoot: string;
   /** The folder scan-file paths are relative to. */
   readonly outputRoot: string;
   readonly emitDiagnostic: (diagnostic: Diagnostic) => void;
-  /** Shows a warning at scan time, besides any diagnostic. */
+  /** Prints the warning during the scan. */
   readonly warn: (diagnostic: Extract<Diagnostic, { severity: "warning" }>) => void;
 }
 
-/** What an adapter that defers its files (`prepare`) gets once every file has been read. */
-export interface PrepareContext {
-  /** The folder holding the scan's config. */
-  readonly scanRoot: string;
+export interface PrepareContext extends LibraryContext {
   readonly graph: GraphBuilder;
-  /** Add local definitions to the scan's index. */
   readonly define: (definitions: readonly LocalDefinition[]) => void;
   /**
-   * Where an import written in a file lands inside the repo: the declaring file's graph key and the name it has
-   * there, following relative paths, tsconfig `paths` and other aliases, then re-exports. `null` for an import
-   * that leaves the repo (an installed package's).
+   * Where an import lands inside the repo, through aliases and re-exports: the declaring file's graph key and the
+   * name it has there. `null` for an installed package's.
    */
   readonly resolveReference: (fromGraphKey: string, specifier: string, imported: string) => { graphKey: string; name: string } | null;
-  readonly emitDiagnostic: (diagnostic: Diagnostic) => void;
-  /** Shows a warning diagnostic at scan time, besides recording it. */
-  readonly warn: (diagnostic: Extract<Diagnostic, { severity: "warning" }>) => void;
-  /** Shows a one-line scan warning (once), with no diagnostic. */
+  /** Prints a one-line warning, once, with no diagnostic. */
   readonly scanWarning: (message: string) => void;
-  /** A scan-root-relative path as an output-root-relative one, the form diagnostics use. */
+  /** A scan-root-relative path as an output-root-relative one. */
   readonly rebase: (scanRelative: string) => string;
-  /** A file the adapter couldn't finish emitting: the scan warns and carries on. */
+  /** Reports a file the adapter couldn't finish emitting. */
   readonly onEmitError: (absPath: string, error: unknown) => void;
 }
 
-/** What preparing found that later stages ask about. */
 export interface Prepared {
-  /** Declared props for a component identity the adapter read from an installed library, if it did. */
+  /** The declared props of an installed library's component, when the adapter read them. */
   declaredFor?(componentId: ComponentId): DeclaredPropApi | undefined;
 }
 
+/** An adapter that emits its files in `prepare`. */
+export type DeferringAdapter = FrameworkAdapter & { prepare: NonNullable<FrameworkAdapter["prepare"]> };
+
 export interface FrameworkAdapter {
   readonly manifest: AdapterManifest;
-  /**
-   * Parse a file with one of the manifest's extensions. Throws on a syntax error it can't recover from. An adapter
-   * that owns no extension (Angular claims script files the React adapter parsed) has none.
-   */
+  /** Throws on a syntax error it can't recover from. */
   parse?(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile;
-  /** Whether this adapter reads the file. The registry asks adapters in order; the first to claim it wins. */
+  /** The first adapter to claim a file reads it. */
   claim(file: FileRef): boolean;
-  /** Sees every parsed file, whoever claims it, to build cross-file indexes before `prepare`. */
+  /** Sees every parsed file, whoever claims it. */
   collect?(file: FileRef): void;
   /**
-   * Run once after every file has been read, with the files this adapter claimed, in order. An adapter with
-   * `prepare` defers its files: the scan calls neither `indexLocal` nor `emit` for them, and `prepare` defines
-   * and emits them itself (Angular needs every selector and NgModule before it can read one template).
+   * Runs once every file is read, with the files this adapter claimed, in order. An adapter with `prepare` defines
+   * and emits those files here: the scan calls neither `indexLocal` nor `emit` for them.
    */
   prepare?(claimed: readonly FileRef[], context: PrepareContext): Prepared;
-  /** Read scan-wide libraries once, before any file: the services returned reach every adapter. */
+  /** Runs once, before any file. Every adapter gets the services it returns. */
   indexLibraries?(context: LibraryContext): Partial<ScanServices>;
-  /** The file's local definitions and declared props. Optional: an adapter may only emit uses. */
   indexLocal?(file: FileRef, services: ScanServices): Promise<LocalIndexResult>;
   /**
-   * Emit the file's imports, exports, declarations and uses into the graph. The adapter begins the
-   * file itself (`graph.beginFile(file.graphKey, dialect)`), since only it knows the dialect.
-   * Definitions it finds while emitting (a template adapter reads them from the same parse) go to
-   * `define`, before anything that can fail.
+   * Begins the file in the graph under its own dialect, and emits its imports, exports, declarations and uses.
+   * Definitions it reads from the same parse go to `define` before anything that can throw.
    */
   emit(file: FileRef, graph: GraphBuilder, services: ScanServices, define: (definitions: readonly LocalDefinition[]) => void): void;
-  /**
-   * Whether a file is a framework entry point (a Next.js page or layout): its default export counts as a root
-   * component rather than an unused one. Matched against output-root-relative POSIX paths.
-   */
+  /** Whether a file's default export is a root component rather than an unused one (a Next.js page), by output-root-relative path. */
   isEntryPoint?(filePath: string): boolean;
-  /** The declared prop name an attribute written at a use refers to (Vue: `foo-bar` is the prop `fooBar`). */
+  /** The declared prop a written attribute sets: Vue's `foo-bar` sets `fooBar`. */
   normalisePropName?(name: string): string;
 }
