@@ -5,37 +5,15 @@ import { statSync } from "node:fs";
 import { loadConfig, ConfigError } from "../config/loader.js";
 import { createLazyResolver, findPackageRoot } from "../barrels/lazy-resolver.js";
 import { buildLocalIndex } from "../local-index/index.js";
-import { extractReactDeclaredProps } from "../local-index/declared-props.js";
-import { detectVueComponents } from "../local-index/detect-vue.js";
-import { detectWebComponents } from "../local-index/detect-wc.js";
+import { adapterById, adapterFor, createAdapters, isDeferring, isScannable, parseFile } from "../adapters/registry.js";
+import type { DeferringAdapter, FileRef, LibraryContext, PrepareContext, Prepared, ScanServices } from "../adapters/adapter.js";
 import type { LocalDefinition } from "../local-index/types.js";
-import { isParsable, parseByExt, syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
-import { emitVueFile } from "../emit-vue-file.js";
-import {
-  angularDefinitions,
-  buildAngularSelectorIndex,
-  buildModuleScopes,
-  bootstrappedComponents,
-  type AngularRefResolver,
-  emitAngularFile,
-  type AngularBootstrapCall,
-  type AngularScripts,
-  importedModulesOf,
-  importsOf,
-  libraryDeclaredApis,
-  libraryShippedClassReader,
-  libraryEntryKey,
-  loadAngularCompiler,
-  type PendingAngularFile,
-} from "../emit-angular-file.js";
-import { detectAngularBootstrap, detectAngularComponents, detectAngularDirectives, detectAngularModules, readConstArrays, readTopLevelNames } from "../local-index/detect-angular.js";
-import { buildAngularLibraryIndex } from "../scan/angular-library-index.js";
+import { syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
 import { createProgress, startPhase } from "../util/progress.js";
 import { DEFAULT_INCLUDE, excludeEntriesMatchingNothing, nestedRepositoriesMatched, walkFiles, type WalkOptions } from "../walker/files.js";
 import { createImportResolver } from "../walker/resolve-import.js";
 import { resolveTsconfigPath } from "../walker/tsconfig-discovery.js";
 import { buildPackageAliasLayers } from "../walker/package-alias-layers.js";
-import { emitReact } from "@scoutui/parser-react";
 import { writeJson } from "../reporter/json.js";
 import { printSummary } from "../reporter/stdout.js";
 import { readCheckout, readCliPackage, stampMeta, type StampedMeta } from "../scan/meta.js";
@@ -69,7 +47,7 @@ import { buildComponentSeeds, seedFor, type RosterRegistry } from "../seeds.js";
 import { emitArtifact } from "../artifact/emit.js";
 import { emptyScanRefusal, setupRefusal } from "../upload-policy/index.js";
 import { preScanRequest, preScanUrl } from "../upload-policy/dashboard.js";
-import { scanIdOf, toIdentity } from "../artifact/identity.js";
+import { frameworkOf, scanIdOf, toIdentity } from "../artifact/identity.js";
 import { tagEvidenceSources, type TargetResolver } from "../artifact/tag-evidence.js";
 import { diagnosticLogLines, formatWarning } from "../reporter/diagnostic-lines.js";
 import {
@@ -83,7 +61,6 @@ import {
 } from "../workspace/index.js";
 import { createBoundedDefinitionResolver } from "../walker/bounded-definition-resolver.js";
 import { isInstalledPackage } from "../walker/installed-package.js";
-import { loadGlobalComponents, detectAutoImportFramework } from "../scan/global-components.js";
 import { type DiagnosticCollector, createDiagnosticCollector } from "../diagnostic.js";
 import { buildScanStats, type ScanStats } from "../artifact/scan-stats.js";
 import { validateArtifact, type AttributionTarget, type DeclaredPropApi, type ScanArtifact } from "@scoutui/scan-format";
@@ -426,6 +403,7 @@ export async function scanRepository(input: {
     ...(cfg.tsconfigPath !== undefined ? { tsconfigPath: cfg.tsconfigPath } : {}),
   });
   if (tsconfigPath) resolveImportOpts.tsconfigPath = tsconfigPath;
+  if (cfg.moduleSuffixes) resolveImportOpts.moduleSuffixes = cfg.moduleSuffixes;
   const resolveImport = createImportResolver(resolveImportOpts);
   const collector = createDiagnosticCollector();
   const graphKeyCollector: DiagnosticCollector = {
@@ -473,70 +451,26 @@ export async function scanRepository(input: {
 
   const localDefs: LocalDefinition[] = [];
   const declaredByFile = new Map<string, Map<string, DeclaredPropApi>>();
-  // An installed Angular library's components and directives, their inputs as declared props, by `libraryEntryKey`.
-  let libraryDeclared = new Map<string, DeclaredPropApi>();
 
   // Filled during Phase 1, so the local index and the graph share one read and
   // parse per file.
   const graphBuilder = createGraphBuilder({ moduleResolver: resolveImport, repoRoot: cfg.configDir });
 
-  // The generated GlobalComponents declaration (Nuxt and unplugin-vue-components
-  // write one) lists globally available Vue components. Problems with it become
-  // diagnostics, not failures.
-  const autoImports = loadGlobalComponents(cfg.configDir);
-  if (autoImports !== null) {
-    for (const s of autoImports.stale) {
-      collector.emit({
-        code: "auto-import-stale-entry",
-        severity: "warning",
-        filePath: autoImports.declarationPath,
-        componentName: s.componentName,
-        // s.target is absolute; the artefact stores repo-relative POSIX paths
-        // so it stays portable across machines.
-        target: posixPath(relative(outputRoot, s.target)),
-      });
-    }
-  } else {
-    const framework = detectAutoImportFramework(cfg.configDir);
-    if (framework !== null) {
-      const missing = {
-        code: "auto-import-manifest-missing",
-        severity: "warning",
-        filePath: framework.expectedPath,
-        detail:
-          "This Nuxt app hasn't been prepared, so auto-imported components aren't counted. Run npx nuxt prepare and scan again.",
-      } as const;
-      collector.emit(missing);
-      // Surface at scan time, not only in the artifact.
-      log.warn(formatWarning(missing));
-    }
-  }
-
-  // Angular files wait until every file's selectors and NgModules are known: a
-  // template names its components by selector, and what it can see by scope.
-  const pendingAngular: PendingAngularFile[] = [];
-  const angularBootstraps: AngularBootstrapCall[] = [];
-  // Parsed scripts' top-level const arrays and classes: a component's `imports` may name a const array (`ExampleImports`) instead of the classes in it.
-  const scripts = new Map<string, { imports: ReturnType<typeof importsOf>; arrays: ReturnType<typeof readConstArrays>; classes: Set<string>; stars: string[] }>();
-
-  // React's installed major version, from a file's folder: React 19 ignores a
-  // function component's `defaultProps`. One lookup per folder.
-  const readVersion = installedVersionReader(outputRoot);
-  const reactMajorByDir = new Map<string, Promise<number | null>>();
-  const reactMajorFor = (outRel: string): Promise<number | null> => {
-    const dir = dirname(outRel);
-    let major = reactMajorByDir.get(dir);
-    if (major === undefined) {
-      major = readVersion("react", outRel).then(majorVersion);
-      reactMajorByDir.set(dir, major);
-    }
-    return major;
+  const adapters = createAdapters();
+  const libraryContext: LibraryContext = {
+    scanRoot: cfg.configDir,
+    outputRoot,
+    emitDiagnostic: (d) => collector.emit(d),
+    warn: (d) => log.warn(formatWarning(d)),
   };
+  const scanServices: ScanServices = Object.assign({}, ...adapters.map((adapter) => adapter.indexLibraries?.(libraryContext)));
+  // The files each adapter with a `prepare` claimed, in order.
+  const deferred = new Map<DeferringAdapter, FileRef[]>();
 
   // ── Phase 1: read + parse + emit local definitions ──────────────────────
   let filesScanned = 0;
   for (const file of files) {
-    if (!isParsable(file)) {
+    if (!isScannable(file)) {
       parseProgress.tick();
       continue;
     }
@@ -559,7 +493,7 @@ export async function scanRepository(input: {
     }
     let parsed: ParsedFile;
     try {
-      parsed = parseByExt(file, source, reportSyntaxErrors);
+      parsed = parseFile(file, source, reportSyntaxErrors);
     } catch (err) {
       collector.emit({
         code: "file-not-parsed",
@@ -571,65 +505,21 @@ export async function scanRepository(input: {
       continue;
     }
     filesScanned++;
-    // Angular sources are `.ts`; a `.tsx`, `.jsx` or `.js` file is left to the other frameworks.
-    // Only what following a const array can need is kept: a file's imports and arrays when it declares one, else
-    // just its class names (a directive or pipe a list names) and `export *` sources (a barrel to look through).
-    if (parsed.kind === "babel" && /\.[cm]?ts$/.test(relPath)) {
-      const arrays = readConstArrays(parsed.ast);
-      const { classes, stars } = readTopLevelNames(parsed.ast);
-      if (arrays.size > 0 || classes.length > 0 || stars.length > 0) {
-        scripts.set(relPath, { imports: arrays.size > 0 ? importsOf(parsed.ast) : [], arrays, classes: new Set(classes), stars });
+    const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, absPath: file, source, parsed };
+    for (const a of adapters) a.collect?.(fileRef);
+    const adapter = adapterFor(fileRef, adapters);
+    if (isDeferring(adapter)) {
+      const claimed = deferred.get(adapter);
+      if (claimed === undefined) deferred.set(adapter, [fileRef]);
+      else claimed.push(fileRef);
+    } else if (adapter !== undefined) {
+      if (adapter.indexLocal) {
+        const indexed = await adapter.indexLocal(fileRef, scanServices);
+        if (indexed.declaredProps) declaredByFile.set(outRel, indexed.declaredProps);
+        localDefs.push(...indexed.definitions);
       }
-    }
-    const angular =
-      parsed.kind === "babel" && /@(Component|NgModule|Directive)\s*\(/.test(source) && importsAngularCore(parsed.ast)
-        ? {
-            // A directive is counted like a component wherever its selector is written, so it's held with them.
-            components: [...detectAngularComponents(parsed.ast, source), ...detectAngularDirectives(parsed.ast, source)],
-            modules: detectAngularModules(parsed.ast, source),
-          }
-        : undefined;
-    if (parsed.kind === "babel" && /\b(bootstrapApplication|bootstrapModule)\s*\(/.test(source)) {
-      const imports = importsOf(parsed.ast);
-      for (const call of detectAngularBootstrap(parsed.ast)) angularBootstraps.push({ graphKey: relPath, ...call, imports });
-    }
-    if (parsed.kind === "babel" && angular !== undefined && (angular.components.length > 0 || angular.modules.length > 0)) {
-      pendingAngular.push({
-        graphKey: relPath,
-        definitionPath: outRel,
-        absPath: file,
-        ...angular,
-        imports: importsOf(parsed.ast),
-        importedModules: importedModulesOf(parsed.ast),
-      });
-    } else if (parsed.kind === "babel") {
-      declaredByFile.set(outRel, extractReactDeclaredProps(parsed.ast, { reactMajor: await reactMajorFor(outRel) }));
-      localDefs.push(...detectWebComponents(parsed.ast, source, outRel));
-      // Script mode finds Vue `defineComponent` calls in plain .ts/.js files, as
-      // local-index/index.ts does for non-SFC files.
-      localDefs.push(...detectVueComponents({ kind: "script", program: parsed.ast, source: parsed.source }, outRel));
-      // relPath is scanRoot-relative POSIX, the form graph keys use.
       try {
-        const fileBuilder = graphBuilder.beginFile(relPath);
-        emitReact({
-          file: relPath,
-          source,
-          ast: parsed.ast,
-          fileBuilder,
-        });
-      } catch (err) {
-        log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
-      }
-    } else if (parsed.kind === "vue") {
-      try {
-        emitVueFile({
-          graphBuilder,
-          graphKey: relPath,
-          definitionPath: outRel,
-          parsed,
-          onDefinitions: (definitions) => localDefs.push(...definitions),
-          ...(autoImports !== null ? { resolveAutoImport: autoImports.lookup } : {}),
-        });
+        adapter.emit(fileRef, graphBuilder, scanServices, (definitions) => localDefs.push(...definitions));
       } catch (err) {
         log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
       }
@@ -647,10 +537,7 @@ export async function scanRepository(input: {
     onWarning: (msg) => scanWarning(msg),
     onSyntaxErrors: reportSyntaxErrors,
   });
-  // Angular scope and bootstrap names resolve the way React imports do: relative
-  // paths, tsconfig `paths` and other aliases, then re-exports to the declaring
-  // file. An import that leaves the repo is an installed package's.
-  const angularRefResolver: AngularRefResolver = (fromGraphKey, specifier, imported) => {
+  const resolveReference: PrepareContext["resolveReference"] = (fromGraphKey, specifier, imported) => {
     const target = resolveImport(resolve(cfg.configDir, fromGraphKey), specifier);
     if (target === null || !firstParty(target)) return null;
     const pinned = boundedDefinitions.resolveDefinition(target, imported, []);
@@ -660,90 +547,16 @@ export async function scanRepository(input: {
       name: declared?.exportName ?? imported,
     };
   };
-  if (pendingAngular.length > 0) {
-    const bootstrapped = bootstrappedComponents(angularBootstraps, pendingAngular, angularRefResolver);
-    for (const pending of pendingAngular) {
-      localDefs.push(...angularDefinitions(pending.components, pending.definitionPath, bootstrapped.get(pending.graphKey)));
-    }
-    const compiler = loadAngularCompiler(cfg.configDir);
-    if (compiler === null) {
-      const missing = {
-        code: "angular-compiler-missing",
-        severity: "warning",
-        filePath: "package.json",
-        detail: "Angular components were found, but @angular/compiler isn't installed, so their templates weren't read. Install your dependencies and scan again.",
-      } as const;
-      collector.emit(missing);
-      log.warn(formatWarning(missing));
-    } else {
-      // Older than the oldest major Scout's template parser is built against:
-      // scanning continues, but a template its parser reads differently may
-      // be missed or misread.
-      const majorStr = compiler.VERSION?.major;
-      if (majorStr !== undefined) {
-        const major = Number(majorStr);
-        if (Number.isFinite(major) && major < 19) {
-          const unsupported = {
-            code: "angular-compiler-unsupported",
-            severity: "warning",
-            filePath: "package.json",
-            version: majorStr,
-            detail: `The installed @angular/compiler is version ${majorStr}, older than the Angular 19+ Scout supports, so its templates may be missed or misread. Upgrade @angular/compiler and scan again.`,
-          } as const;
-          collector.emit(unsupported);
-          log.warn(formatWarning(unsupported));
-        }
-      }
-    }
-    // Installed libraries the Angular files import from describe their components in their typings.
-    // An import that resolves inside the repo (a relative path or an alias) is the repo's own.
-    const librarySpecifiers = new Set(
-      pendingAngular.flatMap((p) => p.imports.filter((i) => angularRefResolver(p.graphKey, i.specifier, i.imported) === null).map((i) => i.specifier)),
-    );
-    // A library can also be reached only through a const array that an `imports` list names, declared in a file with
-    // no decorator (`export const SHARED = [NzButtonModule]`). Follow each list the way template scopes will, and index
-    // every package it reaches: only arrays a component or module actually lists, never one elsewhere in the repo.
-    if (compiler !== null) {
-      const reach = buildModuleScopes(pendingAngular, angularRefResolver, undefined, scripts satisfies AngularScripts);
-      for (const p of pendingAngular) {
-        for (const name of [...p.components.flatMap((c) => c.imports), ...p.modules.flatMap((m) => m.imports)]) {
-          for (const specifier of reach.resolveImports(p, name).packages) librarySpecifiers.add(specifier);
-        }
-      }
-    }
-    const library = compiler === null ? undefined : buildAngularLibraryIndex({ configDir: cfg.configDir, specifiers: librarySpecifiers });
-    libraryDeclared = libraryDeclaredApis(library, libraryShippedClassReader(cfg.configDir));
-    for (const u of library?.unreadable ?? []) scanWarning(`Couldn't read the Angular components ${u.specifier} declares (${u.reason}), so its components aren't counted.`);
-    const index =
-      compiler === null
-        ? undefined
-        : buildAngularSelectorIndex(compiler, pendingAngular, library, (filePath, className, selector, message) =>
-            scanWarning(
-              `Couldn't read the selector "${selector}" on ${className} in ${rebase(filePath)} (${oneLine(message)}), so uses of it aren't matched.`,
-            ),
-          );
-    const scopes = buildModuleScopes(pendingAngular, angularRefResolver, library, scripts satisfies AngularScripts);
-    const templateBuilders = new Map<string, ReturnType<typeof graphBuilder.beginFile>>();
-    for (const pending of pendingAngular) {
-      try {
-        emitAngularFile({
-          graphBuilder,
-          compiler,
-          index,
-          scopes,
-          file: pending,
-          templateBuilders,
-          onTemplateError: (filePath, message) => scanWarning(`Couldn't read part of the template ${filePath} (${oneLine(message)}).`),
-          onTemplateMissing: (filePath, templateUrl) =>
-            collector.emit({ code: "angular-template-missing", severity: "warning", filePath: rebase(filePath), templateUrl }),
-          onAmbiguous: (d) => collector.emit({ code: "angular-selector-ambiguous", severity: "warning", ...d, filePath: rebase(d.filePath) }),
-          onOutOfScope: (d) => collector.emit({ code: "angular-not-in-scope", severity: "info", ...d, filePath: rebase(d.filePath) }),
-        });
-      } catch (err) {
-        log.warn(`Couldn't finish reading ${pending.absPath} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
-      }
-    }
-  }
+  const prepareContext: PrepareContext = {
+    ...libraryContext,
+    graph: graphBuilder,
+    define: (definitions) => localDefs.push(...definitions),
+    resolveReference,
+    scanWarning,
+    rebase,
+    onEmitError: (absPath, err) => log.warn(`Couldn't finish reading ${absPath} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err)),
+  };
+  const prepared: Prepared[] = [...deferred].map(([adapter, claimed]) => adapter.prepare(claimed, prepareContext));
 
   parseProgress.done();
   const matching = startPhase({ label: "Matching uses to components…", writer, isTTY, columns, motion });
@@ -854,14 +667,18 @@ export async function scanRepository(input: {
     if (!seedsById.has(scanIdOf(normalisedComponentId, meta.repo.id))) {
       let declaration: ReturnType<RosterRegistry["declarationOf"]>;
       let declared: DeclaredPropApi | undefined;
-      if (normalisedComponentId.kind === "react-component" && normalisedComponentId.source.type === "local") {
+      const kindAdapter = adapterById(frameworkOf(normalisedComponentId.kind), adapters);
+      if (normalisedComponentId.kind !== "custom-element" && normalisedComponentId.source.type === "local" && kindAdapter?.indexLocal !== undefined) {
+        // A local component of a framework whose adapter indexed declared props (React's), from its roster declaration.
         const { filePath } = normalisedComponentId.source;
         declaration = rosterRegistry.declarationOf(filePath, normalisedComponentId.export);
         declared = declaration && declaredByFile.get(filePath)?.get(declaration.symbol);
-      } else if (normalisedComponentId.kind === "angular-component" && normalisedComponentId.source.type === "external") {
-        // The specifier the template's match imported it from, rebuilt from the package and its entry.
-        const { package: pkg, publicEntry } = normalisedComponentId.source;
-        declared = libraryDeclared.get(libraryEntryKey(publicEntry ? `${pkg}/${publicEntry}` : pkg, normalisedComponentId.export));
+      } else if (normalisedComponentId.source.type === "external") {
+        // An installed library's component an adapter read while preparing (Angular's typings).
+        for (const p of prepared) {
+          declared = p.declaredFor?.(normalisedComponentId);
+          if (declared !== undefined) break;
+        }
       }
       const definition = declaration?.loc ?? eo.definition;
       const seed = seedFor(normalisedComponentId, {
@@ -916,7 +733,7 @@ export async function scanRepository(input: {
   );
 
   const scope = buildScanScope({ cfg, outputRoot, workspaceGraph, files });
-  const packageReactMajor = (fromFile: string | undefined) => installedVersionReader(outputRoot)("react", fromFile).then(majorVersion);
+  const packageReactMajor = scanServices.packageReactMajor ?? (async () => null);
   const artifact = await emitArtifact({
     meta: { ...meta, scope },
     repoId: meta.repo.id,
@@ -926,7 +743,7 @@ export async function scanRepository(input: {
     tagEvidence: tagEvidenceSources({
       localIndex,
       cemIndex,
-      globalComponents: autoImports,
+      globalComponents: scanServices.globalComponents ?? null,
       tagMapIndex,
       resolveTarget,
       outputRoot,
@@ -967,20 +784,6 @@ export async function scanRepository(input: {
   });
 
   return { artifact, stats };
-}
-
-/**
- * Whether an oxc program imports anything — value or type, including a
- * namespace import (`import * as ng from "@angular/core"`) — from
- * `@angular/core`. A file is only read as Angular when this is true: a
- * `@Component(` decorator alone isn't enough, since other frameworks such as
- * Stencil reuse the same decorator name.
- */
-function importsAngularCore(program: { body: readonly unknown[] }): boolean {
-  type Statement = { type: string; source?: { value: string } };
-  return (program.body as Statement[]).some(
-    (stmt) => stmt.type === "ImportDeclaration" && stmt.source?.value === "@angular/core",
-  );
 }
 
 /**
@@ -1056,10 +859,3 @@ function normaliseVia(
   return { ...v, specifier: rebase(scanRel) };
 }
 
-/** A version's leading major number (`19.0.0-rc.1` → 19), or `null` for none,
- *  an unreadable one, or `0.0.0-…` (React's experimental and canary builds). */
-export function majorVersion(version: string | null): number | null {
-  const match = version === null ? null : /^\s*v?(\d+)\./.exec(version);
-  const major = match ? Number(match[1]) : 0;
-  return major > 0 ? major : null;
-}

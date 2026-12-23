@@ -28,16 +28,15 @@ import {
   followReExportChain,
 } from "@scoutui/reference-graph";
 import type { Graph, ResolveImport } from "@scoutui/reference-graph";
-import { isTemplateDialect } from "@scoutui/reference-graph";
-import { emitReact } from "@scoutui/parser-react";
-import { parseByExt, type ParsedFile, type SyntaxErrorReporter } from "../parse-by-ext.js";
-import { emitVueFile } from "../emit-vue-file.js";
+import { isTemplateFile } from "@scoutui/reference-graph";
+import { adapterFor, IMMEDIATE_ADAPTERS, parseFile } from "../adapters/registry.js";
+import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 
 export type BoundedDefinitionResolver = {
   /** The graph's `resolveLocalDefinition` hook: the definition file and
    *  export name an unparsed file's import lands on and the member path left
    *  past it, with where that export, followed down that path, is declared
-   *  there unless the file is a template-dialect file (`isTemplateDialect`,
+   *  there unless the file is a template-dialect file (`isTemplateFile`,
    *  e.g. a Vue SFC); the package export it leaves
    *  first-party code through; or null. */
   resolveDefinition: NonNullable<Graph["resolveLocalDefinition"]>;
@@ -76,18 +75,17 @@ export function createBoundedDefinitionResolver(opts: {
     }
     let file: ParsedFile;
     try {
-      file = parseByExt(absFile, source, opts.onSyntaxErrors);
+      file = parseFile(absFile, source, opts.onSyntaxErrors);
     } catch {
       return false;
     }
     if (file.kind === "unsupported") return false;
+    const fileRef = { graphKey: absFile, definitionPath: absFile, absPath: absFile, source, parsed: file };
+    const adapter = adapterFor(fileRef, IMMEDIATE_ADAPTERS);
+    if (adapter === undefined) return false;
     try {
-      if (file.kind === "vue") {
-        emitVueFile({ graphBuilder: builder, graphKey: absFile, definitionPath: absFile, parsed: file });
-      } else {
-        const fb = builder.beginFile(absFile);
-        emitReact({ file: absFile, source, ast: file.ast, fileBuilder: fb });
-      }
+      // Only the graph is wanted: no scan services, and the file's definitions are dropped.
+      adapter.emit(fileRef, builder, {}, () => {});
     } catch {
       return false;
     }
@@ -158,8 +156,8 @@ export function createBoundedDefinitionResolver(opts: {
     const pinned = pin(absTarget, imported, path);
     if (pinned === null || "specifier" in pinned) return pinned;
     const graph = shadowGraph();
-    const dialect = graph.files.get(pinned.absFile)?.dialect;
-    if (dialect !== undefined && isTemplateDialect(dialect)) return pinned;
+    const file = graph.files.get(pinned.absFile);
+    if (file !== undefined && isTemplateFile(file)) return pinned;
     const definition = declarationPositionIn(graph, pinned.absFile, pinned.exportName, pinned.path);
     return definition === undefined ? pinned : { ...pinned, definition };
   };

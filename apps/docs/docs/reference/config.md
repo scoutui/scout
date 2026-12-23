@@ -59,6 +59,7 @@ Rarely needed. Set these only when imports go through path aliases the scan can'
 | --- | --- | --- | --- |
 | `tsconfigPath` | non-empty string | none: the scan looks for a tsconfig itself | tsconfig whose `compilerOptions.paths` the scan uses, following `extends`. Absolute, or relative to the config folder. If the scan can't read the file, it prints a warning naming it and carries on without it. |
 | `aliases` | object: each key an import pattern, each value an array of non-empty strings | none | Import aliases that aren't in a tsconfig, such as ones only in a bundler config. |
+| `moduleSuffixes` | array of strings, at least one | the tsconfig's `compilerOptions.moduleSuffixes`, else none | Suffixes the scan tries before each file extension when it resolves an import, in order, as `tsc` does. React Native apps use them for platform files: with `[".ios", ".native", ""]`, `./Button` resolves to `Button.ios.tsx`, else `Button.native.tsx`, else `Button.tsx`. Keep `""` in the list, last, or a file with no suffix is never found. Overrides every tsconfig's value; without it, a file in a workspace package uses that package's tsconfig's list, else the tsconfig's at `tsconfigPath`. To see each platform, scan once per platform with its own list and repo id. |
 
 How `aliases` entries match:
 

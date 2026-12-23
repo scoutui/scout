@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { AlertTriangle } from "lucide-react";
 import type { PackageSummary } from "@scoutui/web-shared";
-import { plural } from "@scoutui/web-shared/client";
+import { isPlatformPackage, plural } from "@scoutui/web-shared/client";
 import {
   Table, TableBody, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
@@ -11,6 +11,7 @@ import { deprecatedComponentsHref } from "@/lib/package-facets";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { TagChips } from "@/components/tags/tag-chip";
+import { PlatformTag } from "@/components/platform-switch";
 import { versionRangeLabel } from "@/lib/version-order";
 
 type SortKey = "packageName" | "consumerCount" | "componentCount" | "distinctVersionCount" | "totalOccurrences" | "deprecatedCount";
@@ -74,6 +75,7 @@ export function PackagesTable({
               <CellLink href={href} cellClassName="w-full max-w-0" className="scroll-mt-24 whitespace-normal" title={p.packageName}>
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
                   <span className="min-w-0 wrap-anywhere"><SlashBreaks text={p.packageName} /></span>
+                  {isPlatformPackage(p.packageName) ? <PlatformTag /> : null}
                   {p.tags?.length ? <TagChips tags={p.tags} /> : null}
                 </span>
                 <span className="flex flex-wrap items-baseline gap-x-4 text-xs/6 tabular-nums text-muted-foreground md:hidden">

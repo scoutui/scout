@@ -81,6 +81,7 @@ export async function loadConfig(configPath: string): Promise<ResolvedConfig> {
   if (parsed.host !== undefined) resolved.host = parsed.host;
   if (parsed.branch !== undefined) resolved.branch = parsed.branch;
   if (parsed.tsconfigPath !== undefined) resolved.tsconfigPath = parsed.tsconfigPath;
+  if (parsed.moduleSuffixes !== undefined) resolved.moduleSuffixes = parsed.moduleSuffixes;
   if (parsed.aliases !== undefined) resolved.aliases = parsed.aliases;
   if (parsed.install !== undefined) resolved.install = parsed.install;
   return resolved;

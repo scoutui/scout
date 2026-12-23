@@ -1,0 +1,4 @@
+{
+  "repoId": "react-native-app",
+  "include": ["src/**/*.{ts,tsx}"]
+}
