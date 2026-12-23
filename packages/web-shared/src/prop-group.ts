@@ -12,7 +12,7 @@ const TEST_ID = /^(qa|e2e)(?![a-z])|(^|[-_])test[-_]?(id|Id|ID)$|[a-z]Test(Id|ID
 const STYLING = new Set(["className", "class", "style", "sx", "css"]);
 const CLASS_LISTS = new Set(["className", "class"]);
 
-/** Whether `name`'s written value is a list of classes, which the Usage tab counts and filters one class at a time. */
+/** Whether `name`'s written value is a list of classes, which the component page counts and filters one class at a time. */
 export const isClassList = (name: string) => CLASS_LISTS.has(name);
 
 /**

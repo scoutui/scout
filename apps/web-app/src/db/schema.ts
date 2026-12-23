@@ -1,5 +1,6 @@
 import { pgTable, text, timestamp, json, jsonb, index, unique, primaryKey, integer, boolean, bigint, check, customType, uniqueIndex, type AnyPgColumn } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import { DESTINATION_TYPES, NOTIFICATION_MESSAGES } from "../lib/notification-kinds";
 import type { DashboardConfig, Disposition, RepoViewRow, ComponentFactRow, PackageContributionRow, DetailRow, OccurrenceModelRow, GraphRow } from "@scoutui/web-shared";
 
 export const repos = pgTable("repos", {
@@ -368,3 +369,83 @@ export const chartResults = pgTable("chart_results", {
   payload: json("payload").notNull(),
   builtAt: timestamp("built_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** The usage ping's one row: the install id it sends, created at the first send, and when a worker last claimed a send. */
+export const usagePing = pgTable("usage_ping", {
+  id: boolean("id").primaryKey().default(true),
+  installId: text("install_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+}, t => ({
+  oneRow: check("usage_ping_one_row", sql`${t.id}`),
+}));
+
+const quotedList = (values: readonly string[]) => sql.raw(values.map((value) => `'${value}'`).join(", "));
+const notificationMessageList = quotedList(NOTIFICATION_MESSAGES);
+
+/**
+ * A channel or webhook that notifications go to, with its URL and a webhook's signing secret encrypted
+ * (`lib/secret-encryption.ts`). It gets each of its `messages` about every repo, or with `allRepos` false only about
+ * the repos in `notificationDestinationRepos`. `failureReason` says why the message given up at `failedAt` wasn't sent.
+ */
+export const notificationDestinations = pgTable("notification_destinations", {
+  id: text("id").primaryKey(),
+  type: text("type", { enum: DESTINATION_TYPES }).notNull(),
+  name: text("name").notNull().unique(),
+  urlEncrypted: text("url_encrypted").notNull(),
+  secretEncrypted: text("secret_encrypted"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  lastSentAt: timestamp("last_sent_at", { withTimezone: true }),
+  failedAt: timestamp("failed_at", { withTimezone: true }),
+  failureReason: text("failure_reason"),
+  messages: text("messages", { enum: NOTIFICATION_MESSAGES }).array().notNull().default(["new-deprecated-uses"]),
+  allRepos: boolean("all_repos").notNull().default(true),
+}, t => ({
+  type: check("notification_destinations_type", sql`${t.type} IN (${quotedList(DESTINATION_TYPES)})`),
+  secret: check("notification_destinations_secret", sql`(${t.type} = 'webhook') = (${t.secretEncrypted} IS NOT NULL)`),
+  messages: check("notification_destinations_messages", sql`cardinality(${t.messages}) > 0 AND ${t.messages} <@ ARRAY[${notificationMessageList}]`),
+}));
+
+/** A repo a destination gets messages about when it doesn't get them about every repo. */
+export const notificationDestinationRepos = pgTable("notification_destination_repos", {
+  destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
+  repoId: text("repo_id").notNull().references(() => repos.repoId, { onDelete: "cascade" }),
+}, t => ({
+  pk: primaryKey({ columns: [t.destinationId, t.repoId] }),
+}));
+
+/**
+ * A message about a scan still to be sent to a destination. `failedAt` and `failureReason` are when and why its last try
+ * failed. The row goes once the message is sent or given up.
+ */
+export const notifications = pgTable("notifications", {
+  destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
+  scanId: text("scan_id").notNull().references(() => scans.scanId, { onDelete: "cascade" }),
+  message: text("message", { enum: NOTIFICATION_MESSAGES }).notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+  failedAt: timestamp("failed_at", { withTimezone: true, precision: 3 }),
+  failureReason: text("failure_reason"),
+}, t => ({
+  pk: primaryKey({ columns: [t.destinationId, t.scanId, t.message] }),
+  message: check("notifications_message", sql`${t.message} IN (${notificationMessageList})`),
+}));
+
+/**
+ * A message that was sent to a destination or given up after `tries`, or a test, which has no `message` or `repoId`.
+ * `failureReason` says why one that wasn't `sent` failed, when that's known. It outlives its scan and repo.
+ */
+export const notificationDeliveries = pgTable("notification_deliveries", {
+  id: text("id").primaryKey(),
+  destinationId: text("destination_id").notNull().references(() => notificationDestinations.id, { onDelete: "cascade" }),
+  message: text("message", { enum: NOTIFICATION_MESSAGES }),
+  repoId: text("repo_id"),
+  finishedAt: timestamp("finished_at", { withTimezone: true, precision: 3 }).notNull().defaultNow(),
+  sent: boolean("sent").notNull(),
+  failureReason: text("failure_reason"),
+  tries: integer("tries").notNull(),
+}, t => ({
+  latest: index("notification_deliveries_latest").on(t.destinationId, t.finishedAt.desc(), t.id.desc()),
+  message: check("notification_deliveries_message", sql`${t.message} IN (${notificationMessageList})`),
+  test: check("notification_deliveries_test", sql`(${t.message} IS NULL) = (${t.repoId} IS NULL)`),
+}));

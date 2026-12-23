@@ -19,7 +19,9 @@ import {
 import { useKept } from "@/lib/usage-url";
 import { PackageName } from "@/components/package-name";
 import { cn } from "@/lib/utils";
-import { SWAP, SWAP_OFF, SWAP_ON } from "./usage-toolbar";
+import { Button } from "@/components/ui/button";
+import { SearchInput } from "@/components/ui/search-input";
+import { SWAP, SWAP_OFF, SWAP_ON } from "@/components/ui/swap-icon";
 
 type Section = UsagePropSections["groups"][number]["group"];
 type Declared = NonNullable<UsagePropRow["declared"]>;
@@ -28,30 +30,19 @@ const SECTION_LABEL: Record<Section, string> = { styling: "Styling", event: "Eve
 /** The key of Possibly unused props, which a prop picked under it holds open. */
 const POSSIBLY_UNUSED = "possibly-unused";
 
-/** A folder or package row: label, bar, count and filter cue. */
-const ROW_GRID = "grid-cols-[minmax(0,1fr)_3.5rem_2.5rem_0.75rem]";
-/** A value row: label, count and filter cue. */
-const VALUE_GRID = "grid-cols-[minmax(0,1fr)_2.5rem_0.75rem]";
-/** A row that picks a prop's uses by its name alone: label and filter cue. */
-const NAME_GRID = "grid-cols-[minmax(0,1fr)_0.75rem]";
-// The 1px border, for the selected state, comes out of the padding, so a value row's label and count line up with a
-// prop line's, which has no border.
+/** A row's hover and selected fill, wider than its text, with room for its filter cue after the count. */
 const ROW =
-  "group/row focus-inset grid w-full cursor-pointer items-center gap-2 rounded-md border border-transparent px-[calc(0.375rem-1px)] py-[calc(0.25rem-1px)] text-left text-xs transition-[background-color,border-color] duration-150 ease-out hover:bg-muted active:bg-accent motion-reduce:transition-none";
-/** A prop line: chevron and name. */
-const PROP_ROW = "grid w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs";
-const PROP_ROW_BUTTON =
-  "focus-inset cursor-pointer transition-colors duration-150 ease-out hover:bg-muted active:bg-accent motion-reduce:transition-none";
-/** A group's heading: the chevron in a prop line's chevron column, then the heading as a label. */
-const SECTION_ROW = "text-label focus-inset grid min-h-6 w-full grid-cols-[0.875rem_minmax(0,1fr)] items-center gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground hover:text-foreground";
-const CHEVRON = "size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none";
-/** A chevron and the space after it, so a row without one starts where a prop line's name does. */
-const NEST = "ps-[1.375rem]";
+  "group/row focus-inset relative -ms-2 grid min-h-7 w-[calc(100%+1.75rem)] cursor-pointer items-center gap-x-4 rounded-sm border border-transparent ps-[calc(0.5rem-1px)] pe-[calc(1.25rem-1px)] text-left transition-colors hover:bg-muted active:bg-accent";
+/** A folder, package or value row: label, bar and count. */
+const ROW_GRID = "grid-cols-[minmax(0,1fr)_4rem_2rem]";
+/** A prop line or a group's heading: its chevron, in the space before the text, and its name. */
+const PROP_ROW =
+  "focus-inset -ms-6 grid h-7 w-[calc(100%+1.5rem)] cursor-pointer grid-cols-[1rem_minmax(0,1fr)] items-center gap-x-1.5 rounded-sm ps-0.5 text-left transition-colors hover:bg-muted active:bg-accent";
+const CHEVRON = "size-4 text-muted-foreground transition-transform";
+/** How many of a prop's values show before Show all. */
+const FIRST_VALUES = 3;
 /** Keeps a focused field or prop line clear of the pinned top nav when focus scrolls it into view. */
 const BELOW_PIN = { scrollMarginTop: "calc(var(--pin-top, 3.5rem) + 0.5rem)" };
-// 16px below sm, so a phone doesn't zoom in when it's focused.
-const FIND_INPUT =
-  "h-7 w-full rounded-md border border-control bg-background px-2 font-mono text-base sm:text-xs placeholder:font-sans placeholder:text-muted-foreground";
 
 /** The `data-filter` of a folder or package row. */
 export const areaFilterKey = (area: string) => `area:${area}`;
@@ -94,9 +85,9 @@ export function UsageColumn({
   const WhereHeading = view.props.length > 0 ? "h3" : "p";
   return (
     // From lg this fills its grid area, and the spacer sets where in that area the sticky column sits.
-    <div className="min-w-0">
+    <div className="min-w-0 lg:border-e lg:pe-6">
       <div ref={spacerRef} aria-hidden className="max-lg:hidden" />
-      <aside ref={columnRef} aria-labelledby="usage-column-title" className="max-lg:@container max-lg:border-b lg:sticky" style={{ scrollMarginTop: "var(--pin-top, 3.5rem)" }}>
+      <aside ref={columnRef} aria-labelledby="usage-column-title" className="max-lg:@container max-lg:mb-4 max-lg:border-b lg:sticky" style={{ scrollMarginTop: "var(--pin-top, 3.5rem)" }}>
         <h2 id="usage-column-title" className="sr-only">
           {title}
         </h2>
@@ -105,38 +96,33 @@ export function UsageColumn({
           onClick={() => onOpenChange(!open)}
           aria-expanded={open}
           aria-controls="usage-column-body"
-          className="focus-panel-row flex w-full cursor-pointer items-center gap-2 px-4 py-2.5 text-left text-xs text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted/50 hover:text-foreground motion-reduce:transition-none lg:hidden"
+          className="flex h-9 w-full cursor-pointer items-center gap-1.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground lg:hidden"
         >
           <ChevronRight aria-hidden className={cn(CHEVRON, open && "rotate-90")} />
           {title}
         </button>
-        {/* Folded above the files: from sm at most 24rem wide, and two columns once the panel has room for two columns of
-            at least 20rem, the column's width from lg. Used in is on the left, the props on the right. */}
+        {/* Folded above the files: from sm at most 24rem wide, and two columns once the panel has room for both at
+            20rem or more. Used in is on the left, the props on the right. */}
         <div
           id="usage-column-body"
           className={cn(
-            "space-y-5 px-3 pb-4 pt-1 sm:@max-[43.5rem]:max-w-sm lg:pt-3",
+            "space-y-4 pb-4 max-sm:px-2 sm:@max-[43.5rem]:max-w-sm",
             open
-              ? "@min-[43.5rem]:grid @min-[43.5rem]:grid-cols-[repeat(2,minmax(0,22rem))] @min-[43.5rem]:items-start @min-[43.5rem]:gap-x-8 @min-[43.5rem]:space-y-0"
+              ? "@min-[43.5rem]:grid @min-[43.5rem]:grid-cols-[repeat(2,minmax(0,22rem))] @min-[43.5rem]:items-start @min-[43.5rem]:gap-x-12 @min-[43.5rem]:space-y-0"
               : "max-lg:hidden",
           )}
         >
           {/* While no calls match and no folder or package is filtered, there are no folders or packages to count. */}
           {view.areas.length > 0 ? (
             <section aria-labelledby="usage-where">
-              <div className="mb-1 flex items-baseline gap-2 px-1.5">
-                <WhereHeading id="usage-where" className="text-label shrink-0 text-muted-foreground">
+              <div className="flex h-8 items-center gap-1 text-label text-muted-foreground">
+                <WhereHeading id="usage-where" className="shrink-0">
                   {where}
                 </WhereHeading>
                 {onePackage || prefix ? (
-                  <>
-                    <span aria-hidden className="text-xs text-faint">
-                      ·
-                    </span>
-                    <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={onePackage ?? `${prefix}/`}>
-                      {onePackage ?? `${prefix}/`}
-                    </span>
-                  </>
+                  <span className="min-w-0 truncate" title={onePackage ?? `${prefix}/`}>
+                    {onePackage ?? `${prefix}/`}
+                  </span>
                 ) : null}
               </div>
               <FolderRows view={view} onArea={onArea} />
@@ -157,10 +143,10 @@ export function UsageColumn({
 export function Track({ share, dim = false }: { share: number; dim?: boolean }) {
   const scale = share > 0 ? Math.min(1, Math.max(0.03, share)) : 0;
   return (
-    <span aria-hidden className="relative h-1.5 overflow-hidden rounded-full bg-border/70">
+    <span aria-hidden className="relative h-1 overflow-hidden rounded-full bg-border">
       <span
         className={cn(
-          "absolute inset-0 origin-left rounded-full bg-viz-primary transition-opacity duration-150 ease-out motion-reduce:transition-none",
+          "absolute inset-0 origin-left rounded-full bg-viz-primary transition-opacity motion-reduce:transition-none",
           dim && "opacity-60",
         )}
         style={{ transform: `scaleX(${scale})` }}
@@ -170,8 +156,8 @@ export function Track({ share, dim = false }: { share: number; dim?: boolean }) 
 }
 
 /**
- * A row that filters the uses: a folder or package row with the bar of its `share`, a value row without one, or a
- * possibly unused prop's name, which shows no `count`. Its filter cue shows on hover and focus, and × while it's pressed.
+ * A row that filters the uses: a folder, package or value with its `count` and the bar of its `share`, or a possibly
+ * unused prop's name alone. Its filter cue shows on hover and focus, and × while it's pressed.
  */
 function FilterRow({
   filterKey,
@@ -186,8 +172,8 @@ function FilterRow({
 }: {
   filterKey: string;
   label: ReactNode;
-  count?: number | undefined;
-  share?: number | undefined;
+  count?: number;
+  share?: number;
   selected: boolean;
   dim?: boolean;
   ariaLabel: string;
@@ -202,13 +188,12 @@ function FilterRow({
       aria-label={ariaLabel}
       title={title}
       onClick={onClick}
-      className={cn(ROW, share !== undefined ? ROW_GRID : count !== undefined ? VALUE_GRID : NAME_GRID, selected && "selected")}
+      className={cn(ROW, share !== undefined && ROW_GRID, selected && "selected")}
       style={BELOW_PIN}
     >
-      {/* Top-aligned, a monospace label keeps the row as tall as a prop line. */}
-      <span className="min-w-0 truncate [&>*]:align-top">{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
       {share === undefined ? null : <Track share={share} dim={dim} />}
-      {count === undefined ? null : <span className="text-right tabular-nums">{count.toLocaleString()}</span>}
+      {count === undefined ? null : <span className="justify-self-end text-sm tabular-nums">{count.toLocaleString()}</span>}
       <FilterCue selected={selected} />
     </button>
   );
@@ -216,8 +201,8 @@ function FilterRow({
 
 function FilterCue({ selected }: { selected: boolean }) {
   return (
-    <span aria-hidden className="grid justify-items-end text-muted-foreground">
-      <span className={cn(SWAP, "duration-150", selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
+    <span aria-hidden className="absolute end-1 grid text-muted-foreground">
+      <span className={cn(SWAP, selected ? SWAP_OFF : "opacity-0 group-hover/row:opacity-100 group-focus-visible/row:opacity-100")}>
         <ListFilter className="size-3" />
       </span>
       <span className={cn(SWAP, selected ? SWAP_ON : SWAP_OFF)}>
@@ -232,20 +217,20 @@ function FolderRows({ view, onArea }: { view: UsageView; onArea: (area: string |
   if (only) {
     return (
       // Takes focus in place of a folder or package row that unpicking replaced with this sentence.
-      <p tabIndex={-1} data-filter={areaFilterKey("")} className="px-1.5 text-xs text-muted-foreground">
-        All in <span className="font-mono text-foreground">{only}</span>.
+      <p tabIndex={-1} data-filter={areaFilterKey("")} className="text-xs/7 text-muted-foreground">
+        All in <span className="text-foreground">{only}</span>.
       </p>
     );
   }
   const inView = Math.max(1, view.areas.reduce((n, area) => n + area.count, 0));
   const filtered = view.areas.some((area) => area.picked);
   return (
-    <ul className="space-y-px">
+    <ul>
       {view.areas.map((area) => (
         <li key={area.key}>
           <FilterRow
             filterKey={areaFilterKey(area.key)}
-            label={view.byPackage ? <PackageName name={area.label} /> : <span className="font-mono">{area.label}</span>}
+            label={view.byPackage ? <span className="block py-[3px] text-sm/5 whitespace-normal"><PackageName name={area.label} wrap /></span> : <span className="text-sm">{area.label}</span>}
             count={area.count}
             share={area.count / inView}
             selected={area.picked}
@@ -314,29 +299,29 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
   return (
     <>
       <section aria-labelledby="usage-props">
-        <div data-column-pinned className="-mt-2 bg-card pb-1.5 pt-2 lg:sticky lg:z-10" style={{ top: "var(--column-pin, var(--pin-top, 3.5rem))" }}>
-          <h3 id="usage-props" className="text-label px-1.5 text-muted-foreground">
+        <div data-column-pinned className="-me-5 -ms-6 flex items-center gap-2 bg-background pe-5 ps-6 lg:sticky lg:z-10" style={{ top: "var(--column-pin, var(--pin-top, 3.5rem))" }}>
+          <h3 id="usage-props" className="text-label flex h-8 shrink-0 items-center text-muted-foreground">
             Prop values
           </h3>
           {sections.findable ? (
-            <div className="mt-2.5 px-1.5">
-              <input
-                id="usage-find-prop"
-                autoComplete="off"
-                spellCheck={false}
-                value={find}
-                onChange={(e) => setFind(e.target.value)}
-                aria-label="Find a prop"
-                aria-keyshortcuts="f"
-                placeholder="Find a prop"
-                className={FIND_INPUT}
-                style={BELOW_PIN}
-              />
-            </div>
+            <SearchInput
+              id="usage-find-prop"
+              autoComplete="off"
+              spellCheck={false}
+              value={find}
+              onValueChange={setFind}
+              aria-label="Find a prop"
+              aria-keyshortcuts="f"
+              title="Find a prop (F)"
+              placeholder="Find a prop…"
+              className="-me-1 ms-auto w-8 focus-within:w-full has-[input:not(:placeholder-shown)]:w-full"
+              inputClassName="not-focus:placeholder-shown:cursor-pointer not-focus:placeholder-shown:px-0 not-focus:placeholder-shown:border-transparent not-focus:placeholder-shown:placeholder:text-transparent"
+              style={BELOW_PIN}
+            />
           ) : null}
         </div>
-        <ul className="space-y-px pb-2">
-          {sections.finding && nothing ? <li className="px-1.5 py-1 text-xs text-muted-foreground">No props match.</li> : null}
+        <ul className="pb-2">
+          {sections.finding && nothing ? <li className="text-xs/7 text-muted-foreground">No props match.</li> : null}
           {sections.listed.map(renderProp)}
         </ul>
       </section>
@@ -350,14 +335,14 @@ function PropValues({ view, onPick }: { view: UsageView; onPick: (prop: string, 
                   onClick={() => column.toggleSection(key, rows)}
                   aria-expanded={shown(key, rows)}
                   aria-controls={`usage-group-${key}-props`}
-                  className={cn(SECTION_ROW, PROP_ROW_BUTTON)}
+                  className={cn(PROP_ROW, "text-label text-muted-foreground hover:text-foreground")}
                 >
                   <ChevronRight aria-hidden className={cn(CHEVRON, shown(key, rows) && "rotate-90")} />
                   {label}
                 </button>
               </h3>
               {shown(key, rows) ? (
-                <ul id={`usage-group-${key}-props`} className="space-y-px pb-2">
+                <ul id={`usage-group-${key}-props`} className="pb-2">
                   {rows.map(render)}
                 </ul>
               ) : null}
@@ -391,22 +376,25 @@ export function declaredFacts(declared: Declared): ReactElement[] {
 }
 
 
-/** A prop that opens to its value rows. */
+/** A prop that opens to its FIRST_VALUES first values and any picked ones, with Show all for the rest. */
 function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: boolean; onToggle: () => void; onPick: (value: UsageValue) => void }) {
+  const [all, setAll] = useKept(`all:${row.name}`, false);
+  const values = all ? row.values : row.values.filter((value, i) => i < FIRST_VALUES || value.picked);
   return (
     <li>
-      <button type="button" data-filter={propFilterKey(row.name)} aria-expanded={open} aria-label={`${row.name}${row.picked ? ", filtered" : ""}`} onClick={onToggle} className={cn(PROP_ROW, PROP_ROW_BUTTON)} style={BELOW_PIN}>
-        <ChevronRight aria-hidden className={cn(CHEVRON, "text-muted-foreground", open && "rotate-90")} />
+      <button type="button" data-filter={propFilterKey(row.name)} aria-expanded={open} aria-label={`${row.name}${row.picked ? ", filtered" : ""}`} onClick={onToggle} className={PROP_ROW} style={BELOW_PIN}>
+        <ChevronRight aria-hidden className={cn(CHEVRON, open && "rotate-90")} />
         <PropName name={row.name} muted={false} />
       </button>
       {open ? (
-        <ul className={cn("space-y-px pb-1.5", NEST)}>
-          {row.values.map((value) => (
+        <ul className="pb-2">
+          {values.map((value) => (
             <li key={`${value.kind}:${value.label}`}>
               <FilterRow
                 filterKey={valueFilterKey({ prop: row.name, kind: value.kind, label: value.label })}
                 label={<ValueText value={value} />}
                 count={value.count}
+                share={value.count / Math.max(1, row.of)}
                 selected={value.picked}
                 ariaLabel={`${row.name} ${valueSpeech(value)}${value.kind === "default" ? " (default)" : ""}, ${plural(value.count, "use")}`}
                 title={valueLabel(value).length > 18 ? valueLabel(value) : undefined}
@@ -414,6 +402,13 @@ function PropLine({ row, open, onToggle, onPick }: { row: UsagePropRow; open: bo
               />
             </li>
           ))}
+          {row.values.length > FIRST_VALUES ? (
+            <li>
+              <Button variant="ghost" size="xs" data-show-all={all ? undefined : ""} aria-expanded={all} aria-label={`${all ? "Show fewer" : "Show all"} values of ${row.name}`} onClick={() => setAll(!all)} className="-ms-[calc(0.5rem+1px)] my-0.5 cursor-pointer font-normal text-muted-foreground">
+                {all ? "Show fewer" : "Show all"}
+              </Button>
+            </li>
+          ) : null}
         </ul>
       ) : null}
     </li>
@@ -425,7 +420,7 @@ function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: Us
   const unseen = row.values.find((v) => v.kind === "unseen");
   if (!unseen) return <NameOnly name={row.name} />;
   return (
-    <li className={NEST}>
+    <li>
       <FilterRow
         filterKey={valueFilterKey({ prop: row.name, kind: unseen.kind, label: unseen.label })}
         label={<PropName name={row.name} muted={false} />}
@@ -440,8 +435,7 @@ function PossiblyUnused({ row, onPick }: { row: UsagePropRow; onPick: (value: Us
 /** A dimmed prop with nothing to open or pick: an unused prop, or a possibly unused one with no Unknown uses. */
 function NameOnly({ name }: { name: string }) {
   return (
-    <li className={PROP_ROW}>
-      <span aria-hidden />
+    <li className="flex h-7 items-center">
       <PropName name={name} muted />
     </li>
   );
@@ -449,7 +443,7 @@ function NameOnly({ name }: { name: string }) {
 
 function PropName({ name, muted }: { name: string; muted: boolean }) {
   return (
-    <span className={cn("min-w-0 truncate font-mono font-medium", muted ? "text-muted-foreground" : "text-foreground")} title={name.length > 22 ? name : undefined}>
+    <span className={cn("min-w-0 truncate font-mono text-xs font-medium", muted ? "text-muted-foreground" : "text-foreground")} title={name.length > 22 ? name : undefined}>
       {name}
     </span>
   );
@@ -457,12 +451,12 @@ function PropName({ name, muted }: { name: string; muted: boolean }) {
 
 /** A value row's label: a value in code type, the default marked `(default)`, and Expression, Unknown and Not set muted. */
 function ValueText({ value }: { value: UsageValue }) {
-  const text = <span className={cn("truncate", isWordValue(value) ? "text-muted-foreground" : "font-mono text-foreground")}>{valueLabel(value)}</span>;
+  const text = <span className={cn("truncate text-xs", isWordValue(value) ? "text-muted-foreground" : "font-mono text-foreground")}>{valueLabel(value)}</span>;
   if (value.kind !== "default") return text;
   return (
     <span className="flex min-w-0 items-baseline gap-1">
       {text}
-      <span className="shrink-0 text-muted-foreground">(default)</span>
+      <span className="shrink-0 text-xs text-muted-foreground">(default)</span>
     </span>
   );
 }

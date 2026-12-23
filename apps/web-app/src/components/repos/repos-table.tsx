@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
 import { deltaTone, movementParts, signedCount } from "@/lib/scan-diff-view";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 // Identity, scan provenance, size and deprecated use only. Everything else
 // (remote, packages, occurrences, origin split) is on the repo's masthead.
@@ -36,9 +37,11 @@ function movement(r: RepoSummary): number | null {
   return r.delta === null ? null : r.delta.added + r.delta.removed + r.delta.changed + Math.abs(r.delta.deprecated);
 }
 
-export function ReposTable({ rows }: { rows: RepoSummary[] }) {
-  // Default: most recently scanned first.
-  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("arrivedAt", "desc", DESC_KEYS);
+/** The repos list. Its times count back from `now`, the server's time. */
+export function ReposTable({ rows, now }: { rows: RepoSummary[]; now: Date }) {
+  // Default: newest commit first. A repo's history filled in later was all
+  // scanned at once, so the scan time alone can't order repos by their code.
+  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("committedAt", "desc", DESC_KEYS);
 
   const visible = useMemo(
     () => sortRows(rows, sortKey, sortDir, (r, k) => (k === "delta" ? movement(r) : r[k])),
@@ -46,18 +49,18 @@ export function ReposTable({ rows }: { rows: RepoSummary[] }) {
   );
 
   return (
-    <Table containerClassName="max-h-[70vh] overflow-y-auto">
+    <Table flush>
       {/* Below lg the rows stack, so there are no headers and no sorting. */}
-      <TableHeader className="sticky top-0 z-10 hidden lg:table-header-group">
+      <TableHeader className="pin-under-top-bar z-20 hidden lg:table-header-group">
         <TableRow>
           <TableHead className="w-full min-w-48" aria-sort={ariaSort("repoId", sortKey, sortDir)}>
             <SortButton label="Repo" sortKey="repoId" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
-          <TableHead className="whitespace-nowrap" aria-sort={ariaSort("arrivedAt", sortKey, sortDir)}>
-            <SortButton label="Last scan" sortKey="arrivedAt" current={sortKey} dir={sortDir} onClick={toggleSort} />
-          </TableHead>
           <TableHead className="whitespace-nowrap" aria-sort={ariaSort("committedAt", sortKey, sortDir)}>
             <SortButton label="Committed" sortKey="committedAt" current={sortKey} dir={sortDir} onClick={toggleSort} />
+          </TableHead>
+          <TableHead className="whitespace-nowrap" aria-sort={ariaSort("arrivedAt", sortKey, sortDir)}>
+            <SortButton label="Scanned" sortKey="arrivedAt" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
           <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
             <SortButton label="Components" sortKey="componentCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
@@ -78,16 +81,16 @@ export function ReposTable({ rows }: { rows: RepoSummary[] }) {
           </TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody className="max-lg:divide-y">
         {visible.map((r) => (
-          <RepoRow key={r.repoId} row={r} />
+          <RepoRow key={r.repoId} row={r} now={now} />
         ))}
       </TableBody>
     </Table>
   );
 }
 
-function RepoRow({ row: r }: { row: RepoSummary }) {
+function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
   const href = `/repos/${encodeURIComponent(r.repoId)}`;
 
   return (
@@ -99,16 +102,16 @@ function RepoRow({ row: r }: { row: RepoSummary }) {
           <Link
             href={href}
             title={[r.repoId, provenance(r)].filter(Boolean).join("\n")}
-            className="block max-w-full font-mono text-sm font-medium text-foreground focus-row after:absolute after:inset-0 after:content-['']"
+            className="block max-w-full scroll-mt-26 text-sm font-medium text-foreground focus-row after:absolute after:inset-0 after:content-['']"
           >
             <span className="block truncate">{r.repoId}</span>
           </Link>
-          <ScanMeta row={r} className="hidden lg:flex" />
+          <ScanMeta row={r} now={now} className="hidden lg:flex" />
           {/* Stacked tiers below lg. */}
           <div className="flex flex-col gap-1 whitespace-normal pt-1 lg:hidden">
-            <ScanMeta row={r} lead />
+            <ScanMeta row={r} now={now} lead />
             <span className="text-xs tabular-nums text-muted-foreground">
-              {r.componentCount.toLocaleString()} components
+              <span className="font-medium text-foreground">{r.componentCount.toLocaleString()}</span> components
             </span>
             {r.deprecatedCount > 0 ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-medium text-status-warn-text">
@@ -121,13 +124,13 @@ function RepoRow({ row: r }: { row: RepoSummary }) {
           </div>
         </div>
       </TableCell>
-      <TableCell className="hidden align-top lg:table-cell">
-        <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt)}</span>
+      <TableCell className="hidden align-top text-muted-foreground lg:table-cell">
+        <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt, now)}</span>
       </TableCell>
       <TableCell className="hidden align-top text-muted-foreground lg:table-cell">
-        <span title={formatAbsoluteUtc(r.committedAt)}>{relativeTime(r.committedAt)}</span>
+        <span title={formatAbsoluteUtc(r.arrivedAt)}>{relativeTime(r.arrivedAt, now)}</span>
       </TableCell>
-      <TableCell className="hidden align-top text-right tabular-nums lg:table-cell">
+      <TableCell className="hidden align-top text-right font-medium tabular-nums lg:table-cell">
         {r.componentCount.toLocaleString()}
       </TableCell>
       <TableCell
@@ -144,7 +147,7 @@ function RepoRow({ row: r }: { row: RepoSummary }) {
         {r.delta !== null && r.delta.deprecated !== 0 ? (
           <span className="font-normal text-muted-foreground">
             {" ("}
-            <span className={`font-medium ${deltaTone(r.delta.deprecated, true)}`}>{signedCount(r.delta.deprecated)}</span>
+            <span className={deltaTone(r.delta.deprecated, true)}>{signedCount(r.delta.deprecated)}</span>
             {")"}
           </span>
         ) : null}
@@ -167,7 +170,7 @@ function MobileMovement({ delta }: { delta: NonNullable<RepoSummary["delta"]> })
     .map((p) => `${partCount(p)} ${p.word}`)
     .join(" · ");
   return (
-    <span className="text-xs font-medium tabular-nums text-foreground">
+    <span className="text-xs tabular-nums text-muted-foreground">
       {lead}
       {delta.deprecated !== 0 ? (
         <>
@@ -203,8 +206,7 @@ function SinceLastScanCell({ delta }: { delta: RepoSummary["delta"] }) {
       {parts.map((p, i) => (
         <span key={p.word}>
           {i > 0 ? " · " : null}
-          <span className="font-medium text-foreground">{partCount(p)}</span>
-          {` ${p.word}`}
+          {`${partCount(p)} ${p.word}`}
         </span>
       ))}
     </TableCell>
@@ -218,13 +220,13 @@ function provenance(r: RepoSummary): string {
 
 /** The line under a repo's name: branch · short sha, on one line where a branch
  *  past its cap truncates and the sha never does. With
- *  `lead`, the scan time opens it (the mobile tier has no Last scan column). */
-function ScanMeta({ row: r, lead, className }: { row: RepoSummary; lead?: boolean; className?: string }) {
+ *  `lead`, the commit time opens it (the mobile tier has no Committed column). */
+function ScanMeta({ row: r, now, lead, className }: { row: RepoSummary; now: Date; lead?: boolean; className?: string }) {
   const shortCommit = r.commit.slice(0, 7);
   const parts = [
     lead ? (
-      <span key="scanned" className="shrink-0 text-foreground">
-        Scanned {relativeTime(r.arrivedAt)}
+      <span key="committed" className="shrink-0" title={formatAbsoluteUtc(r.committedAt)}>
+        Committed {relativeTime(r.committedAt, now)}
       </span>
     ) : null,
     r.branch ? (
@@ -241,15 +243,7 @@ function ScanMeta({ row: r, lead, className }: { row: RepoSummary; lead?: boolea
   if (parts.length === 0) return null;
   return (
     <span className={cn("flex min-w-0 items-center gap-1.5 text-xs tabular-nums text-muted-foreground", className)}>
-      {parts.map((part, i) => (i === 0 ? part : [<Dot key={`dot-${part.key}`} />, part]))}
-    </span>
-  );
-}
-
-function Dot() {
-  return (
-    <span aria-hidden className="shrink-0 text-border">
-      ·
+      {parts.map((part, i) => (i === 0 ? part : [<SeparatorDot key={`dot-${part.key}`}  />, part]))}
     </span>
   );
 }

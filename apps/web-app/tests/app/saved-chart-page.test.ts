@@ -1,9 +1,11 @@
 import type { Pool } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Children, isValidElement, type ReactNode } from "react";
+import { Children, type ComponentProps, createElement, isValidElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { componentKey } from "@scoutui/scan-format";
 import { PostgresDriver, type DashboardConfig, type DashboardInput, type StorageDriver } from "@scoutui/web-shared";
 import type { Component } from "@scoutui/scan-format";
+import { LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
 import type { PickableComponent } from "@/lib/chart-builder-series";
 import { artifact, component, packageExport, repoDeclaration, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { genericArtifacts } from "../../../../packages/web-shared/tests/helpers/fixtures.ts";
@@ -26,11 +28,17 @@ vi.mock("@/lib/identity", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-/** The text the page renders itself, joined; child components are not rendered. */
+/** An element's element-valued props other than `children`, such as PageHeader's `meta` and `actions`. */
+function elementProps(props: object): ReactNode[] {
+  return Object.entries(props).filter(([key, value]) => key !== "children" && isValidElement(value)).map(([, value]) => value as ReactNode);
+}
+
+/** The text the page renders itself, joined, including text passed through an element-valued prop; child components are not rendered. */
 function textOf(node: ReactNode): string {
   return Children.toArray(node).map(child => {
     if (typeof child === "string" || typeof child === "number") return String(child);
-    return isValidElement<{ children?: ReactNode }>(child) ? textOf(child.props.children) : "";
+    if (!isValidElement<{ children?: ReactNode }>(child)) return "";
+    return [...elementProps(child.props).map(textOf), textOf(child.props.children)].join("");
   }).join("");
 }
 
@@ -38,6 +46,7 @@ function hrefsIn(node: ReactNode, found: string[] = []): string[] {
   for (const child of Children.toArray(node)) {
     if (!isValidElement<{ children?: ReactNode; href?: unknown }>(child)) continue;
     if (typeof child.props.href === "string") found.push(child.props.href);
+    for (const value of elementProps(child.props)) hrefsIn(value, found);
     hrefsIn(child.props.children, found);
   }
   return found;
@@ -47,8 +56,10 @@ function propsOf(node: ReactNode, name: string): Record<string, unknown> | undef
   for (const child of Children.toArray(node)) {
     if (!isValidElement<{ children?: ReactNode }>(child)) continue;
     if (typeof child.type === "function" && child.type.name === name) return child.props;
-    const nested = propsOf(child.props.children, name);
-    if (nested) return nested;
+    for (const nested of [...elementProps(child.props), child.props.children]) {
+      const found = propsOf(nested, name);
+      if (found) return found;
+    }
   }
 }
 
@@ -117,6 +128,16 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
         points: [{ cohortKey: `component:${retired.id}`, label: "RetiredBadge · @sample/core", color: "", value: 0, componentCount: 0 }],
       } });
       expect(digests.mock.calls).toEqual([[undefined, { latestOnly: true }], [undefined, { componentIds: [retired.id] }]]);
+    });
+  });
+
+  it("shows a Bars chart saved as shares with both its uses and their share", async () => {
+    await withReadModelDatabase(async pool => {
+      await seed(pool);
+      const tree = await renderSaved({ scope: { kind: "all" }, cohorts: [{ kind: "local" }, { kind: "package", packageName: "@sample/core" }], chartType: "bars", metric: "share" });
+      const html = renderToStaticMarkup(createElement(LinkedDashboardChart, propsOf(tree, "LinkedDashboardChart") as ComponentProps<typeof LinkedDashboardChart>));
+      expect([...html.matchAll(/<th[^>]*>([^<]+)<\/th>/g)].map(([, heading]) => heading)).toEqual(["Name", "Uses", "% of uses"]);
+      expect([...html.matchAll(/<td[^>]*tabular-nums[^>]*>([^<]+)<\/td>/g)].map(([, cell]) => cell)).toEqual(["6", "75%", "2", "25%"]);
     });
   });
 
@@ -242,8 +263,7 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       reader = { ...editor, role: "viewer" };
       const viewerGone = await renderSaved(goneRepo, anas);
       expect(editLinks(viewerGone)).toEqual([]);
-      expect(propsOf(viewerGone, "DeleteDashboardButton")).toBeUndefined();
-      expect(propsOf(viewerGone, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: false, visibility: null });
+      expect(propsOf(viewerGone, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: false, visibility: null, canDelete: false });
       expect(propsOf(viewerGone, "EmptyState")).toMatchObject({
         title: "This chart's repo no longer exists.",
         description: "There are no scans for repo-gone any more. It may have been renamed or deleted.",
@@ -256,21 +276,19 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       reader = { ...editor, userId: "someone-else" };
       const otherEditorGone = await renderSaved(goneRepo, anas);
       expect(editLinks(otherEditorGone)).toEqual([]);
-      expect(propsOf(otherEditorGone, "DeleteDashboardButton")).toBeUndefined();
-      expect(propsOf(otherEditorGone, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: true, visibility: null });
+      expect(propsOf(otherEditorGone, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: true, visibility: null, canDelete: false });
       expect(propsOf(otherEditorGone, "EmptyState")).toMatchObject({ description: "There are no scans for repo-gone any more. It may have been renamed or deleted." });
 
       reader = editor;
       const creatorGone = await renderSaved(goneRepo, anas);
       expect(editLinks(creatorGone)).toHaveLength(1);
-      expect(propsOf(creatorGone, "DeleteDashboardButton")).toEqual({ id: expect.any(String) });
-      expect(propsOf(creatorGone, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: true, visibility: "everyone" });
+      expect(propsOf(creatorGone, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: true, visibility: "everyone", canDelete: true });
       expect(propsOf(creatorGone, "EmptyState")).toMatchObject({ description: expect.stringContaining("Edit the chart to pick another repo") });
 
       reader = { ...editor, userId: "someone-else", role: "admin" };
       const adminGone = await renderSaved(goneRepo, anas);
       expect(editLinks(adminGone)).toHaveLength(1);
-      expect(propsOf(adminGone, "DeleteDashboardButton")).toEqual({ id: expect.any(String) });
+      expect(propsOf(adminGone, "ChartMenu")).toMatchObject({ canDelete: true });
     });
   });
 
@@ -281,7 +299,7 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       const tree = await renderSaved({ scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "trend", metric: "count" }, { name: "Local usage" });
       expect(propsOf(tree, "LinkedDashboardChart")).toMatchObject({ view: { kind: "series" } });
       expect(propsOf(tree, "ChartExportProvider")).toEqual({ title: "Local usage", children: expect.anything() });
-      expect(propsOf(tree, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: false, visibility: null });
+      expect(propsOf(tree, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: false, visibility: null, canDelete: false });
     });
   });
 
@@ -296,7 +314,7 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
     });
   });
 
-  it("names the chart's creator and says whether it's private or shared, and shows anyone else only that a private chart is private", async () => {
+  it("names the chart's creator and marks a private one and your own shared one, and shows anyone else only that a private chart is private", async () => {
     await withReadModelDatabase(async pool => {
       await seed(pool);
       const config: DashboardConfig = { scope: { kind: "all" }, cohorts: [{ kind: "local" }], chartType: "trend", metric: "count" };
@@ -308,22 +326,24 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       expect(textOf(own)).toContain("Created by Ana Lopez");
       expect(propsOf(own, "ChartVisibilityLabel")).toEqual({ visibility: "private", mine: true });
       expect(propsOf(own, "LinkedDashboardChart")).toBeDefined();
-      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }) })).toEqual({ title: "Secret rollout" });
+      expect(propsOf(own, "RememberPage")).toEqual({ type: "chart", id: saved.id, name: "Secret rollout" });
+      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Secret rollout" });
 
       reader = { ...editor, userId: "someone-else" };
       const theirs = await open();
       expect(propsOf(theirs, "LinkedDashboardChart")).toBeUndefined();
       expect(propsOf(theirs, "ChartMenu")).toBeUndefined();
+      expect(propsOf(theirs, "RememberPage")).toBeUndefined();
       expect(propsOf(theirs, "EmptyState")).toEqual({ titleAs: "h1", title: "This chart is private.", description: "Ask Ana Lopez to share it with everyone." });
       expect(textOf(theirs)).not.toContain("Secret rollout");
-      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }) })).toEqual({ title: "Private chart" });
+      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Private chart" });
 
       reader = { kind: "guest" };
       const guests = await open();
       expect(propsOf(guests, "LinkedDashboardChart")).toBeUndefined();
       expect(propsOf(guests, "EmptyState")).toEqual({ titleAs: "h1", title: "This chart is private.", description: "Ask Ana Lopez to share it with everyone." });
       expect(textOf(guests)).not.toContain("Secret rollout");
-      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }) })).toEqual({ title: "Private chart" });
+      expect(await generateMetadata({ params: Promise.resolve({ dashboardId: saved.id }), searchParams: Promise.resolve({}) })).toEqual({ title: "Private chart" });
 
       reader = { ...editor, userId: "someone-else", role: "admin" };
       const admins = await open();
@@ -333,13 +353,13 @@ describe.skipIf(!databaseUrl)("saved chart page", { timeout: 30_000 }, () => {
       reader = editor;
       const everyone = await renderSaved(config, { createdByUserId: null });
       expect(textOf(everyone)).not.toContain("Created by");
-      expect(propsOf(everyone, "ChartVisibilityLabel")).toEqual({ visibility: "everyone", mine: false });
+      expect(propsOf(everyone, "ChartVisibilityLabel")).toBeUndefined();
+      expect(propsOf(await renderSaved(config), "ChartVisibilityLabel")).toEqual({ visibility: "everyone", mine: true });
 
       reader = { kind: "guest" };
       const shared = await renderSaved(config);
       expect(propsOf(shared, "LinkedDashboardChart")).toBeDefined();
-      expect(propsOf(shared, "DeleteDashboardButton")).toBeUndefined();
-      expect(propsOf(shared, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: false, visibility: null });
+      expect(propsOf(shared, "ChartMenu")).toEqual({ id: expect.any(String), canDuplicate: false, visibility: null, canDelete: false });
     });
   });
 

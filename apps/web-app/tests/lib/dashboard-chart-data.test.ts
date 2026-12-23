@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { ChartRange, CohortRole, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { seriesToRows, cohortChartConfig, dayTicks, expandRowShares, chartColors, chartRange, lineColors, lineJoins, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, seriesWashes, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, type ChartCohort } from "@/lib/dashboard-chart-data";
-import { looksAlike, paletteToken } from "@/lib/chart-palette";
+import { seriesToRows, chartLines, cohortChartConfig, dayTicks, drawnKeys, expandRowShares, barColors, chartRange, LINE_LIMIT, lineColors, lineJoins, lineSlots, OTHERS, OTHERS_KEY, repoCoverageAt, reposJoiningAt, savedChartCohorts, scanDetail, seriesFrom, stackBands, tickLine, tooltipListScroll, tooltipRowTimestamp, tooltipRows, visibleView, type ChartCohort, type LineSlots } from "@/lib/dashboard-chart-data";
+import { paletteToken } from "@/lib/chart-palette";
 
 const series: CohortSeries[] = [
   { cohortKey: "tag:web", label: "web", color: "#7c3aed", points: [{ t: "2026-01-01", value: 4 }, { t: "2026-01-02", value: 10 }] },
@@ -41,93 +41,20 @@ describe("paletteToken", () => {
   });
 });
 
-describe("chartColors", () => {
-  const tag = (id: string, color: string) => ({ cohortKey: `tag:${id}`, color });
-  const pkg = (name: string, role?: CohortRole) => ({ cohortKey: `package:${name}`, color: "", role });
-  const comp = (id: string) => ({ cohortKey: `component:${id}`, color: "" });
-  const local = { cohortKey: "local", color: "" };
-
-  const cases: Array<[string, ChartCohort[], Record<string, string>]> = [
-    ["a tag keeps its colour", [tag("a", "orchid")], { "tag:a": "var(--viz-cat-5)" }],
-    [
-      "a second tag with the same colour takes the next free chart colour",
-      [tag("a", "teal"), tag("b", "teal")],
-      { "tag:a": "var(--viz-primary)", "tag:b": "var(--viz-cat-2)" },
-    ],
-    [
-      "a teal tag saved before a successor line takes violet",
-      [tag("a", "teal"), pkg("x", "successor")],
-      { "tag:a": "var(--viz-cat-2)", "package:x": "var(--viz-primary)" },
-    ],
-    [
-      "a package never takes a colour a tag holds, whatever its position",
-      [pkg("x"), tag("a", "teal")],
-      { "package:x": "var(--viz-cat-2)", "tag:a": "var(--viz-primary)" },
-    ],
-    [
-      "packages and components get theme tokens, and the sixth uncoloured line repeats teal",
-      [pkg("a"), pkg("b"), comp("c"), pkg("d"), pkg("e"), pkg("f")],
-      {
-        "package:a": "var(--viz-primary)",
-        "package:b": "var(--viz-cat-2)",
-        "component:c": "var(--viz-cat-3)",
-        "package:d": "var(--viz-cat-4)",
-        "package:e": "var(--viz-cat-5)",
-        "package:f": "var(--viz-primary)",
-      },
-    ],
-    ["a colour that isn't a tag colour takes the first free chart colour", [tag("a", "#9b6bce")], { "tag:a": "var(--viz-primary)" }],
-    [
-      "deprecated is orange and Local is the Local grey",
-      [{ ...tag("a", "teal"), role: "deprecated" }, local],
-      { "tag:a": "var(--viz-deprecated)", local: "var(--viz-local)" },
-    ],
-    [
-      "several deprecated lines all draw the deprecated orange, beside the successor's teal",
-      [pkg("a", "deprecated"), pkg("b", "deprecated"), pkg("c", "successor")],
-      { "package:a": "var(--viz-deprecated)", "package:b": "var(--viz-deprecated)", "package:c": "var(--viz-primary)" },
-    ],
-  ];
-
-  it.each(cases)("%s", (_title, cohorts, expected) => {
-    expect(Object.fromEntries(chartColors(cohorts))).toEqual(expected);
-  });
-
-  it("gives every line of a nine-package chart a colour, and no two neighbours look alike", () => {
-    const cohorts = Array.from({ length: 9 }, (_, i) => pkg(`p${i}`));
-    const colors = chartColors(cohorts);
-    const drawn = cohorts.map((c) => colors.get(c.cohortKey) ?? "none");
-    expect(drawn).not.toContain("none");
-    expect(drawn.slice(1).map((color, i) => looksAlike(drawn[i] ?? "", color))).not.toContain(true);
-  });
-
-  it("keeps the turn of a saved cohort the view doesn't draw, and the colour and role of each one it does", () => {
-    const saved: CohortSelector[] = [
-      { kind: "package", packageName: "x" },
-      { kind: "component", componentId: "c" },
-      { kind: "package", packageName: "y" },
-      { kind: "tag", tagId: "t" },
+describe("barColors", () => {
+  it("makes every bar teal but a deprecated one, which is orange", () => {
+    const cohorts: ChartCohort[] = [
+      { cohortKey: "tag:a", color: "violet" },
+      { cohortKey: "package:b", color: "", role: "successor" },
+      { cohortKey: "local", color: "" },
+      { cohortKey: "package:c", color: "", role: "deprecated" },
     ];
-    const colorsOf = (drawn: ChartCohort[]) => {
-      const colors = chartColors(savedChartCohorts(saved, drawn));
-      return [colors.get("package:x"), colors.get("package:y"), colors.get("tag:t")];
-    };
-    const expected = ["var(--viz-deprecated)", "var(--viz-cat-2)", "var(--viz-cat-5)"];
-    expect(colorsOf([pkg("x", "deprecated"), comp("c"), pkg("y"), tag("t", "orchid")])).toEqual(expected);
-    expect(colorsOf([pkg("x", "deprecated"), pkg("y"), tag("t", "orchid")])).toEqual(expected);
-  });
-
-  it("colours a drawn cohort that no saved selector names", () => {
-    const saved: CohortSelector[] = [
-      { kind: "component", componentId: "a" },
-      { kind: "package", packageName: "x", role: "successor" },
-    ];
-    const drawn: ChartCohort[] = [
-      { cohortKey: "deprecated:r", color: "", role: "deprecated" },
-      { cohortKey: "successor:r", color: "", role: "successor" },
-    ];
-    const colors = chartColors(savedChartCohorts(saved, drawn));
-    expect([colors.get("deprecated:r"), colors.get("successor:r")]).toEqual(["var(--viz-deprecated)", "var(--viz-primary)"]);
+    expect(Object.fromEntries(barColors(cohorts))).toEqual({
+      "tag:a": "var(--viz-primary)",
+      "package:b": "var(--viz-primary)",
+      local: "var(--viz-primary)",
+      "package:c": "var(--viz-deprecated)",
+    });
   });
 });
 
@@ -144,18 +71,21 @@ describe("lineColors", () => {
   const LOCAL = "var(--viz-local)";
   const ORANGE = "var(--viz-deprecated)";
 
-  const cases: Array<[string, ChartCohort[], string[]]> = [
+  const cases: Array<[string, ChartCohort[], Array<string | undefined>]> = [
     ["gives the chart colours out in saved order", [a, b, c, d, e], [TEAL, VIOLET, BLUE, BERRY, ORCHID]],
-    ["starts the chart colours again from the sixth line", [a, b, c, d, e, f, g, h], [TEAL, VIOLET, BLUE, BERRY, ORCHID, TEAL, VIOLET, BLUE]],
+    ["draws only the first five lines", [a, b, c, d, e, f, g, h], [TEAL, VIOLET, BLUE, BERRY, ORCHID, undefined, undefined, undefined]],
     ["keeps a deprecated line orange, outside the turn", [pkg("a", "deprecated"), b, c], [ORANGE, TEAL, VIOLET]],
-    ["keeps a successor line teal, and gives every other line the colours but teal", [pkg("s", "successor"), b, c, d, e, f, g], [TEAL, VIOLET, BLUE, BERRY, ORCHID, VIOLET, BLUE]],
+    ["gives a successor line the next colour in turn, like any other line", [b, pkg("s", "successor"), c], [TEAL, VIOLET, BLUE]],
+    ["keeps a teal tag teal beside a successor", [pkg("s", "successor"), tag("x", "teal")], [VIOLET, TEAL]],
+    ["keeps a successor tag its own colour", [pkg("a", "deprecated"), { ...tag("x", "berry"), role: "successor" }], [ORANGE, BERRY]],
     [
-      "keeps every deprecated line orange beside a successor, however many there are",
+      "draws a successor that follows more than five deprecated lines, beside four of them in orange",
       [...["o1", "o2", "o3", "o4", "o5", "o6"].map((name) => pkg(name, "deprecated")), pkg("s", "successor")],
-      [ORANGE, ORANGE, ORANGE, ORANGE, ORANGE, ORANGE, TEAL],
+      [ORANGE, ORANGE, ORANGE, ORANGE, undefined, undefined, TEAL],
     ],
-    ["keeps a tag's colour, and gives every other line the colours but that one", [tag("x", "orchid"), b, c, d, e, f], [ORCHID, TEAL, VIOLET, BLUE, BERRY, TEAL]],
-    ["gives a tag whose colour a role line wears a colour in turn", [pkg("s", "successor"), tag("x", "teal")], [TEAL, VIOLET]],
+    ["keeps a tag's colour among more than five lines", [tag("x", "orchid"), b, c, d, e, f], [ORCHID, TEAL, VIOLET, BLUE, BERRY, undefined]],
+    ["gives the second of two tags of one colour the next colour", [tag("x", "teal"), tag("y", "teal"), b], [TEAL, VIOLET, BLUE]],
+    ["gives a tag with no colour the dashboard knows the next colour", [tag("x", "#9b6bce"), b], [TEAL, VIOLET]],
     ["keeps Local in its grey", [local, b, c], [LOCAL, TEAL, VIOLET]],
   ];
 
@@ -164,36 +94,149 @@ describe("lineColors", () => {
     expect(cohorts.map((cohort) => colors.get(cohort.cohortKey))).toEqual(expected);
   });
 
-  it("gives each line the colour chartColors gives it while the chart colours last", () => {
-    const cohorts = [pkg("a", "deprecated"), tag("x", "orchid"), tag("y", "orchid"), b, c, local];
-    expect(lineColors(cohorts)).toEqual(chartColors(cohorts));
+  it("never gives two of five lines the same colour, whatever tags and roles they have, nor one beside them in orange or grey", () => {
+    const kinds = [(i: number) => pkg(`p${i}`), (i: number) => pkg(`s${i}`, "successor"), (i: number) => tag(`t${i}`, "teal"), (i: number) => tag(`o${i}`, "orchid")];
+    for (let n = 0; n < kinds.length ** 5; n++) {
+      const five = Array.from({ length: 5 }, (_, i) => kinds[Math.floor(n / kinds.length ** i) % kinds.length]?.(i) ?? local);
+      for (const cohorts of [five, [...five.slice(0, 3), local, pkg("d", "deprecated")]]) {
+        expect(new Set(lineColors(cohorts).values()).size).toBe(cohorts.length);
+      }
+    }
+  });
+
+  it("keeps the turn of a saved cohort the view doesn't draw, and the colour and role of each one it does", () => {
+    const saved: CohortSelector[] = [
+      { kind: "package", packageName: "x" },
+      { kind: "component", componentId: "c" },
+      { kind: "package", packageName: "y" },
+      { kind: "tag", tagId: "t" },
+    ];
+    const comp: ChartCohort = { cohortKey: "component:c", color: "" };
+    const colorsOf = (drawn: ChartCohort[]) => {
+      const colors = lineColors(savedChartCohorts(saved, drawn));
+      return [colors.get("package:x"), colors.get("package:y"), colors.get("tag:t")];
+    };
+    const expected = [ORANGE, VIOLET, ORCHID];
+    expect(colorsOf([pkg("x", "deprecated"), comp, pkg("y"), tag("t", "orchid")])).toEqual(expected);
+    expect(colorsOf([pkg("x", "deprecated"), pkg("y"), tag("t", "orchid")])).toEqual(expected);
+  });
+
+  it("colours a governance chart's replacement teal, though its selectors name no series it draws", () => {
+    const saved: CohortSelector[] = [{ kind: "package", packageName: "x", role: "successor" }];
+    const drawn: ChartCohort[] = [
+      { cohortKey: "deprecated:r", color: "", role: "deprecated" },
+      { cohortKey: "successor:r", color: "", role: "successor" },
+    ];
+    const colors = lineColors(savedChartCohorts(saved, drawn));
+    expect([colors.get("deprecated:r"), colors.get("successor:r")]).toEqual([ORANGE, TEAL]);
   });
 });
 
-describe("seriesWashes", () => {
-  const dep = { cohortKey: "a", color: "", role: "deprecated" as const };
-  const succ = { cohortKey: "b", color: "", role: "successor" as const };
+describe("lines drawn past five", () => {
+  const pkg = (name: string, role?: CohortRole): ChartCohort => ({ cohortKey: `package:${name}`, color: "", role });
+  const tag = (id: string, tagColour: string): ChartCohort => ({ cohortKey: `tag:${id}`, color: tagColour });
+  const twelve = Array.from({ length: 12 }, (_, i) => pkg(`p${i + 1}`));
+  const key = (n: number) => `package:p${n}`;
+  const colorsOf = (cohorts: ChartCohort[], lines: LineSlots | undefined, ns: number[]) => {
+    const colors = lineColors(cohorts, lines);
+    return ns.map((n) => colors.get(key(n)));
+  };
+  const [TEAL, VIOLET, BLUE, BERRY, ORCHID] = ["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-cat-5)"];
+  const ORANGE = "var(--viz-deprecated)";
 
-  it("a lone series always washes: a retirement's whole shape is its debt", () => {
-    expect(seriesWashes([dep])).toEqual([true]);
+  it("draws the first five of 12 lines with no saved lines, in five colours", () => {
+    expect(LINE_LIMIT).toBe(5);
+    expect(drawnKeys(twelve, undefined)).toEqual([1, 2, 3, 4, 5].map(key));
+    const colors = lineColors(twelve);
+    expect([...colors.keys()]).toEqual([1, 2, 3, 4, 5].map(key));
+    expect(new Set(colors.values()).size).toBe(5);
   });
 
-  it("paired with its successor, the deprecated series is line-only and the successor washes", () => {
-    expect(seriesWashes([dep, succ])).toEqual([false, true]);
+  it("keeps lines 1, 3, 4 and 5 in their colours after unticking line 2 and ticking line 9, which takes line 2's", () => {
+    const before = colorsOf(twelve, undefined, [1, 2, 3, 4, 5]);
+    const unticked = tickLine(twelve, undefined, key(2));
+    expect(unticked).toEqual([key(1), null, key(3), key(4), key(5)]);
+    const saved = tickLine(twelve, unticked, key(9));
+    expect(colorsOf(twelve, saved, [1, 3, 4, 5, 9])).toEqual([before[0], before[2], before[3], before[4], before[1]]);
+    expect(drawnKeys(twelve, saved)).toEqual([1, 3, 4, 5, 9].map(key));
   });
 
-  it("role-less comparisons all wash (library trends)", () => {
-    expect(seriesWashes([{ cohortKey: "a", color: "" }, { cohortKey: "b", color: "" }])).toEqual([true, true]);
+  it("leaves the other lines' colours alone when a drawn series is removed", () => {
+    const saved = tickLine(twelve, tickLine(twelve, undefined, key(2)), key(9));
+    const without3 = twelve.filter((c) => c.cohortKey !== key(3));
+    expect(lineSlots(without3, saved)).toEqual([key(1), key(9), null, key(4), key(5)]);
+    expect(colorsOf(without3, saved, [1, 9, 4, 5, 3])).toEqual([TEAL, VIOLET, BERRY, ORCHID, undefined]);
   });
 
-  it("three role-less series still wash: the cap starts at four", () => {
-    const three = ["a", "b", "c"].map((cohortKey) => ({ cohortKey, color: "" }));
-    expect(seriesWashes(three)).toEqual([true, true, true]);
+  it("counts a deprecated series among 12 as one of the five, in orange, and gives its slot's colour to the line ticked in its place", () => {
+    const cohorts = twelve.map((c, i) => (i === 1 ? pkg("p2", "deprecated") : c));
+    expect(drawnKeys(cohorts, undefined)).toEqual([1, 2, 3, 4, 5].map(key));
+    expect(colorsOf(cohorts, undefined, [1, 2, 3, 4, 5])).toEqual([TEAL, ORANGE, VIOLET, BLUE, BERRY]);
+    const swapped = tickLine(cohorts, tickLine(cohorts, undefined, key(2)), key(7));
+    expect(colorsOf(cohorts, swapped, [1, 3, 4, 5, 7])).toEqual([TEAL, VIOLET, BLUE, BERRY, ORCHID]);
   });
 
-  it("the wash cap: at four series nobody washes", () => {
-    const four = ["a", "b", "c", "d"].map((cohortKey) => ({ cohortKey, color: "" }));
-    expect(seriesWashes(four)).toEqual([false, false, false, false]);
+  it("keeps a migration's replacement, which comes after its deprecated parts, in the five", () => {
+    const parts = Array.from({ length: 7 }, (_, i): ChartCohort => ({ cohortKey: `record:r${i}`, color: "", role: "deprecated" }));
+    const cohorts: ChartCohort[] = [...parts, { cohortKey: "successor:r", color: "", role: "successor" }];
+    expect(drawnKeys(cohorts, undefined)).toEqual(["record:r0", "record:r1", "record:r2", "record:r3", "successor:r"]);
+    expect(lineColors(cohorts).get("successor:r")).toBe(TEAL);
+  });
+
+  it("draws every line of a chart of five or fewer, even with a slot emptied", () => {
+    const five = twelve.slice(0, 5);
+    expect(lineSlots(five, undefined)).toEqual([1, 2, 3, 4, 5].map(key));
+    expect(drawnKeys(five, tickLine(five, undefined, key(2)))).toEqual([1, 2, 3, 4, 5].map(key));
+  });
+
+  it("keeps the slots of a chart of five or fewer, and puts the rest in empty ones, a tag first in its own colour's", () => {
+    const cohorts = [pkg("p1"), pkg("p2"), tag("x", "violet")];
+    expect(lineSlots(cohorts, [null, null, key(2)])).toEqual([key(1), "tag:x", key(2), null, null]);
+  });
+
+  it("empties the slot of a series no longer in the chart, and draws the first five when none is left", () => {
+    expect(lineSlots(twelve, ["package:gone", null, key(7), key(7)])).toEqual([null, null, key(7), null, null]);
+    expect(lineSlots(twelve, ["package:gone"])).toEqual([1, 2, 3, 4, 5].map(key));
+  });
+
+  it("won't untick the last drawn line, nor tick a sixth", () => {
+    const one = [key(1), null, null, null, null];
+    expect(tickLine(twelve, one, key(1))).toEqual(one);
+    expect(tickLine(twelve, undefined, key(9))).toEqual([1, 2, 3, 4, 5].map(key));
+  });
+
+  it("ticks a tag into its own colour's slot when that's empty, or else the first empty one", () => {
+    const cohorts = [...twelve, tag("blue", "blue"), tag("berry", "berry")];
+    const lines = [key(1), null, null, key(4), null];
+    expect(tickLine(cohorts, lines, "tag:blue")).toEqual([key(1), null, "tag:blue", key(4), null]);
+    expect(tickLine(cohorts, lines, "tag:berry")).toEqual([key(1), "tag:berry", null, key(4), null]);
+  });
+
+  it("gives no line to a saved series the view doesn't draw, past five series, and ticks only past five of the rest", () => {
+    const saved = (count: number): CohortSelector[] => Array.from({ length: count }, (_, i) => ({ kind: "package", packageName: `p${i + 1}` }));
+    const linesOf = (count: number, drawn: ChartCohort[]) => chartLines(savedChartCohorts(saved(count), drawn), drawn);
+    const six = linesOf(6, twelve.slice(1, 6));
+    expect(six.cohorts.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(six.ticks).toBe(false);
+    expect(drawnKeys(six.cohorts, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(drawnKeys(six.cohorts, [key(1), key(2), key(3), key(4), key(5)])).toEqual([2, 3, 4, 5, 6].map(key));
+    const seven = linesOf(7, twelve.slice(1, 7));
+    expect(seven.cohorts).toHaveLength(6);
+    expect(seven.ticks).toBe(true);
+    expect(drawnKeys(seven.cohorts, undefined)).toEqual([2, 3, 4, 5, 6].map(key));
+    expect(lineSlots(seven.cohorts, [key(1), key(2), key(3), key(4), key(5)])).toEqual([null, key(2), key(3), key(4), key(5)]);
+    expect(linesOf(5, twelve.slice(1, 5)).cohorts.map((c) => c.cohortKey)).toEqual([1, 2, 3, 4, 5].map(key));
+    expect(linesOf(5, twelve.slice(1, 6)).cohorts.map((c) => c.cohortKey)).toEqual([2, 3, 4, 5, 6].map(key));
+  });
+
+  it("folds the lines a stacked chart doesn't draw into one Everything else band, so shares stay over every series", () => {
+    const of = (cohortKey: string, values: number[]): CohortSeries => ({ cohortKey, label: cohortKey, color: "", points: values.map((value, n) => ({ t: `2026-01-0${n + 1}`, value })) });
+    const four = [of("a", [4, 4]), of("b", [2, 1]), of("c", [1, 1]), of("d", [3])];
+    const bands = stackBands(four, ["a", "c"]);
+    expect(bands.map((b) => b.cohortKey)).toEqual(["a", "c", OTHERS_KEY]);
+    expect(bands[2]).toEqual({ cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points: [{ t: "2026-01-01", value: 5 }, { t: "2026-01-02", value: 1 }] });
+    expect(expandRowShares(seriesToRows(bands), ["a", "c", OTHERS_KEY])[0]).toMatchObject({ a: 0.4, c: 0.1, [OTHERS_KEY]: 0.5 });
+    expect(stackBands(four, ["a", "b", "c", "d"])).toEqual(four);
   });
 });
 

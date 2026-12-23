@@ -1,5 +1,137 @@
 # @scoutui/web-app
 
+## 0.15.0
+
+### Minor Changes
+
+- [#325](https://github.com/scoutui/scout/pull/325) [`60b5ca9`](https://github.com/scoutui/scout/commit/60b5ca97d383d6edb19ddf0db40241ff204a7894) Thanks [@siggerzz](https://github.com/siggerzz)! - The **Audit log** in **Settings** is now a table of when each change was made, who made it and what it was. It shows the latest 50, and **Show more** goes back to the first one. It used to stop at the latest 20. The **Settings** page is also wider.
+
+- [#336](https://github.com/scoutui/scout/pull/336) [`86a64c0`](https://github.com/scoutui/scout/commit/86a64c03a90d1afac346fe9c7847a99c928e2bab) Thanks [@siggerzz](https://github.com/siggerzz)! - The **Charts** page is one table, with each chart's type, repos and who it's shared with. A private chart has a lock, and an Admin sees whose it is. It used to be three separate lists.
+
+  The chart builder shows the chart on the left, and its settings and series on the right. You switch between **Uses** and **% of uses** from the chart's own label. On a phone, the settings come first and the table of series no longer scrolls sideways.
+
+- [#329](https://github.com/scoutui/scout/pull/329) [`66b595e`](https://github.com/scoutui/scout/commit/66b595e883601e782b6f9d5b4ceb714af4093b13) Thanks [@siggerzz](https://github.com/siggerzz)! - The dashboard has a new look: a white page under a tinted top bar, one size of button, plainer tables, and the pages above the one you're on beside its title. Animations are off when your system asks for reduced motion.
+
+  A chart's page drops the card around its chart and table. You switch between **Uses** and **% of uses** from the chart's own label, and a **Bars** chart shows both, on the page and in its image, so the chart builder no longer asks for its metric. An image also names each deprecated series as deprecated. Teal no longer marks a replacement, and orange still means deprecated.
+
+- [#326](https://github.com/scoutui/scout/pull/326) [`b3434a5`](https://github.com/scoutui/scout/commit/b3434a5d5c7fdd8aa0f6e75c00bbfe020180c2d2) Thanks [@siggerzz](https://github.com/siggerzz)! - On a repo's **Components** tab, a component's details are easier to scan. The **Deprecated** badge sits beside the name, with the package and its installed version underneath. **Replaced by**, **Retired** and **Also used in** each have their own labelled row. Each prop's values sit under its name.
+
+  The components table no longer has a **Version** column. The version is in the component's details instead.
+
+- [#322](https://github.com/scoutui/scout/pull/322) [`53a0f07`](https://github.com/scoutui/scout/commit/53a0f07aaaebd7edf1b2a8a7157cebb184d2fb05) Thanks [@siggerzz](https://github.com/siggerzz)! - Scout can now send its messages to a Discord channel, as well as to Slack and to a webhook of your own. In **Settings**, press **Add**, select **Discord channel** and paste a webhook URL from Discord. The channel gets **New deprecated uses** and **Finished migrations**, about every repo or only the ones you select, with links to the changes and the commits, and to the files with new uses. [Get Discord messages](https://scoutui.dev/docs/guides/get-discord-messages) shows how to create the webhook.
+
+- [#318](https://github.com/scoutui/scout/pull/318) [`5a85ff1`](https://github.com/scoutui/scout/commit/5a85ff1106dfbc89546df65ea1fbea907c8392b2) Thanks [@siggerzz](https://github.com/siggerzz)! - Find any component, package or repo from any page. Select **Search** in the top bar, or press **⌘K** on a Mac and **Ctrl+K** elsewhere. **Enter** opens the highlighted result, and **⌘Enter** or **Ctrl+Enter** opens it in a new tab.
+
+  **/** opens search too. On a component's **Usage** tab it still goes to that tab's own search box.
+
+  Before you type, Editors and Admins can start with **Add migration record** or **New chart**.
+
+- [#336](https://github.com/scoutui/scout/pull/336) [`86a64c0`](https://github.com/scoutui/scout/commit/86a64c03a90d1afac346fe9c7847a99c928e2bab) Thanks [@siggerzz](https://github.com/siggerzz)! - The migrations list drops its box and sits straight on the page, with lines only between packages. Package, component, and repo names use the same font as the rest of the page. A package's name is no longer cut when there's room for it. The line under the **Migrations** title counts the records in each state, without a total. On a phone, each record reads as a short sentence followed by its figures, and the **Edit record** dialog's buttons no longer overlap when you delete a record.
+
+- [#324](https://github.com/scoutui/scout/pull/324) [`9a0948e`](https://github.com/scoutui/scout/commit/9a0948e6e167b8a6946bd6798dc86abcbba09e13) Thanks [@siggerzz](https://github.com/siggerzz)! - Each channel and webhook in **Settings** now has a **History** of the last 30 days: the messages and tests that were sent, those that couldn't be and why, and those Scout is trying again. It starts with the first message after you upgrade. Channels and webhooks whose last message couldn't be sent are now listed first.
+
+- [#336](https://github.com/scoutui/scout/pull/336) [`86a64c0`](https://github.com/scoutui/scout/commit/86a64c03a90d1afac346fe9c7847a99c928e2bab) Thanks [@siggerzz](https://github.com/siggerzz)! - The **Packages** pages drop their boxes, and long tables scroll with the page instead of in a frame. On a wide screen a package's page puts **Used in** beside **Components**. **Used in** gives the day of each repo's commit, such as "3 Nov". On a phone you can sort the packages list by name or by uses. Package, component, repo, and tag names in these lists use the same font as the rest of the page.
+
+- [#327](https://github.com/scoutui/scout/pull/327) [`938e7f3`](https://github.com/scoutui/scout/commit/938e7f3ab9db25d76032fd8560575998205dbbcc) Thanks [@siggerzz](https://github.com/siggerzz)! - A component's page no longer has a **Composition** tab, and opens straight on where the component is used. A name after **Rendered by** now links to that component's own page, and an old link to **Composition** opens the list of uses.
+
+  The count above the list now starts with the uses, as in `370 uses in 176 files`.
+
+- [#336](https://github.com/scoutui/scout/pull/336) [`86a64c0`](https://github.com/scoutui/scout/commit/86a64c03a90d1afac346fe9c7847a99c928e2bab) Thanks [@siggerzz](https://github.com/siggerzz)! - The **Repos**, **Scan history** and **Settings** pages drop their boxes, and long tables scroll with the page instead of in a frame. On a repo's page, a line sets the component's details apart from the table, and the details keep their place while you scroll. The scan button keeps **‹** and **›** at both ends of the history, greyed out when there's no scan to step to.
+
+  Approving a device no longer needs scrolling: the page's buttons sit near the top.
+
+- [#319](https://github.com/scoutui/scout/pull/319) [`c2091dd`](https://github.com/scoutui/scout/commit/c2091dd5e0939a2e3dc9738b62196689854fb122) Thanks [@siggerzz](https://github.com/siggerzz)! - Find migration records and charts from the top bar's search too. A record matches on what it covers or what replaces it, and opens its migration or retirement chart.
+
+  Before you type, **Recent** lists the last five repos, packages, components, charts, migrations and retirements you opened. The list stays in your browser, and is cleared when someone else signs in there.
+
+- [#323](https://github.com/scoutui/scout/pull/323) [`4564182`](https://github.com/scoutui/scout/commit/4564182c98c1b8045179523005db75b9846fa0d8) Thanks [@siggerzz](https://github.com/siggerzz)! - **Settings** now has three tabs: **People**, **Notifications** and **Audit log**, which was called **History**. A warning sign on **Notifications** shows when a channel's or webhook's last message couldn't be sent.
+
+- [#316](https://github.com/scoutui/scout/pull/316) [`a9fdf45`](https://github.com/scoutui/scout/commit/a9fdf45eec703b47c9c59f3803bc1d1d5390e216) Thanks [@siggerzz](https://github.com/siggerzz)! - Every detail page now has the same header: the back link, the name with its badges and the page's buttons beside it, a grey line that says where the data comes from and then the counts, and a row of warnings under that. On a repo's page, the grey line also has the deprecated count, what changed since the previous scan and **Some uses may be missing**. On a component's and a package's pages, **Replaced by** and **Retired** move to the row of warnings, in smaller text.
+
+  On a chart's page, **Delete** moves into the **⋯** menu as **Delete chart…**, and still asks you to confirm. The title is the same size as on other pages, the buttons line up with it, and the chart's type, repos, creator and who can see it now come before its description.
+
+  A component's page in one repo no longer has an **External** or **Local** badge. The line under its name starts with the type, such as **React**, and says **From** and the package, or **Defined in this repo**, naming the workspace package when the component sits in one, and the file it's defined in. A component's page across repos shows a **Deprecated** badge beside its name in place of the **deprecated in N of M repos** line.
+
+- [#315](https://github.com/scoutui/scout/pull/315) [`5e32d34`](https://github.com/scoutui/scout/commit/5e32d34a669a585c87530faddcf5df640a53cec7) Thanks [@siggerzz](https://github.com/siggerzz)! - The **Migrations** page and a repo's **Migrations** tab now share one table. Every package is a row of its own that says how many components it has records for, or **Whole package**, and starts folded. Select it to see its records. A package with one record now folds the same way as one with several.
+
+  On the **Migrations** page, a new **Used in** column names the repo with the most uses left, and **+2** lists every repo with its uses left, most first. Each repo opens the component's usage in that repo, or the migration's or retirement's chart for that repo. On a package's row it opens that chart, or the repo's **Migrations** tab when the package's records are in different charts.
+
+  **Change** reads as an arrow and a number, such as **↓ 6** in green or **↑ 2** in red, with the day it counts from beside it, or at the top of the column when every row shares it. **Migrated** is no longer green. A retirement's reason wraps onto two lines, and a longer one opens in full when you select it.
+
+  On a repo's **Migrations** tab, each record is its own row, including records that share a replacement, with its uses left in that repo. Packages with no uses left sit under **Show N complete**, which replaces the **In progress** and **Complete** switch.
+
+  A package name too long for its space now keeps the start of its scope and the whole name after the slash, such as `@acme-very-lo…/button`, rather than shortening the scope to `@…`. Hovering over or focusing its row scrolls the rest of the scope into view.
+
+  The dashboard rebuilds its stored chart results once after you upgrade. Until it finishes, the list behind **+2** names repos without their uses left.
+
+- [#321](https://github.com/scoutui/scout/pull/321) [`29b5639`](https://github.com/scoutui/scout/commit/29b5639deb30fc6e5004e8faf5deadc6a01be06a) Thanks [@siggerzz](https://github.com/siggerzz)! - Scout can now send its messages to a webhook of your own as well as to Slack. In **Settings**, **Add** opens a menu with **Slack channel** and **Webhook**. A webhook gets **New deprecated uses** and **Finished migrations** as JSON, about every repo or only the ones you select, signed as the [Standard Webhooks](https://www.standardwebhooks.com/) specification describes, so your receiver can check that a message came from your dashboard. Scout shows the signing secret when you add the webhook, and **Regenerate** replaces it. [Webhook messages](https://scoutui.dev/docs/reference/webhook-messages) lists every field.
+
+  Each row in **Settings** now shows its type. When a message couldn't be sent, the row keeps showing what the channel or webhook gets and adds the reason, such as **Couldn't send on 14 Dec, 09:12 UTC · HTTP 404**. When Slack answers HTTP 400, **Send test** no longer asks you to replace a webhook that works. The worker's log lines changed too: a message it won't try again now ends with `it won't be tried again` instead of `Slack won't take it, so it won't be tried again`, the line for a changed `AUTH_SECRET` covers signing secrets, and a line gives Slack's error code when Slack sends one.
+
+- [#312](https://github.com/scoutui/scout/pull/312) [`904b1ea`](https://github.com/scoutui/scout/commit/904b1ea4ecc0cdbc7aac5b2f877c603dcafaaa4b) Thanks [@siggerzz](https://github.com/siggerzz)! - Slack channels can now get a second message, **Finished migrations**. When a scan of a repo's latest commit no longer uses the components of a migration or retirement that the scan before used, Scout posts which ones the repo finished, how many uses each had, and what to use instead. When adding a channel, an Admin now ticks the **Messages** it gets and chooses **All repos** or **Only selected repos**. **Edit** on a channel's row changes its name, messages and repos, and **Replace** gives it a new webhook without showing the saved one, so an Admin can fix a channel whose webhook stopped working without removing it. **Send test** posts an example of the first message the channel gets. **New deprecated uses** now lists migrations and retirements rather than components, counting each one's uses across every entry point and file, so importing a deprecated component from another entry point, or moving it to another file, no longer counts as new uses. Its table shows each row's uses and how many are new in one column, such as `18 (+2)`, and both messages head their first column **Name**. Channels added before this version keep getting only **New deprecated uses**, about every repo. The worker's log lines now name the message, such as `[worker] Finished migrations message to …`, instead of `[worker] Slack message to …`.
+
+- [#317](https://github.com/scoutui/scout/pull/317) [`701961e`](https://github.com/scoutui/scout/commit/701961e6955be1001a7da0cc8c8c19fb0956820c) Thanks [@siggerzz](https://github.com/siggerzz)! - The tabs in the top bar are now capitalised: **Repos**, **Packages**, **Migrations** and **Charts**.
+
+  On a phone, the tabs sit in a row of their own under the logo and the account button, in place of the **Menu** button. Only the top row stays in view as you scroll.
+
+  **Skip to content** is now the first thing the Tab key reaches on every page. It shows only when focused, and moves focus to the page's title.
+
+  **Settings** and a repo's **Settings** page are now at most 760px wide, with the same left edge as other pages.
+
+- [#336](https://github.com/scoutui/scout/pull/336) [`86a64c0`](https://github.com/scoutui/scout/commit/86a64c03a90d1afac346fe9c7847a99c928e2bab) Thanks [@siggerzz](https://github.com/siggerzz)! - A component's page in one repo drops the box around its list, so files, folders and props sit straight on the page. Each value under **Prop values** has a bar for its share of the uses. A prop opens to its first three values, with **Show all** for the rest.
+
+  On a phone, the search field has room for its text, and a long file path breaks after a slash. The **Used in** table on a component's page across repos shows its column headings there too.
+
+- [#339](https://github.com/scoutui/scout/pull/339) [`9a5962e`](https://github.com/scoutui/scout/commit/9a5962e88d8f4f38cdbc7f1c8760f449b72cd929) Thanks [@siggerzz](https://github.com/siggerzz)! - Tell a repo's compound parts apart. When files write one of the repo's own components with a dotted name, such as `Menu.Item` for `Item`, the repo table shows that name under the component's.
+
+  Search in the top bar and in the chart builder now finds a component by any name files write for it, and shows which one matched. On a component's **Usage** page, **Imported as** now reads **Written as**.
+
+### Patch Changes
+
+- [#328](https://github.com/scoutui/scout/pull/328) [`181ff32`](https://github.com/scoutui/scout/commit/181ff32f049f815c078b0f66d27d95c9cb428f3d) Thanks [@siggerzz](https://github.com/siggerzz)! - On a component's page for one repo, the search box and column headings now stay in view below the top bar as you scroll. Before, they slid behind it.
+
+## 0.14.0
+
+### Minor Changes
+
+- [#292](https://github.com/scoutui/scout/pull/292) [`84b22fc`](https://github.com/scoutui/scout/commit/84b22fcf0dfbf918d03a5bce69ce887671ae0b73) Thanks [@siggerzz](https://github.com/siggerzz)! - The dashboard's worker now sends Scout an anonymous usage ping once a day, starting a day after the upgraded worker first runs: a random ID for the dashboard, its version, whether Scout's Helm chart deployed it, how many repos, scans, saved charts, tags and lifecycle records it stores, how many people signed in during the last 30 days, and how many repos have components of each framework. It never sends names, email addresses or code. [Telemetry](https://scoutui.dev/docs/reference/telemetry) lists every field, and [Privacy](https://scoutui.dev/privacy) says how we handle it. To turn it off, set `telemetry.enabled: false` in the Helm chart's values, or `SCOUTUI_TELEMETRY=false` or `DO_NOT_TRACK=1` on the worker. At start, a worker with the ping on logs `[worker] usage ping on:` and how to turn it off. Only the dashboard's Docker image sends the ping; a dashboard run with Node from a clone of the repository never does.
+
+- [#305](https://github.com/scoutui/scout/pull/305) [`eed6e5d`](https://github.com/scoutui/scout/commit/eed6e5df16e18c4bfbe370cc60f6fba5fc85f2f3) Thanks [@siggerzz](https://github.com/siggerzz)! - The chart of a migration or retirement opened from a repo now links back to that repo's **Migrations** tab. The table under it lists each deprecated component the repo still uses, including each one in a package recorded as a whole, with its uses, how many files they're in, and an **Open usage** link to where they are.
+
+  The browser tab now names the migration or retirement on every such chart, for example `Migration: LegacyButton · @acme/ui-legacy → Button · @acme/ui`, instead of `Chart`.
+
+  On a repo's **Migrations** tab, a package with only one migration or retirement shows it as a row of its own, such as `LegacyButton · @acme/ui-legacy`, instead of a package you have to open first. The **Migrations** tab no longer has a heading above its list.
+
+  When a chart crosses into a new year, its first date shows the year, such as `9 Nov 2025`, and so does the first date of each later year, on screen and in an exported image. The **Change since** heading in the table under a chart shows the year too. Screen readers now announce each chart by its title, and read a migration row's numbers with their labels, such as `5 left`.
+
+- [#308](https://github.com/scoutui/scout/pull/308) [`cadd247`](https://github.com/scoutui/scout/commit/cadd2472e5f1ee69f40d9687e8c302ada711e46a) Thanks [@siggerzz](https://github.com/siggerzz)! - Migrations now have one page. The **governance** page is called **migrations**, at `/migrations`, and the progress that was on the **charts** page is now beside each record: how much is migrated, the uses left, and how they changed. A package with several records also reads how much of it is migrated, across all of them. Select a record to open its chart. The **charts** page now lists only saved charts. Links to `/governance` still open the page.
+
+  Tags have moved from that page to a new **Tags** tab on the **packages** page. You create and edit them the same way as before.
+
+- [#311](https://github.com/scoutui/scout/pull/311) [`1b64dc8`](https://github.com/scoutui/scout/commit/1b64dc8b4a688b8f5764a7f849ffce71bd016084) Thanks [@siggerzz](https://github.com/siggerzz)! - The dashboard can now post to Slack when a scan adds uses of deprecated components. An Admin adds a channel under **Notifications** on the **Settings** page by pasting a Slack webhook URL, and can send a test message to it before or after adding it. Each message names the repo, lists the deprecated components with more uses than in the scan before and what to use instead, names the files with the new uses, and links to the scan's changes and to its commits on the git host. Scout sends one only for a new scan of a repo's latest commit, never for a repo's first scan, a rescan, or a scan of an older commit. A channel whose messages can't be sent shows **Couldn't send on** and when. [Get Slack messages about new deprecated uses](https://scoutui.dev/docs/guides/get-slack-messages) shows how to set it up.
+
+  If you deploy with your own chart, the worker now needs `AUTH_SECRET` and `AUTH_URL`, with the same values as the web server: `AUTH_SECRET` to read the saved webhook URLs, and `AUTH_URL` for the links to the dashboard in each message. Changing `AUTH_SECRET` makes saved Slack channels unreadable, so an Admin has to remove each channel and add it again.
+
+### Patch Changes
+
+- [#299](https://github.com/scoutui/scout/pull/299) [`5faa3d2`](https://github.com/scoutui/scout/commit/5faa3d25e50ba628c284e26c059dae09e764532e) Thanks [@siggerzz](https://github.com/siggerzz)! - Every change in uses left now says which day it counts from. On the **migrations** page and a repo's **Migrations** tab, each migration and retirement counts from the first day on its chart rather than over the last 30 days, and the page names that day. On the **Migrations** tab, the column reads **Since 31 Jul** when every row starts that day. A package's row adds up its migrations and retirements only when they start on the same day. On a migration's or retirement's chart, the line under the heading follows the period you pick, such as **6 fewer since 14 Sep**, rather than reading "in the last 30 days" over a chart of all time.
+
+  A repo's scan button and scan list now name each scan by the day of its commit, such as **Committed 14 Dec**, rather than by when the dashboard received it, so scans uploaded together, as when you fill in a repo's history, no longer all read **Scanned 6m ago**. The list adds the time when two commits share a day, and the year when it isn't the latest scan's. Hover over a scan to see both its commit time and when it was uploaded.
+
+- [#302](https://github.com/scoutui/scout/pull/302) [`91f37cb`](https://github.com/scoutui/scout/commit/91f37cb840b533f01ace60310fe47c6f34b2158c) Thanks [@siggerzz](https://github.com/siggerzz)! - The **repos** list now puts each repo's **Committed** time first and lists repos newest commit first, with **Scanned**, when the dashboard received the scan, after it. After you fill in a repo's history, every scan arrives at once, so the scan time alone no longer orders repos by their code. On a phone, a repo's line opens with its commit time. A repo's scan button uses the same word in its tooltip, **Scanned** rather than **Uploaded**.
+
+  Names are no longer cut short where they tell things apart. On the **migrations** page, the line under a record's name shows a repo's whole name, wrapping after its owner, as in `documenso/documenso`. The package lists in the chart builder and the record dialog show a package's whole name, scope included, wrapping after the scope, rather than shortening `@documenso/remix` to `@…/remix`.
+
+- [#296](https://github.com/scoutui/scout/pull/296) [`d7249d7`](https://github.com/scoutui/scout/commit/d7249d721cc510fcf9f212343016436ca33286d9) Thanks [@siggerzz](https://github.com/siggerzz)! - A repo's **Components** tab keeps its selected row in the page URL, as `?selected=`, beside the search and filters. Going back from a component's page, with the browser's **Back** button or the repo's name at the top of the page, selects that component's row again and scrolls the table to it, instead of selecting the first row. Selecting a component's name to open its page also selects its row. A shared link opens with the same row selected.
+
+- [#304](https://github.com/scoutui/scout/pull/304) [`f1728d2`](https://github.com/scoutui/scout/commit/f1728d2d590e0f78cb46c52eec1e69b7daa5a77b) Thanks [@siggerzz](https://github.com/siggerzz)! - A repo's **Adoption** tab is now called **Migrations**, since it lists the migrations and retirements in that repo. Links to the tab under its old name still open it.
+
+- [#297](https://github.com/scoutui/scout/pull/297) [`b54133a`](https://github.com/scoutui/scout/commit/b54133ab533e91ff234f44dbef45f5c79871320d) Thanks [@siggerzz](https://github.com/siggerzz)! - A component's details panel now gives its change since the first day on its chart, such as **32 to 40 uses since 13 Aug** or **28 fewer since 13 Aug**, rather than "in 3 months" for a history that may be shorter, or, for a deprecated component, "in the last 30 days". The chart's title no longer names a period, and its days show the year when the chart crosses one. On a repo's first scan, a deprecated component shows its single point and the **Fill in past scans** link, as other components do, and both say the same thing: **First seen in this scan.** for a component new in the scan, or **This is the repo's first scan.**
+
+- [#297](https://github.com/scoutui/scout/pull/297) [`b54133a`](https://github.com/scoutui/scout/commit/b54133ab533e91ff234f44dbef45f5c79871320d) Thanks [@siggerzz](https://github.com/siggerzz)! - Secondary text is easier to read: counts, metadata, hints and chips are now 13px rather than 12px, and column headers and chart axis labels are 12px rather than 11px. Page headers line up the same way on every page, and a long search term no longer runs underneath the search box's clear button.
+
+- [#297](https://github.com/scoutui/scout/pull/297) [`b54133a`](https://github.com/scoutui/scout/commit/b54133ab533e91ff234f44dbef45f5c79871320d) Thanks [@siggerzz](https://github.com/siggerzz)! - Tidier wording across the dashboard. A page that fails to load says what couldn't load and offers **Try again**, without a second line repeating it. Search boxes all say **Search** and end in an ellipsis, so the Adoption tab's box now reads **Search components and packages…**. The empty Packages page says packages appear once a scan is uploaded, and empty-state titles all end in a full stop. Two upload errors that could show without their details now say why the upload failed and what to do, like the others.
+
 ## 0.13.1
 
 ### Patch Changes

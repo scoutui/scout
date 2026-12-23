@@ -169,10 +169,6 @@ describe.each(["light", "dark"] as const)("palette (%s)", (theme) => {
     }
   });
 
-  it("draws the Local ring and older-version dots at ≥ 3:1 on the panel", () => {
-    expect(contrast(rgb(theme, "grey-graphic"), rgb(theme, "neutral-panel"))).toBeGreaterThanOrEqual(3);
-  });
-
   it("keeps status and teal graphics vivid: in sRGB gamut at ≥ 90% of the maximum chroma", () => {
     for (const name of ["red-graphic", "orange-graphic", "green-graphic", "teal-graphic"]) {
       const [l, c, h] = token(theme, name);
@@ -204,6 +200,14 @@ describe.each(["light", "dark"] as const)("palette (%s)", (theme) => {
         }
       }
     }
+  });
+
+  it("keeps the Everything else band apart from the Local line, quieter on the panel than each line colour and no fainter than a hairline", () => {
+    const panel = rgb(theme, "neutral-panel");
+    const other = contrast(rgb(theme, "grey-faint"), panel);
+    expect(deltaE(rgb(theme, "grey-faint"), rgb(theme, "grey-soft"))).toBeGreaterThanOrEqual(15);
+    for (const name of TAG_COLOURS) expect(other, name).toBeLessThan(contrast(rgb(theme, name), panel));
+    expect(other).toBeGreaterThanOrEqual(contrast(rgb(theme, "neutral-hairline"), panel));
   });
 
   it("steps the selected fill clear of the hover band and the panel", () => {

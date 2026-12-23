@@ -3,8 +3,8 @@ import type { RepoDelta } from "@scoutui/web-shared";
 import { movementParts, signedCount } from "@/lib/scan-diff-view";
 
 /**
- * What moved since the previous scan, as one item in the repo header's status
- * line: `+3 added · −16 removed · 4 changed since previous scan`, zero parts
+ * What moved since the previous scan, as one item in the repo header's line
+ * of facts: `+3 added · −16 removed · 4 changed since previous scan`, zero parts
  * omitted, in the repos list's words. The deprecated count's movement sits
  * beside the deprecated count instead.
  */

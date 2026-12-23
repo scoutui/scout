@@ -1,10 +1,11 @@
 "use client";
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronRight, Package, Search, X } from "lucide-react";
+import { ChevronRight, Package } from "lucide-react";
 import { PackageName } from "@/components/package-name";
-import { shortenPath } from "@/components/repos/components-table";
+import { SearchInput } from "@/components/ui/search-input";
 import { type ComponentRow, FIRST_COMPONENTS, type GroupedResult, type SearchGroup } from "@/lib/identity-search";
+import { shortenPath } from "@/lib/shorten-path";
 import { cn } from "@/lib/utils";
 
 export const count = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? "" : "s"}`;
@@ -21,16 +22,42 @@ export function marked(name: string, ranges: Array<[number, number]>): ReactNode
   return parts;
 }
 
+/** Says which written name a search found a component by. */
+export function WrittenAs({ written }: { written: NonNullable<ComponentRow<unknown>["written"]> }) {
+  return <span title={written.name} className="block truncate font-sans text-xs text-muted-foreground">written as {marked(written.name, written.matched)}</span>;
+}
+
 export const rowHover = "transition-colors hover:bg-muted/60 has-checked:bg-muted/40";
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="pb-1.5 not-first:border-t">
+    <div className="pb-1.5 group-data-boxed/list:not-first:border-t">
       <fieldset className="m-0 min-w-0 border-0 p-0">
         <legend className="px-2.5 pt-2.5 pb-1 text-label text-muted-foreground">{title}</legend>
         {children}
       </fieldset>
     </div>
+  );
+}
+
+/** A checkable row: the checkbox, an icon slot unless `icon` is left out, and the row's text. */
+export function CheckRow({ checked, onToggle, icon, children, className }: {
+  checked: boolean; onToggle: (input: HTMLInputElement) => void; icon?: ReactNode; children: ReactNode; className?: string;
+}) {
+  return (
+    <label className={cn("flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 px-2.5 py-1.5 text-xs", className)}>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onToggle(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") e.preventDefault();
+        }}
+        className="size-4 shrink-0 accent-foreground"
+      />
+      {icon === undefined ? null : <span aria-hidden className="flex w-3.5 shrink-0 justify-center">{icon}</span>}
+      {children}
+    </label>
   );
 }
 
@@ -42,7 +69,8 @@ const UNDER_PACKAGE = "ps-8.5";
 /** How long typing pauses before the result count is read out. */
 export const ANNOUNCE_AFTER_MS = 500;
 
-const localLabel = (row: { repoId?: string | undefined }) => (row.repoId ? `Local · ${row.repoId}` : "Local");
+/** Where a local component is defined: `Local`, with its repo when one repo's scans hold it. */
+export const localLabel = (row: { repoId?: string | undefined }) => (row.repoId ? `Local · ${row.repoId}` : "Local");
 
 const rowKey = <T,>(row: ComponentRow<T>) => row.componentId ?? `${row.packageName}:${row.exportName}`;
 
@@ -68,6 +96,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
   search,
   emptyText,
   listBeforeTyping = true,
+  boxed = true,
   sections,
   renderPackage,
   renderComponent,
@@ -90,6 +119,8 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
   emptyText: string;
   /** False hides the list until something is typed. */
   listBeforeTyping?: boolean | undefined;
+  /** False draws the list straight on the page, with no box around it or lines between its sections. */
+  boxed?: boolean | undefined;
   /** Draws the rows a search lists before the packages. */
   sections?: ((rows: R[]) => ReactNode) | undefined;
   renderPackage: (group: SearchGroup<T>, slot: RowSlot) => ReactNode;
@@ -180,6 +211,9 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
     const open = toggled.get(name) ?? browsing;
     const listed = all.has(name) ? [...group.rows, ...(listings.get(name) ?? []).filter((r) => !group.rows.some((g) => rowKey(g) === rowKey(r)))] : group.rows;
     const components = count(group.components, "component");
+    const shown = group.matched === null
+      ? group.inUse === undefined ? components : `${group.inUse.toLocaleString()} in use`
+      : group.inUse === undefined ? `${group.matched.toLocaleString()} of ${group.components.toLocaleString()}` : `${group.matched.toLocaleString()} ${group.matched === 1 ? "match" : "matches"}`;
     const local = group.rows.find((r) => r.local);
     return (
       <div key={`package:${name}`}>
@@ -189,8 +223,8 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
             className: "font-mono",
             children: (
               <span title={name} className="grid min-w-0 flex-1 gap-px">
-                <PackageName name={name} />
-                {local ? <span className="truncate font-sans text-muted-foreground">{localLabel(local)}</span> : null}
+                <PackageName name={name} wrap />
+                {local ? <span className="truncate font-sans text-xs text-muted-foreground">{localLabel(local)}</span> : null}
               </span>
             ),
           })}
@@ -199,11 +233,11 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
               type="button"
               aria-expanded={open}
               aria-controls={id}
-              aria-label={group.matched === null ? `Show the ${components} in ${name}` : `Show ${group.matched.toLocaleString()} of ${components} in ${name}`}
+              aria-label={group.inUse !== undefined ? `Show components in ${name}, ${shown}` : group.matched === null ? `Show the ${components} in ${name}` : `Show ${shown} components in ${name}`}
               onClick={() => setToggled(new Map(toggled).set(name, !open))}
-              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md ps-1.5 pe-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
+              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-sm ps-1.5 pe-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
             >
-              {group.matched === null ? components : `${group.matched.toLocaleString()} of ${group.components.toLocaleString()}`}
+              {shown}
               <ChevronRight aria-hidden className={cn("size-3.5 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
             </button>
           ) : null}
@@ -234,8 +268,9 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
   /** A component's row, under its open package with `underPackage`, where only screen readers hear the package's name. */
   const componentRow = (row: ComponentRow<T>, underPackage = false) => {
     const path = row.disambiguator ? (
-      <span title={row.disambiguator} className="text-muted-foreground"> {shortenPath(row.disambiguator)}</span>
+      <span title={row.disambiguator} className="font-mono text-xs text-muted-foreground"> {shortenPath(row.disambiguator)}</span>
     ) : null;
+    const written = row.written ? <WrittenAs written={row.written} /> : null;
     return (
       <div key={`component:${rowKey(row)}`} className={cn("flex min-w-0", rowHover)}>
         {renderComponent(row, {
@@ -244,7 +279,8 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
             row.local && !underPackage ? (
               <span className="flex min-w-0 flex-1 flex-col gap-px">
                 <span className="truncate">{marked(row.exportName, row.matched)}{path}</span>
-                <span className="truncate font-sans text-muted-foreground">{localLabel(row)}</span>
+                {written}
+                <span className="truncate font-sans text-xs text-muted-foreground">{localLabel(row)}</span>
               </span>
             ) : (
               <span className="min-w-0 flex-1 truncate">
@@ -254,6 +290,7 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
                 ) : null}
                 {row.local ? <span className="sr-only"> {localLabel(row)}</span> : null}
                 {path}
+                {written}
               </span>
             ),
         })}
@@ -264,27 +301,19 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
   return (
     <div ref={root} className={cn("flex min-h-0 flex-col gap-3", className)}>
       <div className={cn("flex flex-none flex-col gap-2", searchClassName)}>
-        <search
-          ref={box}
-          className={cn(
-            "focus-field flex h-9 min-w-0 items-center gap-2 rounded-lg border ps-2.5 pe-1 dark:bg-input/30",
-            invalid ? "border-destructive ring-3 ring-destructive/20 dark:border-destructive/50 dark:ring-destructive/40" : "border-control",
-          )}
-        >
-          <Search aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-          {label ? (
-            <label htmlFor={inputId} className="sr-only">
-              {label}
-            </label>
-          ) : null}
-          <input
+        <search ref={box}>
+          <SearchInput
             ref={input}
             id={inputId}
             type="search"
             value={query}
-            onChange={(e) => changeQuery(e.target.value)}
+            onValueChange={(next) => {
+              changeQuery(next);
+              input.current?.focus();
+            }}
             onKeyDown={onKeyDown}
             placeholder={placeholder}
+            aria-label={label}
             aria-describedby={describedBy}
             aria-controls={resultsId}
             aria-invalid={invalid || undefined}
@@ -292,33 +321,19 @@ export function GroupedSearch<T, R extends { kind: string } = never>({
             autoCorrect="off"
             autoCapitalize="none"
             spellCheck={false}
-            className="h-full min-w-0 flex-1 bg-transparent font-mono text-base placeholder:font-sans placeholder:text-sm placeholder:text-muted-foreground sm:text-xs [&::-webkit-search-cancel-button]:hidden"
           />
-          {query !== "" ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => {
-                changeQuery("");
-                input.current?.focus();
-              }}
-              className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground active:bg-accent"
-            >
-              <X aria-hidden className="size-3.5" />
-            </button>
-          ) : null}
         </search>
         <output className="sr-only">{announced}</output>
       </div>
 
       <div ref={scroller} id={resultsId} hidden={!browsing && !listBeforeTyping} className={cn("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable]", listClassName)}>
         {!empty ? (
-          <div className="overflow-clip rounded-lg border">
+          <div data-boxed={boxed || undefined} className="group/list data-boxed:overflow-clip data-boxed:rounded-md data-boxed:border">
             {rows.length > 0 ? sections?.(rows) : null}
             {groups.length > 0 ? <Section title="Packages">{groups.map(packageRow)}</Section> : null}
             {unpackaged.length > 0 ? <Section title="No package">{unpackaged.map((row) => componentRow(row))}</Section> : null}
             {message ? (
-              <p aria-hidden className="border-t px-2.5 py-2 text-xs text-muted-foreground">
+              <p aria-hidden className="px-2.5 group-data-boxed/list:border-t py-2 text-xs text-muted-foreground">
                 {message}
               </p>
             ) : null}

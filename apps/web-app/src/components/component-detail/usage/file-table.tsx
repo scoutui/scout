@@ -1,25 +1,28 @@
 "use client";
 import { ArrowUpRight, ChevronRight, ChevronsUpDown } from "lucide-react";
+import Link from "next/link";
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { OccurrencePropChip } from "@scoutui/web-shared";
 import { callJsx, cellTitle, type UsageCallLine, type UsageCell, type UsageCellValue, type UsageFile, type UsageLineCell, type UsageOwner, type UsageSection, type UsageSortKey, type UsageValueColumn, type UsageView } from "@scoutui/web-shared/client";
+import { Button } from "@/components/ui/button";
 import { ariaSort, SortButton } from "@/components/ui/sortable";
 import { TableHead } from "@/components/ui/table";
+import { componentHref } from "@/lib/component-href";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
-import { pushQuery, useHrefWith, useKeepPlace, useKept } from "@/lib/usage-url";
+import { useKeepPlace, useKept } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
-import { CopyListButton, type CopyOutcome } from "./usage-toolbar";
+import { CopyListButton, type CopyOutcome, GUTTERS } from "./usage-toolbar";
 
 /** The most of a prop's JSX a call line shows before cutting its value short. */
 const PROP_MAX = 40;
 
-const TH = "h-9 border-b bg-muted px-3 text-left align-middle font-medium text-muted-foreground";
-const SORT_TH =
-  "[&_button]:min-h-6 [&_button]:cursor-pointer [&_button]:rounded-sm [&_button]:transition-colors [&_button]:duration-150 [&_button]:ease-out [&_button]:motion-reduce:transition-none [&_button:hover]:text-foreground";
+/** The line under a heading, from the text's start to the row's end. */
+const LINE = "after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-border";
+const TH = "h-9 bg-background pe-6 ps-0 text-left align-middle text-label text-muted-foreground";
+/** The Uses column's cells: the number ends where the page's text does. */
+const USES = "pe-4 ps-0 text-right tabular-nums sm:pe-3";
 const HEAD_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem))" };
 const SECTION_TOP = { top: "calc(var(--pin-top, 3.5rem) + var(--bar-h, 3rem) + var(--head-h, 0px))" };
-
-type HrefWith = ReturnType<typeof useHrefWith>;
 
 /**
  * The files in view, one row each, grouped into the view's sections. A row opens to one line per call site. Rows start
@@ -32,6 +35,7 @@ type HrefWith = ReturnType<typeof useHrefWith>;
 export function FileTable({
   view,
   few,
+  repoId,
   source,
   columns,
   onSort,
@@ -40,13 +44,13 @@ export function FileTable({
 }: {
   view: UsageView;
   few: boolean;
+  repoId: string;
   source: SourceRef | null;
   columns: readonly UsageValueColumn[];
   onSort: (key: UsageSortKey) => void;
   copied: { folder: string | null; outcome: CopyOutcome } | null;
   onCopyFolder: (section: UsageSection) => void;
 }) {
-  const hrefWith = useHrefWith();
   const [allOpen, setAllOpen] = useKept<boolean | null>("allOpen", null);
   const [toggled, setToggled] = useKept<ReadonlyMap<string, boolean>>("toggled", new Map());
   const base = allOpen ?? view.rowsOpen;
@@ -67,47 +71,47 @@ export function FileTable({
   }, []);
   const cols = 3 + columns.length;
   const { key: sortKey, dir } = view.sort;
-  const th = cn(TH, !few && "sticky z-10");
+  const th = cn(TH, few ? "relative" : "sticky z-10");
   const headTop = few ? undefined : HEAD_TOP;
 
   return (
-    <table ref={tableRef} className="w-full table-fixed border-separate border-spacing-0 text-sm">
+    <table ref={tableRef} className="w-full table-fixed border-separate border-spacing-0 text-sm [&_tbody]:before:block [&_tbody]:before:h-1">
       <colgroup>
-        <col className="w-9 md:w-10" />
+        <col className="w-8 sm:w-6" />
         <col />
         {columns.map((c) => (
           <col key={c.prop} style={{ width: c.width }} />
         ))}
-        <col className="w-12 md:w-24" />
+        <col className="w-16 md:w-23" />
       </colgroup>
       <thead ref={headRef} className="hidden md:table-header-group">
         <tr>
-          <th scope="col" className={cn(th, "pl-4 pr-0")} style={headTop}>
-            <button
-              type="button"
+          <th scope="col" className={cn(th, "pe-0")} style={headTop}>
+            <Button
+              variant="ghost"
+              size="icon-xs"
               onClick={() => {
                 setAllOpen(!base);
                 setToggled(new Map());
               }}
               aria-label={base ? "Collapse all rows" : "Expand all rows"}
               title={base ? "Collapse all rows" : "Expand all rows"}
-              className="flex size-6 cursor-pointer items-center justify-center rounded-sm transition-colors duration-150 ease-out hover:bg-card hover:text-foreground motion-reduce:transition-none"
             >
               <ChevronsUpDown aria-hidden className="size-3.5" />
-            </button>
+            </Button>
           </th>
-          <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={cn(th, SORT_TH)} style={headTop}>
+          <TableHead scope="col" aria-sort={ariaSort("file", sortKey, dir)} className={cn(th, LINE)} style={headTop}>
             <SortButton label="File" sortKey="file" current={sortKey} dir={dir} onClick={onSort} />
           </TableHead>
           {columns.map((c) => {
             const key: UsageSortKey = `prop:${c.prop}`;
             return (
-              <th key={c.prop} scope="col" aria-sort={ariaSort(key, sortKey, dir)} className={cn(th, "font-mono text-xs font-normal", SORT_TH)} style={headTop}>
+              <th key={c.prop} scope="col" aria-sort={ariaSort(key, sortKey, dir)} className={cn(th, LINE, "font-mono")} style={headTop}>
                 <SortButton label={c.prop} sortKey={key} current={sortKey} dir={dir} onClick={onSort} title={c.prop.length > 14 ? c.prop : undefined} />
               </th>
             );
           })}
-          <TableHead scope="col" aria-sort={ariaSort("uses", sortKey, dir)} className={cn(th, "pl-3 pr-4 text-right", SORT_TH)} style={headTop}>
+          <TableHead scope="col" aria-sort={ariaSort("uses", sortKey, dir)} className={cn(th, LINE, USES, "after:end-3")} style={headTop}>
             <SortButton label="Uses" sortKey="uses" current={sortKey} dir={dir} onClick={onSort} align="right" />
           </TableHead>
         </tr>
@@ -115,17 +119,16 @@ export function FileTable({
       {view.sections.map((section, i) => (
         <tbody key={section.key ?? "all"}>
           <SectionHeading section={section} byPackage={view.byPackage} cols={cols} first={i === 0} pinned={!few} outcome={section.key !== null && section.key === copied?.folder ? copied.outcome : null} onCopy={() => onCopyFolder(section)} />
-          {section.files.map((file, j) => (
+          {section.files.map((file) => (
             <FileRow
               key={file.path}
               file={file}
-              first={j === 0}
               open={toggled.get(file.path) ?? base}
               onToggle={() => toggle(file.path)}
               columns={columns}
               cols={cols}
               source={source}
-              hrefWith={hrefWith}
+              repoId={repoId}
             />
           ))}
         </tbody>
@@ -147,25 +150,20 @@ function headingTitle(section: UsageSection, byPackage: boolean): string | undef
  */
 function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCopy }: { section: UsageSection; byPackage: boolean; cols: number; first: boolean; pinned: boolean; outcome: CopyOutcome | null; onCopy: () => void }) {
   if (section.label === null && section.shared === null) return null;
-  const cell = cn("bg-card pb-1 pt-2", pinned && "sticky z-[5]", !first && "border-t");
+  const cell = cn("bg-background py-2", pinned ? "sticky z-[5]" : "relative", !first && "before:absolute before:inset-x-0 before:top-0 before:h-px before:bg-border");
   const top = pinned ? SECTION_TOP : undefined;
   return (
     <tr className="group/g">
-      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, "px-4 text-left font-normal")} style={top}>
-        <div className="flex min-h-6 min-w-0 items-center gap-2">
-          <span className="flex min-w-0 items-baseline gap-1.5 font-mono text-xs" title={headingTitle(section, byPackage)}>
-            {section.label !== null ? <span className="shrink-0 font-medium">{section.label}</span> : null}
-            {section.label !== null && section.shared !== null ? (
-              <span aria-hidden className="shrink-0 text-muted-foreground">
-                ·
-              </span>
-            ) : null}
-            {section.shared !== null ? <span className="min-w-0 truncate text-muted-foreground">{section.shared}</span> : null}
+      <th colSpan={section.label === null ? cols : cols - 1} scope="rowgroup" className={cn(cell, GUTTERS, "text-left font-normal before:start-4 sm:before:start-6")} style={top}>
+        <div className="flex h-5 min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-baseline gap-2" title={headingTitle(section, byPackage)}>
+            {section.label !== null ? <span className="shrink-0 font-semibold">{section.label}</span> : null}
+            {section.shared !== null ? <span className="min-w-0 truncate text-xs text-muted-foreground">{section.shared}</span> : null}
           </span>
           {section.label !== null ? (
             <span
               className={cn(
-                "ml-auto opacity-0 transition-opacity duration-150 ease-out group-focus-within/g:opacity-100 group-hover/g:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100",
+                "ml-auto opacity-0 transition-opacity group-focus-within/g:opacity-100 group-hover/g:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100",
                 outcome !== null && "opacity-100",
               )}
             >
@@ -175,7 +173,7 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
         </div>
       </th>
       {section.label !== null ? (
-        <td className={cn(cell, "pl-2 pr-3 text-right text-xs leading-6 tabular-nums text-muted-foreground md:pl-3 md:pr-4")} style={top}>
+        <td className={cn(cell, USES, "text-muted-foreground before:end-4 sm:before:end-3")} style={top}>
           <span className="sr-only">Uses: </span>
           {section.calls.toLocaleString()}
         </td>
@@ -186,27 +184,25 @@ function SectionHeading({ section, byPackage, cols, first, pinned, outcome, onCo
 
 function FileRow({
   file,
-  first,
   open,
   onToggle,
   columns,
   cols,
   source,
-  hrefWith,
+  repoId,
 }: {
   file: UsageFile;
-  first: boolean;
   open: boolean;
   onToggle: () => void;
   columns: readonly UsageValueColumn[];
   cols: number;
   source: SourceRef | null;
-  hrefWith: HrefWith;
+  repoId: string;
 }) {
   const firstLine = file.lines[0];
   const href = firstLine && source ? sourceFileUrl(source.remote, source.commit, file.path, firstLine.line) : null;
   const owners = open ? file.owners : null;
-  const td = cn("py-1.5 align-top", !first && "border-t");
+  const td = "py-2 align-baseline";
 
   return (
     <>
@@ -217,36 +213,36 @@ function FileRow({
           if (window.getSelection()?.toString()) return;
           onToggle();
         }}
-        className={cn("cursor-pointer transition-colors duration-150 ease-out hover:bg-muted/50 active:bg-muted motion-reduce:transition-none", open && "bg-muted/30")}
+        className={cn("cursor-pointer transition-colors hover:bg-muted/50 active:bg-muted", open && "bg-muted/30")}
       >
-        <td className={cn(td, "pl-3 pr-0 md:pl-4")}>
+        <td className="py-1.5 align-top max-sm:ps-1">
           <button
             type="button"
             onClick={onToggle}
             aria-expanded={open}
             aria-label={`Uses in ${file.path}`}
-            className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground motion-reduce:transition-none"
+            className="flex size-6 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground motion-reduce:transition-none"
           >
-            <ChevronRight aria-hidden className={cn("size-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none", open && "rotate-90")} />
+            <ChevronRight aria-hidden className={cn("size-4 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
           </button>
         </td>
-        <td className={cn(td, "px-3 md:pr-0")}>
+        <td className={cn(td, "pe-6 ps-0")}>
           {href && firstLine ? (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
               title={`Open ${file.path} at line ${firstLine.line}`}
-              className="group/link relative inline-flex max-w-full shrink-0 items-center gap-1 rounded-sm font-mono text-sm leading-6 text-foreground decoration-muted-foreground/60 underline-offset-2 hover:underline"
+              className="group/link relative inline-flex max-w-full shrink-0 items-center gap-1 rounded-sm text-foreground decoration-muted-foreground/60 underline-offset-2 hover:underline"
             >
               <FileName file={file} />
               <ArrowUpRight
                 aria-hidden
-                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out group-hover/link:opacity-100 group-focus-visible/link:opacity-100 motion-reduce:transition-none"
+                className="size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/link:opacity-100 group-focus-visible/link:opacity-100 motion-reduce:transition-none"
               />
             </a>
           ) : (
-            <span className="flex max-w-full font-mono text-sm leading-6" title={file.path}>
+            <span className="flex max-w-full" title={file.path}>
               <FileName file={file} />
             </span>
           )}
@@ -257,11 +253,11 @@ function FileRow({
           ) : null}
         </td>
         {columns.map((c) => (
-          <td key={c.prop} className={cn(td, "hidden px-3 md:table-cell")}>
+          <td key={c.prop} className={cn(td, "hidden pe-6 ps-0 md:table-cell")}>
             <ValueCell prop={c.prop} cell={file.cells[c.prop]} />
           </td>
         ))}
-        <td className={cn(td, "pl-2 pr-3 text-right text-xs leading-6 tabular-nums md:pl-3 md:pr-4")}>
+        <td className={cn(td, USES, "font-medium")}>
           <span className="sr-only">Uses: </span>
           {file.calls.toLocaleString()}
         </td>
@@ -269,9 +265,9 @@ function FileRow({
       {open && owners ? (
         <tr className="bg-muted/30">
           <td />
-          <td colSpan={cols - 1} className="px-3 pb-0.5 md:pr-4">
+          <td colSpan={cols - 1} className="pb-0.5 pe-4 ps-0 sm:pe-3">
             <p className="break-words text-xs leading-5 text-muted-foreground">
-              Rendered by <Owners owners={owners} hrefWith={hrefWith} />
+              Rendered by <Owners owners={owners} repoId={repoId} />
             </p>
           </td>
         </tr>
@@ -286,7 +282,7 @@ function FileRow({
               owners={owners ? [] : line.owners}
               columns={columns}
               source={source}
-              hrefWith={hrefWith}
+              repoId={repoId}
             />
           ))
         : null}
@@ -324,7 +320,7 @@ function ValueCell({ prop, cell }: { prop: string; cell: UsageCell | undefined }
   if (!cell || !head) return null;
   const title = cellTitle(cell);
   return (
-    <span className="flex min-w-0 items-baseline gap-1.5 text-xs leading-6" title={title}>
+    <span className="flex min-w-0 items-baseline gap-1.5 text-xs/4" title={title}>
       <span className="sr-only">{prop}: </span>
       <CellText value={head} />
       {cell.more ? (
@@ -425,7 +421,7 @@ function CallRow({
   owners,
   columns,
   source,
-  hrefWith,
+  repoId,
 }: {
   path: string;
   line: UsageCallLine;
@@ -433,7 +429,7 @@ function CallRow({
   owners: readonly UsageOwner[];
   columns: readonly UsageValueColumn[];
   source: SourceRef | null;
-  hrefWith: HrefWith;
+  repoId: string;
 }) {
   const href = source ? sourceFileUrl(source.remote, source.commit, path, line.line) : null;
   const chips = line.props.filter((c) => !columns.some((col) => col.prop === c.name));
@@ -442,7 +438,7 @@ function CallRow({
   return (
     <tr className="bg-muted/30">
       <td className={td} />
-      <td className={cn(td, "px-3 md:pr-0")}>
+      <td className={cn(td, "pe-6 ps-0")}>
         <div className="flex min-w-0 items-baseline gap-x-3 font-mono text-xs leading-5">
           {href ? (
             <a
@@ -451,7 +447,7 @@ function CallRow({
               rel="noopener noreferrer"
               aria-label={`Open ${path} at line ${line.line}`}
               title={`Open ${path} at line ${line.line}`}
-              className="w-[5ch] shrink-0 cursor-pointer rounded-sm py-0.5 tabular-nums text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+              className="w-[5ch] shrink-0 cursor-pointer rounded-sm py-0.5 tabular-nums text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
             >
               :{line.line}
             </a>
@@ -470,7 +466,7 @@ function CallRow({
             })}
             {line.writtenName ? (
               <span className="whitespace-nowrap font-sans">
-                Imported as <span className="font-mono">{line.writtenName}</span>
+                Written as <span className="font-mono">{line.writtenName}</span>
               </span>
             ) : null}
             {line.via ? (
@@ -480,7 +476,7 @@ function CallRow({
             ) : null}
             {owners.length > 0 ? (
               <span className="min-w-0 break-words font-sans">
-                Rendered by <Owners owners={owners} hrefWith={hrefWith} />
+                Rendered by <Owners owners={owners} repoId={repoId} />
               </span>
             ) : null}
           </span>
@@ -489,7 +485,7 @@ function CallRow({
       {columns.map((c) => {
         const cell = line.cells[c.prop];
         return (
-          <td key={c.prop} className={cn(td, "hidden px-3 md:table-cell")}>
+          <td key={c.prop} className={cn(td, "hidden pe-6 ps-0 md:table-cell")}>
             {cell === undefined ? null : <CallValue prop={c.prop} cell={cell} />}
           </td>
         );
@@ -500,33 +496,20 @@ function CallRow({
 }
 
 /**
- * Each owner as a link to Composition with that owner pinned, joined by commas. A plain click opens it without a page
- * load, after keeping the reader's place for Back.
+ * Each owner as a link to its own page, joined by commas. Following one keeps the reader's place, for Back.
  */
-function Owners({ owners, hrefWith }: { owners: readonly UsageOwner[]; hrefWith: HrefWith }) {
+function Owners({ owners, repoId }: { owners: readonly UsageOwner[]; repoId: string }) {
   const keepPlace = useKeepPlace();
-  return owners.map((owner, i) => {
-    const params = { tab: "composition", pin: `up:${owner.componentId}` };
-    const label = `Show ${owner.displayName} in Composition`;
-    return (
-      <Fragment key={owner.componentId}>
-        {i > 0 ? ", " : null}
-        <a
-          href={hrefWith(params)}
-          aria-label={label}
-          title={label}
-          onClick={(e) => {
-            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-            e.preventDefault();
-            keepPlace();
-            pushQuery(params);
-            window.scrollTo({ top: 0 });
-          }}
-          className="cursor-pointer rounded-sm font-mono text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
-        >
-          {owner.displayName}
-        </a>
-      </Fragment>
-    );
-  });
+  return owners.map((owner, i) => (
+    <Fragment key={owner.componentId}>
+      {i > 0 ? ", " : null}
+      <Link
+        href={componentHref(repoId, owner.componentId)}
+        onClick={keepPlace}
+        className="cursor-pointer rounded-sm text-muted-foreground underline decoration-dotted underline-offset-2 transition-colors hover:text-foreground hover:decoration-solid motion-reduce:transition-none"
+      >
+        {owner.displayName}
+      </Link>
+    </Fragment>
+  ));
 }

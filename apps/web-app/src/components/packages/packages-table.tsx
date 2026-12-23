@@ -9,6 +9,7 @@ import {
 import { CellLink } from "@/components/ui/cell-link";
 import { deprecatedComponentsHref } from "@/lib/package-facets";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
+import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { TagChips } from "@/components/tags/tag-chip";
 import { versionRangeLabel } from "@/lib/version-order";
 
@@ -41,26 +42,26 @@ export function PackagesTable({
   );
 
   return (
-    <Table containerClassName="max-h-[70vh] overflow-y-auto">
-      {/* Below sm the rows stack, so there are no headers and no sorting. */}
-      <TableHeader className="sticky top-0 z-10 hidden sm:table-header-group">
+    <Table flush>
+      {/* Below md a row keeps its name and uses, and the rest goes under the name. */}
+      <TableHeader className="pin-under-top-bar z-20">
         <TableRow>
           <TableHead className="w-full" aria-sort={ariaSort("packageName", sortKey, sortDir)}>
             <SortButton label="Package" sortKey="packageName" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
-          <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("consumerCount", sortKey, sortDir)}>
+          <TableHead className="text-right max-md:hidden" aria-sort={ariaSort("consumerCount", sortKey, sortDir)}>
             <SortButton label="Repos" sortKey="consumerCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
-          <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
+          <TableHead className="text-right max-md:hidden" aria-sort={ariaSort("componentCount", sortKey, sortDir)}>
             <SortButton label="Components" sortKey="componentCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
-          <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("distinctVersionCount", sortKey, sortDir)}>
+          <TableHead className="text-right max-md:hidden" aria-sort={ariaSort("distinctVersionCount", sortKey, sortDir)}>
             <SortButton label="Version" sortKey="distinctVersionCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
-          <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
+          <TableHead className="text-right max-md:after:end-3!" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
             <SortButton label="Uses" sortKey="totalOccurrences" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
-          <TableHead className="whitespace-nowrap text-right" aria-sort={ariaSort("deprecatedCount", sortKey, sortDir)}>
+          <TableHead className="text-right max-md:hidden" aria-sort={ariaSort("deprecatedCount", sortKey, sortDir)}>
             <SortButton label="Deprecated" sortKey="deprecatedCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
         </TableRow>
@@ -69,43 +70,37 @@ export function PackagesTable({
         {visible.map(p => {
           const href = deprecatedOnly ? deprecatedComponentsHref(p.packageName) : `/packages/${encodeURIComponent(p.packageName)}`;
           return (
-            <TableRow key={p.packageName} className="cursor-pointer hover:bg-muted/50">
-              <CellLink href={href} cellClassName="w-full max-w-0" title={p.packageName}>
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-mono text-sm">{p.packageName}</span>
+            <TableRow key={p.packageName}>
+              <CellLink href={href} cellClassName="w-full max-w-0" className="scroll-mt-24 whitespace-normal" title={p.packageName}>
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium">
+                  <span className="min-w-0 wrap-anywhere"><SlashBreaks text={p.packageName} /></span>
                   {p.tags?.length ? <TagChips tags={p.tags} /> : null}
                 </span>
-                {/* Stacked summary tier below sm. */}
-                <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 whitespace-normal text-xs tabular-nums text-muted-foreground sm:hidden">
-                  <span>{p.consumerCount.toLocaleString()} {p.consumerCount === 1 ? "repo" : "repos"}</span>
-                  <span aria-hidden className="text-border">·</span>
-                  <span>{p.componentCount.toLocaleString()} {p.componentCount === 1 ? "component" : "components"}</span>
-                  <span aria-hidden className="text-border">·</span>
-                  <span className="font-mono">{versionRangeLabel(p.versionRange) ?? "unversioned"}</span>
-                  <span aria-hidden className="text-border">·</span>
-                  <span>{plural(p.totalOccurrences, "use")}</span>
+                <span className="flex flex-wrap items-baseline gap-x-4 text-xs/6 tabular-nums text-muted-foreground md:hidden">
+                  <span>{plural(p.consumerCount, "repo")}</span>
+                  <span>{plural(p.componentCount, "component")}</span>
+                  {p.versionRange ? <span className="font-mono">{versionRangeLabel(p.versionRange)}</span> : <span>unversioned</span>}
+                  {p.deprecatedCount > 0 ? (
+                    <span className="inline-flex items-center gap-1.5 font-medium text-status-warn-text">
+                      <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+                      {p.deprecatedCount.toLocaleString()} deprecated in use
+                    </span>
+                  ) : null}
                 </span>
-                {p.deprecatedCount > 0 ? (
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-status-warn-text sm:hidden">
-                    <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-                    <span className="tabular-nums">{p.deprecatedCount.toLocaleString()}</span>
-                    deprecated in use
-                  </span>
-                ) : null}
               </CellLink>
-              <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className="text-right tabular-nums">
+              <CellLink href={href} tabIndex={-1} cellClassName="max-md:hidden" className="text-right tabular-nums text-muted-foreground">
                 {p.consumerCount.toLocaleString()}
               </CellLink>
-              <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className="text-right tabular-nums">
+              <CellLink href={href} tabIndex={-1} cellClassName="max-md:hidden" className="text-right tabular-nums text-muted-foreground">
                 {p.componentCount.toLocaleString()}
               </CellLink>
-              <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className="text-right">
+              <CellLink href={href} tabIndex={-1} cellClassName="max-md:hidden" className="text-right text-muted-foreground">
                 <VersionCell pkg={p} />
               </CellLink>
-              <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className="text-right tabular-nums">
+              <CellLink href={href} tabIndex={-1} cellClassName="max-md:align-top" className="text-right font-medium tabular-nums">
                 {p.totalOccurrences.toLocaleString()}
               </CellLink>
-              <CellLink href={href} tabIndex={-1} cellClassName="hidden sm:table-cell" className={`text-right tabular-nums ${p.deprecatedCount > 0 ? "font-medium text-status-warn-text" : "text-muted-foreground"}`}>
+              <CellLink href={href} tabIndex={-1} cellClassName="max-md:hidden" className={`text-right tabular-nums ${p.deprecatedCount > 0 ? "font-medium text-status-warn-text" : "text-muted-foreground"}`}>
                 {p.deprecatedCount.toLocaleString()}
               </CellLink>
             </TableRow>
@@ -121,13 +116,11 @@ function VersionCell({ pkg }: { pkg: PackageSummary }) {
   const label = versionRangeLabel(pkg.versionRange);
   if (label === null) {
     return (
-      <span className="text-muted-foreground" title="No version recorded">
-        —
-      </span>
+      <span title="No version recorded">—</span>
     );
   }
   return (
-    <span className="whitespace-nowrap font-mono text-xs tabular-nums" title={plural(pkg.distinctVersionCount, "version")}>
+    <span className="ms-auto block w-max max-w-40 font-mono text-xs/5 wrap-anywhere whitespace-normal tabular-nums" title={plural(pkg.distinctVersionCount, "version")}>
       {label}
     </span>
   );

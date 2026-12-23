@@ -17,8 +17,8 @@ export function visibilityTitle(visibility: ChartVisibility, mine: boolean): str
 export function ChartVisibilityLabel({ visibility, mine }: { visibility: ChartVisibility; mine: boolean }) {
   const { label, icon: Icon } = VISIBILITY[visibility];
   return (
-    <span className="inline-flex items-center gap-1" title={visibilityTitle(visibility, mine)}>
-      <Icon aria-hidden className="size-3" />
+    <span className="inline-flex items-baseline gap-1" title={visibilityTitle(visibility, mine)}>
+      <Icon aria-hidden className="size-3 self-center" />
       {label}
     </span>
   );

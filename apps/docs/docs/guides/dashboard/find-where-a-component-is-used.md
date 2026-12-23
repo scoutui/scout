@@ -1,50 +1,71 @@
 ---
-description: "Open a component to see every repo that uses it and which version each is on, then the props, values, files and lines that use it in one repo."
+description: "Find every repo that uses a component and which version each is on, then the props, values, files, and lines that use it in one repo."
 sidebar_label: "Find where a component is used"
 ---
 
 # Find where a component is used
 
-Every [component](/docs/reference/glossary#component) has a page that shows where it is used: across every repo, and inside one repo down to the file and line. For example, open `Button` from `@acme/ui` to see that `storefront` and `checkout` both use it and which version each is on, then which files in `storefront` still set `variant="secondary"`.
+The dashboard shows which code uses a [component](/docs/reference/glossary#component): which repos have it, then which files and lines in each repo. For example, open `Button` from `@acme/ui` to see that `storefront` and `checkout` both use it and which version each is on, then which files in `storefront` still set `variant="secondary"`.
 
 This page assumes the dashboard already has scans uploaded. If it has none, start with [Explore the dashboard](/docs/tutorials/explore-the-dashboard).
 
-## Open a component across repos
+## Search from any page
 
-1. Select **packages** in the top navigation.
+Search finds components, packages, repos, [lifecycle records](/docs/reference/glossary#lifecycle-record), and charts by name, across every repo.
+
+1. Select **Search** in the top bar, which is a magnifying glass icon on a phone. From the keyboard, press **⌘K** on a Mac or **Ctrl+K** elsewhere. Those keys work even while you're typing in a field.
+2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, **Repos**, **Migrations**, and **Charts**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`.
+3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its package's page, with [its repos listed](#see-which-repos-use-a-component). A lifecycle record opens on [its chart](/docs/guides/dashboard/charts#migration-and-retirement-charts), or on the **Migrations** page if it has none.
+
+**Components** also finds a component by a name files write for it, so `Menu.Item` finds a component named `Item` that files write as `<Menu.Item>`. The result then reads `written as Menu.Item`.
+
+**Migrations** also finds a lifecycle record by what replaces it, so `button` lists every record whose replacement is `Button`. **Charts** lists only the charts you can open.
+
+Press **Esc** to close search.
+
+When you're not typing in a field, **/** opens search too, except on a component's page with a search box, where it goes to that box. No key opens search while a dialog or sheet is open.
+
+Before you type, **Recent** lists the last five repos, packages, components, charts, migrations, and retirements you opened. Your browser keeps the list, and clears it when someone else signs in there.
+
+Below it, search offers [Editors and Admins](/docs/guides/manage-people-and-roles) two actions: **Add migration record**, which opens a new record on the **Migrations** page, and **New chart**, which opens the chart builder.
+
+Search loads components, packages, and repos the first time you open it, and keeps them until you reload the page. Reload to find anything uploaded since. Lifecycle records and charts are up to date each time you open search.
+
+## See which repos use a component
+
+1. Select **Packages** in the top navigation.
 2. Type `@acme/ui` into the search box and open the package's row.
-3. In the package page's **Components** table, search for `Button` and select its name.
+3. In the package page's **Components** table, search for `Button` and select it.
 
-![The page for components.Option from react-select across repos, with the version bar, deprecated in 2 of 2 repos, the Retired line and the Used in table](/img/dashboard/component-across-repos.png)
+If one repo has the component, its page for that repo opens. If several do, the row opens to list them, most [uses](/docs/reference/glossary#use) first, with the [version](/docs/reference/glossary#version) installed in each. Select a repo to open the component's page there.
 
-The header gives the component's type, how many repos use it and its total [uses](/docs/reference/glossary#use). For a component from a package, it also gives the range of [versions](/docs/reference/glossary#version) those repos are on, such as `3.1.0 – 4.2.0`. If the component is [deprecated](/docs/reference/glossary#deprecated), the header says so, for example **deprecated in 5 of 5 repos**, with a line naming its replacement or reading **Retired**.
+A [web component](/docs/reference/glossary#web-component) that no scan links to a package isn't on any package page. [Search](#search-from-any-page) for its tag instead: if several repos use it, its page lists them.
 
-The **Used in** table has one row per repo whose latest scan includes the component, heaviest users first:
-
-- **Version**: the version installed in that repo.
-- **Deprecated**: whether a [lifecycle record](/docs/reference/glossary#lifecycle-record) covers the component.
-- **Committed**: the date of the commit that repo's numbers come from.
-
-Select a row to open the component's page for that repo.
-
-A component [defined in the repo](/docs/reference/glossary#local) is listed under its workspace package, or under the repo's [root package](/docs/reference/artifact#root-package) when it is outside every workspace package. A scan from an older CLI version doesn't list such a component under any package: open it from the repo, or scan again with the latest CLI.
+Scout lists a component [defined in the repo](/docs/reference/glossary#local) under its workspace package, or under the repo's [root package](/docs/reference/artifact#root-package) when it's outside every workspace package. A scan from an older CLI version doesn't list such a component under any package: open it from the repo, or scan again with the latest CLI.
 
 ## Open a component in one repo
 
-1. Select **repos** in the top navigation and open the repo.
+1. Select **Repos** in the top navigation and open the repo.
 2. On the **Components** tab, search for `Button` and select its name. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo) for the filters.
 
-Badges beside the name show its origin (**External** or **Local**), its type (**React**, **Vue**, **Web component** or **Undefined element**), and **Deprecated** when a lifecycle record covers it. **From** names its package, followed by the entry point when it was imported from a subpath (`button` for `@acme/ui/button`), the installed version and, for a component defined in the repo, the file and line after **defined at**.
+A **Deprecated** badge sits beside the name when a lifecycle record covers the component.
+
+The line under the name starts with its type: **React**, **Vue**, **Web component**, or **Undefined element**. Then it says where the component comes from:
+
+- For an [external](/docs/reference/glossary#external) component, **From** names its package and the installed version. When the code imports the component from a subpath, the entry point follows the package name, such as `button` for `@acme/ui/button`.
+- For a [local](/docs/reference/glossary#local) component, **Defined in this repo** names the workspace package it's in, if any, as in `Defined in @acme/ui in this repo`. The file and line it's defined at come next, such as `packages/ui/src/Button.tsx:4:16`.
+
+A line under that names its replacement or reads **Retired**, when a lifecycle record covers it.
 
 The page always shows the repo's latest scan, even when the repo page is showing an [older scan](/docs/guides/dashboard/repos#look-at-an-older-scan).
 
-It has two tabs: **Usage** (the default) and **Composition**. The tab you pick, and the search, filters and sort on **Usage**, are kept in the page URL, so a copied link opens the same view.
+The page URL keeps the search, filters, and sort, so a copied link opens the same view.
 
-## See how it is used
+## See how the repo uses it
 
-![The Usage tab for Button in payloadcms/payload, with secondary picked under buttonStyle, its pill above the file list, and one file open to its uses with Rendered by](/img/dashboard/component-usage-tab.png)
+![The page for Badge in the cal.diy web app, with the value gray picked, its filter pill over the file list, and one file open showing Rendered by](/img/dashboard/component-usage.png)
 
-The **Usage** tab lists the files that use the component, with filters beside them. On a narrow window, press **Filter**, or **Used in and prop values** (**Used in** for a component with no props), to show the filters.
+The page lists the files that use the component, with filters beside them. On a narrow window, press **Filter** or **Used in and prop values** to show the filters. For a component with no props, that button reads **Used in**.
 
 ### Filter by package or folder
 
@@ -54,71 +75,53 @@ Press a folder or package to keep only its uses, and press it again to remove th
 
 ### Filter by prop value
 
-**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its values, each with its number of uses:
+**Prop values** lists the props the uses set, and the props they leave to a default, most set first. Press a prop to open its first three values, each with its number of uses, and **Show all** for the rest. A value can be:
 
 - `primary`: a value written in the code, as in `variant="primary"`.
-- `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout sees in full that leave the prop out. A default that's a variable shows its name, as in `{defaultIcon} (default)`.
+- `md (default)`: the prop's default. It counts the uses that write `md` and the uses Scout reads in full that leave the prop out. A default that's a variable shows its name, as in `{defaultIcon} (default)`.
 - **Expression**: a variable or an expression, as in `variant={tone}` or `label={t("save")}`.
 - **Unknown**: uses that leave the prop out but might set it another way. They spread props (`{...rest}`), pass the component to a function (`useModal(Modal)`), or come through a wrapper that can add props (`withTheme(Card)`).
-- **Not set**: uses Scout sees in full that leave out a prop with no known default.
+- **Not set**: uses Scout reads in full that leave out a prop with no known default.
 
-Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, type part of a name into **Find a prop** to narrow the list.
+Press a value to keep only its uses, and press it again to remove the filter. Pick two values of one prop, such as `primary` and `secondary`, to keep the uses that set either. Filters on two props, or on a prop and a folder, keep only the uses that match both. When the component has many props, press the magnifying glass beside **Prop values** and type part of a name to narrow the list.
 
-Up to five more groups sit below **Prop values**. Press a group's heading to open it. Names under **Styling**, **Events** and **Attributes** open to their values, and only **Possibly unused props** names can be pressed. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details):
+Up to five more groups sit below **Prop values**. Press a group's heading to open it. The first two hold the declared props that no use sets, the same ones as in a [component's details](/docs/guides/dashboard/repos#see-a-components-details). Of those two, you can press only the names under **Possibly unused props**. Names under **Styling**, **Events**, and **Attributes** open to their values:
 
-- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. A name with no **Unknown** uses is dimmed and can't be pressed.
-- **Unused props**: props with no default that no use sets, where Scout sees every use in full. Each is a dimmed name, with no values to open.
-- **Styling**: `className`, `class`, `style`, `sx` and `css`. Press a name to open its values and filter by them. `className` and `class` list each class on its own, such as `w-full`, with the number of uses that include it, and the filter's pill reads `className has w-full`.
-- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`. A Vue listener the component declares as a prop is listed under that prop, such as `onClose` for `@close`. Press a name to open its values and filter by them.
-- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare is listed here too. Press a name to open its values and filter by them.
+- **Possibly unused props**: props that something Scout can't read might set or give a default. Press a name to keep its **Unknown** uses, and press it again to remove the filter. The dashboard dims a name with no **Unknown** uses, and you can't press it.
+- **Unused props**: props with no default that no use sets, where Scout reads every use in full. Each is a dimmed name, with no values to open.
+- **Styling**: `className`, `class`, `style`, `sx`, and `css`. Press a name to open its values and filter by them. `className` and `class` list each class on its own, such as `w-full`, with the number of uses that include it, and the filter's pill reads `className has w-full`.
+- **Events**: handlers such as `onClick` in React, and listeners such as `click` for a Vue `@click`. A Vue listener that the component declares as a prop appears under that prop, such as `onClose` for `@close`. Press a name to open its values and filter by them.
+- **Attributes**: `data-` and `aria-` attributes, `key`, `ref`, test ids such as `testId`, and HTML attributes such as `id` and `role`. For a component with [declared props](/docs/reference/artifact#declared), any other name it doesn't declare appears here too. Press a name to open its values and filter by them.
 
 ### Search and remove filters
 
-Type into **Search files and props** to keep the uses whose file path or props hold the text, such as `checkout/` or `size=large`. A component with only a few uses has no search box.
+Type into **Search files and props** to keep the uses whose path or props hold the text, such as `checkout/` or `size=large`. A component with only a few uses has no search box.
 
-Each filter shows as a pill above the list, such as `variant = secondary` or `size = Not set`. Press a pill's × to remove it, or **Clear filters** to remove them all and keep the search.
+Each filter shows as a pill at the top of the list, such as `variant = secondary` or `size = Not set`. Press a pill's × to remove it, or **Clear filters** to remove them all and keep the search.
 
 ### Read the file list
 
-The list has one row per file, the file with most uses first. A long list that spans several packages or folders is grouped under a heading for each, with that package's or folder's uses under **Uses**.
+The list has one row per file, the file with most uses first. A long list that spans several packages or folders groups its files under a heading for each, with that package's or folder's uses under **Uses**.
 
 Press a file's row to open it. It lists one line per use, in line order, with the props written there, such as `:42 variant="secondary" size="sm"`. A line can also show:
 
-- **Rendered by** and the component whose code renders it, or each one when several do. Select a name to draw its route on **Composition**.
-- **Imported as** and the name the file gives the component, as in `import { Button as ShopButton } from "@acme/ui"`.
+- **Rendered by** and the component whose code renders it, or each one when several do. Select a name to open that component's page and see what uses it in turn. [Renders and rendered by](/docs/explanation/composition-and-ownership) explains how Scout works this out.
+- **Written as** and the name the file uses, when it isn't the component's own: `ShopButton` after `import { Button as ShopButton } from "@acme/ui"`, or `Menu.Item` for a component named `Item`.
 - **via** and a name, when the code doesn't render the component by its own name: the function it's passed to, as `makeControl` in `makeControl(Input)`, or a wrapper such as `memo`. The [scan file reference](/docs/reference/artifact#trace) describes each.
 
-Select a line number such as `:42` to open that line in the repo's git host, at the commit that was scanned. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
+Select a line number such as `:42` to open that line in the repo's git host, at the scanned commit. A file's name opens the file at its first use. When the scan recorded no git remote, or one the dashboard can't read, both are plain text.
 
-When the list has room, it adds a column for up to three of the props the uses set most. While a prop's default is the only value picked for it, that prop keeps a column too, first, even when the component has only a few uses. A file's cell shows what its uses give the prop: a written value such as `primary`, or `md` where the code writes the default, `md (default)` dimmed for uses Scout sees in full that leave the prop out, `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. A file's lines show the written value or `md (default)`, and a dash for any other use that leaves the prop out.
+When the list has room, it adds a column for up to three of the props the uses set most. While a prop's default is the only value picked for it, that prop keeps a column too, first, even when the component has only a few uses. A file's cell shows what its uses give the prop: a written value such as `primary`, or `md` where the code writes the default, `md (default)` dimmed for uses Scout reads in full that leave the prop out, `{…}` for **Expression**, **Unknown**, or a dash `–` for **Not set**. A count such as `+2` means the file's uses get other values too. A file's lines show the written value or `md (default)`, and a dash for any other use that leaves the prop out.
 
-Press a column heading (**File**, **Uses** or a prop's name) to sort by it, and press it again to reverse the order. A prop's column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order.
+Press a column heading, such as **File**, **Uses**, or a prop's name, to sort by it, and press it again to reverse the order. A prop's column sorts a default with its value, and puts **Unknown**, then **Not set**, last in either order.
 
 ### Copy the list
 
-**Copy list** copies the uses in view as text: the component and repo, the filters, each file with its line numbers and a link to its first use, and a link back to this view. When a long list is grouped, each package's or folder's heading has its own **Copy**.
-
-## Composition
-
-**Composition** shows what renders this component and what it renders, anywhere in the repo, as a diagram. [Composition and ownership](/docs/explanation/composition-and-ownership) explains how this is worked out.
-
-### Read the diagram
-
-What renders the component is on its left, and what it renders on its right, with a column for each number of steps away: **Directly · 200**, **2 steps away · 107** and so on. Each column lists the components with the most uses first. Press a box such as **+190 more** to open the rest as a list you can filter, and pick a row to select it.
-
-### Follow a route
-
-Press a box to select it: its route to this component is drawn, and the components one step further out from it appear. Press it again to hide them. To select one that isn't on screen, type its name or file into **Find a component or a file…** and pick it.
-
-With a component selected, **Open** and its name, such as **Open ProductCard**, goes to its page. Press Escape or × to clear the selection.
-
-**Reset** closes everything you opened and clears the selection. Scroll or pinch to zoom, and drag to pan. On a phone, the tab opens on a list of the same components: press **Diagram** to see the diagram.
-
-The selection is kept in the page's link, so a copied link opens with the same route drawn. A **Rendered by** link on **Usage** opens **Composition** with that component selected.
+**Copy list** copies the uses in view as text: the component and repo, the filters, each file with its line numbers and a link to its first use, and a link back to this view. When a long list has groups, each package's or folder's heading has its own **Copy**.
 
 ## Good to know
 
-- **Expression is not missing data.** It's a variable or an expression, whose value is worked out when the app runs, so the scan can't know it. The file list shows an expression as code, `{…}`, as in `label={…}`. On a file's lines, a variable keeps its name, as in `variant={tone}`, and a spread such as `{...props}` reads `{...rest}`.
+- **Expression is not missing data.** It's a variable or an expression, whose value the app works out when it runs, so the scan can't know it. The file list shows an expression as code, `{…}`, as in `label={…}`. On a file's lines, a variable keeps its name, as in `variant={tone}`, and a spread such as `{...props}` reads `{...rest}`.
 - **One tag can count as more than one use.** A tag inside a helper function, such as a `renderRow()` that returns JSX, counts once for every component that calls the helper. It shows as one line, with each of those components after **Rendered by**.
 - **The import path is part of the component.** `Button` from `@acme/ui` and `Button` from `@acme/ui/button` are two components, each with its own page. A [lifecycle record](/docs/reference/glossary#lifecycle-record) on `Button` covers both.
 

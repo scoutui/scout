@@ -1,22 +1,24 @@
 "use client";
 import { Fragment, type ReactNode, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, Code, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, X } from "lucide-react";
 import type { ComponentRow, DeclaredVerdictLists, DiffMark, GovernanceTracking, TopProp, TopPropValue } from "@scoutui/web-shared";
 import { friendlyKind, isWordValue, plural, valueLabel, valueSpeech } from "@scoutui/web-shared/client";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
-import { MigrationLine } from "@/components/governance/migration-line";
+import { ReplacementName } from "@/components/governance/migration-line";
 import { InfoNote } from "@/components/info-note";
 import { Track } from "@/components/component-detail/usage/usage-column";
 import { PackageName } from "@/components/package-name";
-import { ComponentStory } from "@/components/repos/component-story";
+import { ComponentStory, SECTION_HEADING } from "@/components/repos/component-story";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
 import { kindLabel, NO_PACKAGE_TITLE } from "@/lib/component-facets";
 import { changeText } from "@/lib/scan-diff-view";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
-import { componentHref, packageArea, serializeSel } from "@/lib/usage-url";
+import { componentHref } from "@/lib/component-href";
+import { componentAcrossReposHref } from "@/lib/package-facets";
+import { packageArea, serializeSel } from "@/lib/usage-url";
 import { cn } from "@/lib/utils";
 
 /** A finished read of a component's facts: the facts, or that the read failed. */
@@ -39,19 +41,23 @@ const TOP = 3;
 /** Declared props named in a verdict list before "Show N more"; a list one longer shows in full rather than hide a single name. */
 const UNUSED_SHOWN = 4;
 /** A prop value or a declared prop's name: the one chip shape the panel uses. */
-const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md border bg-secondary px-1.5 font-mono text-xs";
-const CHIP_LINK = "hover:border-muted-foreground/70";
+const CHIP = "inline-flex min-h-6 min-w-0 max-w-full items-center rounded-md bg-secondary px-2 font-mono text-xs";
+const CHIP_LINK = "transition-colors hover:bg-accent";
 const LINK = "rounded-sm underline decoration-border underline-offset-3 hover:decoration-current";
 const ROW = "grid grid-cols-[minmax(0,1fr)_6rem_3.5rem] items-center gap-x-2.5 gap-y-1.5 text-sm";
-/** A Top props row: the name, with its values on the line below. */
-const PROP_ROW = "space-y-1.5 text-sm";
+const SECTIONS = "space-y-6";
+/** The facts: names, then their values. */
+const FACTS = "grid grid-cols-[5.75rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-1.5 text-xs";
+/** Top props: each name with its values under it. */
+const PROPS = "space-y-4";
 /** The name row sticks to the top of its scroll container and covers the container's padding there. */
-const STICKY: Record<PanelMode, string> = { column: "-top-5 -mx-5 -mt-5 px-5 pt-5", sheet: "-top-3 -mx-4 -mt-3 px-4 pt-3" };
+const STICKY: Record<PanelMode, string> = { column: "top-0", sheet: "-top-3 -mx-4 -mt-3 px-4 pt-3" };
 
 /**
- * The selected component's details: name and status, where else it's used,
- * its replacement or retirement, the way to its usage and source, its story
- * over time, then its most set props and the packages that use it most.
+ * The selected component's details: its name and status, the package and
+ * version it comes from, its replacement or retirement, where else it's used,
+ * the way to its usage and source, its story over time, then the packages that
+ * use it most and its most set props.
  */
 export function ComponentDetailsPanel({
   repoId,
@@ -106,7 +112,7 @@ export function ComponentDetailsPanel({
   // A uses story, or its place while the facts load, says the row's change after its summary, so the facts don't.
   const usesStory = entry === null && facts.state !== "error";
   const change = showChange && !usesStory ? changeText(mark, row.occurrenceCount) : null;
-  const factItems = [
+  const counts = [
     ...(mode !== "column"
       ? [
           <span key="uses"><span className="font-medium tabular-nums text-foreground">{row.occurrenceCount.toLocaleString()}</span> {row.occurrenceCount === 1 ? "use" : "uses"}</span>,
@@ -114,68 +120,74 @@ export function ComponentDetailsPanel({
         ]
       : []),
     ...(change ? [<span key="change" className="text-foreground">{change}</span>] : []),
+  ];
+  const status = row.migration?.status;
+  const details = [
+    ...(status?.status === "superseded" ? [<Fact key="replaced" name="Replaced by"><ReplacementName by={status.by} href={replacementHref} /></Fact>] : []),
+    ...(status?.status === "retired" ? [<Fact key="retired" name="Retired">{status.reason}</Fact>] : []),
     ...(otherRepos !== null && otherRepos > 0
       ? [
-          <span key="repos">
-            Used in{" "}
-            <Link href={`/components/${encodeURIComponent(row.componentId)}`} className={LINK} title={`Opens ${row.displayName} across all repos`}>
+          <Fact key="repos" name="Also used in">
+            <Link href={componentAcrossReposHref(olderScanAt === null ? row : { componentId: row.componentId, packageName: null })} className={LINK} title={`Opens ${row.displayName} across all repos`}>
               {plural(otherRepos, "other repo")}
             </Link>
-          </span>,
+          </Fact>,
         ]
       : mode === "column" && otherRepos === null
-        ? [<span key="repos" aria-hidden className="h-5" />]
+        ? [<div key="repos" aria-hidden className="col-span-2 h-5" />]
         : []),
   ];
 
   return (
     <div>
-      <div className={cn("sticky z-10 flex items-start gap-2 bg-card pb-1.5", STICKY[mode])}>
-        <h2 aria-label={row.displayName} className="min-w-0 flex-1 font-mono text-xl font-medium leading-tight text-balance wrap-anywhere">
-          <WordBreaks text={row.displayName} />
-        </h2>
-        <div className="-mt-0.5 flex shrink-0 items-center gap-1">
+      <div className={cn("sticky z-10 flex items-start gap-2 bg-background pb-0.5", STICKY[mode])}>
+        <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <h2 aria-label={row.displayName} className="min-w-0 text-base font-semibold text-balance wrap-anywhere">
+            <WordBreaks text={row.displayName} />
+          </h2>
+          {row.deprecated ? (
+            <Badge variant="warning">
+              <AlertTriangle aria-hidden />
+              <span className="self-baseline leading-3.5">Deprecated</span>
+            </Badge>
+          ) : null}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           {mode !== "sheet" ? (
             <ButtonGroup>
-              <Button variant="outline" size="icon-sm" aria-label="Previous component" disabled={!onPrevious} onClick={onPrevious}>
+              <Button variant="outline" size="icon" aria-label="Previous component" disabled={!onPrevious} onClick={onPrevious}>
                 <ChevronUp aria-hidden />
               </Button>
-              <Button variant="outline" size="icon-sm" aria-label="Next component" disabled={!onNext} onClick={onNext}>
+              <Button variant="outline" size="icon" aria-label="Next component" disabled={!onNext} onClick={onNext}>
                 <ChevronDown aria-hidden />
               </Button>
             </ButtonGroup>
           ) : null}
-          <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={onClose}>
+          <Button variant="ghost" size="icon" aria-label="Close details" onClick={onClose}>
             <X aria-hidden />
           </Button>
         </div>
       </div>
 
-      <div className="space-y-6">
+      <div className={SECTIONS}>
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-            <span className="min-w-0 font-mono" title={row.packageName ? undefined : NO_PACKAGE_TITLE}>
-              {row.packageName ? <SlashSegments text={row.packageName} /> : "—"}
-            </span>
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            {row.packageName ? (
+              <span className="min-w-0"><SlashSegments text={row.packageName} /></span>
+            ) : (
+              <span title={NO_PACKAGE_TITLE}>{kindLabel(friendlyKind(row.kind))}</span>
+            )}
+            {row.version ? <span className="font-mono tabular-nums">{row.version}</span> : null}
             {row.disambiguator ? <span className="min-w-0 font-mono"><SlashSegments text={row.disambiguator} /></span> : null}
-            <span>{kindLabel(friendlyKind(row.kind))}</span>
-            {row.deprecated ? (
-              <Badge variant="warning">
-                <AlertTriangle aria-hidden />
-                <span className="self-baseline leading-3.5">Deprecated</span>
-              </Badge>
-            ) : null}
           </div>
 
-          {factItems.length > 0 ? (
-            <p className={cn("flex gap-x-4 gap-y-1 text-sm text-muted-foreground", mode === "column" ? "flex-col" : "flex-wrap")}>{factItems}</p>
-          ) : null}
+          {counts.length > 0 ? <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">{counts}</p> : null}
 
-          {row.migration ? <MigrationLine status={row.migration.status} replacementHref={replacementHref} /> : null}
+          {details.length > 0 ? <dl className={FACTS}>{details}</dl> : null}
 
           <div className="flex flex-wrap items-center gap-2">
             {linked ? (
-              <Link href={usage} className={cn(buttonVariants({ size: "sm" }))}>
+              <Link href={usage} className={cn(buttonVariants())}>
                 Open usage
                 <ArrowRight aria-hidden />
               </Link>
@@ -189,9 +201,8 @@ export function ComponentDetailsPanel({
                 rel="noopener noreferrer"
                 title={ready.source.line === null ? ready.source.filePath : `${ready.source.filePath}:${ready.source.line}`}
                 aria-label={`View ${row.displayName} source`}
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+                className={cn(buttonVariants({ variant: "outline" }))}
               >
-                <Code aria-hidden />
                 View source
               </a>
             ) : null}
@@ -200,10 +211,20 @@ export function ComponentDetailsPanel({
 
         <ComponentStory repoId={repoId} row={row} mark={mark} showChange={showChange} entry={entry} facts={facts} previousUsesStory={previousUsesStory} olderScanAt={olderScanAt} usedIn={usedIn} />
 
-        <TopProps repoId={repoId} row={row} linked={linked} facts={facts} />
         <TopPackages repoId={repoId} row={row} linked={linked} />
+        <TopProps repoId={repoId} row={row} linked={linked} facts={facts} />
       </div>
     </div>
+  );
+}
+
+/** One of the component's facts: what it is, then its value. */
+function Fact({ name, children }: { name: string; children: ReactNode }) {
+  return (
+    <>
+      <dt className="text-muted-foreground">{name}</dt>
+      <dd className="flex min-w-0">{children}</dd>
+    </>
   );
 }
 
@@ -231,9 +252,9 @@ function ListHead({ id, title, more, uses = true, info }: { id: string; title: s
   return (
     <div className="mb-2 flex items-baseline justify-between gap-2 text-label text-muted-foreground">
       <span className="flex items-center gap-1.5">
-        <h3 id={id}>
+        <h3 id={id} className={SECTION_HEADING}>
           {title}
-          {more ? <span className="font-normal"> · {more}</span> : null}
+          {more ? <span> · {more}</span> : null}
         </h3>
         {info}
       </span>
@@ -253,7 +274,7 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
   if (facts.state === "loading" && facts.previous) {
     return (
       <div aria-busy="true" className="opacity-60">
-        <div className="space-y-6">
+        <div className={SECTIONS}>
           <TopProps repoId={repoId} row={row} linked={false} facts={facts.previous} />
         </div>
       </div>
@@ -262,11 +283,11 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
   if (facts.state === "loading") {
     return (
       <div aria-hidden className={cn(!facts.slow && "invisible")}>
-        <div className="mb-2 h-[0.825rem] w-20 rounded bg-muted" />
-        <ul className="space-y-3">
+        <div className="mb-2 h-[0.825rem] w-20 rounded-sm bg-muted" />
+        <ul className={PROPS}>
           {["first", "second", "third"].map((key) => (
-            <li key={key} className={PROP_ROW}>
-              <span className="block h-5 w-1/3 rounded bg-muted" />
+            <li key={key} className="space-y-2">
+              <span className="block h-5 w-23 rounded-sm bg-muted" />
               <span className="block h-6 w-2/3 rounded-md bg-muted" />
             </li>
           ))}
@@ -284,11 +305,11 @@ function TopProps({ repoId, row, linked, facts }: { repoId: string; row: Compone
       {props.top.length > 0 ? (
         <section aria-labelledby="details-props">
           <ListHead id="details-props" title="Top props" uses={false} />
-          <ul className="space-y-3">
+          <ul className={PROPS}>
             {props.top.map((p) => (
-              <li key={p.name} className={PROP_ROW}>
-                <span className="block truncate font-mono" title={p.name}>{p.name}</span>
-                <span className="flex flex-wrap gap-1.5">
+              <li key={p.name} className="space-y-2">
+                <span className="block font-mono text-xs leading-5 wrap-anywhere"><WordBreaks text={p.name} /></span>
+                <span className="flex flex-wrap gap-2">
                   {p.values.slice(0, TOP).map((v) => (
                     <ValueChip
                       key={`${v.kind}:${v.label}`}
@@ -332,7 +353,7 @@ function WhyPossiblyUnused({ repoId, row, why }: { repoId: string; row: Componen
       {packageComponentId !== null ? (
         <p>
           Uses of{" "}
-          <Link href={componentHref(repoId, packageComponentId)} className={cn(LINK, "font-mono")}>
+          <Link href={componentHref(repoId, packageComponentId)} className={LINK}>
             {row.packageName ? `${row.packageName}'s ${row.displayName}` : row.displayName}
           </Link>{" "}
           might set them.
@@ -368,7 +389,7 @@ function VerdictList({
   return (
     <section aria-labelledby={id}>
       <ListHead id={id} title={title} uses={false} info={info} />
-      <ul className={cn("flex flex-wrap", unknown ? "gap-1.5" : "gap-x-3 gap-y-1.5")}>
+      <ul className={cn("flex flex-wrap", unknown ? "gap-2" : "gap-x-3 gap-y-1.5")}>
         {shown.map((name) => (
           <li key={name} className="min-w-0 max-w-full">
             {unknown?.hrefOf ? (
@@ -405,7 +426,7 @@ function ValueChip({ prop, value, href }: { prop: TopProp; value: TopPropValue; 
     <>
       <span className={cn("min-w-0 truncate", isWordValue(value) && "font-sans text-muted-foreground")}>{valueLabel(value)}</span>
       {mark ? <span className="ms-1 shrink-0 font-sans text-muted-foreground">(default)</span> : null}
-      <span className="ms-1 shrink-0 tabular-nums text-muted-foreground">{value.count.toLocaleString()}</span>
+      <span className="ms-2 shrink-0 font-sans tabular-nums text-muted-foreground">{value.count.toLocaleString()}</span>
     </>
   );
   return href ? (

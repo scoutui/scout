@@ -4,6 +4,9 @@ import type { CohortRole } from "@scoutui/web-shared";
 /** User-facing words for the chart kinds. */
 export const CHART_KIND_LABEL = { trend: "Trend", bars: "Bars", "stacked-share": "Stacked", table: "Table" } as const;
 
+/** User-facing words for what a chart counts. */
+export const METRIC_LABEL = { count: "Uses", share: "% of uses" } as const;
+
 export const DEPRECATED_ONLY = "deprecated only";
 
 /**
@@ -85,7 +88,7 @@ export type EndLabelLines = { cohortKey: string; lines: string[][] };
 
 /**
  * The end label of each of `named`: its name, then its package unless every line on the chart shares it (`shared`),
- * then `deprecated only` where `deprecatedOnly` holds it. When any label's parts won't fit `column`, less
+ * then its `mark`. When any label's parts won't fit `column`, less
  * `beside(cohortKey)`, as `width` measures them, every label puts the parts after its name on the line beneath, beside
  * the part of its path from `paths` that tells it from a named line of the same name.
  */
@@ -93,14 +96,14 @@ export function endLabelLines(
   named: ReadonlyArray<{ cohortKey: string; label: string }>,
   {
     shared,
-    deprecatedOnly,
+    mark,
     paths,
     column,
     width,
     beside,
   }: {
     shared: string | null;
-    deprecatedOnly: ReadonlySet<string>;
+    mark: (cohortKey: string) => string | undefined;
     paths: Readonly<Record<string, string>>;
     column: number;
     width: (parts: string[]) => number;
@@ -110,7 +113,7 @@ export function endLabelLines(
   const shownPaths = distinctPaths(named, paths);
   const parts = named.map(({ cohortKey, label }) => {
     const { name, packageName } = splitCohortLabel(label);
-    const rest = [...(shared === null && packageName !== undefined ? [packageName] : []), ...(deprecatedOnly.has(cohortKey) ? [DEPRECATED_ONLY] : [])];
+    const rest = [shared === null ? packageName : undefined, mark(cohortKey)].filter((part) => part !== undefined);
     return { cohortKey, name, rest, fits: width([name, ...rest]) + beside(cohortKey) <= column };
   });
   const wrapped = parts.some((p) => p.rest.length > 0 && !p.fits);
@@ -129,32 +132,6 @@ export function sharedPackage(labels: readonly string[]): string | null {
   return labels.length > 1 && packages.size === 1 && only !== undefined ? only : null;
 }
 
-/**
- * The distinctive part of a cohort label for tight chart space (end-of-line
- * labels): a package's last path segment (not the shared "@scope/" prefix) or a
- * component's display name (not its "· package" tail), capped so a long name
- * doesn't run off the plot. The legend and tooltip show the full label.
- */
-const MAX_DISTINCTIVE = 20;
-export function distinctiveLabel(label: string): string {
-  const { name } = splitCohortLabel(label);
-  const seg = name.includes("/") ? (name.split("/").pop() ?? name) : name;
-  return seg.length > MAX_DISTINCTIVE ? `${seg.slice(0, MAX_DISTINCTIVE - 1)}…` : seg;
-}
-
-/**
- * A bars chart row's two lines: the distinctive name, and beneath it the
- * attribution (a component's package, or a scoped package's scope), so the two
- * lines together carry the full identity. An unscoped package, a tag and the
- * local cohort have no attribution line.
- */
-export function barRowLabel(label: string): { name: string; attribution?: string } {
-  const { name, packageName } = splitCohortLabel(label);
-  const scope = name.startsWith("@") && name.includes("/") ? name.slice(0, name.indexOf("/")) : undefined;
-  const attribution = packageName ?? scope;
-  return { name: distinctiveLabel(label), ...(attribution ? { attribution } : {}) };
-}
-
 // Formats from the raw ISO string, not toLocaleString: the locale differs between
 // server and client and breaks hydration.
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -165,9 +142,25 @@ export function formatDay(t: string): string {
   return month ? `${d} ${month}` : t.slice(0, 10);
 }
 
+/** A day as "31 Jul", with its year when it falls outside `year`, this year by default: "31 Jul 2025". In UTC. */
+export function formatShortDay(t: string, year: number = new Date().getUTCFullYear()): string {
+  const own = new Date(t).getUTCFullYear();
+  return own === year ? formatDay(t) : `${formatDay(t)} ${own}`;
+}
+
 /** Day label ("13 Jul") for a numeric epoch-ms axis tick, in UTC. */
 export function formatDayTick(ts: number): string {
   return formatDay(new Date(ts).toISOString());
+}
+
+/**
+ * Labels for the `ticks` an axis draws, in UTC: the day ("13 Jul"). When they fall in more than one year, the first
+ * one and the first of each later year have the year too ("13 Jul 2026").
+ */
+export function dayTickFormatter(ticks: readonly number[]): (ts: number) => string {
+  const yearOf = (ts: number) => new Date(ts).getUTCFullYear();
+  const dated = new Set(new Set(ticks.map(yearOf)).size > 1 ? ticks.filter((ts, i) => yearOf(ts) !== yearOf(ticks[i - 1] ?? Number.NaN)) : []);
+  return (ts) => (dated.has(ts) ? `${formatDayTick(ts)} ${yearOf(ts)}` : formatDayTick(ts));
 }
 
 /** Tooltip stamp for a numeric x value: "2026-07-13 · 09:05", in UTC. */
@@ -187,6 +180,19 @@ export function formatChange(delta: number | null): string {
   if (delta === null) return "—";
   if (delta === 0) return "no change";
   return `${Math.abs(delta).toLocaleString()} ${delta < 0 ? "fewer" : "more"}`;
+}
+
+/** A change in uses left as an arrow, a narrow no-break space and a number: "↑ 9" for more, "↓ 3" for fewer, "–" for none. */
+export function formatChangeArrow(delta: number): string {
+  if (delta === 0) return "–";
+  return `${delta < 0 ? "↓" : "↑"}\u202F${Math.abs(delta).toLocaleString()}`;
+}
+
+/** A change in uses left in words: "9 more uses left", "1 fewer use left" or "No change in uses left". */
+export function changeInWords(delta: number): string {
+  if (delta === 0) return "No change in uses left";
+  const n = Math.abs(delta);
+  return `${n.toLocaleString()} ${delta < 0 ? "fewer" : "more"} ${n === 1 ? "use" : "uses"} left`;
 }
 
 /** "1 repo added" or "3 repos added"; null when none were. */

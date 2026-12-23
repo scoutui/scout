@@ -31,10 +31,6 @@ const countPoints: CohortPoint[] = [
   { ...web, value: 50, componentCount: 3 },
   { ...button, value: 1250, componentCount: 1 },
 ];
-const sharePoints: CohortPoint[] = [
-  { ...web, value: 0.25, componentCount: 3 },
-  { ...button, value: 0.75, componentCount: 1 },
-];
 
 const config = (chartType: DashboardConfig["chartType"], metric: DashboardConfig["metric"]): DashboardConfig => ({
   scope: { kind: "all" },
@@ -100,16 +96,10 @@ describe("chartExportTable", () => {
       },
     ],
     [
-      "bars of counts: largest first, as the chart draws them",
+      "bars: largest first, as the chart draws them, each with its share",
       config("bars", "count"),
       { kind: "snapshot", points: countPoints },
-      { columns: ["Series", "Uses"], rows: [["Button · @example/ui", "1250"], ["@example/web", "50"]] },
-    ],
-    [
-      "bars of shares",
-      config("bars", "share"),
-      { kind: "snapshot", points: sharePoints },
-      { columns: ["Series", "% of uses"], rows: [["Button · @example/ui", "75.0%"], ["@example/web", "25.0%"]] },
+      { columns: ["Series", "Uses", "% of uses"], rows: [["Button · @example/ui", "1250", "96.2%"], ["@example/web", "50", "3.8%"]] },
     ],
   ];
 
@@ -127,6 +117,34 @@ describe("chartExportTable", () => {
     ]);
   });
 
+  const many: CohortSeries[] = Array.from({ length: 12 }, (_, i) => ({
+    cohortKey: `package:@example/p${i}`,
+    label: `@example/p${i}`,
+    color: "",
+    points: [{ t: LATER, value: i + 1 }],
+  }));
+  const manyConfig = (chartType: DashboardConfig["chartType"]): DashboardConfig => ({
+    ...config(chartType, "count"),
+    cohorts: many.map((s) => ({ kind: "package", packageName: s.label })),
+    lines: ["package:@example/p3", null, null, null, null],
+  });
+
+  it("keeps every series of a chart that draws only some of them", () => {
+    const table = chartExportTable(manyConfig("trend"), { kind: "series", series: many, coverage }, "all");
+    expect(table.columns).toEqual(["Committed (UTC)", ...many.map((s) => s.label)]);
+    expect(table.rows).toEqual([["2026-09-03 08:00", ...many.map((_, i) => String(i + 1))]]);
+  });
+
+  it("gives a stacked chart that draws only some series each one's share of every series", () => {
+    const table = chartExportTable(manyConfig("stacked-share"), { kind: "series", series: many, coverage }, "all");
+    expect(table.rows[0]?.slice(1)).toEqual(many.map((_, i) => `${(((i + 1) / 78) * 100).toFixed(1)}%`));
+  });
+
+  it("gives only the series shown on its own", () => {
+    const table = chartExportTable(config("stacked-share", "count"), { kind: "series", series: stackedSeries, coverage }, "all", "component:btn");
+    expect(table.columns).toEqual(["Committed (UTC)", "Button · @example/ui"]);
+  });
+
   it("names a deprecated-only series as the chart does, and only that series", () => {
     const kitConfig: DashboardConfig = {
       scope: { kind: "all" },
@@ -142,8 +160,8 @@ describe("chartExportTable", () => {
       ],
     };
     expect(chartExportTable(kitConfig, view, "all").rows).toEqual([
-      ["vue-ui-kits · deprecated only", "51"],
-      ["element-plus", "32"],
+      ["vue-ui-kits · deprecated only", "51", "61.4%"],
+      ["element-plus", "32", "38.6%"],
     ]);
   });
 });

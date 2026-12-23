@@ -2,6 +2,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { Pool } from "pg";
 import { validateArtifact } from "@scoutui/scan-format";
 import { processChartResultsJob } from "../lib/chart-results-job";
+import { decodedScanGate } from "../lib/decoded-scan-gate";
 import { decodeCanonicalSource } from "../lib/stored-artifact";
 import { acceptScan, versionRefusal, type Refusal } from "../lib/scan-acceptance";
 import {
@@ -79,17 +80,24 @@ export async function processScanJob(pool: Pool, job: ClaimedScanJob, signal: Ab
     } else if (job.uploadId) {
       await setScanJobStage(pool, job, "decoding");
       log(job, "decoding");
-      const upload = await decodeUpload(pool, job.uploadId, aborted);
-      await setScanJobStage(pool, job, "publishing");
-      log(job, "publishing");
-      const result = await publishScanSource(pool, upload.source, {
-        uploadedByUserId: upload.uploadedByUserId, tokenRepoId: upload.tokenRepoId, sourceUploadId: job.uploadId, guard, signal: aborted, rescan: job.rescan,
+      const uploadId = job.uploadId;
+      await decodedScanGate.hold(async () => {
+        const upload = await decodeUpload(pool, uploadId, aborted);
+        await setScanJobStage(pool, job, "publishing");
+        log(job, "publishing");
+        const result = await publishScanSource(pool, upload.source, {
+          uploadedByUserId: upload.uploadedByUserId, tokenRepoId: upload.tokenRepoId, sourceUploadId: uploadId, guard, signal: aborted, rescan: job.rescan,
+        });
+        log(job, `ready ${result.status}`);
       });
-      log(job, `ready ${result.status}`);
     } else if (job.scanId) {
       await setScanJobStage(pool, job, "publishing");
       log(job, "publishing");
-      const result = await republishScan(pool, job.scanId, { guard, signal: aborted, force: job.repair });
+      const scanId = job.scanId;
+      const result = await decodedScanGate.hold(() => {
+        aborted.throwIfAborted();
+        return republishScan(pool, scanId, { guard, signal: aborted, force: job.repair });
+      });
       log(job, result ? `ready ${result.status}` : "scan missing");
     }
   } catch (error) {

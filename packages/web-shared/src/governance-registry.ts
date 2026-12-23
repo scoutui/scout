@@ -17,6 +17,8 @@ export type RecordStat = {
   left: number;
   /** Repos whose latest scan still has some, by repo id, sorted. */
   leftIn: string[];
+  /** Occurrences left in each repo of `leftIn`, by repo id. Absent from results built before it existed. */
+  leftByRepo?: Record<string, number>;
   /** Components the record covers in each repo's latest scan, by id, sorted. */
   componentIds: string[];
   /** Id of the tracking entry that charts the record; null when the record never matched a scan. */
@@ -34,7 +36,8 @@ export type RegistryStats = {
 /**
  * Per-record registry state. The estate-scoped per-record tracking gives
  * lifecycle status and the occurrences left, and the merged tracking the entry
- * that charts it; per-repo derivations give the repos still using it; each
+ * that charts it; per-repo derivations give the repos still using it and how
+ * much each has left; each
  * repo's latest scan gives the components it covers. A record the estate
  * derivation skips has never matched a scan (often a typo). Every record gets an
  * entry, unseen ones included.
@@ -42,20 +45,19 @@ export type RegistryStats = {
 export function deriveRecordStats(
   records: GovernanceRecord[],
   scans: DigestScan[],
-  asOf: string,
 ): RegistryStats {
   const estate = new Map(
-    deriveRecordTracking(records, scans, { kind: "all" }, asOf).map((e) => [e.record.id, e]),
+    deriveRecordTracking(records, scans, { kind: "all" }).map((e) => [e.record.id, e]),
   );
   const chartedBy = new Map(
-    deriveGovernanceTracking(records, scans, { kind: "all" }, asOf).flatMap((e) => e.recordIds.map((id) => [id, e.id])),
+    deriveGovernanceTracking(records, scans, { kind: "all" }).flatMap((e) => e.recordIds.map((id) => [id, e.id])),
   );
 
   const repoIds = [...new Set(scans.map((d) => d.meta.repo.id))];
-  const leftIn = new Map<string, string[]>();
+  const leftByRepo = new Map<string, Record<string, number>>();
   for (const repoId of repoIds) {
-    for (const e of deriveRecordTracking(records, scans, { kind: "repo", repoId }, asOf)) {
-      if (e.active) leftIn.set(e.record.id, [...(leftIn.get(e.record.id) ?? []), repoId]);
+    for (const e of deriveRecordTracking(records, scans, { kind: "repo", repoId })) {
+      if (e.active) leftByRepo.set(e.record.id, { ...leftByRepo.get(e.record.id), [repoId]: e.remaining });
     }
   }
   const latest = latestScanPerRepo(scans);
@@ -68,12 +70,13 @@ export function deriveRecordStats(
       ? {
           status: entry.active ? "active" : "complete",
           left: entry.remaining,
-          leftIn: [...(leftIn.get(r.id) ?? [])].sort(),
+          leftIn: Object.keys(leftByRepo.get(r.id) ?? {}).sort(),
+          leftByRepo: leftByRepo.get(r.id) ?? {},
           componentIds: [...new Set(latest.flatMap((scan) => [...governedComponentIds(r, scan, records)]))].sort(),
           trackingId: chartedBy.get(r.id) ?? null,
           successorDeprecated: chained,
         }
-      : { status: "unseen", left: 0, leftIn: [], componentIds: [], trackingId: null, successorDeprecated: chained };
+      : { status: "unseen", left: 0, leftIn: [], leftByRepo: {}, componentIds: [], trackingId: null, successorDeprecated: chained };
   }
 
   return { stats, repoCount: repoIds.length };

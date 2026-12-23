@@ -50,6 +50,14 @@ spec:
                   key: {{ include "scout.databasePasswordSecretKey" . }}
             - name: DATABASE_URL
               value: {{ include "scout.databaseUrl" . | quote }}
+            - name: AUTH_URL
+              value: {{ include "scout.authUrl" . | quote }}
+            - name: AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "scout.sessionSecretName" . }}
+                  key: AUTH_SECRET
+                  optional: true
             - name: MIGRATE_ON_START
               value: {{ .Values.database.migrateOnStart | quote }}
             - name: WORKER_DATABASE_POOL_MAX
@@ -58,6 +66,10 @@ spec:
               value: "3001"
             - name: WORKER_SHUTDOWN_TIMEOUT_MS
               value: {{ .Values.worker.shutdownTimeoutMs | quote }}
+            - name: SCOUTUI_TELEMETRY
+              value: {{ .Values.telemetry.enabled | quote }}
+            - name: SCOUTUI_CHART
+              value: "true"
             {{- $heapMb := include "scout.workerNodeHeapMb" . | trim }}
             {{- if $heapMb }}
             - name: NODE_OPTIONS

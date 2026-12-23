@@ -1,6 +1,6 @@
 # Scout dashboard
 
-The [Scout](https://scoutui.dev) dashboard collects scans from your repos and keeps their history, so a design-system team can see which components are used where, plan migrations and follow adoption over time. [Explore the dashboard](https://scoutui.dev/docs/tutorials/explore-the-dashboard) is a guided first look.
+The [Scout](https://scoutui.dev) dashboard collects scans from your repos and keeps their history, so a design-system team can see which components are used where, plan migrations, and follow adoption over time. [Explore the dashboard](https://scoutui.dev/docs/tutorials/explore-the-dashboard) is a guided first look.
 
 ## Run it
 
@@ -21,7 +21,7 @@ export DATABASE_URL=postgres://scout:scout@localhost:5432/scout
 yarn workspace @scoutui/web-app db:migrate
 ```
 
-Run the web server and the worker in two terminals, both with `DATABASE_URL` set. The web server also needs the sign-in settings from [Run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally).
+Run the web server and the worker in two terminals, both with `DATABASE_URL` set. The web server also needs the sign-in settings from [Run the dashboard locally](https://scoutui.dev/docs/guides/run-the-dashboard-locally). To send messages to Slack, Discord or a webhook, give the worker the web server's `AUTH_SECRET` and `AUTH_URL` too.
 
 ```bash
 yarn turbo run dev --filter=@scoutui/web-app --env-mode=loose
@@ -40,5 +40,7 @@ The tests that need a database skip unless `DATABASE_URL` is set. The tests crea
 ```bash
 yarn turbo run test --filter=@scoutui/web-app
 ```
+
+Before you change how a page looks, read the [design guide](DESIGN.md): its colours, sizes, and which shared component to use.
 
 The read models behind the pages live in [`@scoutui/web-shared`](../../packages/web-shared).

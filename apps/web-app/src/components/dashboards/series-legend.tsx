@@ -11,7 +11,7 @@ import {
 
 /**
  * One rendered series. `color`/`label` are resolved by the builder so the legend
- * matches the chart exactly (both colour through `chartColors`). `deprecatedOnly` is
+ * matches the chart exactly (both colour through `lineColors` or `barColors`). `deprecatedOnly` is
  * null when the row offers no "Only deprecated components" option; otherwise it holds
  * whether the option is on and the line shown under it, if any.
  * `label` is "" while no name is known. `unknown` marks a series the chart left out, and

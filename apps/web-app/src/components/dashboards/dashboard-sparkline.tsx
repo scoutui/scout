@@ -1,5 +1,6 @@
 import type { CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { chartColors, drawnChartCohorts, expandRowShares, lineColors, savedChartCohorts, seriesToRows, seriesWashes, visibleView } from "@/lib/dashboard-chart-data";
+import { figureView } from "@/lib/chart-figure";
+import { barColors, chartLines, drawnChartCohorts, expandRowShares, lineColors, OTHERS, OTHERS_KEY, savedChartCohorts, seriesToRows, visibleView } from "@/lib/dashboard-chart-data";
 
 const W = 112;
 const H = 32;
@@ -10,8 +11,9 @@ type SparkPoint = { cohortKey: string; color: string; value: number };
 
 /**
  * A small SVG preview of a dashboard, sized for a list row. Each kind mirrors its
- * full chart: trend lines washed per `seriesWashes`, horizontal bars, or stacked
- * share bands. A chart over time shows its saved range, with its scans spaced by date.
+ * full chart: trend lines, with a wash under a lone one, horizontal bars, or stacked
+ * share bands. A chart over time shows its saved range, with its scans spaced by date, and only the lines it draws,
+ * stacked with an Everything else band where it stacks.
  * `uid` namespaces the SVG gradient ids per row.
  */
 export function DashboardSparkline({
@@ -25,9 +27,10 @@ export function DashboardSparkline({
 }) {
   if (!view) return <EmptySpark />;
   const gid = `spark-${uid.replace(/[^a-zA-Z0-9_-]/g, "-")}`;
-  const cohorts = savedChartCohorts(config.cohorts, drawnChartCohorts(view));
-  const colors = view.kind === "series" ? lineColors(cohorts) : chartColors(cohorts);
-  const { view: shown } = visibleView(config, view, config.range ?? "all");
+  const drawn = drawnChartCohorts(view);
+  const cohorts = savedChartCohorts(config.cohorts, drawn);
+  const colors = view.kind === "series" ? new Map([...lineColors(chartLines(cohorts, drawn).cohorts, config.lines), [OTHERS_KEY, OTHERS.color]]) : barColors(cohorts);
+  const shown = figureView(config, visibleView(config, view, config.range ?? "all").view);
   if (config.chartType === "trend") {
     return shown.kind === "series" ? <TrendSpark gid={gid} series={shown.series} colors={colors} /> : <EmptySpark />;
   }
@@ -52,18 +55,16 @@ function TrendSpark({ gid, series, colors }: { gid: string; series: CohortSeries
   const max = Math.max(1, ...values);
   const xAt = dateScale(series.flatMap((s) => s.points.map((p) => Date.parse(p.t))));
   const yAt = (v: number) => H - PAD - (v / max) * (H - 2 * PAD);
-  const washes = seriesWashes(series);
+  const lone = series.length === 1;
   return (
     <Frame>
-      <defs>
-        {series.map((s, si) => (
-          <linearGradient key={s.cohortKey} id={`${gid}-${si}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: colors.get(s.cohortKey), stopOpacity: 0.22 }} />
-            <stop offset="100%" style={{ stopColor: colors.get(s.cohortKey), stopOpacity: 0.02 }} />
-          </linearGradient>
-        ))}
-      </defs>
-      {series.map((s, si) => {
+      {lone ? (
+        <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" style={{ stopColor: colors.get(series[0]?.cohortKey ?? ""), stopOpacity: 0.22 }} />
+          <stop offset="100%" style={{ stopColor: colors.get(series[0]?.cohortKey ?? ""), stopOpacity: 0.02 }} />
+        </linearGradient>
+      ) : null}
+      {series.map((s) => {
         const color = colors.get(s.cohortKey);
         const [first] = s.points;
         const last = s.points[s.points.length - 1];
@@ -77,7 +78,7 @@ function TrendSpark({ gid, series, colors }: { gid: string; series: CohortSeries
         const area = `${line} L${xAt(Date.parse(last.t)).toFixed(1)},${H - PAD} L${xAt(Date.parse(first.t)).toFixed(1)},${H - PAD} Z`;
         return (
           <g key={s.cohortKey}>
-            {washes[si] ? <path d={area} fill={`url(#${gid}-${si})`} stroke="none" /> : null}
+            {lone ? <path d={area} fill={`url(#${gid})`} stroke="none" /> : null}
             <path d={line} fill="none" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
             <circle cx={xAt(Date.parse(last.t))} cy={yAt(last.value)} r={2} fill={color} />
           </g>

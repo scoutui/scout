@@ -241,14 +241,14 @@ describe("usageView filters", () => {
 describe("count and empty-list text", () => {
   const calls = input([call("src/a/Pay.tsx", 1, [lit("size", "large")]), call("src/a/Pay.tsx", 2), call("src/b/Panel.tsx", 1, [lit("size", "small")])]);
 
-  it.each<[string, Partial<UsageFilters>, UsageDue | null, ReturnType<typeof countText>]>([
-    ["the files without filters", {}, null, { short: "2 files", long: "2 files" }],
-    ["the calls in view of every call under a filter", { picks: [pick("size", "value", "large")] }, null, { short: "1 of 3 uses", long: "1 of 3 uses · 1 file" }],
-    ["the calls in view of every call under a folder filter", { area: "src/b" }, null, { short: "1 of 3 uses", long: "1 of 3 uses · 1 file" }],
-    ["a deprecated component's calls as still to migrate", {}, "to migrate", { short: "3 to migrate", long: "3 uses still to migrate · 2 files" }],
-    ["a deprecated component's calls in view as still to migrate under a filter", { picks: [pick("size", "value", "large")] }, "to migrate", { short: "1 of 3 to migrate", long: "1 of 3 uses still to migrate · 1 file" }],
+  it.each<[string, Partial<UsageFilters>, UsageDue | null, string]>([
+    ["the calls and files without filters", {}, null, "3 uses in 2 files"],
+    ["the calls in view of every call under a filter", { picks: [pick("size", "value", "large")] }, null, "1 of 3 uses in 1 file"],
+    ["the calls in view of every call under a folder filter", { area: "src/b" }, null, "1 of 3 uses in 1 file"],
+    ["a deprecated component's calls as still to migrate", {}, "to migrate", "3 uses still to migrate in 2 files"],
+    ["a deprecated component's calls in view as still to migrate under a filter", { picks: [pick("size", "value", "large")] }, "to migrate", "1 of 3 uses still to migrate in 1 file"],
   ])("counts %s", (_title, filters, due, text) => {
-    expect(countText(view(calls, filters), due)).toEqual(text);
+    expect(countText(view(calls, filters), due)).toBe(text);
   });
 
   it.each<[string, boolean, CopyListInput["migrationStatus"], UsageDue | null]>([

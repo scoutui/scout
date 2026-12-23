@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { MAIN_HEADING } from "@/components/nav/skip-link";
 
 interface EmptyStateProps {
   icon?: ReactNode;
@@ -32,7 +33,7 @@ export function EmptyState({
         </div>
       ) : null}
       <div className="space-y-1">
-        <Title className="font-sans text-sm font-medium text-foreground">{title}</Title>
+        <Title {...(Title === "h1" ? MAIN_HEADING : {})} className="scroll-mt-(--top-bar-height) font-sans text-sm font-medium text-foreground">{title}</Title>
         {description ? (
           <p className="text-sm text-muted-foreground">{description}</p>
         ) : null}

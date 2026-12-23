@@ -7,11 +7,17 @@
 
 @theme inline {
   --color-background: var(--background);
+  --color-top-bar: var(--top-bar);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-mona-sans), system-ui, sans-serif;
   --font-mono: "Monaspace Neon", ui-monospace, monospace;
   --font-heading: var(--font-mona-sans), system-ui, sans-serif;
   --font-wordmark: "Geologica", var(--font-mona-sans), system-ui, sans-serif;
+  /* Type scale. Nothing on screen is set below 12px. text-xs, the size for
+     secondary text (counts, metadata, hints, chips), is 13px rather than
+     Tailwind's 12px, so dense tables and panels stay readable. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: calc(1.125 / 0.8125);
   --tracking-display: -0.015em;
   --tracking-headline: -0.01em;
   --color-ring: var(--ring);
@@ -29,7 +35,6 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-viz-primary: var(--viz-primary);
-  --color-viz-legacy: var(--viz-legacy);
   --color-viz-cat-2: var(--viz-cat-2);
   --color-viz-cat-3: var(--viz-cat-3);
   --color-viz-deprecated: var(--viz-deprecated);
@@ -43,13 +48,19 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  /* Two corner sizes: rounded-md on controls and panels, rounded-sm on what
+     sits inside a control. Every other step resolves to one of the two. */
+  --radius-xs: var(--radius-inner);
+  --radius-sm: var(--radius-inner);
+  --radius-md: var(--radius);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: var(--radius);
+  --radius-2xl: var(--radius);
+  --radius-3xl: var(--radius);
+  --radius-4xl: var(--radius);
+  /* The one speed and curve: a bare transition-* class uses both. */
+  --default-transition-duration: 150ms;
+  --default-transition-timing-function: cubic-bezier(0, 0, 0.2, 1);
 }
 
 /* Roles mapped to palette primitives. The values live in @scoutui/palette;
@@ -59,7 +70,8 @@
    a `.dark` role block. */
 :root {
   /* Chrome: neutral, with no brand hue, so every chromatic colour on screen means something. */
-  --background: var(--pal-neutral-canvas);
+  --background: var(--pal-neutral-panel);
+  --top-bar: light-dark(var(--pal-neutral-band), var(--pal-neutral-canvas));
   --foreground: var(--pal-neutral-ink);
   --card: var(--pal-neutral-panel);
   --card-foreground: var(--pal-neutral-ink);
@@ -91,17 +103,18 @@
   --status-warn-tint: var(--pal-orange-tint);
   --status-warn-border: var(--pal-orange-border);
 
-  /* Data-viz: each colour stands for a meaning. */
+  /* Data-viz: teal is the default, cat-2 to cat-5 tell extra lines and tags apart, and deprecated is orange. */
   --viz-primary: var(--pal-teal-graphic);
-  --viz-legacy: var(--pal-grey-graphic);
   --viz-local: var(--pal-grey-soft);
+  --viz-other: var(--pal-grey-faint);
   --viz-cat-2: var(--pal-violet-graphic);
   --viz-cat-3: var(--pal-blue-graphic);
   --viz-cat-4: var(--pal-berry-graphic);
   --viz-cat-5: var(--pal-orchid-graphic);
   --viz-deprecated: var(--status-warn); /* the deprecated series role is warn, not error */
 
-  --radius: 0.625rem;
+  --radius: 0.375rem;
+  --radius-inner: 0.25rem;
   --top-bar-height: calc(3.5rem + 1px);
 }
 
@@ -197,33 +210,6 @@
   }
 }
 
-/* Keyboard focus for a bordered box around a text field, such as a search box
-   with an icon. */
-@utility focus-field {
-  &:has(input:focus-visible) {
-    outline: 2px solid var(--ring);
-    outline-offset: -1px;
-  }
-  & input:focus-visible {
-    outline: none;
-  }
-}
-
-/* Text shown only while a monospace name fits its container (if-name-fits),
-   or only while it doesn't (if-name-overflows). The name's length in
-   characters is --chars, and the container is an @container, so each resolves
-   max-width to 0 or to the container's width. */
-@utility if-name-fits {
-  overflow: hidden;
-  white-space: nowrap;
-  max-width: clamp(0px, (100cqw - var(--chars) * 1ch + 0.5px) * 1000, 100%);
-}
-@utility if-name-overflows {
-  overflow: hidden;
-  white-space: nowrap;
-  max-width: clamp(0px, (var(--chars) * 1ch - 100cqw - 0.5px) * 1000, 100%);
-}
-
 /* 1 while a truncate-reveal element's text overflows it. */
 @property --truncated {
   syntax: "<integer>";
@@ -280,11 +266,11 @@
   }
 }
 
-/* Label role for column headers and tag keys. */
+/* Label role for column headers, field labels and tag keys. */
 @utility text-label {
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  font-weight: 500;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  font-weight: 400;
   font-feature-settings: "liga" off;
 }
 
@@ -298,9 +284,7 @@
   font-variant-ligatures: none;
 }
 
-/* Elevation: a panel reads as an inset region on the canvas, through tonal
-   separation and a hairline ring with at most a faint shadow, not as a floating
-   card. */
+/* A bordered region on the page, with at most a faint shadow. */
 @utility panel {
   background-color: var(--card);
   border: 1px solid var(--border);
@@ -318,11 +302,12 @@ html.theme-switching * {
   transition: none !important;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .composition-canvas .react-flow__edge-path {
-    transition:
-      stroke 150ms cubic-bezier(0.4, 0, 0.2, 1),
-      stroke-width 150ms cubic-bezier(0.4, 0, 0.2, 1),
-      opacity 150ms cubic-bezier(0.4, 0, 0.2, 1);
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::backdrop {
+    transition: none !important;
+    animation: none !important;
   }
 }

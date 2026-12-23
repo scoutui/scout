@@ -1,28 +1,17 @@
 import { describe, it, expect } from "vitest";
 import {
-  barRowLabel,
+  dayTickFormatter,
   deltaDirection,
   distinctPaths,
+  changeInWords,
   formatChange,
+  formatChangeArrow,
   formatDayTick,
   formatPct,
   formatMetric,
   formatReposAdded,
   formatScanStamp,
 } from "@/lib/dashboard-format";
-
-describe("barRowLabel", () => {
-  it("names a scoped package by its last segment, with its scope as the muted line", () => {
-    expect(barRowLabel("@example-design-system/button-group")).toEqual({
-      name: "button-group",
-      attribution: "@example-design-system",
-    });
-  });
-
-  it("names a component, with its package as the muted line", () => {
-    expect(barRowLabel("Button · @example/ui")).toEqual({ name: "Button", attribution: "@example/ui" });
-  });
-});
 
 describe("formatPct", () => {
   it("formats fractions as one-decimal percentages", () => {
@@ -65,6 +54,29 @@ describe("formatChange", () => {
   });
 });
 
+describe("formatChangeArrow", () => {
+  it.each([
+    [9, "↑\u202F9"],
+    [-3, "↓\u202F3"],
+    [-1234, "↓\u202F1,234"],
+    [0, "–"],
+  ] as const)("reads %s as %s", (delta, text) => {
+    expect(formatChangeArrow(delta)).toBe(text);
+  });
+});
+
+describe("changeInWords", () => {
+  it.each([
+    [9, "9 more uses left"],
+    [1, "1 more use left"],
+    [-3, "3 fewer uses left"],
+    [-1, "1 fewer use left"],
+    [0, "No change in uses left"],
+  ] as const)("reads %s as %s", (delta, text) => {
+    expect(changeInWords(delta)).toBe(text);
+  });
+});
+
 describe("formatReposAdded", () => {
   it.each([
     [1, "1 repo added"],
@@ -101,6 +113,14 @@ describe("distinctPaths", () => {
 describe("time-axis labels", () => {
   it("formatDayTick renders the day grammar from epoch ms", () => {
     expect(formatDayTick(Date.parse("2026-07-13T09:00:00.000Z"))).toBe("13 Jul");
+  });
+
+  it.each([
+    ["no year on ticks in one year", ["2026-02-01", "2026-06-04", "2026-11-13"], ["1 Feb", "4 Jun", "13 Nov"]],
+    ["the year on the first tick and the first of each later year", ["2024-11-09", "2024-12-09", "2025-02-01", "2025-11-09", "2026-11-13"], ["9 Nov 2024", "9 Dec", "1 Feb 2025", "9 Nov", "13 Nov 2026"]],
+  ])("dayTickFormatter puts %s", (_, days, labels) => {
+    const ticks = days.map((day) => Date.parse(`${day}T09:00:00.000Z`));
+    expect(ticks.map(dayTickFormatter(ticks))).toEqual(labels);
   });
 
   it("formatScanStamp renders a deterministic UTC stamp", () => {

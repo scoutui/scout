@@ -6,6 +6,7 @@ import "@fontsource/monaspace-neon/600.css";
 import { Mona_Sans } from "next/font/google";
 import { headers } from "next/headers";
 import { Suspense } from "react";
+import { GlobalSearch } from "@/components/nav/global-search";
 import { TopTabs } from "@/components/nav/top-tabs";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { ThemeProvider } from "@/components/theme/theme-provider";
@@ -32,6 +33,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Set by the middleware with the page's Content-Security-Policy.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
   const identity = await identify({ browser: true });
+  const person = identity?.kind === "person" ? identity.userId : "guest";
   return (
     <html lang="en" className={monaSans.variable} suppressHydrationWarning>
       <head>
@@ -43,10 +45,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="font-sans antialiased">
         <ThemeProvider>
           <TopTabs
-            showGovernance={can(identity, "view")}
-            rightSlot={<AccountMenu identity={identity} />}
+            showMigrations={can(identity, "view")}
+            rightSlot={
+              <div className="flex items-center gap-2 sm:gap-4">
+                <GlobalSearch key={person} person={person} canEdit={can(identity, "edit")} />
+                <AccountMenu identity={identity} />
+              </div>
+            }
           />
-          <main className="mx-auto max-w-[1600px] px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
+          <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-8 sm:py-6 lg:px-10">
             {/* Lets the page wait for its code inside a boundary while it hydrates, so React 19.2
                 doesn't fail to hydrate <main> (facebook/react#35494). */}
             <Suspense>{children}</Suspense>

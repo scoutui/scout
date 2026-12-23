@@ -1,6 +1,7 @@
 "use client";
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { ChevronDown, ChevronsUpDown, ChevronUp } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export type SortDir = "asc" | "desc";
 
@@ -78,7 +79,8 @@ export function ariaSort<K extends string>(
 
 /**
  * A sortable column header. Inactive columns show a faint sort glyph; the
- * active column shows a direction chevron.
+ * active column shows a direction chevron. On a right-aligned column the glyph
+ * sits before the label, so the label ends where the numbers do.
  */
 export function SortButton<K extends string>({
   label,
@@ -89,7 +91,7 @@ export function SortButton<K extends string>({
   align,
   title,
 }: {
-  label: string;
+  label: ReactNode;
   sortKey: K;
   current: K | null;
   dir: SortDir;
@@ -107,9 +109,11 @@ export function SortButton<K extends string>({
       title={title}
       aria-label={title}
       onClick={() => onClick(sortKey)}
-      className={`flex min-h-6 w-full items-center gap-1 ${
-        align === "right" ? "justify-end" : "justify-start"
-      } ${active ? "text-foreground" : ""}`}
+      className={cn(
+        "flex min-h-6 w-full cursor-pointer items-center gap-1 rounded-sm transition-colors hover:text-foreground",
+        align === "right" && "flex-row-reverse",
+        active && "text-foreground",
+      )}
     >
       {/* The label truncates and the glyph never does: without shrink-0 a
           full-width label squeezes the sort indicator out. */}
@@ -121,7 +125,7 @@ export function SortButton<K extends string>({
           <ChevronDown className="size-3 shrink-0" />
         )
       ) : (
-        <ChevronsUpDown className="size-3 shrink-0 opacity-30" aria-hidden />
+        <ChevronsUpDown className="size-3 shrink-0 text-control" aria-hidden />
       )}
     </button>
   );

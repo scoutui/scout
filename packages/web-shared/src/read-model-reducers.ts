@@ -13,7 +13,6 @@ import type {
   OccurrenceRow,
   ComponentKind,
   CrossRepoComponentDetail,
-  CrossRepoUsage,
   Tag,
   GovernanceRecord,
   RepoDelta,
@@ -25,6 +24,7 @@ import { resolveGovernance, isDeprecated, governingRecord, componentDeprecated, 
 import { parseQuery, matchesQuery } from "./query.js";
 import { isUsed, strongerUsage } from "./usage.js";
 import type { DigestScan } from "./digest.js";
+import { shownWrittenName } from "./display-name.js";
 import { disambiguatorOf, governanceKey, presentIdentity, tagClaimants, type GovernanceIdentity, type PresentableComponent } from "./present-identity.js";
 import { displayNameCollisionKey } from "./projection-context.js";
 import { representativeUsage } from "./representative.js";
@@ -37,7 +37,7 @@ import type { CompositionGraph } from "./composition-graph.js";
 type IdentityFact = Pick<ComponentFact, keyof PresentableComponent>;
 export type RepoFact = IdentityFact & Pick<ComponentFact, "id" | "stats" | "usage">;
 export type ComponentRowFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames" | "disambiguator" | "version" | "usedIn" | "apiUsage">;
-export type SummaryFact = RepoFact & Pick<ComponentFact, "displayName">;
+export type SummaryFact = RepoFact & Pick<ComponentFact, "displayName" | "writtenNames">;
 export type PackageDetailFact = SummaryFact & Pick<ComponentFact, "version" | "usedIdentityKey">;
 export type CrossRepoFact = IdentityFact & Pick<ComponentFact, "id" | "stats" | "displayName" | "version">;
 export type PackageFact = IdentityFact & Pick<ComponentFact, "id" | "packages" | "usedIdentityKey" | "stats">;
@@ -61,6 +61,15 @@ function presentAcrossScans(usages: ScanUsage<IdentityFact & Pick<ComponentFact,
 function disambiguatorAcrossScans(usages: ScanUsage<IdentityFact>[]): string | null {
   const usage = representativeUsage(usages);
   return usage === null ? null : disambiguatorOf(presentIdentity(usage.component));
+}
+
+/** The other names files render a component seen in several scans under: those of the usage `presentAcrossScans` presents, then the rest. No field when there are none. */
+function writtenNamesAcrossScans(usages: ScanUsage<IdentityFact & Pick<ComponentFact, "displayName" | "writtenNames">>[]): { writtenNames?: string[] } {
+  const presented = representativeUsage(usages)?.component;
+  if (!presented) return {};
+  const names = new Set([presented, ...usages.map(u => u.component)].flatMap(c => c.writtenNames));
+  const writtenNames = [...names].filter(name => shownWrittenName(name, presented.displayName) !== undefined);
+  return writtenNames.length > 0 ? { writtenNames } : {};
 }
 
 /** Rows keep their disambiguator only where another row shares their package and name. */
@@ -270,6 +279,7 @@ export function reducePackageDetail(
     `${repoId} ${version ?? ""}`;
   const cells = new Map<string, PackageRepoVersionCell>();
   const componentBuckets = new Map<string, CrossScanBucket<PackageDetailFact>>();
+  const unlinked = new Map<string, NonNullable<PackageComponentRow["unlinkedRepos"]>>();
   const consumers = new Set<string>();
   const versions = new Set<string>();
   // Headline count = distinct used identities, not raw appearances;
@@ -282,7 +292,11 @@ export function reducePackageDetail(
     const repoId = a.meta.repo.id;
     const committedAt = a.meta.committedAt;
     for (const c of a.components) {
-      if (presentIdentity(c).packageName !== packageName) continue;
+      const heldUnder = presentIdentity(c).packageName;
+      if (heldUnder !== packageName) {
+        unlinked.set(c.id, [...(unlinked.get(c.id) ?? []), { repoId, packageName: heldUnder, occurrenceCount: c.stats.occurrenceCount }]);
+        continue;
+      }
       found = true;
 
       const dep = componentDeprecated(c, governance);
@@ -309,8 +323,25 @@ export function reducePackageDetail(
 
   const components = disambiguateCollisions(
     [...componentBuckets].map(([componentId, b]): PackageComponentRow => {
-      const { displayName, kind } = presentAcrossScans(b.usages);
-      return { componentId, displayName, kind, disambiguator: disambiguatorAcrossScans(b.usages), totalOccurrences: b.totalOccurrences, consumerCount: b.repoIds.size, deprecated: b.deprecated, usage: b.usage };
+      const { displayName, kind, scope } = presentAcrossScans(b.usages);
+      const unlinkedRepos = unlinked.get(componentId)?.sort((a, z) => z.occurrenceCount - a.occurrenceCount);
+      return {
+        componentId,
+        displayName,
+        kind,
+        scope,
+        ...writtenNamesAcrossScans(b.usages),
+        disambiguator: disambiguatorAcrossScans(b.usages),
+        totalOccurrences: b.totalOccurrences,
+        fileCount: b.usages.reduce((n, u) => n + u.component.stats.fileCount, 0),
+        consumerCount: b.repoIds.size,
+        repos: b.usages
+          .map(({ meta, component }) => ({ repoId: meta.repo.id, version: component.version ?? null, occurrenceCount: component.stats.occurrenceCount }))
+          .sort((a, z) => z.occurrenceCount - a.occurrenceCount),
+        ...(unlinkedRepos ? { unlinkedRepos } : {}),
+        deprecated: b.deprecated,
+        usage: b.usage,
+      };
     }),
     () => packageName,
   ).sort((a, b) => b.totalOccurrences - a.totalOccurrences);
@@ -342,6 +373,7 @@ export function reduceComponentsAcrossScans(
       return {
         componentId,
         ...presentAcrossScans(b.usages),
+        ...writtenNamesAcrossScans(b.usages),
         disambiguator: disambiguatorAcrossScans(b.usages),
         totalOccurrences: b.totalOccurrences,
         repoCount: b.repoIds.size,
@@ -382,46 +414,21 @@ function addToBucket<C extends Pick<ComponentFact, "id" | "stats" | "usage">>(
   buckets.set(c.id, bucket);
 }
 
-export function reduceCrossRepoComponent(
-  latestArtifacts: FactScan<CrossRepoFact>[],
-  componentId: string,
-  governance: GovernanceRecord[] = [],
-): CrossRepoComponentDetail | null {
-  const usages: CrossRepoUsage[] = [];
-  const found: ScanUsage<CrossRepoFact>[] = [];
-  const versions = new Set<string>();
-
-  for (const a of latestArtifacts) {
-    const c = a.components.find(comp => comp.id === componentId);
-    if (!c) continue;
-    found.push({ meta: a.meta, component: c });
-    if (c.version) versions.add(c.version);
-    usages.push({
-      repoId: a.meta.repo.id,
-      version: c.version ?? null,
-      occurrenceCount: c.stats.occurrenceCount,
-      deprecated: componentDeprecated(c, governance),
-      committedAt: a.meta.committedAt,
-    });
-  }
-
+export function reduceCrossRepoComponent(latestArtifacts: FactScan<CrossRepoFact>[], componentId: string): CrossRepoComponentDetail | null {
+  const found = latestArtifacts.flatMap(({ meta, components }) => components.filter(c => c.id === componentId).map(component => ({ meta, component })));
   if (!found.length) return null;
-
-  usages.sort((x, y) => y.occurrenceCount - x.occurrenceCount);
-  // Governance reads the representative among the scans where the component is governable.
-  const governable = representativeUsage(found.filter(u => governanceKey(u.component) !== null));
-  const lookup = governable === null ? null : governanceKey(governable.component);
-
   return {
     componentId,
-    ...presentAcrossScans(found),
-    repoCount: usages.length,
-    totalOccurrences: usages.reduce((sum, u) => sum + u.occurrenceCount, 0),
-    distinctVersionCount: versions.size,
-    versionRange: versionRangeOf(versions),
-    deprecatedAnywhere: usages.some(u => u.deprecated),
-    migrationStatus: resolveGovernance(lookup, governance),
-    governedByRecordId: governingRecord(lookup, governance)?.id ?? null,
-    usages,
+    displayName: presentAcrossScans(found).displayName,
+    totalOccurrences: found.reduce((sum, u) => sum + u.component.stats.occurrenceCount, 0),
+    usages: found
+      .map(({ meta, component }) => ({
+        repoId: meta.repo.id,
+        packageName: presentIdentity(component).packageName,
+        version: component.version ?? null,
+        occurrenceCount: component.stats.occurrenceCount,
+        committedAt: meta.committedAt,
+      }))
+      .sort((x, y) => y.occurrenceCount - x.occurrenceCount),
   };
 }

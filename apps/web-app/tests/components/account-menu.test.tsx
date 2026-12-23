@@ -12,6 +12,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 import { signOut } from "next-auth/react";
 import { AccountMenu } from "@/components/auth/account-menu";
 import { TopTabs } from "@/components/nav/top-tabs";
+import { PageHeader } from "@/components/ui/page-header";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 
 const admin: Person = { kind: "person", userId: "ana", email: "ana@example.com", name: "Ana Ruiz", role: "admin", roleSource: "people" };
@@ -108,45 +109,24 @@ describe("AccountMenu", () => {
   });
 });
 
-const APP_DIR = join(__dirname, "../../src/app");
-
-const PLACES = [
-  { route: "/charts", tab: "charts" },
-  { route: "/charts/[dashboardId]", tab: "charts" },
-  { route: "/charts/[dashboardId]/edit", tab: "charts" },
-  { route: "/charts/new", tab: "charts" },
-  { route: "/components/[componentId]", tab: "packages" },
-  { route: "/governance", tab: "governance" },
-  { route: "/login/device", tab: null },
-  { route: "/packages", tab: "packages" },
-  { route: "/packages/[packageName]", tab: "packages" },
-  { route: "/repos", tab: "repos" },
-  { route: "/repos/[repoId]", tab: "repos" },
-  { route: "/repos/[repoId]/components/[componentId]", tab: "repos" },
-  { route: "/repos/[repoId]/scans", tab: "repos" },
-  { route: "/repos/[repoId]/settings", tab: "repos" },
-  { route: "/settings", tab: null },
-];
-
-const menuButton = () => screen.getByRole("button", { name: "Menu" });
-const panelOf = (button: HTMLElement) => document.getElementById(button.getAttribute("aria-controls") ?? "") as HTMLElement;
-const currentLinks = (container: HTMLElement) =>
-  within(container)
-    .queryAllByRole("link")
-    .filter(link => link.getAttribute("aria-current") === "page")
-    .map(link => link.textContent);
-
 describe("TopTabs", () => {
   beforeEach(() => {
     nav.pathname = "/repos";
   });
 
-  it("shows the governance tab only when showGovernance is set", () => {
-    const { rerender } = render(<TopTabs showGovernance={false} />);
-    expect(screen.getByRole("link", { name: "charts" })).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "governance" })).toBeNull();
-    rerender(<TopTabs showGovernance />);
-    expect(screen.getByRole("link", { name: "governance" })).toHaveAttribute("href", "/governance");
+  it.each([
+    { role: "a Viewer", showMigrations: false, pages: ["Repos", "Packages", "Charts"] },
+    { role: "an Admin", showMigrations: true, pages: ["Repos", "Packages", "Migrations", "Charts"] },
+  ])("lists every page $role can see in both tab rails, marking the current one", ({ showMigrations, pages }) => {
+    nav.pathname = "/packages";
+    render(<TopTabs showMigrations={showMigrations} />);
+    const rails = pageNavs();
+    expect(rails).toHaveLength(2);
+    for (const rail of rails) {
+      expect(within(rail).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual(
+        pages.map(page => [page, `/${page.toLowerCase()}`, page === "Packages" ? "page" : null]),
+      );
+    }
   });
 
   it("has a place for every page that shows the header", () => {
@@ -159,92 +139,58 @@ describe("TopTabs", () => {
 
   it.each([...PLACES, { route: "/no-such-page", tab: null }].map(place => ({ ...place, marked: place.tab ?? "no page" })))("marks $marked as the current page on $route", ({ route, tab }) => {
     nav.pathname = route.replace(/\[\w+\]/g, "example");
-    const { container } = render(<TopTabs showGovernance />);
-    expect(currentLinks(container)).toEqual(tab ? [tab] : []);
-    fireEvent.click(menuButton());
-    expect(currentLinks(panelOf(menuButton()))).toEqual(tab ? [tab] : []);
-  });
-
-  it("opens the pages from a Menu button, as a list of links under the header, and closes them again", () => {
-    render(<TopTabs showGovernance />);
-    const button = menuButton();
-    const panel = panelOf(button);
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(button).not.toHaveAttribute("aria-haspopup");
-    expect(panel).not.toBeVisible();
-    fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "true");
-    expect(panel).toBeVisible();
-    expect(panel.tagName).toBe("NAV");
-    expect(panel).toHaveAccessibleName("Pages");
-    expect(within(panel).getByRole("list")).toBeInTheDocument();
-    expect(screen.queryByRole("menu")).toBeNull();
-    expect(screen.queryAllByRole("menuitem")).toEqual([]);
-    fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-expanded", "false");
-    expect(panel).not.toBeVisible();
+    render(<TopTabs showMigrations />);
+    expect(pageNavs().map(currentLinks)).toEqual([tab ? [tab] : [], tab ? [tab] : []]);
   });
 
   it.each([
-    { role: "a Viewer", showGovernance: false, pages: ["repos", "packages", "charts"] },
-    { role: "an Admin", showGovernance: true, pages: ["repos", "packages", "charts", "governance"] },
-  ])("lists every page $role can see, marking the current one", ({ showGovernance, pages }) => {
-    nav.pathname = "/packages";
-    render(<TopTabs showGovernance={showGovernance} />);
-    fireEvent.click(menuButton());
-    const links = within(panelOf(menuButton())).getAllByRole("link");
-    expect(links.map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual(
-      pages.map(page => [page, `/${page}`, page === "packages" ? "page" : null]),
+    { pathname: "/charts/migration%3Aexample", tab: "Migrations" },
+    { pathname: "/charts/retirement%3Aexample", tab: "Migrations" },
+    { pathname: "/charts/example", tab: "Charts" },
+  ])("marks $tab as the current page on $pathname", ({ pathname, tab }) => {
+    nav.pathname = pathname;
+    render(<TopTabs showMigrations />);
+    expect(pageNavs().map(currentLinks)).toEqual([[tab], [tab]]);
+  });
+
+  it("puts Skip to content first in the tab order, pointing at the page's heading", () => {
+    const { container } = render(
+      <>
+        <TopTabs showMigrations />
+        <PageHeader title="Packages" />
+      </>,
     );
-  });
-
-  it("puts the links right after the Menu button in the tab order, before the logo", () => {
-    const { container } = render(<TopTabs showGovernance />);
-    fireEvent.click(menuButton());
-    const order = [...container.querySelectorAll<HTMLElement>("a[href], button")]
-      .filter(element => element.tabIndex >= 0 && !element.closest("[hidden]"))
-      .map(element => element.getAttribute("aria-label") ?? element.textContent);
-    expect(order.slice(0, 6)).toEqual(["Menu", "repos", "packages", "charts", "governance", "Scout"]);
-  });
-
-  it.each([
-    { from: "a link", target: () => within(panelOf(menuButton())).getByRole("link", { name: "charts" }) },
-    { from: "the Menu button", target: menuButton },
-  ])("closes with Escape from $from and puts focus back on the Menu button", ({ target }) => {
-    render(<TopTabs showGovernance />);
-    fireEvent.click(menuButton());
-    const element = target();
-    element.focus();
-    fireEvent.keyDown(element, { key: "Escape" });
-    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
-    expect(menuButton()).toHaveFocus();
-  });
-
-  it("closes when a link is chosen", () => {
-    render(<TopTabs showGovernance />);
-    fireEvent.click(menuButton());
-    const link = within(panelOf(menuButton())).getByRole("link", { name: "charts" });
-    document.addEventListener("click", event => event.preventDefault(), { once: true });
-    fireEvent.click(link);
-    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it.each([
-    { how: "focus moves past the last link", act: () => fireEvent.blur(within(panelOf(menuButton())).getByRole("link", { name: "governance" }), { relatedTarget: screen.getByRole("link", { name: "Scout" }) }) },
-    { how: "the page is tapped outside it", act: () => fireEvent.pointerDown(document.body) },
-  ])("closes when $how", ({ act }) => {
-    render(<TopTabs showGovernance />);
-    fireEvent.click(menuButton());
-    act();
-    expect(menuButton()).toHaveAttribute("aria-expanded", "false");
-  });
-
-  it("stays open while focus moves between its links", () => {
-    render(<TopTabs showGovernance />);
-    fireEvent.click(menuButton());
-    const panel = panelOf(menuButton());
-    fireEvent.blur(within(panel).getByRole("link", { name: "repos" }), { relatedTarget: within(panel).getByRole("link", { name: "packages" }) });
-    fireEvent.pointerDown(within(panel).getByRole("link", { name: "packages" }));
-    expect(menuButton()).toHaveAttribute("aria-expanded", "true");
+    const first = [...container.querySelectorAll<HTMLElement>("a[href], button")].find(element => element.tabIndex >= 0);
+    expect(first).toHaveTextContent("Skip to content");
+    const target = container.querySelector(first?.getAttribute("href") ?? "");
+    expect(target).toBe(screen.getByRole("heading", { level: 1, name: "Packages" }));
+    expect(target).toHaveAttribute("tabindex", "-1");
   });
 });
+
+const APP_DIR = join(__dirname, "../../src/app");
+
+const PLACES = [
+  { route: "/charts", tab: "Charts" },
+  { route: "/charts/[dashboardId]", tab: "Charts" },
+  { route: "/charts/[dashboardId]/edit", tab: "Charts" },
+  { route: "/charts/new", tab: "Charts" },
+  { route: "/components/[componentId]", tab: "Packages" },
+  { route: "/migrations", tab: "Migrations" },
+  { route: "/login/device", tab: null },
+  { route: "/packages", tab: "Packages" },
+  { route: "/packages/[packageName]", tab: "Packages" },
+  { route: "/repos", tab: "Repos" },
+  { route: "/repos/[repoId]", tab: "Repos" },
+  { route: "/repos/[repoId]/components/[componentId]", tab: "Repos" },
+  { route: "/repos/[repoId]/scans", tab: "Repos" },
+  { route: "/repos/[repoId]/settings", tab: "Repos" },
+  { route: "/settings", tab: null },
+];
+
+const pageNavs = () => screen.getAllByRole("navigation", { name: "Pages" });
+const currentLinks = (container: HTMLElement) =>
+  within(container)
+    .queryAllByRole("link")
+    .filter(link => link.getAttribute("aria-current") === "page")
+    .map(link => link.textContent);

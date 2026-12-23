@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelRight } from "lucide-react";
 import type { ComponentRow, GovernanceTracking, ScanDiff } from "@scoutui/web-shared";
 import { plural, scanDiffRowCount } from "@scoutui/web-shared/client";
@@ -15,8 +15,10 @@ import { Toggle } from "@/components/ui/toggle";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
 import type { SourceRef } from "@/lib/source-link";
 import { cn } from "@/lib/utils";
-import { useQueryParamsState } from "@/lib/use-query-synced-state";
-import { componentHref, packageArea } from "@/lib/usage-url";
+import { useQueryParamsState, useQuerySyncedState } from "@/lib/use-query-synced-state";
+import { componentHref } from "@/lib/component-href";
+import { packageArea } from "@/lib/usage-url";
+import { NoMatches } from "@/components/ui/no-matches";
 import {
   deprecatedInUse,
   emptyFacets,
@@ -28,6 +30,7 @@ import {
   packageFilterHref,
   paramsToFacets,
   rowsUsedIn,
+  SELECTED_PARAM,
   usedInOptions,
   type FacetState,
 } from "@/lib/component-facets";
@@ -93,6 +96,44 @@ function useOtherRepoCounts(repoId: string, scanId: string): Record<string, numb
   return read?.key === key ? read.counts : null;
 }
 
+const parseSelected = (q: string): string | null => q || null;
+const serializeSelected = (id: string | null) => id ?? "";
+
+/**
+ * The selected component's id, kept in `?selected=` so Back from its usage page, or a shared link, selects the same
+ * row. The choice applies at once; the URL follows it at most once per SETTLE_MS, so holding ↓ stays under the
+ * browsers' limits on history writes. A different id the URL brings in later, such as on Back, becomes the choice.
+ * `now` also writes the URL at once, for a selection made just before the page leaves.
+ */
+function useSelectedId(): [string | null, (id: string, now?: boolean) => void] {
+  const [inUrl, writeUrl] = useQuerySyncedState(parseSelected, serializeSelected, SELECTED_PARAM);
+  const [chosen, setChosen] = useState(inUrl);
+  const [seen, setSeen] = useState(inUrl);
+  if (inUrl !== seen) {
+    setSeen(inUrl);
+    if (inUrl !== null) setChosen(inUrl);
+  }
+  const lastWrite = useRef(0);
+  useEffect(() => {
+    if (chosen === null || chosen === inUrl) return;
+    const write = setTimeout(() => {
+      lastWrite.current = Date.now();
+      writeUrl(chosen);
+    }, Math.max(0, lastWrite.current + SETTLE_MS - Date.now()));
+    return () => clearTimeout(write);
+  }, [chosen, inUrl, writeUrl]);
+  const choose = useCallback(
+    (id: string, now = false) => {
+      setChosen(id);
+      if (!now) return;
+      lastWrite.current = Date.now();
+      writeUrl(id);
+    },
+    [writeUrl],
+  );
+  return [chosen, choose];
+}
+
 /** What a screen reader hears when the selection changes: the name and the row's facts, never the whole panel. */
 function announcement(row: ComponentRow, change: string | null): string {
   return [
@@ -107,7 +148,7 @@ function announcement(row: ComponentRow, change: string | null): string {
  * Client-side faceted explorer over the repo's full component set. The server
  * ships every row once and filtering runs here. Facet state lives in the URL
  * (via useQueryParamsState) and writes back with history.replaceState, so a
- * URL stays shareable. The selected row's details sit beside the table from
+ * URL stays shareable; so does the selected row, in `?selected=`. The selected row's details sit beside the table from
  * 64rem, open on every visit; below that they open in a bottom sheet.
  */
 export function ComponentsExplorer({
@@ -137,7 +178,7 @@ export function ComponentsExplorer({
   /** The shown scan's remote and commit, for source links. */
   source: SourceRef | null;
   canEdit: boolean;
-  /** The repo's stored migration and retirement tracking, as the Adoption tab shows it; null until it's derived. */
+  /** The repo's stored migration and retirement tracking, as the Migrations tab shows it; null until it's derived. */
   tracking?: GovernanceTracking[] | null | undefined;
   /** Where the shown scan sits in the repo's history when it isn't the latest; null on the latest. */
   olderScanAt?: string | null | undefined;
@@ -198,11 +239,13 @@ export function ComponentsExplorer({
   const marks = changedActive ? diffMarks : undefined;
   const sort = useSortedRows(filtered, marks, changedActive);
 
-  // The selection is a component id, so it survives sorting, filtering and
-  // the changed view; a row the filters remove hands it to the first row.
+  // The selection is a component id, kept in the URL, so it survives sorting,
+  // filtering, the changed view and a visit to the usage page; a row the
+  // filters remove, or the shown scan lacks, hands it to the first row.
   // Removed rows have no details, so they can't be selected.
   const selectable = useMemo(() => sort.sorted.filter((r) => marks?.[r.componentId]?.kind !== "removed"), [sort.sorted, marks]);
-  const [chosenId, setChosenId] = useState<string | null>(null);
+  const [chosenId, setChosenId] = useSelectedId();
+  const shownId = useRef<string | null>(null);
   const selectedIndex = Math.max(0, selectable.findIndex((r) => r.componentId === chosenId));
   const selected = selectable[selectedIndex] ?? null;
   // The selected row's replacement, when the latest scan holds it: a replacement component's page, in the Used in
@@ -243,7 +286,9 @@ export function ComponentsExplorer({
   function select(id: string, how: SelectHow | "step") {
     const row = selectable.find((r) => r.componentId === id);
     if (!row) return;
-    setChosenId(id);
+    // A row whose name's link was clicked is written to the URL before the link leaves, so Back returns to it.
+    setChosenId(id, how === "link");
+    if (how === "link") return;
     if (how === "click") setShown(true);
     setSpoken(announcement(row, diffMarks ? changeText(diffMarks[id], row.occurrenceCount) : null));
   }
@@ -283,12 +328,10 @@ export function ComponentsExplorer({
 
   const detailsToggle = (
     <Toggle
-      variant="outline"
-      size="sm"
       pressed={open}
       onPressedChange={setOpen}
       title="Show or hide details"
-      className="shrink-0 gap-1.5 font-normal not-aria-pressed:border-border not-aria-pressed:bg-background max-sm:hidden dark:not-aria-pressed:border-input dark:not-aria-pressed:bg-input/30"
+      className="shrink-0 font-normal max-sm:hidden"
     >
       <PanelRight aria-hidden />
       Details
@@ -296,8 +339,8 @@ export function ComponentsExplorer({
   );
 
   return (
-    <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(22.5rem,32vw,27.5rem)] lg:items-start lg:gap-6")}>
-    <div className="panel min-w-0 overflow-hidden">
+    <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(24rem,32vw+1.5rem,29rem)] lg:gap-6")}>
+    <div className="min-w-0 space-y-2">
       <FilterBar
         facets={facets}
         onChange={setFacets}
@@ -313,16 +356,9 @@ export function ComponentsExplorer({
         actions={detailsToggle}
       />
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 px-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">No components match these filters.</p>
-          <button
-            type="button"
-            onClick={() => setFacets(emptyFacets())}
-            className="inline-flex h-7 items-center rounded-md px-2.5 text-xs font-medium transition-colors hover:bg-muted hover:text-foreground"
-          >
-            Clear filters
-          </button>
-        </div>
+        <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>
+          No components match these filters.
+        </NoMatches>
       ) : (
         <ComponentsTable
           repoId={repoId}
@@ -333,6 +369,8 @@ export function ComponentsExplorer({
           usedIn={facets.usedIn}
           showUnusedProps={facets.hasUnusedProps === true}
           selectedId={selected?.componentId ?? null}
+          pickedId={chosenId}
+          shownId={shownId}
           onSelect={select}
           packageChars={packageChars}
           nameChars={nameChars}
@@ -341,12 +379,14 @@ export function ComponentsExplorer({
       )}
     </div>
       {column && selected ? (
-        <aside
-          aria-label={`Details for ${selected.displayName}`}
-          className="panel pin-under-top-bar hidden max-h-[calc(100dvh-var(--top-bar-height)-2rem)] overflow-y-auto p-5 [--pin-below:1rem] lg:block"
-        >
-          {panel("column")}
-        </aside>
+        <div className="hidden border-l pl-5 lg:block">
+          <aside
+            aria-label={`Details for ${selected.displayName}`}
+            className="pin-under-top-bar max-h-[calc(100dvh-var(--top-bar-height)-2rem)] overflow-y-auto px-1 pb-1 [--pin-below:1rem]"
+          >
+            {panel("column")}
+          </aside>
+        </div>
       ) : null}
       {mode === "sheet" ? (
         <Drawer open={sheetOpen} onOpenChange={setOpen} swipeDirection="down">

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ComponentDetail } from "@scoutui/web-shared";
 import {
   copyListText,
@@ -17,6 +17,7 @@ import {
   usageView,
   valueColumns,
 } from "@scoutui/web-shared/client";
+import { useSlashKey } from "@/lib/slash-key";
 import { type SourceRef, sourceFileUrl } from "@/lib/source-link";
 import { KeptProvider, useKept, useKeptPlace, useUsageFilters } from "@/lib/usage-url";
 import { FileTable } from "./file-table";
@@ -29,8 +30,8 @@ import { type CopyOutcome, FilterPills, LINK, UsageToolbar } from "./usage-toolb
 const MEDIUM = "(min-width: 48rem)";
 /** lg: from here the column sits beside the files. */
 const WIDE = "(min-width: 64rem)";
-/** What the chevron (40px), Calls (80px) and the narrowest File column (256px) take from the file list's width. */
-const TAKEN_PX = 40 + 80 + 256;
+/** What the chevron (24px), Uses (92px) and the narrowest File column (256px) take from the file list's width. */
+const TAKEN_PX = 24 + 92 + 256;
 /** The Copy button that last copied, `folder` null for the toolbar's, how many files it copied and whether it worked. */
 type Copied = { folder: string | null; files: number; outcome: CopyOutcome };
 /** How long a Copy button reads "Copied" or "Couldn't copy". */
@@ -42,7 +43,7 @@ function filterRow(root: HTMLElement | null, key: string): HTMLElement | null {
 }
 
 /**
- * The Usage tab: where a component is called, or for one with no calls, what it declares. Back after "Rendered by"
+ * The component page: where a component is called, or for one with no calls, what it declares. Back after "Rendered by"
  * returns to the rows, props and scroll position the reader left.
  */
 export function UsageTab({ detail, source }: { detail: ComponentDetail; source: SourceRef | null }) {
@@ -76,7 +77,12 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
   const filesWidth = useElementWidth(filesRef);
   const chPx = useCharWidth(probeRef);
   const room = medium ? filesWidth - TAKEN_PX : 0;
-  const columns = useMemo(() => valueColumns(index, filters.picks, room, chPx), [index, filters.picks, room, chPx]);
+  // File and the value columns share the room left over.
+  const columns = useMemo(() => {
+    const fitted = valueColumns(index, filters.picks, room, chPx);
+    const spare = room - fitted.reduce((n, c) => n + c.width, 0);
+    return fitted.map((c) => ({ ...c, width: c.width + Math.floor(spare / (fitted.length + 1)) }));
+  }, [index, filters.picks, room, chPx]);
   // The props each file's JSX line shows below md: every prop that could be a column, whatever the room.
   const lineProps = useMemo(() => valueColumns(index, filters.picks, Number.POSITIVE_INFINITY, 1).map((c) => c.prop), [index, filters.picks]);
   // Keyed by the props shown, so a resize that keeps the same columns keeps the view.
@@ -90,17 +96,19 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
   useStickyColumn(wide && !index.few, columnRef, spacerRef, barRef, filesRef, scrollByRef);
   useSteadyStrip(stripRef, barRef, scrollByRef);
 
-  // `/` focuses the search and `f` the filters, from anywhere on the page but a text field. From lg `f` focuses Find a
-  // prop, or the first prop line when there's none; below lg it does what the Filter button does.
+  const focusSearch = useCallback(() => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  }, []);
+  useSlashKey(index.few ? null : focusSearch);
+
+  // `f` focuses the filters, from anywhere on the page but a text field. From lg it focuses Find a prop, or the first
+  // prop line when there's none; below lg it does what the Filter button does.
   useEffect(() => {
     if (index.few) return;
     const onKey = (e: KeyboardEvent) => {
       if (typing(e)) return;
-      if (e.key === "/" && searchRef.current) {
-        e.preventDefault();
-        searchRef.current.focus();
-        searchRef.current.select();
-      } else if (e.key === "f" && !e.defaultPrevented) {
+      if (e.key === "f" && !e.defaultPrevented) {
         e.preventDefault();
         if (!window.matchMedia(WIDE).matches) showColumn(columnRef.current, () => setColumnOpen(true));
         else (document.getElementById("usage-find-prop") ?? columnRef.current?.querySelector<HTMLElement>(`button[data-filter^="${propFilterKey("")}"]`))?.focus();
@@ -209,15 +217,15 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
 
   return (
     // With scroll anchoring off, a list that changes size leaves the page's scroll position as it is.
-    <div ref={rootRef} className="panel overflow-clip [overflow-anchor:none]">
+    <div ref={rootRef} className="[overflow-anchor:none]">
       <a
         href="#usage-files"
-        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-40 focus-visible:m-2 focus-visible:rounded-md focus-visible:bg-card focus-visible:px-2 focus-visible:py-1 focus-visible:text-xs"
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-40 focus-visible:m-2 focus-visible:rounded-md focus-visible:bg-background focus-visible:px-2 focus-visible:py-1 focus-visible:text-xs"
       >
         Skip to files
       </a>
       {/* From lg the column sits beside the files and stays in view as the page scrolls; below lg it folds away above them. */}
-      <div className="lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="lg:grid lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-x-6">
         <UsageColumn
           view={view}
           prefix={index.prefix}
@@ -230,7 +238,7 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
           columnRef={columnRef}
           spacerRef={spacerRef}
         />
-        <div ref={filesRef} id="usage-files" tabIndex={-1} className="min-w-0 lg:border-l" style={{ scrollMarginTop: "var(--pin-top, 3.5rem)" }}>
+        <div ref={filesRef} id="usage-files" tabIndex={-1} className="@container -mx-4 min-w-0 sm:-ms-6 sm:-me-3 lg:ms-0" style={{ scrollMarginTop: "var(--pin-top, 3.5rem)" }}>
           <h2 className="sr-only">Files</h2>
           {/* Ten characters of the face the value columns are set in, to measure the width of one. */}
           <span ref={probeRef} aria-hidden className="pointer-events-none invisible absolute whitespace-nowrap font-mono text-xs">
@@ -240,7 +248,6 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
             view={view}
             few={index.few}
             due={due}
-            width={filesWidth}
             find={filters.find}
             onFind={setFind}
             barRef={barRef}
@@ -264,7 +271,7 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
             ) : null}
           </div>
           {empty !== null ? (
-            <p className="px-4 py-10 text-center text-sm text-muted-foreground">
+            <p className="px-4 py-12 text-center text-sm text-muted-foreground">
               {empty}{" "}
               <span className="inline-flex gap-3">
                 {view.searched ? (
@@ -283,6 +290,7 @@ function Usage({ detail, source }: { detail: ComponentDetail; source: SourceRef 
             <FileTable
               view={view}
               few={index.few}
+              repoId={detail.repoId}
               source={source}
               columns={columns}
               onSort={(key) => setSort(nextUsageSort(view.sort, key))}

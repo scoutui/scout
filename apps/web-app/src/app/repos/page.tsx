@@ -5,6 +5,7 @@ import { ReadModelState, SkippedScansNotice } from "@/components/read-model-stat
 import { EmptyState } from "@/components/ui/empty-state";
 import { FirstScanCta } from "@/components/ui/first-scan-cta";
 import { ReposExplorer } from "@/components/repos/repos-explorer";
+import { PageHeader } from "@/components/ui/page-header";
 
 export const dynamic = "force-dynamic"; // always re-read storage
 export const metadata = { title: "Repos" };
@@ -17,14 +18,15 @@ export default async function ReposPage() {
 
   return (
     <div className="space-y-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-display">Repos</h1>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="tabular-nums">{rows.length.toLocaleString()} {rows.length === 1 ? "repo" : "repos"}</span>
-          <Sep />
-          <span className="tabular-nums">{totalScans.toLocaleString()} {totalScans === 1 ? "scan" : "scans"}</span>
-        </div>
-      </header>
+      <PageHeader
+        title="Repos"
+        meta={
+          <>
+            <span>{rows.length.toLocaleString()} {rows.length === 1 ? "repo" : "repos"}</span>
+            <span>{totalScans.toLocaleString()} {totalScans === 1 ? "scan" : "scans"}</span>
+          </>
+        }
+      />
       <SkippedScansNotice fallbacks={page.fallbacks} />
       {rows.length === 0 ? (
         <EmptyState
@@ -36,12 +38,8 @@ export default async function ReposPage() {
       ) : (
         /* No key needed: the explorer reads its search from the live URL
            through useQueryParamsState. */
-        <ReposExplorer rows={rows} />
+        <ReposExplorer rows={rows} now={new Date()} />
       )}
     </div>
   );
-}
-
-function Sep() {
-  return <span aria-hidden className="text-border">·</span>;
 }

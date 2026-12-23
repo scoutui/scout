@@ -1,5 +1,37 @@
 # scout chart
 
+## 0.22.0
+
+- Run web app 0.15.0 by default.
+
+## 0.21.3
+
+- The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` also makes saved Discord channels unreadable, so an Admin edits each one and replaces its URL.
+
+## 0.21.2
+
+- The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` also makes saved webhooks and their signing secrets unreadable, so an Admin edits each webhook and replaces both.
+
+## 0.21.1
+
+- The comment on `auth.sessionSecretRef` now says that after changing the value of `AUTH_SECRET`, an Admin edits each Slack channel and replaces its webhook, rather than removing it and adding it again.
+
+## 0.21.0
+
+- Run web app 0.14.0 by default.
+
+## 0.20.1
+
+- The comment on `auth.sessionSecretRef` now says that changing the value of `AUTH_SECRET` makes saved Slack channels unreadable, so an Admin has to remove each channel and add it again.
+
+## 0.20.0
+
+- The worker now gets `AUTH_URL`, from `auth.url`, and the `AUTH_SECRET` key of the Secret in `auth.sessionSecretRef`. It uses them to send Slack messages, which a later web app version adds. No other key in that Secret reaches the worker.
+
+## 0.19.0
+
+- New `telemetry.enabled`, on by default: once a day, starting a day after the upgraded worker first runs, the worker sends Scout an anonymous usage ping with counts such as how many repos and scans the dashboard stores. [The telemetry page](https://scoutui.dev/docs/reference/telemetry) lists every field. Set `telemetry.enabled: false` to turn it off. It takes effect from web app 0.14.0.
+
 ## 0.18.1
 
 - Run web app 0.13.1 by default.

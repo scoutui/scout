@@ -6,14 +6,16 @@ import { reconcileChartResults, reconcileScanJobs } from "../lib/scan-reconcilia
 import { positiveInteger, readScanUploadConfig } from "../lib/scan-upload-config";
 import { migrateOnStart, migrateOnStartEnabled, resolveMigrationsDir, schemaIsReady } from "../lib/startup";
 import { startWorkerHealthServer } from "./health";
+import { runNotifications } from "./notifications";
 import { runScanJobs } from "./runner";
+import { readUsagePingConfig, sendUsagePing, USAGE_PING_NOTICE } from "./usage-ping";
 
 export { errorReason } from "../lib/error-reason";
 
 type Env = Record<string, string | undefined>;
 
 export function readWorkerConfig(env: Env) {
-  const { DATABASE_URL: databaseUrl } = env;
+  const { DATABASE_URL: databaseUrl, AUTH_SECRET: authSecret, AUTH_URL: dashboardUrl } = env;
   if (!databaseUrl) throw new Error("DATABASE_URL is required");
   readScanUploadConfig(env);
   const poolMax = positiveInteger(env, "WORKER_DATABASE_POOL_MAX") ?? 3;
@@ -30,6 +32,8 @@ export function readWorkerConfig(env: Env) {
     shutdownTimeoutMs: positiveInteger(env, "WORKER_SHUTDOWN_TIMEOUT_MS", 2147483647) ?? 30000,
     reconcileIntervalMs: positiveInteger(env, "WORKER_RECONCILE_INTERVAL_MS", 2147483647) ?? 300000,
     reconcileBatchSize: positiveInteger(env, "WORKER_RECONCILE_BATCH_SIZE") ?? 100,
+    usagePing: readUsagePingConfig(env),
+    notifications: { authSecret: authSecret || null, dashboardUrl: dashboardUrl || null },
   };
 }
 
@@ -38,6 +42,7 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
   const owner = `${hostname()}:${process.pid}:${randomUUID()}`;
   const processing = new AbortController();
   let running: Promise<void> | undefined;
+  let notifying: Promise<void> | undefined;
   const pool = new Pool({
     connectionString: config.databaseUrl,
     max: config.poolMax,
@@ -70,17 +75,20 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
     } catch (error) {
       console.error(`[worker] reconciliation failed (${errorClass(error)})`);
     }
+    if (config.usagePing && !state.stopping) await sendUsagePing(pool, config.usagePing, processing.signal);
     if (!state.stopping) reconcileTimer = setTimeout(() => { reconciling = reconcile(); }, config.reconcileIntervalMs);
   }
   function startProcessing() {
     state.processingReady = true;
     console.log("[worker] processing scan jobs");
+    if (config.usagePing) console.log(USAGE_PING_NOTICE);
     running = runScanJobs(pool, { owner, signal: processing.signal }).then(() => {
       state.processingReady = false;
     }, (error: unknown) => {
       state.processingReady = false;
       console.error(`[worker] scan job processing stopped (${error instanceof Error ? error.name : "unknown"})`);
     });
+    notifying = runNotifications(pool, { ...config.notifications, signal: processing.signal });
     reconciling = reconcile();
   }
   async function checkSchema() {
@@ -119,6 +127,7 @@ export async function startWorker(config: ReturnType<typeof readWorkerConfig>) {
         await checking;
         await running;
         await reconciling;
+        await notifying;
         await Promise.all([health.close(), pool.end()]);
       })();
       return closing;

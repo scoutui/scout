@@ -92,6 +92,48 @@
       "when": 1795526480634,
       "tag": "0012_editor_group",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797027762515,
+      "tag": "0013_usage_ping",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797289775921,
+      "tag": "0014_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797357758364,
+      "tag": "0015_notification_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797618064996,
+      "tag": "0016_webhook_destinations",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797626758518,
+      "tag": "0017_discord_destinations",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797630511714,
+      "tag": "0018_notification_history",
+      "breakpoints": true
     }
   ]
 }

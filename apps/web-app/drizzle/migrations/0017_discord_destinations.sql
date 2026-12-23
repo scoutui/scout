@@ -1,0 +1,2 @@
+ALTER TABLE "notification_destinations" DROP CONSTRAINT "notification_destinations_type";--> statement-breakpoint
+ALTER TABLE "notification_destinations" ADD CONSTRAINT "notification_destinations_type" CHECK ("notification_destinations"."type" IN ('slack', 'discord', 'webhook'));

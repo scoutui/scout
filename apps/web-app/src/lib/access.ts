@@ -14,7 +14,7 @@ export type Person = { kind: "person"; userId: string; email: string; name: stri
  * only scans of `repoId`. `guest` is a browser without a session on a dashboard with `SCOUTUI_GUEST_VIEW` on.
  */
 export type Identity = Person | { kind: "repo-token"; repoId: string } | { kind: "guest" };
-export type Action = "view" | "edit" | "upload" | "manage-people" | "manage-repos";
+export type Action = "view" | "edit" | "upload" | "manage-people" | "manage-repos" | "manage-notifications";
 /** The parts of a saved chart its access depends on. */
 export type ChartTarget = Pick<Dashboard, "createdByUserId" | "visibility">;
 /** What an action is about: a repo, or a saved chart. */
@@ -25,12 +25,16 @@ export const UPLOAD_REFUSAL = {
   code: "upload_not_allowed",
   message: "You can view this dashboard but not upload to it. Ask an Admin to make you an Editor.",
 } as const;
+export const SETTINGS_REFUSAL = "Only Admins can see settings. Ask an Admin for access.";
 export const ADMIN_REFUSAL = "Only Admins can change roles. Ask an Admin for access.";
 export const REPO_ADMIN_REFUSAL = "Only Admins can remove scans and delete repos. Ask an Admin for access.";
+export const NOTIFICATIONS_REFUSAL = "Only Admins can change notifications. Ask an Admin for access.";
 export const CHART_REFUSAL = "Only the chart's creator or an Admin can change it.";
 
 const RANK: Record<Role, number> = { viewer: 0, editor: 1, admin: 2 };
-const NEEDS: Record<Exclude<Action, "view">, Role> = { edit: "editor", upload: "editor", "manage-people": "admin", "manage-repos": "admin" };
+const NEEDS: Record<Exclude<Action, "view">, Role> = {
+  edit: "editor", upload: "editor", "manage-people": "admin", "manage-repos": "admin", "manage-notifications": "admin",
+};
 
 /**
  * Whether `identity` may do `action` to `target`. Everyone signed in, and a guest, may view a chart shared with

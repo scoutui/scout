@@ -1,11 +1,11 @@
 ---
-description: "Every diagnostic code a Scout scan reports: severity, fields, what it means and what to do."
+description: "Every diagnostic code a Scout scan reports: severity, fields, what it means, and what to do."
 sidebar_label: "Diagnostics"
 ---
 
 # Diagnostics reference
 
-A *diagnostic* is a note the scan records when it sees something it can't fully follow, such as a component that arrives as a prop. The scan prints each `warning`, and counts the `info` ones only with [`--debug`](/docs/reference/cli#global-flags). The scan file's [`diagnostics[]`](/docs/reference/artifact#diagnostics) array lists every diagnostic.
+A *diagnostic* is a note the scan records when it finds something it can't fully follow, such as a component that arrives as a prop. The scan prints each `warning`, and counts the `info` ones only with [`--debug`](/docs/reference/cli#global-flags). The scan file's [`diagnostics[]`](/docs/reference/artifact#diagnostics) array lists every diagnostic.
 
 A use whose import points at a missing file, whose package isn't installed, or whose name nothing imports isn't a diagnostic. The scan keeps it in `occurrences[]` as an [unmatched use](/docs/reference/artifact#unresolved-occurrences), with the reason.
 
@@ -36,7 +36,7 @@ Every code except `dependency-not-installed` also has `filePath`, the file the d
 | [`angular-selector-ambiguous`](#angular-selector-ambiguous) | `warning` | An element in an Angular template matches more than one component, so the use isn't counted. |
 | [`angular-not-in-scope`](#angular-not-in-scope) | `info` | An element in an Angular template matches a component, but none of its matches are in the template's scope. |
 | [`angular-template-missing`](#angular-template-missing) | `warning` | A component's `templateUrl` names a file the scan couldn't read. |
-| [`late-bound-render`](#late-bound-render) | `info` | A tag renders a component that arrives as a prop, a parameter or the result of a hook from a package. |
+| [`late-bound-render`](#late-bound-render) | `info` | A tag renders a component that arrives as a prop, a parameter, or the result of a hook from a package. |
 | [`unresolved-reference`](#unresolved-reference) | `info` | A tag names something the scan can't follow to a component, for any other reason. |
 | [`lazy-import-unsupported`](#lazy-import-unsupported) | `warning` | A component loaded with `import()` is written in a shape the scan can't follow. |
 | [`auto-import-manifest-missing`](#auto-import-manifest-missing) | `warning` | A Nuxt app has no generated components file. |
@@ -78,7 +78,7 @@ A package listed only in `peerDependencies` or `optionalDependencies` doesn't st
 
 **Severity:** `warning`
 
-Some React components from installed packages ship TypeScript declarations, but the scan couldn't read their [declared props](/docs/reference/artifact#declared) from them, so they have none. The scan reads declarations with your repo's own `typescript`, from TypeScript 5.0 to 6.x, or with `@typescript/typescript6` installed beside TypeScript 7. It reports this when the installed `typescript` is another version, or fails on the declarations. Without `typescript` installed, the declarations aren't read and nothing is reported. One diagnostic covers every component whose declarations weren't read.
+Some React or Vue components from installed packages ship TypeScript declarations, but the scan couldn't read their [declared props](/docs/reference/artifact#declared) from them, so they have none. The scan reads declarations with your repo's own `typescript`, from TypeScript 5.0 to 6.x, or with `@typescript/typescript6` installed beside TypeScript 7. It reports this when the installed `typescript` is another version, or fails on the declarations. Without `typescript` installed, the scan doesn't read the declarations and reports nothing. One diagnostic covers every component whose declarations weren't read.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -103,7 +103,7 @@ The scan couldn't read a file it matched, or the file has a syntax error the par
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `filePath` | string | The skipped file. |
-| `reason` | string | `couldn't read it`, or `couldn't parse it` followed by the parser's message in brackets. |
+| `reason` | string | `couldn't read it`, or `couldn't parse it` followed by the message from the parser in brackets. |
 
 ```text
 Warning: Skipped src/Checkout.tsx: couldn't parse it (Unexpected token).
@@ -117,7 +117,7 @@ Warning: Skipped src/Checkout.tsx: couldn't parse it (Unexpected token).
 
 **Severity:** `warning`
 
-The scan found Angular components, but `@angular/compiler` isn't installed where your repo loads it. Scout reads templates with your repo's own copy of the compiler, so without it the components are counted but the components their templates use aren't. Install your dependencies and scan again.
+The scan found Angular components, but `@angular/compiler` isn't installed where your repo loads it. Scout reads templates with your repo's own copy of the compiler, so without it the scan counts the components but not the components their templates use. Install your dependencies and scan again.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -128,7 +128,7 @@ The scan found Angular components, but `@angular/compiler` isn't installed where
 
 **Severity:** `warning`
 
-The repo's installed `@angular/compiler` is older than the Angular 19+ Scout's template parser supports. The scan keeps going with it, but a template read differently by an older major (or a feature it doesn't have yet) may be missed or misread.
+The repo's installed `@angular/compiler` is older than the Angular 19+ Scout's template parser supports. The scan keeps going with it, but it may miss or misread a template that an older major reads differently, or that uses a feature the older major doesn't have yet.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -161,7 +161,7 @@ An element in a template matches the selector of more than one component the tem
 
 **Severity:** `info`
 
-An element's selector matches one or more components, but none of them are in the template's scope — a standalone component's `imports`, or an NgModule's `declarations`/`exports`. Angular itself would reject this the same as an unknown element, so in a repo that builds, it's usually a sign the scan's own scope reading missed one. The element isn't counted as a use of any of them.
+An element's selector matches one or more components, but none of them are in the template's scope: a standalone component's `imports`, or an NgModule's `declarations`/`exports`. Angular itself would reject this the same as an unknown element, so in a repo that builds, it's usually a sign the scan's own scope reading missed one. The element isn't counted as a use of any of them.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -187,13 +187,13 @@ A component's `templateUrl` names a file the scan couldn't read, so that compone
 
 ## Render codes
 
-A *render* is one tag in JSX or a Vue template that names a component, such as `<Button>` or `<Card.Header>`. When the tag's name is bound to something the scan can't follow to a component, the render isn't counted as a [use](/docs/reference/glossary#use) and reports one of these codes instead, unless it is one of the [renders that report nothing](#renders-that-report-nothing).
+A *render* is one tag in JSX or a Vue template that names a component, such as `<Button>` or `<Card.Header>`. When the tag's name is bound to something the scan can't follow to a component, the render isn't counted as a [use](/docs/reference/glossary#use) and reports one of these codes instead, unless it's one of the [renders that report nothing](#renders-that-report-nothing).
 
 ### `late-bound-render`
 
 **Severity:** `info`
 
-The tag renders a value the component receives, such as a prop, a function parameter, a member read off one (`<slots.Empty />`) or the result of a hook from a package, so the scan can't tell which component it is. The render isn't counted for any component.
+The tag renders a value the component receives, such as a prop, a function parameter, a member read off one (`<slots.Empty />`), or the result of a hook from a package, so the scan can't tell which component it is. The render isn't counted for any component.
 
 ```tsx title="src/components/Row.tsx"
 export function Row({ Icon }) {
@@ -207,7 +207,7 @@ export function Row({ Icon }) {
 | `symbol` | string | The tag's name up to the first dot. |
 | `memberChain` | array of strings | The rest of the tag's name. `<slots.Empty>` is `"slots"` and `["Empty"]`. |
 
-**What to do:** nothing; no config change affects this. [Troubleshoot a scan](/docs/guides/troubleshoot-a-scan) shows how to list these renders.
+**What to do:** nothing. No config change affects this. [Troubleshoot a scan](/docs/guides/troubleshoot-a-scan) shows how to list these renders.
 
 ### `unresolved-reference`
 
@@ -228,7 +228,7 @@ The tag's name is imported or declared, but the scan can't follow it to a compon
 | `symbol` | string | The tag's name up to the first dot. |
 | `memberChain` | array of strings | The rest of the tag's name. `<Card.Header>` is `"Card"` and `["Header"]`. |
 
-**What to do:** check the tag at `line` and `column` against the causes above. Fix a misspelled import in your code. The one you can fix from config is a file the scan didn't read: widen `include` or narrow `exclude`, then scan again.
+**What to do:** check the tag at `line` and `column` against the causes in the preceding list. Fix a misspelled import in your code. The one you can fix from config is a file the scan didn't read: widen `include` or narrow `exclude`, then scan again.
 
 ### `lazy-import-unsupported`
 
@@ -254,7 +254,7 @@ Warning: src/App.tsx:24:6: couldn't tell which component import('./Panel') loads
 
 **Severity:** `warning`
 
-The `package.json` next to the config lists `nuxt`, but Nuxt's generated components file, `.nuxt/components.d.ts` (Nuxt 3) or `.nuxt/types/components.d.ts` (Nuxt 4), doesn't exist. Without it the scan can't find auto-imported components. A tag that uses one, such as `<AppHeader />`, is an [unmatched use](/docs/reference/artifact#unresolved-occurrences) with the reason `unbound-name`. A kebab-case tag such as `<app-header />` is counted instead as a [web component](/docs/reference/glossary#web-component) with no package.
+The `package.json` next to the config lists `nuxt`, but Nuxt's generated components file, `.nuxt/components.d.ts` (Nuxt 3) or `.nuxt/types/components.d.ts` (Nuxt 4), doesn't exist. Without it the scan can't find auto-imported components. A tag that uses one, such as `<AppHeader />`, is an [unmatched use](/docs/reference/artifact#unresolved-occurrences) with the reason `unbound-name`. The scan counts a kebab-case tag such as `<app-header />` as a [web component](/docs/reference/glossary#web-component) with no package instead.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -265,7 +265,7 @@ The `package.json` next to the config lists `nuxt`, but Nuxt's generated compone
 Warning: This Nuxt app hasn't been prepared, so auto-imported components aren't counted. Run npx nuxt prepare and scan again.
 ```
 
-**What to do:** run `nuxt prepare` (or any Nuxt `dev` or `build` command), then scan again. Until then, `scan` refuses to upload:
+**What to do:** run `nuxt prepare`, or any Nuxt `dev` or `build` command, then scan again. Until then, `scan` refuses to upload:
 
 ```text
 Error: Couldn't upload the scan: this Nuxt app hasn't been prepared. Run npx nuxt prepare and try again.
@@ -279,7 +279,7 @@ The list of auto-imported components, which Nuxt or `unplugin-vue-components` wr
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `filePath` | string | The components file the entry was read from. |
+| `filePath` | string | The components file the scan read the entry from. |
 | `componentName` | string | The component name the entry declares. |
 | `target` | string | The missing file, relative to the repository root. |
 
@@ -303,7 +303,7 @@ The re-exports came back to a file and export the scan had already visited, so i
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `exportName` | string | The export being followed when the loop closed. |
+| `exportName` | string | The export the scan was following when the loop closed. |
 | `packageName` | string, optional | The package that holds `filePath`. |
 
 ```text
@@ -320,7 +320,7 @@ The re-exports passed through more than 32 files without reaching the file that 
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `exportName` | string | The export being followed. |
+| `exportName` | string | The export the scan was following. |
 | `depth` | number | The limit reached. Always `32`. |
 | `packageName` | string, optional | The package that holds `filePath`. |
 

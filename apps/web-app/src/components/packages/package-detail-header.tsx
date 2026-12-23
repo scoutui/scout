@@ -1,21 +1,34 @@
 
-import { BackLink } from "@/components/ui/back-link";
 import { AlertTriangle } from "lucide-react";
-import type { PackageDetail, Tag } from "@scoutui/web-shared";
+import type { MigrationStatus, PackageDetail, Tag } from "@scoutui/web-shared";
 import { friendlyKind, plural } from "@scoutui/web-shared/client";
 import { kindLabel } from "@/lib/component-facets";
 import { TagChips } from "@/components/tags/tag-chip";
 import { QuickTag } from "@/components/tags/quick-tag";
+import { formatShortDay } from "@/lib/dashboard-format";
+import { formatAbsoluteUtc } from "@/lib/format-absolute";
+import { packageRecordsHref } from "@/lib/governance-map";
 import { versionRangeLabel } from "@/lib/version-order";
+import { PageHeader } from "@/components/ui/page-header";
+import { TextLink } from "@/components/ui/text-link";
+import { MigrationLine } from "@/components/governance/migration-line";
 
 export function PackageDetailHeader({
   detail,
   allTags = [],
   canEdit,
+  migrationStatus,
+  records = null,
+  showUses = false,
 }: {
   detail: PackageDetail;
   allTags?: Tag[];
   canEdit: boolean;
+  migrationStatus: MigrationStatus;
+  /** What the package's lifecycle records have left, linked to them, or null when it has none. */
+  records?: string | null;
+  /** Counts the package's uses here, for a page with no chart of them. */
+  showUses?: boolean;
 }) {
   // A package is single-framework, so derive it once from its components and
   // show it here instead of repeating a uniform "Kind" column on every row.
@@ -24,42 +37,47 @@ export function PackageDetailHeader({
     .join(" · ");
 
   const versions = versionRangeLabel(detail.versionRange);
+  const [only] = detail.cells;
 
   return (
-    <header className="space-y-4">
-      <div className="space-y-2">
-        <BackLink href="/packages">Packages</BackLink>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="font-mono text-2xl font-semibold">{detail.packageName}</h1>
-          <span className="flex items-center gap-1.5">
-            {detail.tags?.length ? <TagChips tags={detail.tags} max={4} /> : null}
-            {canEdit ? <QuickTag packageName={detail.packageName} allTags={allTags} /> : null}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          {frameworks ? (<><span>{frameworks}</span><Sep /></>) : null}
-          <span className="tabular-nums">{detail.consumerCount.toLocaleString()} {detail.consumerCount === 1 ? "repo" : "repos"}</span>
-          <Sep />
-          {versions ? (<><span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span><Sep /></>) : null}
-          <span className="tabular-nums">{detail.componentCount.toLocaleString()} components</span>
-          <Sep />
-          <span className="tabular-nums">{plural(detail.totalOccurrences, "use")}</span>
-        </div>
-      </div>
-
-      {detail.deprecatedCount > 0 ? (
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
-            <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-            <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
-            {detail.deprecatedCount === 1 ? "deprecated component in use" : "deprecated components in use"}
-          </span>
-        </div>
+    <PageHeader
+      crumbs={[{ href: "/packages", label: "Packages" }]}
+      title={detail.packageName}
+      chips={detail.tags?.length || canEdit ? (
+        <span className="flex items-center gap-1.5">
+          {detail.tags?.length ? <TagChips tags={detail.tags} max={4} /> : null}
+          {canEdit ? <QuickTag packageName={detail.packageName} allTags={allTags} /> : null}
+        </span>
       ) : null}
-    </header>
+      meta={
+        <>
+          {frameworks ? <span>{frameworks}</span> : null}
+          {detail.consumerCount === 1 && only ? (
+            <>
+              <TextLink href={`/repos/${encodeURIComponent(only.repoId)}`}>{only.repoId}</TextLink>
+              <span title={formatAbsoluteUtc(only.committedAt)}>{formatShortDay(only.committedAt)}</span>
+            </>
+          ) : (
+            <span>{plural(detail.consumerCount, "repo")}</span>
+          )}
+          {versions ? <span className="font-mono tabular-nums" title={plural(detail.distinctVersionCount, "version")}>{versions}</span> : null}
+          <span>{plural(detail.componentCount, "component")} in use</span>
+          {showUses ? <span>{plural(detail.totalOccurrences, "use")}</span> : null}
+        </>
+      }
+      warnings={
+        <>
+          {detail.deprecatedCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 text-xs text-status-warn-text">
+              <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
+              <span className="font-medium tabular-nums">{detail.deprecatedCount.toLocaleString()}</span>
+              deprecated in use
+            </span>
+          ) : null}
+          {records ? <TextLink href={packageRecordsHref(detail.packageName)}>{records}</TextLink> : null}
+          <MigrationLine status={migrationStatus} className="text-xs" />
+        </>
+      }
+    />
   );
-}
-
-function Sep() {
-  return <span aria-hidden className="text-border">·</span>;
 }

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { saveDashboard } from "@/app/charts/dashboard-actions";
-import { saveGovernance } from "@/app/governance/governance-actions";
+import { saveGovernance } from "@/app/migrations/governance-actions";
 import { quickTagPackage, saveTag } from "@/app/packages/tag-actions";
 import type { identify, requireEditor } from "@/lib/identity";
 
@@ -59,6 +59,14 @@ describe("save actions", () => {
 
     await saveDashboard(send({ ...dashboard, extra: "dropped" }));
     expect(storage.upsertDashboard).toHaveBeenCalledWith({ ...dashboard, createdByUserId: "user-1" });
+  });
+
+  it("stores the lines a chart draws, empty slots included, and no lines for a chart without them", async () => {
+    const lines = ["package:a", null, "package:c"];
+    await saveDashboard(send({ ...dashboard, config: { ...dashboard.config, lines } }));
+    expect(storage.upsertDashboard).toHaveBeenLastCalledWith({ ...dashboard, config: { ...dashboard.config, lines }, createdByUserId: "user-1" });
+    await saveDashboard(send(dashboard));
+    expect(storage.upsertDashboard.mock.lastCall).toStrictEqual([{ ...dashboard, createdByUserId: "user-1" }]);
   });
 
   it("rejects a malformed tag without storing it", async () => {

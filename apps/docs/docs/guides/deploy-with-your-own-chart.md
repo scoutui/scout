@@ -1,5 +1,5 @@
 ---
-description: "Run the Scout dashboard image under your own Helm chart or a platform-provided one: the web server and the worker, their environment, migrations, memory, the proxy in front and secrets loaded from a file."
+description: "Run the Scout dashboard image under your own Helm chart or a platform-provided one: the web server and the worker, their environment, migrations, memory, the proxy in front, and secrets loaded from a file."
 sidebar_label: "Deploy with your own chart"
 ---
 
@@ -10,7 +10,7 @@ Run the Scout dashboard under a Helm chart that you or your platform team mainta
 You need:
 
 - A Postgres database, and a user that owns it. The dashboard creates its tables when it starts.
-- A client for the dashboard in your OpenID Connect (OIDC) identity provider, set up as in [step 1 of Deploy the dashboard](/docs/guides/deploy-the-dashboard#1-register-the-dashboard-with-your-identity-provider). Note its issuer URL, client ID and client secret.
+- A client for the dashboard in your OpenID Connect (OIDC) identity provider, set up as in [step 1 of Deploy the dashboard](/docs/guides/deploy-the-dashboard#1-register-the-dashboard-with-your-identity-provider). Note its issuer URL, client ID, and client secret.
 - A session key for the dashboard, such as the output of `openssl rand -base64 32`.
 
 The examples use the host `scout.example.com`.
@@ -26,9 +26,9 @@ Run two Deployments from the same image, each with at least one replica. The *wo
 | | Web server | Worker |
 | --- | --- | --- |
 | Command | The image's default | `node apps/web-app/worker.cjs` |
-| Port | 3000, behind a Service and your ingress | 3001, for probes only. It needs no Service. |
+| Port | 3000. It goes behind a Service and your ingress. | 3001, for probes only. It needs no Service. |
 | Startup probe | `GET /api/health`, allowing a few minutes for migrations | `GET /live` |
-| Liveness probe | `GET /api/health` | `GET /live`. Allow about a minute of failures (for example 6 failures 10 seconds apart, each with a 5-second timeout), or a very large scan can get the worker restarted. |
+| Liveness probe | `GET /api/health` | `GET /live`. Allow about a minute of failures, for example 6 failures 10 seconds apart, each with a 5-second timeout. Otherwise a very large scan can get the worker restarted. |
 | Readiness probe | `GET /api/health` | `GET /ready`, which succeeds once the worker is processing scans |
 
 Without a worker, the dashboard accepts uploads but never shows them, and the CLI ends with `Error: The dashboard is still processing the scan after 5 minutes.`.
@@ -52,9 +52,11 @@ The web server needs:
 | `SCOUTUI_ADMINS`, `SCOUTUI_ADMIN_GROUP` | At least one: your admins' email addresses separated by commas, or a group in your sign-in provider whose members are Admins. See [Name the first admins](/docs/guides/manage-people-and-roles#name-the-first-admins). |
 | `NODE_OPTIONS` | `--max-old-space-size=<megabytes>`, as in [step 5](#5-size-memory-and-the-database) |
 
-The worker needs only `DATABASE_URL`, with the same value, and `NODE_OPTIONS`. It doesn't read the sign-in settings, so leave the session key and the client secret off it.
+The worker needs `DATABASE_URL`, `AUTH_URL`, and `AUTH_SECRET`, with the same values as the web server, and its own `NODE_OPTIONS`. It doesn't read the OIDC settings, so leave the client secret off it.
 
-The password in `DATABASE_URL` must not contain `@`, `:`, `/`, `?`, `#` or `%`. `openssl rand -hex 24` makes one that doesn't. In Kubernetes, you can keep the password in a Secret and build the URL from it:
+`AUTH_SECRET` also encrypts the URLs of your [Slack channels](/docs/guides/get-slack-messages), [Discord channels](/docs/guides/get-discord-messages), and [webhooks](/docs/guides/send-messages-to-a-webhook), and the webhooks' signing secrets. If you change it, Scout can't read them any more, so an Admin has to edit each one and replace its URL, and a webhook's signing secret too.
+
+The password in `DATABASE_URL` must not contain `@`, `:`, `/`, `?`, `#`, or `%`. `openssl rand -hex 24` makes one that doesn't. In Kubernetes, you can keep the password in a Secret and build the URL from it:
 
 ```yaml title="Web server and worker containers"
 env:
@@ -77,11 +79,13 @@ Optional settings on the web server:
 | `OIDC_EXTRA_SCOPES` | Scopes to ask your provider for on top of `openid profile email`, separated by spaces, such as `groups`. See [By group](/docs/guides/manage-people-and-roles#by-group). |
 | `SCOUTUI_TRUSTED_PROXY_HOPS` | The number of proxies in front of the dashboard. See [step 6](#6-configure-the-ingress-or-proxy). |
 | `SCOUTUI_GUEST_VIEW` | `true` lets anyone view the dashboard without signing in, read-only. It makes every repo on the dashboard public. See [Let people view the dashboard without signing in](/docs/guides/deploy-the-dashboard#let-people-view-the-dashboard-without-signing-in), where it appears as `auth.guestView`. |
-| `SCOUTUI_EDITOR_GROUP` | A group in your sign-in provider whose members are Editors. See [Give Editors by group](/docs/guides/manage-people-and-roles#give-editors-by-group). |
-| `SCOUTUI_ROLES_FROM_GROUPS_ONLY` | `true` takes roles only from your groups and `SCOUTUI_ADMINS`, so they can't be changed on **People**. Needs `SCOUTUI_ADMIN_GROUP` or `SCOUTUI_EDITOR_GROUP`. See [Take roles from groups only](/docs/guides/manage-people-and-roles#take-roles-from-groups-only). |
+| `SCOUTUI_EDITOR_GROUP` | A group in your sign-in provider whose members are Editors. See [Give the Editor role by group](/docs/guides/manage-people-and-roles#give-the-editor-role-by-group). |
+| `SCOUTUI_ROLES_FROM_GROUPS_ONLY` | `true` takes roles only from your groups and `SCOUTUI_ADMINS`, so no one can change them on **People**. Needs `SCOUTUI_ADMIN_GROUP` or `SCOUTUI_EDITOR_GROUP`. See [Take roles from groups only](/docs/guides/manage-people-and-roles#take-roles-from-groups-only). |
 | `DATABASE_POOL_MAX` | Database connections per web server pod. Default 10. |
 
 On the worker, `WORKER_DATABASE_POOL_MAX` sets its database connections per pod. It defaults to 3, which is also the minimum.
+
+The worker also sends Scout an anonymous [usage ping](/docs/reference/telemetry) once a day, starting a day after it first runs. To turn it off, set `SCOUTUI_TELEMETRY=false` on the worker. The web server doesn't send the ping, so setting it there does nothing.
 
 ## 4. Let migrations run on start
 
@@ -111,10 +115,10 @@ To start without changing the schema, for example during a restore, set `MIGRATE
 
 Whatever sits in front of the web server must:
 
-- accept request bodies of at least 42 MiB, the largest upload the web server accepts;
-- wait at least 240 seconds for the web server's response.
+- Accept request bodies of at least 42 MiB, the largest upload the web server accepts.
+- Wait at least 240 seconds for the web server's response.
 
-Otherwise the proxy rejects or cuts off large and slow uploads before the dashboard sees them. With ingress-nginx, for example, set these annotations on the Ingress:
+Otherwise the proxy rejects or cuts off large and slow uploads before they reach the dashboard. With ingress-nginx, for example, set these annotations on the Ingress:
 
 ```yaml title="Ingress"
 metadata:
@@ -132,7 +136,7 @@ Open `https://scout.example.com`, sign in, and upload a scan, as in [step 5 of D
 
 ## Upgrade
 
-Upgrade the dashboard before your teams upgrade the CLI ([Upgrade Scout](/docs/guides/upgrade-scout)).
+Upgrade the dashboard before your teams upgrade the CLI. See [Upgrade Scout](/docs/guides/upgrade-scout).
 
 Some upgrades need a step of their own. Each `web-app@<version>` release names the chart version that runs it. Before you upgrade, read the chart's [`CHANGELOG.md`](https://github.com/scoutui/scout/blob/main/charts/scout/CHANGELOG.md) from the version that runs your current image up to the one that runs the new image.
 
@@ -154,9 +158,9 @@ command: ["sh", "-c", "set -a && . /secrets/scout.env && exec node apps/web-app/
 command: ["sh", "-c", "set -a && . /secrets/scout.env && exec node apps/web-app/worker.cjs"]
 ```
 
-- `set -a` exports every variable the file sets. Without it, Node.js sees only the variables that the file `export`s.
+- `set -a` exports every variable the file sets. Without it, Node.js gets only the variables that the file `export`s.
 - `exec` replaces the shell with Node.js, so Node.js receives the stop signal. Without it, the worker can't hand back its scan, and the pod waits out its whole grace period before it's killed.
-- The file is shell syntax, one `KEY=value` per line, so put single quotes around a value that contains spaces, `$` or quotes. If the database password is only in the file, put the whole `DATABASE_URL` there too. Kubernetes fills in `$(POSTGRES_PASSWORD)` before the file is read, so it can't use a password from the file.
+- The file is shell syntax, one `KEY=value` per line, so put single quotes around a value that contains spaces, `$`, or quotes. If the database password is only in the file, put the whole `DATABASE_URL` there too. Kubernetes fills in `$(POSTGRES_PASSWORD)` before the shell reads the file, so it can't use a password from the file.
 
 ### Change an upload limit
 

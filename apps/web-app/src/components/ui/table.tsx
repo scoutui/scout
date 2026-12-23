@@ -4,14 +4,17 @@ import type * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/** With `flush`, its text starts and ends where the page's does, with a row's hover fill a cell's padding wider. */
 function Table({
   className,
   containerClassName,
   containerRef,
+  flush = false,
   ...props
 }: React.ComponentProps<"table"> & {
-  containerClassName?: string
+  containerClassName?: string | undefined
   containerRef?: React.Ref<HTMLDivElement>
+  flush?: boolean
 }) {
   return (
     <div
@@ -20,11 +23,15 @@ function Table({
       // containerClassName opts a long list into a bounded scroll viewport
       // (e.g. max-h + overflow-y-auto). Paired with a sticky header, this caps
       // the page height while keeping every row in the DOM for browser find.
-      className={cn("relative w-full overflow-x-auto", containerClassName)}
+      className={cn(
+        "relative w-full overflow-x-auto",
+        flush && "-mx-3 w-auto overflow-x-clip [&_tbody]:before:block [&_tbody]:before:h-1 [&_th:first-child]:after:start-3 [&_th:last-child]:after:end-3",
+        containerClassName,
+      )}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-sm [&>tbody+tbody]:border-t", className)}
         {...props}
       />
     </div>
@@ -36,9 +43,7 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
     <thead
       data-slot="table-header"
       className={cn(
-        // Muted header band, separating column labels from the panel and any
-        // toolbar strip above.
-        "[&_tr]:border-b [&_tr]:bg-muted",
+        "bg-background [&_th]:relative [&_th]:after:absolute [&_th]:after:inset-x-0 [&_th]:after:bottom-0 [&_th]:after:h-px [&_th]:after:bg-border [&_tr]:hover:bg-transparent!",
         className,
       )}
       {...props}
@@ -50,20 +55,7 @@ function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
   return (
     <tbody
       data-slot="table-body"
-      className={cn("[&_tr:last-child]:border-0", className)}
-      {...props}
-    />
-  )
-}
-
-function TableFooter({ className, ...props }: React.ComponentProps<"tfoot">) {
-  return (
-    <tfoot
-      data-slot="table-footer"
-      className={cn(
-        "border-t bg-muted/50 font-medium [&>tr]:last:border-b-0",
-        className
-      )}
+      className={className}
       {...props}
     />
   )
@@ -74,7 +66,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-secondary dark:hover:bg-accent has-aria-expanded:bg-secondary dark:has-aria-expanded:bg-accent data-[state=selected]:selected",
+        "transition-colors hover:bg-secondary dark:hover:bg-accent has-aria-expanded:bg-secondary dark:has-aria-expanded:bg-accent data-[state=selected]:selected data-[state=selected]:[clip-path:inset(0_round_var(--radius-md))]",
         className
       )}
       {...props}
@@ -108,14 +100,13 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
   )
 }
 
-function TableCaption({
-  className,
-  ...props
-}: React.ComponentProps<"caption">) {
+/** The button in a row's name cell that a press anywhere on the row stands for. */
+function TableRowButton({ className, ...props }: React.ComponentProps<"button">) {
   return (
-    <caption
-      data-slot="table-caption"
-      className={cn("mt-4 text-sm text-muted-foreground", className)}
+    <button
+      type="button"
+      data-slot="table-row-button"
+      className={cn("flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-sm text-left", className)}
       {...props}
     />
   )
@@ -125,9 +116,8 @@ export {
   Table,
   TableHeader,
   TableBody,
-  TableFooter,
   TableHead,
   TableRow,
+  TableRowButton,
   TableCell,
-  TableCaption,
 }

@@ -1,19 +1,16 @@
 "use client";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
 import { flushSync } from "react-dom";
-import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   CircleCheck,
   ComponentIcon,
   Eye,
   PackageIcon,
-  Pencil,
   Plus,
   Trash2,
-  TriangleAlert,
   X,
 } from "lucide-react";
 import type { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
@@ -22,58 +19,38 @@ import type {
   GovernanceInput,
   GovernanceRecord,
   GovernanceTarget,
+  GovernanceTracking,
   RecordAuthors,
   RecordStat,
 } from "@scoutui/web-shared";
 import { type GovernanceField, invalidGovernanceFields } from "@scoutui/web-shared/client";
-import { deleteGovernance, saveGovernance } from "@/app/governance/governance-actions";
+import { deleteGovernance, saveGovernance } from "@/app/migrations/governance-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { GroupedSearch, type RowSlot } from "@/components/grouped-search";
 import { RecordSearch } from "@/components/governance/record-search";
+import { editButtonId, MigrationTable } from "@/components/governance/migration-table";
 import { actionErrorMessage } from "@/lib/action-error";
 import { componentCounts, type GroupedResult, type IdentityPick, searchTargets } from "@/lib/identity-search";
 import { readModelTitle, type SkippedState } from "@/lib/read-model-state";
 import {
   authorLine,
-  countLabel,
   groupRecords,
-  type Left,
-  leftOf,
-  leftText,
-  type MapRow,
-  type PackageGroup,
-  type RecordMap,
+  matchesRecordQuery,
   recordCountLabel,
-  recordHref,
-  rowName,
-  type Successor,
   successorLabel,
   wholePackageLabel,
 } from "@/lib/governance-map";
+import { SEARCH_PAST } from "@/lib/tracking-rows";
+import { hrefFrom } from "@/lib/usage-url";
+import { useQuerySyncedState } from "@/lib/use-query-synced-state";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/ui/page-header";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function pickLabel(pick: { packageName: string; exportName?: string | undefined }): string {
-  return pick.exportName ? `${pick.exportName} · ${pick.packageName}` : pick.packageName;
-}
-
-/** Client-side record filter: identity, successor, and reason are the fields a user searches by. */
-export function matchesRecordQuery(record: GovernanceRecord, query: string): boolean {
-  const q = query.trim().toLowerCase();
-  if (!q) return true;
-  const haystack = [
-    pickLabel({ packageName: record.targetPackage, exportName: record.targetExport ?? undefined }),
-    record.disposition.kind === "superseded" ? pickLabel(record.disposition.by) : record.disposition.reason,
-  ]
-    .join(" ")
-    .toLowerCase();
-  return haystack.includes(q);
-}
 
 const DISPOSITION_KINDS = ["superseded", "retired"] as const;
 type DispositionKind = (typeof DISPOSITION_KINDS)[number];
@@ -195,23 +172,27 @@ interface GovernanceManagerProps {
   records: GovernanceRecord[];
   sources: GovernanceTarget[];
   stats: Record<string, RecordStat>;
-  /** Distinct scanned repos. With one repo, rows don't show a repo count. */
-  repoCount: number;
-  summary: string | null;
+  /** The migrations and retirements the records make, across every repo. */
+  tracking: GovernanceTracking[];
+  /** How many records are in each state, one label per state, or empty until every record has one. */
+  summary: string[];
   authors: Record<string, RecordAuthors>;
   notice: React.ReactNode;
   /** The stored results' state while there are none to read `sources` from. */
   sourcesUnavailable?: SkippedState | null | undefined;
 }
 
-export function GovernanceManager({ canEdit, records, sources, stats, repoCount, summary, authors, notice, sourcesUnavailable }: GovernanceManagerProps) {
+export function GovernanceManager({ canEdit, records, sources, stats, tracking, summary, authors, notice, sourcesUnavailable }: GovernanceManagerProps) {
   /** The record dialog: whether it's open, the record it edits (none for a new record), and a key that starts each opening afresh. */
   const [dialog, setDialog] = useState<{ open: boolean; record: GovernanceRecord | undefined; key: number }>({
     open: false,
     record: undefined,
     key: 0,
   });
-  const [query, setQuery] = useState("");
+  const router = useRouter();
+  const addInUrl = useSearchParams().get("add") === "record";
+  const [query, setQuery] = useQuerySyncedState(asTyped, asTyped);
+  const [openedFiltered] = useState(query !== "");
   /**
    * Packages the user opened (true) or folded (false). The rest start folded, or open under Show N complete.
    * A search shows its matches open without changing this.
@@ -230,14 +211,14 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
 
   const searching = query.trim() !== "";
   const matches = records.filter((r) => matchesRecordQuery(r, query));
-  const map = groupRecords({ visible: matches, all: records, stats, sources });
+  const map = groupRecords({ visible: matches, all: records, stats, tracking, sources });
 
   // Opens what hides the highlighted or revealed record, its package or the complete section, once it's in the list.
   useEffect(() => {
     const id = highlightId ?? revealId.current;
     if (!id) return;
-    const complete = map.complete.find((g) => rowsOf(g).some((r) => r.record.id === id));
-    const group = complete ?? map.groups.find((g) => rowsOf(g).some((r) => r.record.id === id));
+    const complete = map.complete.find((g) => g.rows.some((r) => r.record.id === id));
+    const group = complete ?? map.groups.find((g) => g.rows.some((r) => r.record.id === id));
     if (!group) return;
     if (complete) setCompleteOpen(true);
     setOpened((prev) => (prev.get(group.packageName) ? prev : new Map(prev).set(group.packageName, true)));
@@ -270,7 +251,7 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
     arrive();
     window.addEventListener("hashchange", arrive);
     return () => window.removeEventListener("hashchange", arrive);
-  }, []);
+  }, [setQuery]);
 
   useEffect(() => {
     if (!highlightId) return;
@@ -283,9 +264,17 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
     };
   }, [highlightId]);
 
-  function openDialog(record?: GovernanceRecord) {
+  const openDialog = useCallback((record?: GovernanceRecord) => {
     setDialog((d) => ({ open: true, record, key: d.key + 1 }));
-  }
+  }, []);
+
+  // Opens a new record for `?add=record`, and takes the parameter out of the URL.
+  useEffect(() => {
+    if (!addInUrl) return;
+    if (canEdit) openDialog();
+    const { pathname, search, hash } = window.location;
+    router.replace(hrefFrom(pathname, search, { add: null }) + hash, { scroll: false });
+  }, [addInUrl, canEdit, openDialog, router]);
 
   function closeDialog(focus: "opener" | "add" | null, reveal: string | null = null) {
     focusOnClose.current = focus;
@@ -323,38 +312,28 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
   }
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-3">
-        <div className="space-y-1">
-          <div className="flex items-center justify-between gap-4">
-            <h1 className="text-3xl font-semibold tracking-display">Governance</h1>
-            {canEdit ? (
-              <Button ref={addRecordRef} size="sm" onClick={() => openDialog()}>
-                <Plus />
-                Add record
-              </Button>
-            ) : null}
-          </div>
-          {summary ? <p className="text-xs tabular-nums text-muted-foreground">{summary}</p> : null}
-        </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Migrations"
+        meta={records.length > 0 ? (summary.length > 0 ? summary : [recordCountLabel(records.length)]).map((label) => <span key={label}>{label}</span>) : null}
+        actions={canEdit ? (
+          <Button ref={addRecordRef} onClick={() => openDialog()}>
+            <Plus />
+            Add record
+          </Button>
+        ) : null}
+      >
         {canEdit ? null : (
           <div className="flex min-w-0 items-start gap-2 rounded-md border border-border bg-accent/40 px-3 py-2 text-xs">
             <Eye aria-hidden className="mt-px size-3.5 shrink-0 text-muted-foreground" />
             <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <p className="font-medium text-foreground">View only</p>
-              <p className="text-muted-foreground">Only Editors can add or change records and tags.</p>
+              <p className="text-muted-foreground">Only Editors can add or change records.</p>
             </div>
           </div>
         )}
         {notice}
-        <p className="max-w-prose text-sm text-muted-foreground">
-          Replaced and retired packages and components. Their uses show as deprecated in every repo.
-        </p>
-      </header>
-
-      {records.length > 1 || query !== "" ? (
-        <RecordSearch value={query} onChange={search} count={matches.length} />
-      ) : null}
+      </PageHeader>
 
       {records.length === 0 ? (
         <div className="space-y-1 py-4">
@@ -363,7 +342,11 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
           </p>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="@container space-y-3">
+          {records.length > SEARCH_PAST || query !== "" || openedFiltered ? (
+            <RecordSearch value={query} onChange={search} count={matches.length} />
+          ) : null}
+
           {searching && matches.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
               No records match “{query.trim()}”.
@@ -371,10 +354,9 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
           ) : null}
 
           {map.groups.length > 0 || map.complete.length > 0 ? (
-            <RecordTable
+            <MigrationTable
+              scope={ALL_REPOS}
               map={map}
-              recordCount={records.length}
-              repoCount={repoCount}
               highlightId={highlightId}
               searching={searching}
               opened={opened}
@@ -408,423 +390,8 @@ export function GovernanceManager({ canEdit, records, sources, stats, repoCount,
   );
 }
 
-// ---------------------------------------------------------------------------
-// Records table
-// ---------------------------------------------------------------------------
-
-// Below md the header hides and each row stacks: name and edit, then the decision, then the count.
-const ROW =
-  "grid grid-cols-[minmax(0,1fr)_3rem] items-center md:grid-cols-[11rem_minmax(0,1fr)_11rem_3rem] lg:grid-cols-[16rem_6.5rem_minmax(0,1fr)_11rem_3rem]";
-const OCC_CELL = "flex min-w-0 items-center pl-3";
-const EDIT_CELL = "flex min-w-0 justify-end pr-3";
-const LINK =
-  "rounded-sm underline-offset-4 hover:underline focus-visible:underline";
-const CHEVRON = "size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 ease-out motion-reduce:transition-none";
-
-const rowsOf = (group: PackageGroup) => (group.kind === "whole" ? [group.row] : group.rows);
-const editButtonId = (recordId: string) => `edit-record-${recordId}`;
-
-function RecordTable({
-  map,
-  recordCount,
-  repoCount,
-  highlightId,
-  searching,
-  opened,
-  completeOpen,
-  onFold,
-  onToggleComplete,
-  onEdit,
-}: {
-  map: RecordMap;
-  recordCount: number;
-  repoCount: number;
-  highlightId: string | null;
-  /** While a search runs, every group shows open and nothing folds. */
-  searching: boolean;
-  opened: ReadonlyMap<string, boolean>;
-  completeOpen: boolean;
-  onFold: (packageName: string, open: boolean) => void;
-  onToggleComplete: () => void;
-  onEdit: ((record: GovernanceRecord) => void) | null;
-}) {
-  const titleId = useId();
-  const completeShown = searching || completeOpen;
-
-  const recordRow = (row: MapRow, standalone: boolean) => (
-    <RecordRow
-      key={row.record.id}
-      row={row}
-      standalone={standalone}
-      repoCount={repoCount}
-      highlighted={row.record.id === highlightId}
-      onEdit={onEdit ? () => onEdit(row.record) : null}
-    />
-  );
-
-  /** A complete package starts open. */
-  const groupBody = (group: PackageGroup, complete = false) => {
-    if (group.kind === "whole") {
-      return (
-        <tbody key={group.packageName} className="block">
-          {recordRow(group.row, true)}
-        </tbody>
-      );
-    }
-    const open = searching || (opened.get(group.packageName) ?? complete);
-    return (
-      <tbody key={group.packageName} className="block pt-1 pb-1.5">
-        <GroupHeader
-          group={group}
-          open={open}
-          repoCount={repoCount}
-          onFold={searching ? null : () => onFold(group.packageName, !open)}
-        />
-        {open ? group.rows.map((row) => recordRow(row, false)) : null}
-      </tbody>
-    );
-  };
-
-  const completeLabel = (
-    <>
-      <ChevronRight
-        aria-hidden
-        strokeWidth={1.5}
-        className={cn(CHEVRON, "group-hover/toggle:text-foreground", completeShown && "rotate-90")}
-      />
-      <span className="text-xs font-medium text-muted-foreground group-hover/toggle:text-foreground">
-        {completeShown
-          ? `${map.completeRecords.toLocaleString()} complete`
-          : `Show ${map.completeRecords.toLocaleString()} complete`}
-      </span>
-    </>
-  );
-
-  return (
-    <section>
-      <div className="mb-3 flex items-baseline gap-2">
-        <h2 id={titleId} className="text-base font-medium">
-          Records
-        </h2>
-        <span className="text-xs tabular-nums text-muted-foreground">
-          {recordCountLabel(recordCount)}
-        </span>
-      </div>
-      <table aria-labelledby={titleId} className="panel block overflow-hidden [&>tbody+tbody]:border-t">
-        <thead className="block max-md:sr-only">
-          <tr className={cn(ROW, "h-9 border-b border-border bg-muted")}>
-            <th scope="col" className="min-w-0 pr-3 pl-8 text-left text-label text-muted-foreground">
-              Name
-            </th>
-            <td className="max-lg:sr-only" />
-            <th scope="col" className="min-w-0 px-3 text-left text-label text-muted-foreground">
-              Replacement or reason
-            </th>
-            <th scope="col" className={cn(OCC_CELL, "text-left text-label text-muted-foreground")}>
-              Uses left
-            </th>
-            <th scope="col" className={EDIT_CELL}>
-              {onEdit ? <span className="sr-only">Edit</span> : null}
-            </th>
-          </tr>
-        </thead>
-        {map.groups.map((group) => groupBody(group))}
-        {map.complete.length > 0 ? (
-          <tbody className="block pt-1 pb-1.5">
-            <tr className={cn(ROW, "min-h-10")}>
-              <th scope="row" className="col-span-full self-stretch text-left font-normal">
-                {searching ? (
-                  <div className="flex min-h-10 items-center gap-1.5 px-3">{completeLabel}</div>
-                ) : (
-                  <button
-                    type="button"
-                    aria-expanded={completeShown}
-                    onClick={onToggleComplete}
-                    className="group/toggle focus-panel-row flex size-full min-h-10 cursor-pointer items-center gap-1.5 px-3 text-left"
-                  >
-                    {completeLabel}
-                  </button>
-                )}
-              </th>
-            </tr>
-          </tbody>
-        ) : null}
-        {completeShown ? map.complete.map((group) => groupBody(group, true)) : null}
-      </table>
-    </section>
-  );
-}
-
-function GroupHeader({
-  group,
-  open,
-  repoCount,
-  onFold,
-}: {
-  group: Extract<PackageGroup, { kind: "components" }>;
-  open: boolean;
-  repoCount: number;
-  onFold: (() => void) | null;
-}) {
-  const name = "min-w-0 font-mono text-xs font-medium wrap-anywhere md:truncate";
-  const gutter = "mr-px inline-flex size-6 shrink-0 items-center justify-center rounded-sm";
-  const chevron = (
-    <ChevronRight aria-hidden strokeWidth={1.5} className={cn(CHEVRON, "group-hover/fold:text-foreground", open && "rotate-90")} />
-  );
-  return (
-    <tr className={cn(ROW, "min-h-10 max-md:py-1")}>
-      <th
-        scope="row"
-        colSpan={3}
-        className="min-w-0 self-stretch text-left font-normal max-md:col-span-full max-md:h-8 md:col-span-2 lg:col-span-3"
-      >
-        <div className="flex h-full min-w-0 items-center pl-[0.4375rem]">
-          {onFold ? (
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-label={`Records in ${group.packageName}`}
-              onClick={onFold}
-              className={cn(
-                gutter,
-                "group/fold cursor-pointer",
-              )}
-            >
-              {chevron}
-            </button>
-          ) : (
-            <span className={gutter}>{chevron}</span>
-          )}
-          <span className="flex min-w-0 items-baseline">
-            {group.href ? (
-              <Link href={group.href} title={group.packageName} className={cn(name, LINK)}>
-                {group.packageName}
-              </Link>
-            ) : (
-              <span title={group.packageName} className={name}>
-                {group.packageName}
-              </span>
-            )}
-            <span className="shrink-0 text-xs whitespace-pre text-muted-foreground"> · {countLabel(group.recordCount)}</span>
-          </span>
-        </div>
-      </th>
-      <td className={cn(OCC_CELL, "max-md:col-span-full max-md:pr-3 max-md:pl-8")}>
-        <Occurrences left={group.left} repoCount={repoCount} trend={null} selected={false} />
-      </td>
-      <td className="max-md:hidden" />
-    </tr>
-  );
-}
-
-function RecordRow({
-  row,
-  standalone,
-  repoCount,
-  highlighted,
-  onEdit,
-}: {
-  row: MapRow;
-  /** A whole-package record, alone in its group. */
-  standalone: boolean;
-  repoCount: number;
-  highlighted: boolean;
-  onEdit: (() => void) | null;
-}) {
-  const { record, stat, componentCount, nextHop } = row;
-  const name = rowName(record);
-  const href = recordHref(record, stat);
-  const nameClass = "block w-fit max-w-full font-mono text-xs wrap-anywhere md:truncate";
-  const nameEl = href ? (
-    <Link href={href} title={name} className={cn(nameClass, LINK)}>
-      {name}
-    </Link>
-  ) : (
-    <span title={name} className={nameClass}>
-      {name}
-    </span>
-  );
-  return (
-    <tr
-      id={`record-${record.id}`}
-      tabIndex={-1}
-      aria-current={highlighted ? "true" : undefined}
-      className={cn(
-        ROW,
-        "group/row focus-panel-row min-h-9 scroll-mt-24 py-1.5 transition-colors duration-150 ease-out motion-reduce:transition-none max-md:gap-y-1 max-md:py-2",
-        standalone && "py-[0.6875rem] max-md:py-3",
-        highlighted
-          ? "selected shadow-[inset_0_1px_0_var(--selected-edge),inset_0_-1px_0_var(--selected-edge)]"
-          : "hover:bg-secondary dark:hover:bg-accent",
-      )}
-    >
-      <th scope="row" className="min-w-0 pr-3 pl-8 text-left font-normal max-md:col-start-1 max-md:row-start-1">
-        {record.grain === "package" ? (
-          <span className="flex min-w-0 flex-col items-start max-md:gap-y-1">
-            {nameEl}
-            <span className="text-xs text-muted-foreground">{wholePackageLabel(componentCount)}</span>
-          </span>
-        ) : (
-          nameEl
-        )}
-      </th>
-      <td className="min-w-0 pl-3 text-xs whitespace-nowrap text-muted-foreground max-lg:sr-only">
-        {record.disposition.kind === "superseded" ? "Replaced by" : "Retired"}
-      </td>
-      <td className="min-w-0 px-3 max-md:col-span-full max-md:row-start-2 max-md:pl-8">
-        {record.disposition.kind === "superseded" ? (
-          <SuccessorCell
-            by={record.disposition.by}
-            deprecated={stat?.successorDeprecated === true}
-            nextHop={nextHop}
-            selected={highlighted}
-          />
-        ) : (
-          <span
-            title={record.disposition.reason}
-            className="block text-sm/normal wrap-anywhere md:line-clamp-2 md:group-focus-within/row:line-clamp-none md:group-hover/row:line-clamp-none"
-          >
-            <span aria-hidden className="text-xs text-muted-foreground lg:hidden">
-              Retired ·{" "}
-            </span>
-            {record.disposition.reason}
-          </span>
-        )}
-      </td>
-      <td className={cn(OCC_CELL, "max-md:col-span-full max-md:row-start-3 max-md:pr-3 max-md:pl-8")}>
-        <Occurrences
-          left={leftOf(stat)}
-          repoCount={repoCount}
-          trend={stat?.trackingId ? { href: `/charts/${encodeURIComponent(stat.trackingId)}`, name } : null}
-          selected={highlighted}
-        />
-      </td>
-      <td className={cn(EDIT_CELL, "max-md:col-start-2 max-md:row-start-1 max-md:self-start")}>
-        {onEdit ? (
-          <Button
-            id={editButtonId(record.id)}
-            variant="ghost"
-            size="icon-xs"
-            onClick={onEdit}
-            aria-label={`Edit ${name}`}
-            title="Edit"
-            className="text-muted-foreground hover:text-foreground"
-          >
-            <Pencil strokeWidth={1.5} className="size-3.5" />
-          </Button>
-        ) : null}
-      </td>
-    </tr>
-  );
-}
-
-function SuccessorCell({
-  by,
-  deprecated,
-  nextHop,
-  selected,
-}: {
-  by: Successor;
-  deprecated: boolean;
-  nextHop: Successor | null;
-  /** On the selected fill, the warn words mix in some ink. */
-  selected: boolean;
-}) {
-  const successor = successorLabel(by);
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 md:flex-nowrap">
-      <span
-        className="min-w-0 font-mono text-xs wrap-anywhere md:truncate"
-        title={pickLabel(by)}
-      >
-        <span aria-hidden className="font-sans text-muted-foreground lg:hidden">
-          Replaced by{" "}
-        </span>
-        <span className="text-foreground">{successor.name}</span>
-        {successor.packageName ? <span className="text-muted-foreground"> · {successor.packageName}</span> : null}
-      </span>
-      {deprecated ? (
-        <span className={cn("flex shrink-0 items-center gap-1 text-xs", selected ? WARN_TEXT_SELECTED : "text-status-warn-text")}>
-          <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3 shrink-0" />
-          Replacement deprecated
-        </span>
-      ) : null}
-      {nextHop ? (
-        <span className="min-w-0 font-mono text-xs text-muted-foreground wrap-anywhere md:flex-1 md:truncate">
-          {`→ ${pickLabel(nextHop)}`}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-const WARN_TEXT_SELECTED = "text-[color-mix(in_oklab,var(--status-warn-text)_85%,var(--foreground))]";
-
-/** The number right-aligned in its slot, then the words; a record's count links to its trend. */
-function Occurrences({
-  left,
-  repoCount,
-  trend,
-  selected,
-}: {
-  left: Left;
-  repoCount: number;
-  trend: { href: string; name: string } | null;
-  /** On the selected fill, None left and the warn words mix in some ink. */
-  selected: boolean;
-}) {
-  const t = leftText(left, repoCount);
-  const ok = selected ? "text-[color-mix(in_oklab,var(--status-ok)_85%,var(--foreground))]" : "text-status-ok";
-  const repo = t.kind === "count" && t.where !== null && left.kind === "count" && left.repos.length === 1;
-  const linked = trend !== null && (t.kind === "count" || t.kind === "none");
-  let glyph: React.ReactNode = null;
-  let words: React.ReactNode = t.text;
-  let wordsClass = "";
-  if (t.kind === "count") {
-    glyph = t.n;
-    wordsClass = "truncate";
-    words =
-      t.where === null ? (
-        <span className="md:hidden">left</span>
-      ) : (
-        <>
-          <span className="md:hidden">left </span>
-          in {repo ? <span className="font-mono text-xs">{t.where}</span> : t.where}
-        </>
-      );
-  } else if (t.kind === "none") {
-    glyph = <CircleCheck aria-hidden strokeWidth={1.5} className={cn("size-3.5", ok)} />;
-    wordsClass = ok;
-  } else if (t.kind === "unseen") {
-    glyph = <TriangleAlert aria-hidden strokeWidth={1.5} className="size-3.5 text-status-warn" />;
-    wordsClass = selected ? WARN_TEXT_SELECTED : "text-status-warn-text";
-  } else {
-    wordsClass = "text-muted-foreground";
-  }
-  const content = (
-    <>
-      <span className="flex justify-end max-md:justify-start max-md:empty:hidden">{glyph}</span>{" "}
-      <span title={repo ? t.text : undefined} className={cn("min-w-0", wordsClass)}>
-        {words}
-        {linked ? <span className="sr-only">, trend for {trend.name}</span> : null}
-      </span>
-    </>
-  );
-  const look =
-    "inline-grid min-w-0 max-w-full grid-cols-[minmax(2.25rem,auto)_minmax(0,auto)] items-center gap-x-1.5 text-sm whitespace-nowrap tabular-nums max-md:grid-cols-[auto_minmax(0,auto)] max-md:gap-x-1";
-  if (!linked) return <span className={look}>{content}</span>;
-  return (
-    <Link
-      href={trend.href}
-      className={cn(
-        look,
-        "rounded-sm [&:focus-visible>*]:underline [&:hover>*]:underline",
-      )}
-    >
-      {content}
-    </Link>
-  );
-}
+const ALL_REPOS = { kind: "all" } as const;
+const asTyped = (text: string) => text;
 
 // ---------------------------------------------------------------------------
 // Add / Edit dialog
@@ -871,7 +438,7 @@ function ButtonSlot({ labels, children }: { labels: string[]; children: React.Re
   return (
     <span className="grid *:col-start-1 *:row-start-1">
       {labels.map((label) => (
-        <span key={label} aria-hidden className={cn(buttonVariants({ size: "sm" }), "invisible")}>
+        <span key={label} aria-hidden className={cn(buttonVariants(), "invisible")}>
           {label}
         </span>
       ))}
@@ -888,9 +455,10 @@ function PickRow({ refusal, onPick, slot }: { refusal: string | null; onPick: ()
       aria-disabled={refusal !== null || undefined}
       onClick={refusal === null ? onPick : undefined}
       className={cn(
-        "focus-panel-row flex min-h-8 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-start text-xs",
+        "focus-panel-row flex min-h-8 min-w-0 flex-1 items-center gap-2.5 px-2.5 py-1.5 text-start",
         refusal === null ? "cursor-pointer" : "cursor-default text-muted-foreground",
         slot.className,
+        "font-sans text-sm",
       )}
     >
       <span aria-hidden className="flex w-3.5 shrink-0 justify-center">
@@ -901,7 +469,7 @@ function PickRow({ refusal, onPick, slot }: { refusal: string | null; onPick: ()
       ) : (
         <span className="grid min-w-0 flex-1 gap-px">
           {slot.children}
-          <span className="font-sans">{refusal}</span>
+          <span className="text-xs">{refusal}</span>
         </span>
       )}
     </button>
@@ -967,26 +535,17 @@ function PickCard({
   const name = pick.exportName ?? pick.packageName;
   const Icon = pick.exportName ? ComponentIcon : PackageIcon;
   return (
-    <fieldset aria-labelledby={labelId} className="flex min-w-0 items-center gap-3 rounded-lg border bg-muted py-2.5 pr-2.5 pl-3">
-      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-md bg-accent text-muted-foreground">
+    <fieldset aria-labelledby={labelId} className="flex min-w-0 items-center gap-3 rounded-md border bg-muted py-2.5 pr-2.5 pl-3">
+      <span aria-hidden className="flex size-8 shrink-0 items-center justify-center rounded-sm bg-accent max-sm:hidden text-muted-foreground">
         <Icon strokeWidth={1.5} className="size-4" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span title={name} className="truncate font-mono text-sm">
-          {name}
+        <span className="text-sm font-medium wrap-anywhere">{name}</span>
+        <span className="text-xs text-muted-foreground wrap-anywhere">
+          {pick.exportName ? `${pick.packageName} · Component` : wholePackageLabel(components)}
         </span>
-        {pick.exportName ? (
-          <span className="flex min-w-0 text-xs text-muted-foreground">
-            <span title={pick.packageName} className="truncate font-mono">
-              {pick.packageName}
-            </span>
-            <span className="shrink-0 whitespace-pre"> · Component</span>
-          </span>
-        ) : (
-          <span className="truncate text-xs text-muted-foreground">{wholePackageLabel(components)}</span>
-        )}
       </span>
-      <Button id={changeId} variant="outline" size="sm" onClick={onChange}>
+      <Button id={changeId} variant="outline" onClick={onChange}>
         Change
       </Button>
     </fieldset>
@@ -1226,7 +785,7 @@ function RecordDialog({
     <div className="flex min-w-0 flex-col gap-1.5">
       {supersededByPick ? (
         <>
-          <span id="gov-by-label" className="text-xs text-muted-foreground">
+          <span id="gov-by-label" className="text-label text-muted-foreground">
             Replacement
           </span>
           <PickCard
@@ -1239,14 +798,14 @@ function RecordDialog({
         </>
       ) : (
         <>
-          <label id="gov-by-label" htmlFor="gov-by" className="text-xs text-muted-foreground">
+          <label id="gov-by-label" htmlFor="gov-by" className="text-label text-muted-foreground">
             Replacement
           </label>
           <FieldError id="gov-by-error" message={fieldErrors.supersededBy} />
           <TargetSearch
             id="gov-by"
             search={searchReplacements}
-            placeholder="Search for a replacement"
+            placeholder="Search for a replacement…"
             emptyText={emptyText}
             listBeforeTyping={false}
             pinnedClassName="bg-(--selected)"
@@ -1260,7 +819,7 @@ function RecordDialog({
 
   const reasonField = (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor="gov-reason" className="text-xs text-muted-foreground">
+      <label htmlFor="gov-reason" className="text-label text-muted-foreground">
         Reason
       </label>
       <Input
@@ -1303,7 +862,7 @@ function RecordDialog({
           </div>
           <DialogClose
             render={
-              <Button variant="ghost" size="icon-sm" aria-label="Close" className="-mt-1 -mr-2 text-muted-foreground hover:text-foreground" />
+              <Button variant="ghost" size="icon" aria-label="Close" className="-mt-1 -mr-2 text-muted-foreground hover:text-foreground" />
             }
           >
             <X strokeWidth={1.5} />
@@ -1335,7 +894,7 @@ function RecordDialog({
                   <TargetSearch
                     id="gov-source"
                     search={searchSources}
-                    placeholder="Search packages and components"
+                    placeholder="Search packages and components…"
                     emptyText={emptyText}
                     pinnedClassName="bg-popover"
                     error={fieldErrors.source ? "gov-source-error" : undefined}
@@ -1353,7 +912,7 @@ function RecordDialog({
             {sourcePick ? (
               <fieldset className="min-w-0">
                 <legend className="mb-2 text-label text-muted-foreground">What should teams do instead?</legend>
-                <div className="divide-y overflow-clip rounded-lg border">
+                <div className="divide-y overflow-clip rounded-md border">
                   {DISPOSITION_KINDS.map((kind) => {
                     const checked = form.dispositionKind === kind;
                     return (
@@ -1430,13 +989,13 @@ function RecordDialog({
                   <li key={a.n} className="flex min-h-7 items-center gap-2 text-xs text-muted-foreground">
                     <CircleCheck aria-hidden strokeWidth={1.5} className="size-3.5 shrink-0 text-status-ok" />
                     <span className="min-w-0 truncate">
-                      <span className="font-mono text-foreground">{a.name}</span>
-                      {a.packageName ? <span className="font-mono">{` ${a.packageName}`}</span> : null}
+                      <span className="text-foreground">{a.name}</span>
+                      {a.packageName ? ` ${a.packageName}` : null}
                       {a.by ? (
                         <>
                           {" → "}
-                          <span className="font-mono text-foreground">{a.by.name}</span>
-                          {a.by.packageName ? <span className="font-mono">{` ${a.by.packageName}`}</span> : null}
+                          <span className="text-foreground">{a.by.name}</span>
+                          {a.by.packageName ? ` ${a.by.packageName}` : null}
                         </>
                       ) : (
                         " · Retired"
@@ -1447,7 +1006,7 @@ function RecordDialog({
               </ul>
             ) : null}
 
-            <div className="flex min-h-7 min-w-0 flex-1 items-center gap-2">
+            <div className="flex min-h-7 min-w-0 flex-auto items-center gap-2">
               {confirmingDiscard ? (
                 <p id={promptId} className="text-xs font-medium">
                   {isEdit ? "Discard changes?" : "Discard this record?"}
@@ -1462,11 +1021,10 @@ function RecordDialog({
                   <Button
                     ref={deleteRef}
                     variant={confirmingDelete ? "destructive" : "ghost"}
-                    size="sm"
                     onClick={confirmingDelete ? remove : () => setConfirmingDelete(true)}
                     disabled={pending}
                     aria-describedby={confirmingDelete ? "gov-delete-prompt" : undefined}
-                    className={confirmingDelete ? undefined : "-ml-2.5 text-muted-foreground hover:text-destructive"}
+                    className={confirmingDelete ? undefined : "-ml-3 text-muted-foreground hover:text-destructive"}
                   >
                     {confirmingDelete ? null : <Trash2 />}
                     Delete
@@ -1474,7 +1032,6 @@ function RecordDialog({
                   {confirmingDelete ? (
                     <Button
                       variant="ghost"
-                      size="sm"
                       onClick={() => {
                         setConfirmingDelete(false);
                         deleteRef.current?.focus();
@@ -1494,7 +1051,7 @@ function RecordDialog({
                         <span className="min-w-0 truncate">
                           <span className="text-foreground">{`${added.length} added`}</span>
                           {" · last "}
-                          <span className="font-mono text-foreground">{last.name}</span>
+                          <span className="text-foreground">{last.name}</span>
                         </span>
                       </>
                     ) : null}
@@ -1518,14 +1075,13 @@ function RecordDialog({
             <div className="ml-auto flex items-center gap-2">
               <ButtonSlot labels={[KEEP_EDITING]}>
                 {confirmingDiscard ? (
-                  <Button ref={keepEditingRef} variant="ghost" size="sm" onClick={keepEditing} aria-describedby={promptId}>
+                  <Button ref={keepEditingRef} variant="ghost" onClick={keepEditing} aria-describedby={promptId}>
                     {KEEP_EDITING}
                   </Button>
                 ) : (
                   <Button
                     ref={cancelRef}
                     variant="ghost"
-                    size="sm"
                     onClick={() => requestClose()}
                     disabled={pending}
                     className="justify-self-end"
@@ -1536,11 +1092,11 @@ function RecordDialog({
               </ButtonSlot>
               <ButtonSlot labels={[isEdit ? "Save" : "Create record", DISCARD]}>
                 {confirmingDiscard ? (
-                  <Button variant="destructive" size="sm" onClick={onClose}>
+                  <Button variant="destructive" onClick={onClose}>
                     {DISCARD}
                   </Button>
                 ) : (
-                  <Button type="submit" size="sm" disabled={pending}>
+                  <Button type="submit" disabled={pending}>
                     {isEdit ? "Save" : "Create record"}
                   </Button>
                 )}

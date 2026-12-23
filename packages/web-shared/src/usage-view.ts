@@ -3,7 +3,7 @@ import type { ComponentDetail, ComponentDetailHead, DeclaredMeta, OccurrenceProp
 import { isClassList, propGroup, type PropGroup } from "./prop-group.js";
 import { unseenBy } from "./use-visibility.js";
 
-/** Which part of the Usage tab's column a prop is listed in. */
+/** Which part of the component page's column a prop is listed in. */
 export type UsageGroup = PropGroup;
 /** A kind of value row: a written value, Expression, the prop's default, Unknown or Not set. */
 export type UsagePickKind = "value" | "dynamic" | "default" | "unseen" | "unset";
@@ -801,7 +801,7 @@ function valuesOf(tally: Tally, seen: number, unseen: number, known: KnownDefaul
 }
 
 /**
- * Every count the Usage tab shows under some filters, and the files shown. A call passes a prop's filter when it has
+ * Every count the component page shows under some filters, and the files shown. A call passes a prop's filter when it has
  * any value picked for that prop, or of a class list, any class picked. The calls shown match the search, every prop's filter and the folder; each prop's
  * list skips that prop's own filter; the folder counts skip the folder. `columns` are the value columns shown, which
  * get a cell in every file and call line. `lineProps` are the props each file's JSX line shows.
@@ -937,7 +937,7 @@ export function oneFolder(view: UsageView): string | null {
 }
 
 /**
- * The picks as the Usage tab applies them: on a prop with a known default, Not set, the default and, for a literal
+ * The picks as the component page applies them: on a prop with a known default, Not set, the default and, for a literal
  * default, the value it reads as all pick the default's row, which takes the default as its label. Each value once.
  */
 export function resolvePicks(index: UsageIndex, picks: readonly UsagePick[]): UsagePick[] {
@@ -1010,16 +1010,12 @@ export function usageDue(deprecated: boolean, status: ComponentDetail["migration
 }
 
 /**
- * The toolbar's count. Without filters it's the files. Under filters it's `n of N uses`, then in the long form the
- * files they're in. With `due`, the short form reads `N to migrate` or `n of N to migrate` and the long form
- * `… uses still to migrate` then the files, or the same with `to remove`.
+ * The toolbar's count: `N uses in N files`, or `n of N uses in n files` under filters. With `due`, the uses read
+ * `N uses still to migrate` or `N uses still to remove`.
  */
-export function countText(view: UsageView, due: UsageDue | null): { short: string; long: string } {
-  const files = plural(view.files, "file");
-  if (!view.filtered && !due) return { short: files, long: files };
-  const calls = view.filtered ? `${view.shown.toLocaleString()} of ${plural(view.total, "use")}` : plural(view.total, "use");
-  const short = due ? `${view.filtered ? `${view.shown.toLocaleString()} of ${view.total.toLocaleString()}` : view.total.toLocaleString()} ${due}` : calls;
-  return { short, long: `${calls}${due ? ` still ${due}` : ""} · ${files}` };
+export function countText(view: UsageView, due: UsageDue | null): string {
+  const uses = view.filtered ? `${view.shown.toLocaleString()} of ${plural(view.total, "use")}` : plural(view.total, "use");
+  return `${uses}${due ? ` still ${due}` : ""} in ${plural(view.files, "file")}`;
 }
 
 /** The heading over the packages or the folders the calls are in. */

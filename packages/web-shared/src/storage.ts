@@ -86,14 +86,16 @@ export interface StorageDriver {
 
   /**
    * Slim per-scan component digests (no occurrences / props) for cohort
-   * projections and the scan diff. `latestOnly` returns the latest scan per repo
+   * projections and the scan diff. `scanId` returns just that scan, which must
+   * be ready. `latestOnly` returns the latest scan per repo
    * (bars charts); `newestPerRepo: n` returns the
    * n newest scans per repo (the repos list needs 2 for its delta); omitted returns
    * full history (trend, stacked and table charts, and the stored chart results).
    * `componentIds` keeps only those components' digests, and leaves out the scans
    * that hold none of them (bars charts read the names of components older scans hold).
+   * `packageName` keeps only the digests of components some scan holds under that package, and every scan (a package's page).
    */
-  listScanDigests(repoId?: string, opts?: { latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[] }): Promise<DigestScan[]>;
+  listScanDigests(repoId?: string, opts?: { scanId?: string; latestOnly?: boolean; newestPerRepo?: number; componentIds?: string[]; packageName?: string }): Promise<DigestScan[]>;
 
   /** Filtered components-table rows for a repo's scan (latest unless scanId given). `q` is a query string. */
   listComponentsForRepo(

@@ -2,7 +2,7 @@ import type { Known, UnresolvedReason } from "@scoutui/scan-format";
 import type { BindingDecl, ExportRecord, FileGraph, Graph, ImportRecord, InferredType, Reference, ScopeId } from "../index.js";
 import { MODULE_SCOPE } from "../index.js";
 import { createCycleGuard, type CycleGuard } from "./cycle-detection.js";
-import { libraryStubFor } from "./library-stubs.js";
+import { libraryStubFor, packageExportNamed } from "./library-stubs.js";
 import { compoundExportName, effectiveExportName, residualMemberChain } from "./member-identity.js";
 import { packageNameFromSpecifier } from "./specifier.js";
 import type { TerminalIdentity } from "./wrapper-folding.js";
@@ -264,7 +264,14 @@ function moduleTarget(
   const namesPackage =
     packageNameFromSpecifier(specifier) !== null || (abs !== null && graph.inInstalledPackage?.(fromFile, abs) === true);
   const binding: Binding = namesPackage
-    ? { kind: "package-export", specifier, exportName, path, stub: null, fromFile, resolved: abs !== null }
+    ? {
+        kind: "package-export",
+        specifier,
+        ...packageExportNamed(specifier, exportName, path),
+        stub: null,
+        fromFile,
+        resolved: abs !== null,
+      }
     : { kind: "import-failed", specifier, exportName, path };
   return { kind: "outside", binding };
 }

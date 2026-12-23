@@ -1,4 +1,4 @@
-import type { CohortSelector, GovernanceRecord, GovernanceTarget, TagRule } from "@scoutui/web-shared";
+import type { ChartType, CohortSelector, ComponentSummary, GovernanceRecord, GovernanceTarget, PackageSummary, RepoSummary, TagRule } from "@scoutui/web-shared";
 import { cohortKey, tagMatchesPackage, targetConflict } from "@scoutui/web-shared/client";
 import type { PickableComponent } from "@/lib/chart-builder-series";
 
@@ -21,6 +21,10 @@ export type SearchRow<T = IdentityPick> =
       repoId?: string | undefined;
       refusal: string | null;
       matched: Array<[number, number]>;
+      /** The other names files render it under. */
+      writtenNames?: readonly string[] | undefined;
+      /** The written name the search finds it by when its own name doesn't match as well, with the parts that matched. */
+      written?: { name: string; matched: Array<[number, number]> };
       pick: T;
       added?: boolean;
     }
@@ -52,6 +56,8 @@ export const LOCAL_COMPONENTS = "Local components";
 type Range = [number, number];
 type Word = { start: number; text: string };
 type Match = { tier: number; matched: Range[] };
+/** A component's match, with the written name that matched when its own name doesn't match as well. */
+type ComponentMatch = Match & { written?: { name: string; matched: Range[] } };
 
 /** A name's words, lower-cased: split at anything but letters and digits, at capitals and at digits (`NButton` is `n`, `button`). */
 function words(name: string): Word[] {
@@ -106,26 +112,49 @@ function matchTerm(term: string, name: string, packageName: string | null): Matc
  * `@example/new-ui` at 1, `old-ui` matches `@example/old-ui` at 2. Null when it
  * doesn't match.
  */
-function matchPackageTerm(term: string, packageName: string): number | null {
+function matchPackageTerm(term: string, packageName: string): Match | null {
   const lower = packageName.toLowerCase();
-  if (lower === term) return 0;
-  if (lower.startsWith(term)) return 1;
+  if (lower === term) return { tier: 0, matched: [[0, term.length]] };
+  if (lower.startsWith(term)) return { tier: 1, matched: [[0, term.length]] };
   const word = words(packageName).find((w) => lower.startsWith(term, w.start));
   if (!word) return null;
-  return word.start === 1 && lower.startsWith("@") ? 1 : 2;
+  return { tier: word.start === 1 && lower.startsWith("@") ? 1 : 2, matched: [[word.start, word.start + term.length]] };
 }
 
 /** Every term must match; the weakest decides the tier. */
-function matchAll(terms: string[], name: string, packageName: string | null): Match | null {
+function matchEvery(terms: string[], matchOne: (term: string) => Match | null): Match | null {
   let tier = 0;
   const ranges: Range[] = [];
   for (const term of terms) {
-    const m = matchTerm(term, name, packageName);
+    const m = matchOne(term);
     if (!m) return null;
     tier = Math.max(tier, m.tier);
     ranges.push(...m.matched);
   }
   return { tier, matched: merge(ranges) };
+}
+
+const matchAll = (terms: string[], name: string, packageName: string | null) => matchEvery(terms, (term) => matchTerm(term, name, packageName));
+
+const matchPackage = (terms: string[], packageName: string) => matchEvery(terms, (term) => matchPackageTerm(term, packageName));
+
+/** How a component matches by one name: every term matches that name or its package's, and at least one matches the name. */
+function matchName(terms: string[], name: string, packageName: string | null): Match | null {
+  const m = matchAll(terms, name, packageName);
+  return m && m.matched.length > 0 ? m : null;
+}
+
+/**
+ * How a component matches: by whichever of its own name and its written names matches best. A written name ranks just
+ * after an own name that matches as well.
+ */
+function matchComponent<T>(terms: string[], row: ComponentRow<T>): ComponentMatch | null {
+  const own = matchName(terms, row.exportName, row.packageName);
+  const written = (row.writtenNames ?? []).flatMap((name): ComponentMatch[] => {
+    const m = matchName(terms, name, row.packageName);
+    return m ? [{ tier: m.tier + 0.5, matched: [], written: { name, matched: m.matched } }] : [];
+  });
+  return [...(own ? [own] : []), ...written].sort((a, b) => a.tier - b.tier)[0] ?? null;
 }
 
 /** The ranges sorted by start, overlapping ones joined. */
@@ -176,11 +205,11 @@ const byRank = <T>(a: Ranked<T>, b: Ranked<T>) =>
   || a.row.exportName.localeCompare(b.row.exportName)
   || (a.row.packageName ?? "").localeCompare(b.row.packageName ?? "");
 
-/** The candidates `match` matches, best first, each row with the parts of its name that matched. */
-function rank<T>(candidates: Candidate<T>[], match: (row: ComponentRow<T>) => Match | null): Ranked<T>[] {
+/** The candidates `match` matches, best first, each row with the parts of its name, or of a written name, that matched. */
+function rank<T>(candidates: Candidate<T>[], match: (row: ComponentRow<T>) => ComponentMatch | null): Ranked<T>[] {
   return candidates.flatMap((c): Ranked<T>[] => {
     const m = match(c.row);
-    return m ? [{ ...c, row: { ...c.row, matched: m.matched }, tier: m.tier }] : [];
+    return m ? [{ ...c, row: { ...c.row, matched: m.matched, ...(m.written ? { written: m.written } : {}) }, tier: m.tier }] : [];
   }).sort(byRank);
 }
 
@@ -201,7 +230,9 @@ export type SearchGroup<T> = {
   packageName: string;
   /** How many components the package holds. */
   components: number;
-  /** How many of its components the search matches by their own names, or null when only the package's name matches. */
+  /** How many of them are in use, for a search that shows that instead. */
+  inUse?: number;
+  /** How many of its components the search matches by a name of theirs, or null when only the package's name matches. */
   matched: number | null;
   /** The components it lists while open: those matches, or else its FIRST_COMPONENTS most used. */
   rows: ComponentRow<T>[];
@@ -263,11 +294,11 @@ export function listPackage<T>(candidates: Candidate<T>[], packageName: string):
 /**
  * A search over components, grouped by package. With nothing typed, it lists every package in `packages` by use,
  * closed: with no components under it. Otherwise a package is listed when every word matches its name, or when it
- * holds components the search matches: every word matches the component's name or its package's, and at least one
- * matches the component's own name. A package listed for its components lists those, best first; one listed only for
- * its name lists its FIRST_COMPONENTS most used. Packages list by their best match across their name and their
- * components, then by use. Components no package holds follow. Past `MAX_COMPONENT_ROWS` components across the list,
- * it stops. `refuseWhole` says why a package can't be picked whole.
+ * holds components the search matches: every word matches one name of the component's, its own or a written one, or its
+ * package's name, and at least one matches the component's. A package listed for its components lists those, best
+ * first; one listed only for its name lists its FIRST_COMPONENTS most used. Packages list by their best match across
+ * their name and their components, then by use. Components no package holds follow. Past `MAX_COMPONENT_ROWS`
+ * components across the list, it stops. `refuseWhole` says why a package can't be picked whole.
  */
 export function groupByPackage<T>(input: {
   candidates: Candidate<T>[];
@@ -286,10 +317,7 @@ export function groupByPackage<T>(input: {
   }
 
   const found = new Map<string | null, Ranked<T>[]>();
-  for (const r of rank(input.candidates, (row) => {
-    const m = matchAll(terms, row.exportName, row.packageName);
-    return m && m.matched.length > 0 ? m : null;
-  })) {
+  for (const r of rank(input.candidates, (row) => matchComponent(terms, row))) {
     const own = found.get(r.row.packageName);
     if (own) own.push(r);
     else found.set(r.row.packageName, [r]);
@@ -297,8 +325,8 @@ export function groupByPackage<T>(input: {
   const named = new Map<string, number>();
   for (const name of new Set([...input.packages, ...byPackage.keys()])) {
     if (name === null) continue;
-    const tiers = terms.map((t) => matchPackageTerm(t, name));
-    if (tiers.every((t) => t !== null)) named.set(name, Math.max(...tiers));
+    const m = matchPackage(terms, name);
+    if (m) named.set(name, m.tier);
   }
 
   const best = (name: string) => Math.min(named.get(name) ?? Number.POSITIVE_INFINITY, ...(found.get(name) ?? []).map((r) => r.tier));
@@ -383,15 +411,18 @@ function seriesCandidates(components: PickableComponent[], added: ReadonlySet<st
     const pick: CohortSelector = { kind: "component", componentId: c.componentId };
     const row: ComponentRow<CohortSelector> = {
       kind: "component", packageName: c.packageName, exportName: c.displayName, componentId: c.componentId,
-      disambiguator: c.disambiguator, local: c.local, repoId: c.repoId, refusal: null, matched: [], pick, added: added.has(cohortKey(pick)),
+      disambiguator: c.disambiguator, writtenNames: c.writtenNames, local: c.local, repoId: c.repoId, refusal: null, matched: [], pick, added: added.has(cohortKey(pick)),
     };
     return { row, occurrences: c.occurrences, lastSeenAt: c.lastSeenAt };
   });
 }
 
-/** The chart builder's search over components, grouped by package, as `groupByPackage` groups them. */
+/** The chart builder's search over components, grouped by package, as `groupByPackage` groups them, with how many of each package's are in use. */
 export function groupSeries(input: Pick<SeriesSearchInput, "components" | "packages" | "query" | "added">): GroupedRows<CohortSelector> {
-  return groupByPackage({ candidates: seriesCandidates(input.components, input.added), packages: input.packages, query: input.query });
+  const result = groupByPackage({ candidates: seriesCandidates(input.components, input.added), packages: input.packages, query: input.query });
+  const inUse = new Map<string | null, number>();
+  for (const c of input.components) if (c.occurrences > 0) inUse.set(c.packageName, (inUse.get(c.packageName) ?? 0) + 1);
+  return { ...result, groups: result.groups.map((g) => ({ ...g, inUse: inUse.get(g.packageName) ?? 0 })) };
 }
 
 /**
@@ -423,4 +454,102 @@ export function searchSeries(input: SeriesSearchInput): SeriesSearchResult {
     rows.push({ kind: "local", label: LOCAL_COMPONENTS, components, matched: local.matched, pick, added: isAdded(pick) });
   }
   return { rows, ...groupSeries(input) };
+}
+
+/** A repo a search lists, with the parts of its id that matched. */
+export type RepoRow = { kind: "repo"; repoId: string; matched: Array<[number, number]> };
+
+/** The repos whose ids the search matches, in the order given, every one with nothing typed; nothing grouped by package. */
+export function searchRepos(repoIds: string[], query: string): GroupedResult<never, RepoRow> {
+  const terms = queryTerms(query);
+  const rows = repoIds.flatMap((repoId): RepoRow[] => {
+    const m = terms.length === 0 ? everyOne() : matchAll(terms, repoId, null);
+    return m ? [{ kind: "repo", repoId, matched: m.matched }] : [];
+  });
+  return { rows, groups: [], unpackaged: [], total: null };
+}
+
+/** A package, repo or chart the top bar's search lists, with the parts of its name that matched. */
+export type SummaryMatch<S> = { summary: S; matched: Array<[number, number]> };
+
+/** A package or component by name, with a component's package. */
+type Named = { name: string; packageName: string | null };
+export type ChartSummary = { id: string; name: string; chartType: ChartType };
+/** A migration record: what it covers, what replaces that or null when it's retired, and the id of the page that charts it. */
+export type RecordSummary = Named & { id: string; replacement: Named | null; trackingId: string | null };
+/** What `/api/search` answers: the saved charts and migration records the person asking can see. */
+export type SavedLists = { charts: ChartSummary[]; records: RecordSummary[] };
+/** A record the top bar's search lists, with the parts of its replacement's name that matched too. */
+export type RecordMatch = SummaryMatch<RecordSummary> & { replacementMatched: Array<[number, number]> };
+
+/** What the top bar's search finds of each kind, best first: every match, each component row picking its summary. */
+export type EverythingResult = {
+  components: ComponentRow<ComponentSummary>[];
+  packages: SummaryMatch<PackageSummary>[];
+  repos: SummaryMatch<RepoSummary>[];
+  records: RecordMatch[];
+  charts: SummaryMatch<ChartSummary>[];
+};
+
+/** The summaries `match` matches, the best match first, then in `tie`'s order. */
+function matching<S, M extends Match>(summaries: S[], match: (summary: S) => M | null, tie: (a: S, b: S) => number): Array<M & { summary: S }> {
+  return summaries
+    .flatMap((summary) => {
+      const m = match(summary);
+      return m ? [{ ...m, summary }] : [];
+    })
+    .sort((a, b) => a.tier - b.tier || tie(a.summary, b.summary));
+}
+
+/**
+ * A record matches when every term matches what it covers or what replaces it: the name or its package's. One that
+ * needs its replacement to match ranks after every one that doesn't.
+ */
+function matchRecord(terms: string[], { name, packageName, replacement }: RecordSummary) {
+  const own = (term: string) => matchTerm(term, name, packageName);
+  const replacing = (term: string) => {
+    const m = replacement && matchTerm(term, replacement.name, replacement.packageName);
+    return m && { ...m, tier: m.tier + 6 };
+  };
+  const m = matchEvery(terms, (term) => own(term) ?? replacing(term));
+  const ranges = (matchOne: typeof own) => merge(terms.flatMap((term) => matchOne(term)?.matched ?? []));
+  return m && { tier: m.tier, matched: ranges(own), replacementMatched: ranges(replacing) };
+}
+
+/**
+ * The top bar's search, which lists nothing with nothing typed. Components match and rank as `groupByPackage` matches
+ * and ranks them. A package matches when every word matches its name, as there, the best match first, then the most
+ * used. Repos match as `searchRepos` matches them, in the order given. Records match as `matchRecord` matches them, the
+ * best match first, then by name and package. Charts match by name, the best match first, then by name.
+ */
+export function searchEverything(input: {
+  components: ComponentSummary[];
+  packages: PackageSummary[];
+  repos: RepoSummary[];
+  records: RecordSummary[];
+  charts: ChartSummary[];
+  query: string;
+}): EverythingResult {
+  const terms = queryTerms(input.query);
+  if (terms.length === 0) return { components: [], packages: [], repos: [], records: [], charts: [] };
+  const candidates = input.components.map((c): Candidate<ComponentSummary> => ({
+    row: {
+      kind: "component", packageName: c.packageName, exportName: c.displayName, componentId: c.componentId, disambiguator: c.disambiguator,
+      writtenNames: c.writtenNames, local: c.scope === "local", repoId: c.repoId ?? undefined, refusal: null, matched: [], pick: c,
+    },
+    occurrences: c.totalOccurrences,
+    lastSeenAt: null,
+  }));
+  const components = rank(candidates, (row) => matchComponent(terms, row)).map((r) => r.row);
+  const packages = matching(input.packages, (p) => matchPackage(terms, p.packageName),
+    (a, b) => b.totalOccurrences - a.totalOccurrences || a.packageName.localeCompare(b.packageName));
+  const repoById = new Map(input.repos.map((r) => [r.repoId, r]));
+  const repos = searchRepos([...repoById.keys()], input.query).rows.flatMap((row) => {
+    const summary = row.kind === "repo" ? repoById.get(row.repoId) : undefined;
+    return summary ? [{ summary, matched: row.matched }] : [];
+  });
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
+  const records = matching(input.records, (r) => matchRecord(terms, r), (a, b) => byName(a, b) || (a.packageName ?? "").localeCompare(b.packageName ?? ""));
+  const charts = matching(input.charts, (c) => matchAll(terms, c.name, null), byName);
+  return { components, packages, repos, records, charts };
 }

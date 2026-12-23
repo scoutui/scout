@@ -32,7 +32,7 @@ describe("PackagesTable", () => {
   it("shows the version string when a package has exactly one version", () => {
     render(<PackagesTable rows={rows} />);
     // Version column is the 4th data cell (index 3): Package, Repos, Components, Version…
-    const xwcRow = screen.getByRole("link", { name: /@x\/wc/ }).closest("tr")!;
+    const xwcRow = screen.getByTitle("@x/wc").closest("tr")!;
     expect(within(xwcRow as HTMLElement).getAllByRole("cell")[3]).toHaveTextContent("2.1.0");
   });
 
@@ -49,7 +49,7 @@ describe("PackagesTable", () => {
       { packageName: "@no/versions", consumerCount: 1, componentCount: 2, totalOccurrences: 3, deprecatedCount: 0, distinctVersionCount: 0, versionRange: null },
     ];
     render(<PackagesTable rows={zeroVersion} />);
-    const row = screen.getByRole("link", { name: /@no\/versions/ }).closest("tr")!;
+    const row = screen.getByTitle("@no/versions").closest("tr")!;
     const versionsCell = within(row as HTMLElement).getAllByRole("cell")[3]!;
     expect(versionsCell).toHaveTextContent("—");
     expect(versionsCell).not.toHaveTextContent("0");
@@ -57,13 +57,13 @@ describe("PackagesTable", () => {
 
   it("links each package row to /packages/[packageName]", () => {
     render(<PackagesTable rows={rows} />);
-    const link = screen.getByRole("link", { name: /@x\/lib/ });
+    const link = screen.getByTitle("@x/lib");
     expect(link).toHaveAttribute("href", "/packages/%40x%2Flib");
   });
 
   it("carries the deprecated filter into each package's link", () => {
     render(<PackagesTable rows={rows} deprecatedOnly />);
-    expect(screen.getByRole("link", { name: /@x\/lib/ })).toHaveAttribute("href", "/packages/%40x%2Flib?deprecated=true");
+    expect(screen.getByTitle("@x/lib")).toHaveAttribute("href", "/packages/%40x%2Flib?deprecated=true");
   });
 
   it("sorts by Package name when the header is clicked", () => {
@@ -92,12 +92,12 @@ describe("PackagesTable", () => {
 
   it("flags deprecated rows with warn styling when count > 0", () => {
     render(<PackagesTable rows={rows} />);
-    const xwcRow = screen.getByRole("link", { name: /@x\/wc/ }).closest("tr")!;
+    const xwcRow = screen.getByTitle("@x/wc").closest("tr")!;
     const cells = within(xwcRow as HTMLElement).getAllByRole("cell");
     const depCell = cells[cells.length - 1]!;
     expect(depCell).toHaveTextContent("1");
     expect(within(depCell).getByRole("link").className).toMatch(/text-status-warn-text/);
-    const xlibRow = screen.getByRole("link", { name: /@x\/lib/ }).closest("tr")!;
+    const xlibRow = screen.getByTitle("@x/lib").closest("tr")!;
     const xlibCells = within(xlibRow as HTMLElement).getAllByRole("cell");
     const xlibDep = xlibCells[xlibCells.length - 1]!;
     expect(within(xlibDep).getByRole("link").className).not.toMatch(/status-warn|status-err|destructive/);
@@ -105,7 +105,7 @@ describe("PackagesTable", () => {
 
   it("makes every cell in a row clickable, all pointing at the same href", () => {
     render(<PackagesTable rows={rows} />);
-    const row = screen.getByRole("link", { name: /@x\/lib/ }).closest("tr")!;
+    const row = screen.getByTitle("@x/lib").closest("tr")!;
     const links = within(row as HTMLElement).getAllByRole("link");
     expect(links.length).toBeGreaterThan(1); // not just the package-name cell
     for (const link of links) {
@@ -113,9 +113,12 @@ describe("PackagesTable", () => {
     }
   });
 
-  it("counts a single use as `1 use` in the stacked phone row", () => {
-    render(<PackagesTable rows={[{ packageName: "@x/wc", consumerCount: 1, componentCount: 1, totalOccurrences: 1, deprecatedCount: 0, distinctVersionCount: 1, versionRange: { oldest: "2.1.0", newest: "2.1.0" } }]} />);
-    expect(screen.getByText("1 use")).toBeInTheDocument();
+  it("puts repos, components and the version under the name for phones, in the singular for one", () => {
+    const one: PackageSummary = { packageName: "@x/wc", consumerCount: 1, componentCount: 1, totalOccurrences: 1, deprecatedCount: 0, distinctVersionCount: 1, versionRange: { oldest: "2.1.0", newest: "2.1.0" } };
+    render(<PackagesTable rows={[one, { ...one, packageName: "@x/local", distinctVersionCount: 0, versionRange: null }]} />);
+    const under = (name: string) => [...(screen.getByTitle(name).lastElementChild?.children ?? [])].map(fact => fact.textContent);
+    expect(under("@x/wc")).toEqual(["1 repo", "1 component", "2.1.0"]);
+    expect(under("@x/local")).toEqual(["1 repo", "1 component", "unversioned"]);
   });
 });
 
@@ -126,36 +129,36 @@ describe("PackagesExplorer", () => {
 
   it("filters rows by the search input (substring, case-insensitive)", () => {
     render(<PackagesExplorer rows={rows} canEdit />);
-    const input = screen.getByPlaceholderText(/search .* packages by name/i);
+    const input = screen.getByPlaceholderText("Search packages…");
     fireEvent.change(input, { target: { value: "WC" } });
-    expect(screen.queryByText("@x/lib")).toBeNull();
-    expect(screen.getByText("@x/wc")).toBeInTheDocument();
-    expect(screen.queryByText("lodash")).toBeNull();
+    expect(screen.queryByTitle("@x/lib")).toBeNull();
+    expect(screen.getByTitle("@x/wc")).toBeInTheDocument();
+    expect(screen.queryByTitle("lodash")).toBeNull();
   });
 
   it("seeds facet state from the URL", () => {
     window.history.replaceState(null, "", "http://localhost:3000/packages?deprecated=true");
     render(<PackagesExplorer rows={rows} canEdit />);
-    expect(screen.getByText("@x/wc")).toBeInTheDocument();
-    expect(screen.queryByText("@x/lib")).toBeNull();
-    expect(screen.queryByText("lodash")).toBeNull();
+    expect(screen.getByTitle("@x/wc")).toBeInTheDocument();
+    expect(screen.queryByTitle("@x/lib")).toBeNull();
+    expect(screen.queryByTitle("lodash")).toBeNull();
   });
 
   it("seeds the versions facet from ?versions=multi", () => {
     window.history.replaceState(null, "", "http://localhost:3000/packages?versions=multi");
     render(<PackagesExplorer rows={rows} canEdit />);
-    expect(screen.getByText("@x/lib")).toBeInTheDocument();
-    expect(screen.getByText("lodash")).toBeInTheDocument();
-    expect(screen.queryByText("@x/wc")).toBeNull();
+    expect(screen.getByTitle("@x/lib")).toBeInTheDocument();
+    expect(screen.getByTitle("lodash")).toBeInTheDocument();
+    expect(screen.queryByTitle("@x/wc")).toBeNull();
   });
 
   it("renders a no-results state with a clear affordance when filters exclude everything", () => {
     render(<PackagesExplorer rows={rows} canEdit />);
-    const input = screen.getByPlaceholderText(/search .* packages by name/i);
+    const input = screen.getByPlaceholderText("Search packages…");
     fireEvent.change(input, { target: { value: "zzzzz" } });
     expect(screen.getByText(/No packages match/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
-    expect(screen.getByText("lodash")).toBeInTheDocument();
+    expect(screen.getByTitle("lodash")).toBeInTheDocument();
   });
 });
 

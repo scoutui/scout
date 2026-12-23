@@ -1,8 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Pool } from "pg";
+import { showMoreAuditLog } from "@/app/settings/audit-log-actions";
 import { changeRole, removeFromPeople } from "@/app/settings/people-actions";
 import { getPool } from "@/db/client";
 import type { Role } from "@/lib/access";
+import { readAuditLog } from "@/lib/audit-log";
 import { consumeApprovedDeviceCode } from "@/lib/cli-session-store";
 import { hashToken } from "@/lib/cli-session-tokens";
 import { identify } from "@/lib/identity";
@@ -73,6 +75,7 @@ describe.skipIf(!RUN_DB)("People actions against PostgreSQL", () => {
     vi.unstubAllEnvs();
     session.current = null;
     await pool.query("DELETE FROM role_changes");
+    await pool.query("DELETE FROM removals");
     await pool.query("DELETE FROM cli_device_codes");
     await pool.query('DELETE FROM "user"');
   });
@@ -306,5 +309,23 @@ describe.skipIf(!RUN_DB)("People actions against PostgreSQL", () => {
       { id: "change-2", changedAt: "2026-10-03T00:00:00.000Z", actorEmail: "ana@example.com", subjectEmail: "sam@example.com", fromRole: "editor", toRole: null },
       { id: "change-3", changedAt: "2026-10-02T00:00:00.000Z", actorEmail: "ana@example.com", subjectEmail: "bo@example.com", fromRole: "editor", toRole: "admin" },
     ]);
+  });
+
+  it("shows the audit log 50 entries at a time, with role changes and removals in one order, and only to Admins", async () => {
+    await pool.query(`INSERT INTO role_changes (id, changed_at, actor_email, subject_email, from_role, to_role)
+      SELECT 'change-' || n, '2026-10-01T00:00:00Z'::timestamptz - interval '2 minutes' * n, 'ana@example.com', 'bo@example.com', 'viewer', 'editor' FROM generate_series(0, 59) AS n`);
+    await pool.query(`INSERT INTO removals (id, removed_at, actor_email, repo_id, scan_count)
+      SELECT 'removal-' || n, '2026-09-30T23:59:00Z'::timestamptz - interval '2 minutes' * n, 'ana@example.com', 'web-app', 1 FROM generate_series(0, 39) AS n`);
+    const all = [
+      ...Array.from({ length: 40 }, (_, n) => [`change-${n}`, `removal-${n}`]).flat(),
+      ...Array.from({ length: 20 }, (_, n) => `change-${40 + n}`),
+    ];
+
+    const first = await readAuditLog(0);
+    expect([first.entries.map(({ id }) => id), first.more]).toEqual([all.slice(0, 50), true]);
+    expect(await showMoreAuditLog(50)).toEqual({ ok: true, entries: all.map((id) => expect.objectContaining({ id })), more: false });
+
+    signInAs(await insertPerson(pool, { email: "bo@example.com", role: "editor" }));
+    expect(await showMoreAuditLog(50)).toEqual({ ok: false, error: "Only Admins can see settings. Ask an Admin for access." });
   });
 });

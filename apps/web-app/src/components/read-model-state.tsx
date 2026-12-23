@@ -1,5 +1,4 @@
 
-import { BackLink } from "@/components/ui/back-link";
 import type { ReactNode } from "react";
 import { CircleX, Clock } from "lucide-react";
 import {
@@ -10,11 +9,12 @@ import { relativeTime } from "@/lib/relative-time";
 import { EmptyState } from "@/components/ui/empty-state";
 import { RecheckWhilePreparing, RefreshPageWhilePreparing } from "@/components/refresh-while-preparing";
 import { cn } from "@/lib/utils";
+import { type Crumb, PageHeader } from "@/components/ui/page-header";
 
 const RETRY_GUIDE = "https://scoutui.dev/docs/guides/deploy-the-dashboard#retry-scans-that-failed-to-rebuild";
 
-/** The page's own heading, from what its URL names. With `back`, it is a detail page's heading under a back link. */
-type PageHeading = { title: string; code?: boolean; back?: { href: string; label: string; code?: boolean } };
+/** The page's own heading, from what its URL names. */
+type PageHeading = { title: string; crumbs?: readonly Crumb[] };
 
 type Props = ReadModelUnavailable & {
   heading?: PageHeading;
@@ -166,14 +166,7 @@ export function ReadModelState({ state, scans, retryable, heading, embedded = fa
   return (
     <div className="min-w-0 space-y-6">
       {heading ? (
-        <header className="space-y-2">
-          {heading.back ? (
-            <BackLink href={heading.back.href} code={heading.back.code}>{heading.back.label}</BackLink>
-          ) : null}
-          <h1 className={cn(heading.back ? "text-2xl" : "text-3xl", "font-semibold", heading.code ? "font-mono" : heading.back ? "tracking-headline" : "tracking-display")}>
-            {heading.title}
-          </h1>
-        </header>
+        <PageHeader title={heading.title} crumbs={heading.crumbs} />
       ) : null}
       <div role={failed ? undefined : "status"}>
         <EmptyState

@@ -4,6 +4,7 @@ import {
   createProjectionContext, deriveReadModelRows, enqueueChartResults, newestScanFirstSql,
   PROJECTION_VERSION, READ_MODEL_FORMAT_VERSION, type ProjectionContext, type ReadModelRow,
 } from "@scoutui/web-shared";
+import { queueNotifications } from "./notifications.ts";
 import { deleteReadModelRows, writeReadModelRows } from "./read-model-write.ts";
 import { commitDecision, storedScans } from "./scan-acceptance.ts";
 import { repoIdentityRefusal } from "./repo-identity.ts";
@@ -228,6 +229,7 @@ async function attemptPublication(
       options.signal?.throwIfAborted();
       await completeScanJob(client, options.guard, receipt);
     }
+    if (!canonical && !replaced && detailsRetained) await queueNotifications(client, { repoId: meta.repo.id, scanId });
     await enqueueChartResults(client);
     await client.query("COMMIT");
     return { status: canonical ? "rebuilt" : "inserted", scanId, revision };

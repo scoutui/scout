@@ -28,6 +28,11 @@ function addSeries(name: string) {
   fireEvent.click(screen.getByRole("checkbox", { name: new RegExp(`^${name}`) }));
 }
 
+async function pickMetric(name: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Show: / }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name }));
+}
+
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
 });
@@ -46,7 +51,8 @@ describe("chart builder read availability", () => {
     builder();
     addSeries("Local components");
     const status = (await screen.findByText("Preparing scan data")).closest("[role=status]");
-    expect(status?.closest(".panel")?.parentElement?.closest(".panel")).toBeNull();
+    expect(status).not.toBeNull();
+    expect(status?.closest(".panel")).toBeNull();
     await act(async () => {});
     await act(async () => { vi.advanceTimersByTime(5_000); });
     expect(await screen.findByText("Couldn't find the components in this chart.")).toBeInTheDocument();
@@ -71,8 +77,8 @@ describe("chart builder read availability", () => {
       await act(async () => { vi.advanceTimersByTime(5_000); });
     }
     await screen.findByRole("searchbox", { name: "Add a series" });
-    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/scoped/ })).toBeInTheDocument();
-    expect(screen.queryByRole("checkbox", { name: /^@sample\s*\/estate/ })).toBeNull();
+    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/\s*scoped/ })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /^@sample\s*\/\s*estate/ })).toBeNull();
     expect(screen.queryByText(/Scan data|Preparing/)).toBeNull();
   });
 
@@ -93,7 +99,7 @@ describe("chart builder read availability", () => {
     addSeries("Local components");
     await screen.findByText("Couldn't find the components in this chart.");
     actions.preview.mockResolvedValueOnce({ state: "failed", scans: [{ scanId: "scan-rebuild", repoId: "repo-a", commit: "0123456789" }], retryable: false });
-    fireEvent.click(screen.getByRole("radio", { name: "% of uses" }));
+    await pickMetric("% of uses");
     expect(await screen.findByRole("alert")).toHaveTextContent("repo-a · 0123456");
     expect(screen.queryByText("Couldn't find the components in this chart.")).toBeNull();
   });
@@ -111,7 +117,7 @@ describe("chart builder read availability", () => {
     selectRepo("");
     await act(async () => { finish?.({ state: "failed", scans: [{ scanId: "obsolete", repoId: "obsolete", commit: "0123456789" }], retryable: false }); });
     expect(screen.queryByText("obsolete · 0123456")).toBeNull();
-    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/estate/ })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /^@sample\s*\/\s*estate/ })).toBeInTheDocument();
   });
 
   it("ignores a pending preview after every series is removed", async () => {
@@ -128,7 +134,7 @@ describe("chart builder read availability", () => {
 
 describe("editing a saved chart", () => {
   it("opens with the saved chart and saves back to it", async () => {
-    const config = { scope: { kind: "all" as const }, cohorts: [{ kind: "local" as const }], chartType: "bars" as const, metric: "share" as const };
+    const config = { scope: { kind: "all" as const }, cohorts: [{ kind: "local" as const }], chartType: "table" as const, metric: "share" as const };
     render(
       <DashboardBuilder
         libraryTags={[]}
@@ -145,7 +151,7 @@ describe("editing a saved chart", () => {
   });
 
   it("saves a copy of the saved chart as a new chart", async () => {
-    const config = { scope: { kind: "all" as const }, cohorts: [{ kind: "local" as const }], chartType: "bars" as const, metric: "share" as const };
+    const config = { scope: { kind: "all" as const }, cohorts: [{ kind: "local" as const }], chartType: "table" as const, metric: "share" as const };
     render(
       <DashboardBuilder
         libraryTags={[]}
@@ -166,11 +172,11 @@ describe("editing a saved chart", () => {
     actions.preview.mockResolvedValue({ state: "ready", value: { kind: "series", series, coverage: { total: 1, repoIds: ["checkout"], points: months.map((t) => ({ t, repos: 1 })) } } });
     const config = { scope: { kind: "all" as const }, cohorts: [{ kind: "local" as const }], chartType: "trend" as const, metric: "count" as const, range: "6m" as const };
     render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Local", description: null, config, visibility: "private" }} />);
-    expect(await screen.findByRole("button", { name: "6 months" })).toHaveAttribute("aria-pressed", "true");
-    fireEvent.click(screen.getByRole("button", { name: "3 months" }));
+    expect(await screen.findByRole("radio", { name: "6 months" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "3 months" }));
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: { ...config, range: "3m" } })));
-    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     const { range: _, ...all } = config;
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: all })));
@@ -223,31 +229,34 @@ describe("editing a saved chart", () => {
   });
 
   const oldButton = { componentId: "old", displayName: "OldButton", packageName: "@example/legacy", disambiguator: null, deprecated: true, occurrences: 1, local: false, lastSeenAt: null };
+  const otherButton = { componentId: "other", displayName: "OtherButton", packageName: "@example/ui", disambiguator: null, deprecated: false, occurrences: 1, local: false, lastSeenAt: null };
   const newButton = { componentId: "new", displayName: "NewButton", packageName: "@example/ui", disambiguator: null, deprecated: false, occurrences: 1, local: false, lastSeenAt: null };
   it.each([
-    { kind: "component", selector: { kind: "component", componentId: "old" }, label: "OldButton", components: [oldButton, newButton], deprecatedPackages: [] },
-    { kind: "package", selector: { kind: "package", packageName: "@example/legacy" }, label: "@example/legacy", components: [newButton], deprecatedPackages: ["@example/legacy"] },
-  ] as const)("marks a deprecated $kind series in its colour, and colours the series after it, before the preview lands and after", async ({ selector, label, components, deprecatedPackages }) => {
+    { kind: "component", selector: { kind: "component", componentId: "old" }, label: "OldButton", components: [oldButton, newButton, otherButton], deprecatedPackages: [] },
+    { kind: "package", selector: { kind: "package", packageName: "@example/legacy" }, label: "@example/legacy", components: [newButton, otherButton], deprecatedPackages: ["@example/legacy"] },
+  ] as const)("marks a deprecated $kind series in its colour, and colours each series after it in turn, before the preview lands and after", async ({ selector, label, components, deprecatedPackages }) => {
     let finish: ((result: unknown) => void) | undefined;
     actions.preview.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
-    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[...components]} packages={[]} deprecatedPackages={[...deprecatedPackages]} saved={savedWith([selector, { kind: "component", componentId: "new" }])} />);
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[...components]} packages={[]} deprecatedPackages={[...deprecatedPackages]} saved={savedWith([selector, { kind: "component", componentId: "new" }, { kind: "component", componentId: "other" }])} />);
     const row = (text: string) => screen.getAllByText(text).find((el) => el.closest("tr"))?.closest("tr") as HTMLElement;
     const expectKeyed = () => {
       expect(within(row(label)).getByText("deprecated")).toBeInTheDocument();
       expect(row(label).querySelector("svg")?.getAttribute("style")).toContain("var(--viz-deprecated)");
-      expect(row("NewButton").querySelector("span[aria-hidden]")?.getAttribute("style")).toContain("var(--viz-primary)");
+      expect(row("NewButton").querySelector("rect")?.getAttribute("fill")).toContain("var(--viz-primary)");
+      expect(row("OtherButton").querySelector("rect")?.getAttribute("fill")).toContain("var(--viz-cat-2)");
     };
     expectKeyed();
     const points = [{ t: "2026-09-01T00:00:00Z", value: 1 }];
     await act(async () => { finish?.({ state: "ready", value: { kind: "series", series: [
       { cohortKey: cohortKey(selector), label, color: "", role: "deprecated", points },
       { cohortKey: "component:new", label: "NewButton · @example/ui", color: "", points },
+      { cohortKey: "component:other", label: "OtherButton · @example/ui", color: "", points },
     ] } }); });
     await waitFor(() => expect(screen.queryByText("Updating…")).toBeNull());
     expectKeyed();
   });
 
-  it("keys the series list as the chart colours it: in turn in saved order, starting again at the sixth", async () => {
+  it("keys the series list as the chart colours it: the first five in turn in saved order, and no colour for the rest", async () => {
     const ids = ["a", "b", "c", "d", "e", "f", "g", "h"];
     const config = { scope: { kind: "all" as const }, cohorts: ids.map((componentId) => ({ kind: "component" as const, componentId })), chartType: "trend" as const, metric: "count" as const };
     actions.preview.mockResolvedValue({ state: "ready", value: { kind: "series", series: ids.map((id, n) => ({
@@ -257,10 +266,12 @@ describe("editing a saved chart", () => {
       points: [{ t: "2026-09-01T00:00:00Z", value: 1 }, { t: "2026-09-02T00:00:00Z", value: 10 + n }],
     })) } });
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={[]} packages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config, visibility: "private" }} />);
-    const swatch = async (label: string) => (await screen.findAllByText(label)).find((el) => el.closest("tr"))?.closest("tr")?.querySelector("span[aria-hidden]")?.getAttribute("style");
+    const swatch = async (label: string) => (await screen.findAllByText(label)).find((el) => el.closest("tr"))?.closest("tr")?.querySelector("rect")?.getAttribute("fill");
     expect(await swatch("KitA")).toContain("var(--viz-primary)");
-    expect(await swatch("KitF")).toContain("var(--viz-primary)");
-    expect(await swatch("KitH")).toContain("var(--viz-cat-3)");
+    expect(await swatch("KitC")).toContain("var(--viz-cat-3)");
+    expect(await swatch("KitE")).toContain("var(--viz-cat-5)");
+    expect(await swatch("KitF")).toBe("transparent");
+    expect(await swatch("KitH")).toBe("transparent");
   });
 });
 
@@ -269,11 +280,11 @@ describe("chart details and saving", () => {
 
   it("saves the description, and no description when it is blank", async () => {
     render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Kits", description: "Old text", config, visibility: "private" }} />);
-    expect(screen.getByLabelText("Description")).toHaveValue("Old text");
-    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "  Deprecated parts of our kits.  " } });
+    expect(screen.getByLabelText("Description (optional)")).toHaveValue("Old text");
+    fireEvent.change(screen.getByLabelText("Description (optional)"), { target: { value: "  Deprecated parts of our kits.  " } });
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ description: "Deprecated parts of our kits." })));
-    fireEvent.change(screen.getByLabelText("Description"), { target: { value: "   " } });
+    fireEvent.change(screen.getByLabelText("Description (optional)"), { target: { value: "   " } });
     fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ description: null })));
   });
@@ -288,7 +299,7 @@ describe("chart details and saving", () => {
 
   it("starts a new chart private, opens a saved chart on its own visibility, and saves the one picked", async () => {
     const { unmount } = builder();
-    expect(within(screen.getByRole("group", { name: "Visibility" })).getByRole("radio", { name: "Private" })).toBeChecked();
+    expect(within(screen.getByRole("radiogroup", { name: "Visibility" })).getByRole("radio", { name: "Private" })).toBeChecked();
     unmount();
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={[]} packages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config, visibility: "everyone" }} />);
     expect(screen.getByRole("radio", { name: "Shared" })).toBeChecked();
@@ -299,17 +310,58 @@ describe("chart details and saving", () => {
     await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ visibility: "private" })));
   });
 
-  it("keeps Metric on % of uses with Count unavailable while Stacked is chosen", () => {
+  it("says what to add before any series, and takes it away once one is added", () => {
     builder();
-    expect(screen.getByText("Share of these series")).not.toBeVisible();
-    fireEvent.click(within(screen.getByRole("group", { name: "Chart type" })).getByRole("radio", { name: "Stacked" }));
-    expect(screen.getByRole("radio", { name: "% of uses" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Uses" })).toBeDisabled();
-    expect(screen.getByText("Share of these series")).toBeVisible();
-    expect(screen.getByRole("group", { name: "Metric" })).toHaveAccessibleDescription("Share of these series");
+    expect(screen.getByText("No series yet")).toBeInTheDocument();
+    addSeries("Local components");
+    expect(screen.queryByText("No series yet")).toBeNull();
+  });
+
+  it.each(["trend", "table"] as const)("picks a %s chart's metric from the chart's own label, and previews and saves it", async (chartType) => {
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config: { ...config, chartType }, visibility: "private" }} />);
+    await pickMetric("% of uses");
+    expect(await screen.findByRole("button", { name: "Show: % of uses" })).toBeInTheDocument();
+    expect(actions.preview).toHaveBeenLastCalledWith({ ...config, chartType, metric: "share" });
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: { ...config, chartType, metric: "share" } })));
+  });
+
+  it("keeps focus on the metric menu while the preview lands and when it fails", async () => {
+    let land: (value: unknown) => void = () => {};
+    const series = [{ cohortKey: "local", label: "Local components", color: "", points: ["2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"].map((t, value) => ({ t, value })) }];
+    actions.preview.mockReturnValueOnce(new Promise((resolve) => { land = resolve; }));
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config, visibility: "private" }} />);
+    await waitFor(() => expect(actions.preview).toHaveBeenCalled());
+    const menu = screen.getByRole("button", { name: "Show: Uses" });
+    menu.focus();
+    await act(async () => land({ state: "ready", value: { kind: "series", series, coverage: { total: 1, repoIds: ["checkout"], points: [] } } }));
+    expect(screen.queryByText("Updating…")).toBeNull();
+    expect(menu).toHaveFocus();
+    actions.preview.mockRejectedValueOnce(new Error("Database connection lost"));
+    await pickMetric("% of uses");
+    await screen.findByRole("alert");
+    expect(menu).toBeInTheDocument();
+  });
+
+  it("shows % of uses with no menu while Stacked is chosen, then the metric picked before", () => {
+    builder();
+    expect(screen.getByRole("button", { name: "Show: Uses" })).toBeInTheDocument();
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Type" })).getByRole("radio", { name: "Stacked" }));
+    expect(screen.getByText("% of uses")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Show: / })).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "Trend" }));
-    expect(screen.getByRole("radio", { name: "Uses" })).toBeChecked();
-    expect(screen.getByText("Share of these series")).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "Show: Uses" })).toBeInTheDocument();
+  });
+
+  it("offers no metric while Bars is chosen, and previews and saves a chart saved with shares as uses", async () => {
+    const bars = { ...config, chartType: "bars" as const, metric: "share" as const };
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[]} packages={[]} deprecatedPackages={[]} saved={{ id: "chart-1", name: "Kits", description: null, config: bars, visibility: "private" }} />);
+    expect(screen.queryByRole("button", { name: /^Show: / })).toBeNull();
+    expect(actions.preview).toHaveBeenLastCalledWith({ ...bars, metric: "count" });
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(actions.save).toHaveBeenLastCalledWith(expect.objectContaining({ config: { ...bars, metric: "count" } })));
+    fireEvent.click(screen.getByRole("radio", { name: "Trend" }));
+    expect(screen.getByRole("button", { name: "Show: % of uses" })).toBeInTheDocument();
   });
 
   it("says what's missing beside it when saving without a name or a series, and moves focus there", () => {
@@ -360,6 +412,14 @@ describe("series search", () => {
     expect(screen.getByRole("checkbox", { name: /^Button\s*@example\s*\/ui\s*…\/button\/index$/ })).toBeInTheDocument();
   });
 
+  it("says which written name it found a component by", () => {
+    render(<DashboardBuilder libraryTags={[]} repos={[]} components={[
+      { componentId: "i1", displayName: "Item", packageName: "@example/ui", disambiguator: null, writtenNames: ["Menu.Item"], deprecated: false, occurrences: 2, local: true, repoId: "react-app", lastSeenAt: null },
+    ]} packages={[]} deprecatedPackages={[]} />);
+    fireEvent.change(seriesBox(), { target: { value: "menu.item" } });
+    expect(screen.getByRole("checkbox", { name: /^Item .*written as Menu\.Item$/ })).toBeInTheDocument();
+  });
+
   const sections = () => within(screen.getByRole("region", { name: "Series" })).getAllByRole("group").map((g) => g.querySelector("legend")?.textContent);
 
   it("lists Tags, Your code and Packages before typing, and while typing each match under its package, open until closed or the search changes", () => {
@@ -372,7 +432,7 @@ describe("series search", () => {
     expect(sections()).toEqual(["Packages"]);
     expect(screen.getByRole("checkbox", { name: /^Submit\s*Button/ })).toHaveAccessibleName(/^Submit\s*Button\s*@example\/app\s*Local · react-app$/);
 
-    const disclosure = () => screen.getByRole("button", { name: "Show 1 of 2 components in ant-design-vue" });
+    const disclosure = () => screen.getByRole("button", { name: "Show components in ant-design-vue, 1 match" });
     expect(disclosure()).toHaveAttribute("aria-expanded", "true");
     expect(document.getElementById(disclosure().getAttribute("aria-controls") ?? "")).toContainElement(screen.getByRole("checkbox", { name: /^A\s*Button\s*ant-design-vue$/ }));
     expect(screen.queryByRole("checkbox", { name: /^ACard/ })).toBeNull();
@@ -385,7 +445,7 @@ describe("series search", () => {
 
   it("opens a package's components under its row and closes them again, the package still added whole from its own row", () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[vueKits]} repos={[]} components={kitComponents} packages={["ant-design-vue", "naive-ui"]} />);
-    const disclosure = screen.getByRole("button", { name: "Show the 2 components in ant-design-vue" });
+    const disclosure = screen.getByRole("button", { name: "Show components in ant-design-vue, 2 in use" });
     expect(disclosure).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(disclosure);
     expect(disclosure).toHaveAttribute("aria-expanded", "true");
@@ -408,7 +468,7 @@ describe("series search", () => {
     render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={parts} packages={["@example/kit"]} />);
     const listed = (disclosure: HTMLElement) =>
       within(document.getElementById(disclosure.getAttribute("aria-controls") ?? "") as HTMLElement).getAllByRole("checkbox").map((c) => c.closest("label")?.textContent?.replace(" @example/kit", ""));
-    const closed = screen.getByRole("button", { name: "Show the 7 components in @example/kit" });
+    const closed = screen.getByRole("button", { name: "Show components in @example/kit, 7 in use" });
     fireEvent.click(closed);
     expect(listed(closed)).toEqual(["Part6", "Part5", "Part4", "Part3", "Part2"]);
     fireEvent.click(screen.getByRole("button", { name: "Show all 7 components in @example/kit" }));
@@ -417,11 +477,25 @@ describe("series search", () => {
     expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
 
     fireEvent.change(seriesBox(), { target: { value: "kit" } });
-    const matched = screen.getByRole("button", { name: "Show 1 of 7 components in @example/kit" });
+    const matched = screen.getByRole("button", { name: "Show components in @example/kit, 1 match" });
     expect(listed(matched)).toEqual(["KitPart"]);
     fireEvent.click(screen.getByRole("button", { name: "Show all 7 components in @example/kit" }));
     expect(listed(matched)).toEqual(["KitPart", "Part6", "Part5", "Part4", "Part3", "Part2", "Part1"]);
     expect(screen.getByRole("checkbox", { name: "Part6 @example/kit" })).toHaveFocus();
+  });
+
+  it("counts the components of a package in use, and still lists those only older scans hold", () => {
+    const kit = (id: string, occurrences: number, lastSeenAt: string | null) => ({ componentId: id, displayName: id, packageName: "@example/kit", disambiguator: null, deprecated: false, occurrences, local: false, lastSeenAt });
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={[kit("Kept", 4, null), kit("Idle", 0, null), kit("Gone", 0, "2026-06-01T00:00:00.000Z")]} packages={["@example/kit"]} />);
+    const disclosure = screen.getByRole("button", { name: "Show components in @example/kit, 1 in use" });
+    expect(disclosure).toHaveTextContent(/^1 in use$/);
+    fireEvent.change(seriesBox(), { target: { value: "gone" } });
+    expect(screen.getByRole("checkbox", { name: /^Gone/ })).toBeInTheDocument();
+  });
+
+  it("opens a new chart on the series it's given", () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kitComponents} packages={["ant-design-vue"]} startWith={[{ kind: "package", packageName: "ant-design-vue" }]} />);
+    expect(screen.getByRole("button", { name: "Remove ant-design-vue" })).toBeInTheDocument();
   });
 
   it("adds a series when its row is checked and removes it when unchecked, and says which once", () => {
@@ -526,6 +600,35 @@ describe("series table", () => {
     expect(card).toHaveTextContent(/^ACardant-design-vue——$/);
     expect(within(card as HTMLElement).getByRole("button", { name: "Remove ACard · ant-design-vue" })).toBeInTheDocument();
   });
+
+  it("says how many components a series on a Table chart holds under its name, for a narrow screen", async () => {
+    actions.preview.mockResolvedValue({ state: "ready", value: {
+      kind: "snapshot",
+      points: kit(2).map((k, i) => ({ cohortKey: `component:${k.componentId}`, label: `${k.displayName} · @example/kit`, color: "", value: 3, componentCount: i + 1 })),
+      coverage: { total: 1, repoIds: ["checkout"], points: [] },
+    } });
+    const saved = savedWith(kit(2).map((k) => ({ kind: "component", componentId: k.componentId })));
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kit(2)} packages={[]} saved={{ ...saved, config: { ...saved.config, chartType: "table" } }} />);
+    expect((await screen.findByText("1 component")).closest("td")).toHaveTextContent(/^Kit0/);
+    expect(screen.getByText("2 components").closest("td")).toHaveTextContent(/^Kit1/);
+  });
+
+  it("is the preview of a Bars chart, largest first, with — for a series the preview hasn't drawn and each row's remove button", async () => {
+    const kits = kit(3);
+    actions.preview.mockResolvedValue({ state: "ready", value: {
+      kind: "snapshot",
+      points: [1, 3].map((value, i) => ({ cohortKey: `component:k${i}`, label: `Kit${i} · @example/kit`, color: "", value, componentCount: 1 })),
+      coverage: { total: 1, repoIds: ["checkout"], points: [] },
+    } });
+    const saved = savedWith(kits.map((k) => ({ kind: "component", componentId: k.componentId })));
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits} packages={[]} saved={{ ...saved, config: { ...saved.config, chartType: "bars" } }} />);
+    const table = (await screen.findByText("75%")).closest("table") as HTMLElement;
+    expect(screen.getAllByRole("table")).toEqual([table]);
+    expect(within(table).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual(["Kit1@example/kit375%", "Kit0@example/kit125%", "Kit2@example/kit——"]);
+    fireEvent.click(within(table).getByRole("button", { name: "Remove Kit1 · @example/kit" }));
+    expect(within(table).queryByText("Kit1")).toBeNull();
+    expect(within(table).getByRole("button", { name: "Remove Kit0 · @example/kit" })).toHaveFocus();
+  });
 });
 
 describe("series options", () => {
@@ -585,5 +688,182 @@ describe("series options", () => {
     expect(screen.getByRole("checkbox", { name: /^Local components/ })).toBeInTheDocument();
     selectRepo("");
     expect(await screen.findByRole("checkbox", { name: /^react-ui-kits/ })).toBeInTheDocument();
+  });
+});
+
+describe("five lines", () => {
+  const months = ["2026-08-01T00:00:00Z", "2026-09-01T00:00:00Z"];
+  const kits = (n: number) => Array.from({ length: n }, (_, i) => {
+    const id = String(i).padStart(2, "0");
+    return { componentId: `k${id}`, displayName: `Kit${id}`, packageName: "@example/kit", disambiguator: null, deprecated: false, occurrences: 1, local: false, lastSeenAt: null };
+  });
+  const key = (n: number) => `component:k${String(n).padStart(2, "0")}`;
+  const kitsSaved = (n: number, lines?: (string | null)[]) => {
+    const saved = savedWith(kits(n).map((k) => ({ kind: "component", componentId: k.componentId })));
+    return lines ? { ...saved, config: { ...saved.config, lines } } : saved;
+  };
+  const drawn = (container: HTMLElement) => [...container.querySelectorAll(".recharts-area-curve")].map((c) => c.getAttribute("name"));
+  const rowOf = (name: string) => within(screen.getByRole("table")).getByText(name).closest("tr") as HTMLElement;
+  const tickOf = (name: string) => within(rowOf(name)).getByRole("checkbox");
+  const tickState = (name: string) => [tickOf(name).getAttribute("aria-checked"), tickOf(name).getAttribute("aria-disabled") === "true"];
+  const savedConfig = () => actions.save.mock.lastCall?.[0].config;
+
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 640, 320));
+    actions.preview.mockImplementation(async (config: { cohorts: Array<{ componentId: string }> }) => ({
+      state: "ready",
+      value: {
+        kind: "series",
+        series: config.cohorts.map(({ componentId }, n) => ({
+          cohortKey: `component:${componentId}`,
+          label: `Kit${componentId.slice(1)} · @example/kit`,
+          color: "",
+          points: months.map((t) => ({ t, value: 100 - n })),
+        })),
+        coverage: { total: 1, repoIds: ["checkout"], points: months.map((t) => ({ t, repos: 1 })) },
+      },
+    }));
+  });
+
+  it("ticks which five of more than five series the preview draws, holds the other ticks while five are drawn, and saves the ticks", async () => {
+    const { container } = render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(12)} packages={[]} saved={kitsSaved(12)} />);
+    expect(await screen.findByText("5 of 12 lines")).toBeInTheDocument();
+    await waitFor(() => expect(drawn(container)).toEqual([0, 1, 2, 3, 4].map(key)));
+    expect(["Kit00", "Kit01", "Kit02", "Kit03", "Kit04", "Kit05", "Kit06"].map(tickState)).toEqual([...Array(5).fill(["true", false]), ["false", true], ["false", true]]);
+    expect(within(screen.getByRole("table")).queryByRole("button", { pressed: false })).toBeNull();
+
+    fireEvent.click(tickOf("Kit01"));
+    expect(screen.getByText("4 of 12 lines")).toBeInTheDocument();
+    expect(tickState("Kit06")).toEqual(["false", false]);
+    fireEvent.click(tickOf("Kit06"));
+    expect(screen.getByText("5 of 12 lines")).toBeInTheDocument();
+    expect(drawn(container)).toEqual([0, 2, 3, 4, 6].map(key));
+    expect(rowOf("Kit06").querySelector("rect")?.getAttribute("fill")).toContain("var(--viz-cat-2)");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(savedConfig()).toMatchObject({ lines: [0, 6, 2, 3, 4].map(key) }));
+    fireEvent.click(screen.getByRole("radio", { name: "Bars" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(actions.save).toHaveBeenCalledTimes(2));
+    expect(savedConfig()).not.toHaveProperty("lines");
+  });
+
+  it("saves no ticks for a chart of more than five series whose ticks weren't changed", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={kitsSaved(7)} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(actions.save).toHaveBeenCalled());
+    expect(savedConfig()).not.toHaveProperty("lines");
+  });
+
+  it("keeps every other line's colour when a series is removed from a chart whose ticks weren't changed", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={kitsSaved(7)} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    const fills = () => ["Kit00", "Kit02", "Kit03", "Kit04"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"));
+    const before = fills();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit01 · @example/kit" }));
+    expect(await screen.findByText("4 of 6 lines")).toBeInTheDocument();
+    expect(fills()).toEqual(before);
+  });
+
+  it("ticks a series just added while a place is free and the chart has ticks", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(6)} />);
+    expect(await screen.findByText("5 of 6 lines")).toBeInTheDocument();
+    fireEvent.change(seriesBox(), { target: { value: "kit06" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Kit06/ }));
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    expect(tickState("Kit06")).toEqual(["false", true]);
+
+    fireEvent.click(tickOf("Kit01"));
+    fireEvent.change(seriesBox(), { target: { value: "kit07" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Kit07/ }));
+    expect(await screen.findByText("5 of 8 lines")).toBeInTheDocument();
+    expect(tickState("Kit07")).toEqual(["true", false]);
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(savedConfig()).toMatchObject({ lines: [0, 7, 2, 3, 4].map(key) }));
+  });
+
+  it("frees a removed series' place, and keeps every line's colour and saves the ticks once five or fewer series are left", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit01 · @example/kit" }));
+    expect(await screen.findByText("4 of 6 lines")).toBeInTheDocument();
+    expect(tickState("Kit05")).toEqual(["false", false]);
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(savedConfig()).toMatchObject({ lines: [key(0), null, key(2), key(3), key(4)] }));
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit06 · @example/kit" }));
+    await waitFor(() => expect(screen.queryByText(/ lines$/)).toBeNull());
+    expect(within(screen.getByRole("table")).queryAllByRole("checkbox")).toEqual([]);
+    expect(["Kit00", "Kit02", "Kit05"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-cat-3)", "var(--viz-cat-2)"]);
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(actions.save).toHaveBeenCalledTimes(2));
+    expect(savedConfig()).toMatchObject({ lines: [0, 5, 2, 3, 4].map(key) });
+  });
+
+  it("keeps the tick of a series just added when another is removed before the preview draws it", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    fireEvent.click(tickOf("Kit01"));
+    fireEvent.change(seriesBox(), { target: { value: "kit07" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Kit07/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit02 · @example/kit" }));
+    expect(await screen.findByText("4 of 7 lines")).toBeInTheDocument();
+    expect(tickState("Kit07")).toEqual(["true", false]);
+  });
+
+  it("keeps the five lines' colours when a series is added after the chart drops to five", async () => {
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(8)} packages={[]} saved={kitsSaved(7, [0, 1, 2, 3, 4].map(key))} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit01 · @example/kit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove Kit06 · @example/kit" }));
+    await waitFor(() => expect(screen.queryByText(/ lines$/)).toBeNull());
+    const fills = () => ["Kit00", "Kit02", "Kit03", "Kit04", "Kit05"].map((name) => rowOf(name).querySelector("rect")?.getAttribute("fill"));
+    const before = fills();
+    fireEvent.change(seriesBox(), { target: { value: "kit07" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Kit07/ }));
+    expect(await screen.findByText("5 of 6 lines")).toBeInTheDocument();
+    expect(fills()).toEqual(before);
+    expect(tickState("Kit07")).toEqual(["false", true]);
+  });
+
+  it("gives a series the preview leaves out no line, and saves the slots of the rest when five or fewer are left", async () => {
+    const shown = actions.preview.getMockImplementation();
+    actions.preview.mockImplementation(async (config: { cohorts: Array<{ componentId: string }> }) => shown?.({ ...config, cohorts: config.cohorts.filter((c) => c.componentId !== "gone") }));
+    const saved = kitsSaved(5);
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(5)} packages={[]} saved={{ ...saved, config: { ...saved.config, cohorts: [...saved.config.cohorts, { kind: "component", componentId: "gone" }], lines: ["component:gone", key(1), key(2), key(3), key(4)] } }} />);
+    expect(await screen.findByText("Unknown component")).toBeInTheDocument();
+    expect(screen.queryByText(/ lines$/)).toBeNull();
+    expect(rowOf("Kit00").querySelector("rect")?.getAttribute("fill")).toBe("var(--viz-primary)");
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(savedConfig()).toMatchObject({ lines: [0, 1, 2, 3, 4].map(key) }));
+  });
+
+  it("ticks a Stacked chart's series, drawing the ticked ones as bands and the rest as Everything else, and saves the ticks", async () => {
+    const saved = kitsSaved(7);
+    const { container } = render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={{ ...saved, config: { ...saved.config, chartType: "stacked-share", metric: "share" } }} />);
+    expect(await screen.findByText("5 of 7 lines")).toBeInTheDocument();
+    const bands = () => [...container.querySelectorAll(".recharts-area-curve")].map((c) => c.getAttribute("stroke")?.replace(/^var\(--viz-(.+)\)$/, "$1"));
+    await waitFor(() => expect(bands()).toEqual(["primary", "cat-2", "cat-3", "cat-4", "cat-5", "other"]));
+    fireEvent.click(tickOf("Kit01"));
+    fireEvent.click(tickOf("Kit06"));
+    expect(screen.getByText("5 of 7 lines")).toBeInTheDocument();
+    expect(bands().sort()).toEqual(["cat-2", "cat-3", "cat-4", "cat-5", "other", "primary"]);
+    fireEvent.click(screen.getByRole("button", { name: "Save chart" }));
+    await waitFor(() => expect(savedConfig()).toMatchObject({ chartType: "stacked-share", lines: [0, 6, 2, 3, 4].map(key) }));
+  });
+
+  it("counts and ticks only the series the preview draws, still listing one it leaves out", async () => {
+    const shown = actions.preview.getMockImplementation();
+    actions.preview.mockImplementation(async (config: { cohorts: Array<{ componentId: string }> }) => shown?.({ ...config, cohorts: config.cohorts.filter((c) => c.componentId !== "gone") }));
+    const saved = kitsSaved(7);
+    render(<DashboardBuilder deprecatedPackages={[]} libraryTags={[]} repos={[]} components={kits(7)} packages={[]} saved={{ ...saved, config: { ...saved.config, cohorts: [...saved.config.cohorts, { kind: "component", componentId: "gone" }], lines: ["component:gone", key(1), key(2), key(3), key(4)] } }} />);
+    expect(await screen.findByText("4 of 7 lines")).toBeInTheDocument();
+    const gone = within(screen.getByRole("table")).getByText("Unknown component").closest("tr") as HTMLElement;
+    expect(within(gone).getByRole("checkbox")).toHaveAttribute("aria-disabled", "true");
+    expect(within(gone).getByRole("checkbox")).toHaveAttribute("aria-checked", "false");
+    expect(tickState("Kit00")).toEqual(["false", false]);
+    fireEvent.click(tickOf("Kit00"));
+    expect(screen.getByText("5 of 7 lines")).toBeInTheDocument();
   });
 });

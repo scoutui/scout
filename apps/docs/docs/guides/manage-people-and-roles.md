@@ -1,5 +1,5 @@
 ---
-description: "Name the dashboard's first admins, give people the Viewer, Editor or Admin role, remove people, and end the access of people who leave."
+description: "Name the dashboard's first admins, give people the Viewer, Editor, or Admin role, remove people, and end the access of people who leave."
 sidebar_label: "Manage people and roles"
 ---
 
@@ -9,15 +9,15 @@ Everyone who signs in to the dashboard has a role, which decides what they can c
 
 | Role | What they can do |
 | --- | --- |
-| Viewer | Look at repos, packages, components, governance and the charts shared with everyone. |
-| Editor | Also upload scans, create a repo's CI upload token, make charts and change their own, and change governance and tags. |
-| Admin | Also change or delete anyone's chart, open private ones, set people's roles, remove people and [remove scans and delete repos](/docs/guides/dashboard/repos#remove-a-scan-or-delete-a-repo). |
+| Viewer | Look at repos, packages, components, migrations, and the charts shared with everyone. |
+| Editor | Also upload scans, create a repo's CI upload token, make charts and change their own, and change migrations and tags. |
+| Admin | Also change or delete anyone's chart, open private ones, set people's roles, remove people, [remove scans and delete repos](/docs/guides/dashboard/repos#remove-a-scan-or-delete-a-repo), and add and edit [Slack channels](/docs/guides/get-slack-messages), [Discord channels](/docs/guides/get-discord-messages), and [webhooks](/docs/guides/send-messages-to-a-webhook). |
 
 People who sign in for the first time are Viewers. Everyone who had signed in before you upgraded to a dashboard with roles is an Editor. CI jobs that upload with a repo's [CI upload token](/docs/guides/run-in-ci) don't need a role.
 
 ## Name the first admins
 
-The dashboard needs at least one admin setting, or it won't start. Name your admins by email, by a group in your sign-in provider, or both.
+The dashboard needs at least one Admin setting, or it won't start. Name your admins by email, by a group in your sign-in provider, or both.
 
 Named admins become Admins at their next browser sign-in. After you upgrade to a dashboard with roles, nobody is an Admin until one of them signs in again, so have them sign out of the dashboard and sign in again.
 
@@ -60,7 +60,7 @@ auth:
 
 With your own chart, also set `OIDC_EXTRA_SCOPES` on the web server to `groups`. Add it only if your provider needs it: some providers, such as Google, turn sign-in away when the dashboard asks for a scope they don't know.
 
-In Okta, also add a groups claim to the dashboard's application. On its **Sign On** tab, edit **OpenID Connect ID Token**, set **Groups claim type** to **Filter**, keep the claim name `groups`, and choose a filter that matches the groups you name, such as **Starts with** `scout-` for `scout-admins` and `scout-editors`.
+In Okta, also add a groups claim to the dashboard's app. On its **Sign On** tab, edit **OpenID Connect ID Token**, set **Groups claim type** to **Filter**, keep the claim name `groups`, and choose a filter that matches the groups you name, such as **Starts with** `scout-` for `scout-admins` and `scout-editors`.
 
 The dashboard checks the group each time someone signs in to it in a browser. Someone you add to the group becomes an Admin at their next browser sign-in. Someone you take out of it stops being one at their next browser sign-in, or straight away if an Admin also [removes them](#remove-someone) on **People**.
 
@@ -74,11 +74,11 @@ kubectl logs deploy/scout | grep '\[auth\]'
 
 - `[auth] ana@example.com is in SCOUTUI_ADMINS, but the sign-in provider didn't mark the email verified, so they aren't an Admin.` Set your provider up to mark emails verified, or name a group instead.
 - `[auth] Couldn't read ana@example.com's groups, so they get no role from SCOUTUI_ADMIN_GROUP or SCOUTUI_EDITOR_GROUP until they sign in again: <reason>` Fix what the reason names.
-- **No `[auth]` line.** The setting doesn't match what the provider sends. For a group, check that the provider sends the `groups` field ([By group](#by-group)), and set `auth.adminGroup` or `SCOUTUI_ADMIN_GROUP` (or `auth.editorGroup` or `SCOUTUI_EDITOR_GROUP`) to the group exactly as it appears there, letter case included: some providers send a path or an ID instead of the name. For an email, check that the address is the one the provider sends.
+- **No `[auth]` line.** The setting doesn't match what the provider sends. For a group, check that the provider sends the `groups` field, as [By group](#by-group) describes, and set `auth.adminGroup` or `SCOUTUI_ADMIN_GROUP` (or `auth.editorGroup` or `SCOUTUI_EDITOR_GROUP`) to the group exactly as it appears there, letter case included: some providers send a path or an ID instead of the name. For an email, check that the address is the one the provider sends.
 
 Then have the person sign out of the dashboard and sign in again.
 
-## Give Editors by group
+## Give the **Editor** role by group
 
 Name a group in your sign-in provider whose members are Editors:
 
@@ -90,11 +90,11 @@ auth:
 
 With your own chart, set `SCOUTUI_EDITOR_GROUP` on the web server to the group's name: `scout-editors`.
 
-The dashboard reads it from the same `groups` field as the admin group, at each browser sign-in, so set your provider up the same way ([By group](#by-group)). Members show on **People** as **Editor (from SSO group)**, and you can't change their role there: change the group instead. Someone in both groups is an Admin, and so is someone you made an Admin on **People**.
+The dashboard reads it from the same `groups` field as the Admin group, at each browser sign-in, so set your provider up the same way, as [By group](#by-group) describes. Members show on **People** as **Editor (from SSO group)**, and you can't change their role there: change the group instead. Someone in both groups is an Admin, and so is someone you made an Admin on **People**.
 
 The dashboard checks the group each time someone signs in to it in a browser. Someone you add to the group becomes an Editor at their next browser sign-in. Someone you take out of it stops being one at their next browser sign-in, or straight away if an Admin also [removes them](#remove-someone) on **People**, and goes back to the role set for them on **People**: a Viewer, unless an Admin changed it before they joined the group. Until then, a CLI sign-in keeps their Editor role.
 
-The editor group doesn't count as an admin setting: you still need `auth.admins` or `auth.adminGroup`.
+The Editor group doesn't count as an Admin setting: you still need `auth.admins` or `auth.adminGroup`.
 
 ## Take roles from groups only
 
@@ -111,9 +111,9 @@ With your own chart, set `SCOUTUI_ROLES_FROM_GROUPS_ONLY` on the web server to `
 
 Then:
 
-- Members of the admin group are Admins, members of the editor group are Editors, and everyone else who signs in is a Viewer.
+- Members of the Admin group are Admins, members of the Editor group are Editors, and everyone else who signs in is a Viewer.
 - Admins named by email in `auth.admins` or `SCOUTUI_ADMINS` are still Admins, so you can keep one to fall back on if the groups stop arriving.
-- Nobody's role can be changed on **People**. You can still [remove people](#remove-someone).
+- Nobody can change a role on **People**. You can still [remove people](#remove-someone).
 - Roles you set on **People** before don't count, but they're kept: turn the setting off and they're back.
 
 It applies from each person's next request, but a group you've just named counts only from their next browser sign-in. So after you turn it on, have people sign out of the dashboard and sign in again, or Editors and Admins from a new group are Viewers until they do.
@@ -123,7 +123,7 @@ It needs `auth.adminGroup` or `auth.editorGroup`, or the upgrade fails with `aut
 ## Change someone's role
 
 1. Open the account menu, your initials at the right of the top bar, and select **Settings**. Only Admins see it.
-2. Under **People**, choose the person's new role in the **Role** column.
+2. On the **People** tab, choose the person's new role in the **Role** column.
 
 The new role counts from their next click in the dashboard or their next upload, without signing in again.
 
@@ -143,4 +143,4 @@ If your sign-in provider still lets them in, they come back the next time they s
 
 ## See who changed what
 
-Once there's been a change or a removal, **History** on the **Settings** page lists the most recent role changes, people removed, scans removed and repos deleted, newest first, each with who made it and when. Changes to the role settings and to people's groups aren't in it.
+The **Audit log** tab on the **Settings** page lists role changes, people removed, scans removed, and repos deleted, newest first. Each entry shows who made it and when. Press **Show more** for older ones. Changes to the role settings and to people's groups aren't in it.

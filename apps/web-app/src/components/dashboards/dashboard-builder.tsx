@@ -8,76 +8,39 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { type LibraryTag, type PickableComponent, deprecatedShare, deprecatedShareText, offersDeprecatedOnly, tagsInUse } from "@/lib/chart-builder-series";
 import { searchSeries } from "@/lib/identity-search";
 import type { ReadModelUnavailable, SkippedNotices } from "@/lib/read-model-state";
-import { type ChartCohort, chartColors, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, type LineSlots, barColors, chartLines, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, lineSlots, tickLine } from "@/lib/dashboard-chart-data";
+import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
 import { SeriesPicker } from "@/components/dashboards/series-picker";
 import { type AddedRows, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
+import { CohortBarChart } from "@/components/dashboards/cohort-bar-chart";
 import { CohortTable } from "@/components/dashboards/cohort-table";
+import { ChartTypeIcon } from "@/components/dashboards/chart-type-icon";
+import { MetricLabel } from "@/components/dashboards/metric-menu";
 import { SeriesEmptyState } from "@/components/dashboards/series-empty-state";
 import { Input } from "@/components/ui/input";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { toggleVariants } from "@/components/ui/toggle";
-import { DashboardChart } from "@/components/dashboards/dashboard-chart";
-import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-badge";
+import { PageHeader } from "@/components/ui/page-header";
+import { Switcher } from "@/components/ui/switcher";
+import { CHART_HEIGHT } from "@/components/dashboards/day-axis";
+import { ChartHeading, DashboardChart } from "@/components/dashboards/dashboard-chart";
 import { VISIBILITY, visibilityTitle } from "@/components/dashboards/chart-visibility";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { MAIN_HEADING } from "@/components/nav/skip-link";
 import { pickableForRepo, previewDashboard, saveDashboard } from "@/app/charts/dashboard-actions";
 
-// Each chart type's toggle shows a 14px glyph of the shape it draws.
-const CHART_TYPES: Array<{ value: ChartType; label: string; glyph: React.ReactNode }> = [
-  {
-    value: "trend",
-    label: "Trend",
-    glyph: (
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" className="shrink-0">
-        <path d="M1 11 5 6l3 2 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    ),
-  },
-  {
-    value: "bars",
-    label: "Bars",
-    glyph: (
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" className="shrink-0">
-        <rect x="1" y="2" width="12" height="2.5" rx="1" fill="currentColor" />
-        <rect x="1" y="6" width="8" height="2.5" rx="1" fill="currentColor" opacity="0.7" />
-        <rect x="1" y="10" width="4.5" height="2.5" rx="1" fill="currentColor" opacity="0.45" />
-      </svg>
-    ),
-  },
-  {
-    value: "stacked-share",
-    label: "Stacked",
-    glyph: (
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" className="shrink-0">
-        <path d="M1 13V9c4 0 7-3 12-3v7Z" fill="currentColor" opacity="0.4" />
-        <path d="M1 9c4 0 7-3 12-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <path d="M1 5c4 0 7-2 12-2" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" opacity="0.5" />
-      </svg>
-    ),
-  },
-  {
-    value: "table",
-    label: "Table",
-    glyph: (
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" className="shrink-0">
-        <rect x="1" y="2" width="12" height="2.5" rx="0.75" fill="currentColor" opacity="0.6" />
-        <path d="M1.5 8h11M1.5 11.5h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-      </svg>
-    ),
-  },
-];
+const CHART_TYPES: ChartType[] = ["trend", "bars", "stacked-share", "table"];
 
 /**
- * Chart builder. The page's heading sits beside Cancel and Save chart, which submits the
- * form below. Its controls strip holds the name, scope, chart type, metric and who can see
- * the chart, then the description; a series column beside the
- * chart (`SeriesPicker`) adds and removes series. The column scrolls on its own, as tall as the chart and the table
- * under it. That table lists the series in the order added, each with its remove button and, for a package or tag
+ * Chart builder. The page's heading sits beside Cancel and Save chart, which submits the form below. The chart's name
+ * and description come first, then a column with its repos, type and visibility over the series search
+ * (`SeriesPicker`), then the chart, under its metric menu, with a table of its series. On wide screens the column sits
+ * to the right of the rest, as tall as it, and the search's list scrolls. The table lists the series in the order
+ * added, each with its remove button and, for a package or tag
  * series that offers it, a menu that narrows it to its deprecated components; for a Table chart that table is the
- * preview. Controls build a DashboardConfig, and the preview re-projects it through previewDashboard, keeping
+ * preview. Past five series, a Trend or Stacked chart's table ticks the lines the preview draws, and saves them. Controls build a DashboardConfig, and the preview re-projects it through previewDashboard, keeping
  * only the latest request's result.
  */
 
@@ -114,6 +77,11 @@ function previewCohort(view: DashboardView, key: string, nth: number): (ChartCoh
   return undefined;
 }
 
+/** A tag series' colour, or none for any other series. */
+function tagColor(sel: CohortSelector, libraryTags: ReadonlyArray<{ id: string; color: string }>): string {
+  return sel.kind === "tag" ? (libraryTags.find((t) => t.id === sel.tagId)?.color ?? "") : "";
+}
+
 /** Identity used to drop duplicate adds of the exact same selector. Also used as a stable React key. */
 export function selectorKey(sel: CohortSelector): string {
   return cohortKey(sel);
@@ -127,6 +95,7 @@ export function DashboardBuilder({
   deprecatedPackages,
   saved,
   duplicate = false,
+  startWith = [],
 }: {
   libraryTags: LibraryTag[];
   repos: string[];
@@ -137,13 +106,15 @@ export function DashboardBuilder({
   /** A saved chart to edit: the builder opens with it and saves back to it, or with `duplicate`, saves a new chart. */
   saved?: Pick<Dashboard, "id" | "name" | "description" | "config" | "visibility">;
   duplicate?: boolean;
+  /** The series a new chart opens with. */
+  startWith?: CohortSelector[];
 }) {
   const [name, setName] = useState(saved?.name ?? "");
   const [description, setDescription] = useState(saved?.description ?? "");
   const [scopeRepoId, setScopeRepoId] = useState<string | null>(
     saved?.config.scope.kind === "repo" ? saved.config.scope.repoId : null,
   );
-  const [cohorts, setCohorts] = useState<CohortSelector[]>(saved?.config.cohorts ?? []);
+  const [cohorts, setCohorts] = useState<CohortSelector[]>(saved?.config.cohorts ?? startWith);
   const [chartType, setChartType] = useState<ChartType>(saved?.config.chartType ?? "trend");
   const [metric, setMetric] = useState<DashboardMetric>(saved?.config.metric ?? "count");
   const [range, setRange] = useState<ChartRange>(saved?.config.range ?? "all");
@@ -161,6 +132,8 @@ export function DashboardBuilder({
   const [seriesError, setSeriesError] = useState(false);
   // The line a Trend preview shows on its own, and the last series added or removed, for screen readers.
   const [shown, setShown] = useState<string | null>(null);
+  // The lines a Trend or Stacked chart draws.
+  const [lines, setLines] = useState<LineSlots | undefined>(saved?.config.lines);
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 });
   // The series just added, whose row the series table scrolls into view.
   const justAdded = useRef<string | null>(null);
@@ -168,8 +141,8 @@ export function DashboardBuilder({
   const nameRef = useRef<HTMLInputElement>(null);
   const id = useId();
   const ids = {
-    form: `${id}-form`, title: `${id}-title`, name: `${id}-name`, nameError: `${id}-name-error`, scope: `${id}-scope`,
-    metricHint: `${id}-metric-hint`, description: `${id}-description`, seriesError: `${id}-series-error`,
+    form: `${id}-form`, name: `${id}-name`, nameError: `${id}-name-error`, scope: `${id}-scope`,
+    type: `${id}-type`, visibility: `${id}-visibility`, series: `${id}-series`, description: `${id}-description`, seriesError: `${id}-series-error`,
   };
   const previewRequest = useRef<{ config: DashboardConfig; retry: number } | null>(null);
 
@@ -200,8 +173,7 @@ export function DashboardBuilder({
   }, [scopeRepoId, pickerRetry]);
   const pickable = scopedPickable?.components ?? components;
 
-  // stacked-share is inherently a share view; force the metric so preview + save agree.
-  const effectiveMetric: DashboardMetric = chartType === "stacked-share" ? "share" : metric;
+  const effectiveMetric = chartMetric(chartType, metric);
 
   // Under a repo scope, the search offers only the tags the repo's components use.
   const pickerTags = useMemo(
@@ -231,6 +203,7 @@ export function DashboardBuilder({
       removeSeries(i);
     } else {
       setCohorts((prev) => [...prev, sel]);
+      if (lines) setLines(tickLine([...lineCohorts, { cohortKey: selectorKey(sel), color: tagColor(sel, libraryTags) }], lineSlots(lineCohorts, lines), selectorKey(sel)));
       justAdded.current = selectorKey(sel);
       announce(`Added ${cohortLabel(sel, components, libraryTags) ?? ""}`);
     }
@@ -239,6 +212,8 @@ export function DashboardBuilder({
     const removed = legend[i];
     setCohorts((prev) => prev.filter((_, idx) => idx !== i));
     if (!removed) return;
+    const removedKey = selectorKey(removed.selector);
+    if (lines || lined.ticks) setLines(lineSlots(lineCohorts, lines).map((key) => (key === removedKey ? null : key)));
     announce(`Removed ${legendNames(removed).spoken}`);
     setShown((key) => (key === selectorKey(removed.selector) ? null : key));
   }
@@ -276,11 +251,11 @@ export function DashboardBuilder({
   // A series in the last landed view takes its label, colour and role from there; any
   // other tag series brings its tag's colour, and any other series but an unknown one takes
   // the role `selectorRole` gives it from the picker lists. They take colours as the chart gives them:
-  // `lineColors` for a chart over time, `chartColors` for any other. An unknown series reads by
+  // `lineColors` for a chart over time, `barColors` for any other. An unknown series reads by
   // any name the lists or the saved chart hold, and shows no colour.
-  const legend = useMemo<LegendSeries[]>(() => {
+  const rows = useMemo(() => {
     const seen = new Map<string, number>();
-    const rows = cohorts.map((sel) => {
+    return cohorts.map((sel) => {
       const key = selectorKey(sel);
       const nth = seen.get(key) ?? 0;
       seen.set(key, nth + 1);
@@ -294,18 +269,17 @@ export function DashboardBuilder({
               isPackageDeprecated: (packageName) => pickerDeprecatedPackages.includes(packageName),
               isComponentDeprecated: (componentId) => pickable.some((c) => c.componentId === componentId && c.deprecated),
             });
-      const cohort: ChartCohort = drawn ?? {
-        cohortKey: key,
-        color: sel.kind === "tag" ? (libraryTags.find((t) => t.id === sel.tagId)?.color ?? "") : "",
-        role,
-      };
+      const cohort: ChartCohort = drawn ?? { cohortKey: key, color: tagColor(sel, libraryTags), role };
       return { sel, key, drawn, cohort, role, unknown };
     });
-    const view = landed?.view;
-    const colors =
-      (chartType === "trend" || chartType === "stacked-share") && view?.kind === "series"
-        ? lineColors(rows.map((r) => r.cohort))
-        : chartColors(rows.map((r) => r.cohort));
+  }, [cohorts, libraryTags, landed, pickable, pickerDeprecatedPackages]);
+  const chartCohorts = useMemo(() => rows.map((r) => r.cohort), [rows]);
+  const lined = useMemo(() => chartLines(chartCohorts, rows.filter((r) => !r.unknown).map((r) => r.cohort)), [rows, chartCohorts]);
+  const lineCohorts = lined.cohorts;
+  const overTime = chartType === "trend" || chartType === "stacked-share";
+
+  const legend = useMemo<LegendSeries[]>(() => {
+    const colors = overTime ? lineColors(lineCohorts, lines) : barColors(chartCohorts);
     return rows.map(({ sel, key, drawn, role, unknown }) => {
       const saved = unknown && sel.kind === "component" ? sel.label : undefined;
       const label = drawn?.label ?? cohortLabel(sel, components, libraryTags) ?? saved ?? "";
@@ -320,14 +294,14 @@ export function DashboardBuilder({
       return {
         selector: sel,
         label,
-        color: unknown ? "" : (colors.get(key) ?? ""),
+        color: unknown ? "" : (colors.get(key) ?? (role === "deprecated" ? "" : "transparent")),
         role,
         unknown,
         missingFrom: unknown && elsewhere ? (landed?.repoId ?? null) : null,
         deprecatedOnly,
       };
     });
-  }, [cohorts, components, libraryTags, landed, pickable, pickerDeprecatedPackages, savedNarrowed, chartType]);
+  }, [rows, chartCohorts, lineCohorts, components, libraryTags, landed, pickable, savedNarrowed, overTime, lines]);
 
   useEffect(() => {
     const request = { config, retry: previewRetry };
@@ -382,12 +356,16 @@ export function DashboardBuilder({
     if (row) revealRow(row);
   }, [cohorts]);
 
-  // The series table takes the form of the chart on screen: a Trend or Stacked chart's legend table, or the table of a
-  // Bars or Table chart. Its rows are the series in the order added, with the values the preview on screen gives them.
+  // The series table takes the form of the chart on screen: a Trend or Stacked chart's legend table, or the Bars or Table
+  // chart itself. Its rows are the series in the order added, or largest first for Bars, with the values the preview on
+  // screen gives them.
   const previewType = preview?.config.chartType ?? chartType;
   const lineChart = previewType === "trend" || previewType === "stacked-share";
-  const lines = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
-  const shownLine = lines?.some((s) => s.cohortKey === shown) ? shown : null;
+  const trendSeries = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
+  const ticks = lineChart && lined.ticks
+    ? { drawn: drawnKeys(lineCohorts, lines), onTick: (key: string) => setLines(tickLine(lineCohorts, lines, key)), drawable: lineCohorts.map((c) => c.cohortKey) }
+    : undefined;
+  const shownLine = !ticks && trendSeries?.some((s) => s.cohortKey === shown) ? shown : null;
   const legendColors = useMemo(() => new Map(legend.map((s) => [selectorKey(s.selector), s.color])), [legend]);
   const narrowedKeys = useMemo(() => deprecatedOnlyKeys(cohorts), [cohorts]);
   const legendIndex = new Map(legend.map((s, i) => [selectorKey(s.selector), i]));
@@ -417,8 +395,9 @@ export function DashboardBuilder({
           deprecatedOnly={narrowedKeys}
           metric={metric}
           shown={shownLine}
-          onToggle={lines ? (key) => setShown(shownLine === key ? null : key) : undefined}
+          onToggle={trendSeries && !ticks ? (key) => setShown(shownLine === key ? null : key) : undefined}
           added={addedRows}
+          lines={ticks}
         />
       );
     }
@@ -428,6 +407,9 @@ export function DashboardBuilder({
       const point = drawn.get(key);
       return { cohortKey: key, label: legendNames(s).label, color: s.color, role: s.role, value: point?.value ?? null, componentCount: point?.componentCount ?? null };
     });
+    if (previewType === "bars") {
+      return <CohortBarChart title={name.trim() || "Chart preview"} points={points} colors={legendColors} deprecatedOnly={narrowedKeys} added={addedRows} />;
+    }
     return (
       <CohortTable
         points={points}
@@ -449,7 +431,11 @@ export function DashboardBuilder({
       ...(saved && !duplicate ? { id: saved.id } : {}),
       name: name.trim(),
       description: description.trim() || null,
-      config: range !== "all" && (chartType === "trend" || chartType === "stacked-share") ? { ...config, range } : config,
+      config: {
+        ...config,
+        ...(overTime && range !== "all" ? { range } : {}),
+        ...(overTime && lines ? { lines: lineSlots(lineCohorts, lines) } : {}),
+      },
       visibility,
     });
     setSaving(false);
@@ -469,130 +455,106 @@ export function DashboardBuilder({
     else void save();
   }
 
+  const emptyPreview = preview !== null && isEmptyView(preview.view);
+
   return (
     <>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <h1 id={ids.title} className="text-2xl font-semibold tracking-headline">
-          {saved && !duplicate ? "Edit chart" : "New chart"}
-        </h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {error ? <p className="text-sm text-destructive">{error}</p> : null}
-          <Link href={saved ? `/charts/${encodeURIComponent(saved.id)}` : "/charts"} className={cn(buttonVariants({ variant: "ghost" }))}>
-            Cancel
-          </Link>
-          <Button type="submit" form={ids.form} disabled={saving}>
-            {saving ? "Saving…" : "Save chart"}
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        className="mb-6"
+        crumbs={[{ href: "/charts", label: "Charts" }, ...(saved && !duplicate ? [{ href: `/charts/${encodeURIComponent(saved.id)}`, label: saved.name }] : [])]}
+        title={saved && !duplicate ? "Edit chart" : "New chart"}
+        actions={
+          <>
+            {error ? <p className="text-sm text-destructive">{error}</p> : null}
+            <Link href={saved ? `/charts/${encodeURIComponent(saved.id)}` : "/charts"} className={cn(buttonVariants({ variant: "ghost" }))}>
+              Cancel
+            </Link>
+            <Button type="submit" form={ids.form} disabled={saving}>
+              {saving ? "Saving…" : "Save chart"}
+            </Button>
+          </>
+        }
+      />
 
-      <form id={ids.form} aria-labelledby={ids.title} noValidate onSubmit={submit} className="panel space-y-4 p-4">
-        {/* Controls strip */}
-        <div className="space-y-3 border-b pb-4">
-          <div className="flex flex-wrap items-start gap-3">
-            <div className="min-w-[12rem] max-w-[20rem] flex-1 space-y-1.5">
-              <label htmlFor={ids.name} className="block text-label text-muted-foreground">
-                Name
-              </label>
-              <Input
-                ref={nameRef}
-                id={ids.name}
-                required
-                value={name}
-                onChange={(e) => {
-                  setName(e.target.value);
-                  if (e.target.value.trim()) setNameError(false);
-                }}
-                placeholder="Legacy vs current"
-                aria-invalid={nameError || undefined}
-                aria-describedby={nameError ? ids.nameError : undefined}
-              />
-              {nameError ? <FieldError id={ids.nameError}>Name the chart to save it.</FieldError> : null}
-            </div>
-
-            <div className="flex min-w-[10rem] flex-col gap-1.5">
-              <label htmlFor={ids.scope} className="block text-label text-muted-foreground">
-                Repos
-              </label>
-              <Select
-                value={scopeRepoId}
-                onValueChange={setScopeRepoId}
-                items={[{ value: null, label: "All repos" }, ...repos.map((r) => ({ value: r, label: r }))]}
-              >
-                <SelectTrigger id={ids.scope} className={scopeRepoId ? "font-mono" : "font-sans"}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={null}>All repos</SelectItem>
-                  {repos.map((r) => (
-                    <SelectItem key={r} value={r} className="font-mono">
-                      {r}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <Segments
-              legend="Chart type"
-              name={`${ids.form}-type`}
-              value={chartType}
-              onChange={setChartType}
-              options={CHART_TYPES.map((c) => ({ value: c.value, label: c.label, icon: c.glyph }))}
-            />
-
-            <Segments
-              legend="Metric"
-              hint={
-                <span
-                  id={ids.metricHint}
-                  aria-hidden
-                  className="ms-2 whitespace-nowrap text-xs leading-none font-normal"
-                  style={effectiveMetric === "share" ? undefined : { visibility: "hidden" }}
-                >
-                  Share of these series
-                </span>
-              }
-              describedBy={effectiveMetric === "share" ? ids.metricHint : undefined}
-              name={`${ids.form}-metric`}
-              value={effectiveMetric}
-              onChange={setMetric}
-              options={[
-                { value: "count", label: "Uses", disabled: chartType === "stacked-share" },
-                { value: "share", label: "% of uses" },
-              ]}
-            />
-
-            <Segments
-              legend="Visibility"
-              name={`${ids.form}-visibility`}
-              value={visibility}
-              onChange={setVisibility}
-              options={(["private", "everyone"] as const).map((v) => {
-                const { label, icon: Icon } = VISIBILITY[v];
-                return { value: v, label, icon: <Icon aria-hidden className="size-3.5" />, title: visibilityTitle(v, !saved || duplicate) };
-              })}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label htmlFor={ids.description} className="block text-label text-muted-foreground">
-              Description
+      <form
+        id={ids.form}
+        aria-labelledby={MAIN_HEADING.id}
+        noValidate
+        onSubmit={submit}
+        className="grid gap-6 lg:min-h-184 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr]"
+      >
+        <div className="grid min-w-0 content-start gap-4 sm:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+          <div className="space-y-1">
+            <label htmlFor={ids.name} className="block text-label text-muted-foreground">
+              Name
             </label>
             <Input
-              id={ids.description}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional. Shown under the chart's name."
+              ref={nameRef}
+              id={ids.name}
+              required
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (e.target.value.trim()) setNameError(false);
+              }}
+              aria-invalid={nameError || undefined}
+              aria-describedby={nameError ? ids.nameError : undefined}
             />
+            {nameError ? <FieldError id={ids.nameError}>Name the chart to save it.</FieldError> : null}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor={ids.description} className="block text-label text-muted-foreground">
+              Description (optional)
+            </label>
+            <Input id={ids.description} value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
         </div>
 
-        {/* Series column and preview. On wide screens the column is as tall as the chart and the series table under it, at least 20rem, and scrolls. */}
-        <div className="grid gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
-          <section aria-label="Series" className="relative min-w-0 lg:border-e">
-            <div className="flex max-h-[32rem] min-h-0 flex-col gap-3 lg:absolute lg:inset-0 lg:max-h-none lg:pe-4">
-              <span className="text-label text-muted-foreground">Series</span>
+        <div className="relative min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-s">
+          <div className="flex min-h-0 flex-col gap-6 lg:absolute lg:inset-0 lg:ps-6">
+            <div className="max-w-90 space-y-2">
+              <Setting label={<label htmlFor={ids.scope}>Repos</label>}>
+                <Select
+                  value={scopeRepoId}
+                  onValueChange={setScopeRepoId}
+                  items={[{ value: null, label: "All repos" }, ...repos.map((r) => ({ value: r, label: r }))]}
+                >
+                  <SelectTrigger id={ids.scope} title={scopeRepoId ?? undefined} className="w-61">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={null}>All repos</SelectItem>
+                    {repos.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {r}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Setting>
+              <Setting label={<span id={ids.type}>Type</span>}>
+                <Switcher
+                  aria-labelledby={ids.type}
+                  value={chartType}
+                  onValueChange={setChartType}
+                  options={CHART_TYPES.map((type) => ({ value: type, label: CHART_KIND_LABEL[type], icon: <ChartTypeIcon type={type} /> }))}
+                />
+              </Setting>
+              <Setting label={<span id={ids.visibility}>Visibility</span>}>
+                <Switcher
+                  aria-labelledby={ids.visibility}
+                  value={visibility}
+                  onValueChange={setVisibility}
+                  options={(["private", "everyone"] as const).map((v) => {
+                    const { label, icon: Icon } = VISIBILITY[v];
+                    return { value: v, label, icon: v === "private" ? <Icon aria-hidden /> : undefined, title: visibilityTitle(v, !saved || duplicate) };
+                  })}
+                />
+              </Setting>
+            </div>
+
+            <section aria-labelledby={ids.series} className="flex min-h-0 flex-col gap-2 max-lg:max-h-128 lg:flex-1">
+              <h2 id={ids.series} className="text-base font-semibold">Series</h2>
               {seriesError ? <FieldError id={ids.seriesError}>Add a series to save the chart.</FieldError> : null}
               <SeriesPicker
                 inputId={seriesSearchId}
@@ -612,42 +574,40 @@ export function DashboardBuilder({
                 libraryTags={libraryTags}
                 onToggle={toggleSeries}
               />
-            </div>
-          </section>
-
-          <div className="min-w-0 space-y-4 lg:min-h-80">
-            {/* The scope badge shows only for a repo scope: at "All repos" it would
-                repeat the Repos control. */}
-            {config.scope.kind === "repo" || loadingPreview ? (
-              <div className="flex items-center justify-between gap-2">
-                {config.scope.kind === "repo" ? <DashboardScopeBadge scope={config.scope} /> : <span />}
-                {loadingPreview ? <span className="text-xs text-muted-foreground">Updating…</span> : null}
-              </div>
-            ) : null}
-
-            {previewUnavailable ? (
-              <ReadModelState {...previewUnavailable} embedded refresh={() => setPreviewRetry(n => n + 1)} />
-            ) : previewError ? (
-              <BuilderReadError message="Couldn't load the preview." retryLabel="Try again" onRetry={() => setPreviewRetry(n => n + 1)} />
-            ) : cohorts.length === 0 ? (
-              <SeriesEmptyState />
-            ) : preview ? (
-              // While a refetch loads, the previous chart stays at reduced opacity. The
-              // series table under it is the legend, so the chart's own legend is off.
-              <div className={cn("space-y-4 transition-opacity duration-200", loadingPreview && "opacity-50")}>
-                <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
-                {previewType === "table" && !isEmptyView(preview.view) ? null : (
-                  <DashboardChart config={preview.config} view={preview.view} showLegend={false} range={range} onRangeChange={setRange} shown={shownLine} onShownChange={setShown} />
-                )}
-              </div>
-            ) : previewType === "table" ? null : (
-              <div className="h-[280px]" />
-            )}
-            {cohorts.length > 0 ? <div ref={seriesTableRef}>{seriesTable()}</div> : null}
-            <output className="sr-only">
-              <span key={announcement.count}>{announcement.text}</span>
-            </output>
+            </section>
           </div>
+        </div>
+
+        <div className="relative min-w-0">
+          {loadingPreview ? <span className="absolute end-0 -top-5 text-xs/4 text-muted-foreground">Updating…</span> : null}
+          <ChartHeading
+            label={chartType === "bars" ? null : <MetricLabel chartType={chartType} metric={effectiveMetric} onMetricChange={setMetric} />}
+            view={lineChart && !previewUnavailable && !previewError ? preview?.view : undefined}
+            range={range}
+            onRangeChange={setRange}
+          />
+          {previewUnavailable ? (
+            <ReadModelState {...previewUnavailable} embedded refresh={() => setPreviewRetry(n => n + 1)} />
+          ) : previewError ? (
+            <BuilderReadError message="Couldn't load the preview." retryLabel="Try again" onRetry={() => setPreviewRetry(n => n + 1)} />
+          ) : cohorts.length === 0 ? (
+            <SeriesEmptyState />
+          ) : preview ? (
+            // While a refetch loads, the previous chart stays at reduced opacity. The
+            // series table under it is the legend, so the chart's own legend is off.
+            <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
+              <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
+              {lineChart || emptyPreview ? (
+                <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} shown={shownLine} onShownChange={setShown} lines={lines} />
+              ) : null}
+            </div>
+          ) : lineChart ? (
+            <div className={CHART_HEIGHT} />
+          ) : null}
+          {cohorts.length > 0 ? <div ref={seriesTableRef}>{seriesTable()}</div> : null}
+          <output className="sr-only">
+            <span key={announcement.count}>{announcement.text}</span>
+          </output>
         </div>
       </form>
     </>
@@ -675,58 +635,13 @@ function FieldError({ id, children }: { id: string; children: React.ReactNode })
   );
 }
 
-/**
- * A choice of one, as radios drawn as a row of joined buttons, under a visible legend. `hint` sits beside the legend
- * and is left out of the group's name; give its id as `describedBy` while it applies.
- */
-function Segments<T extends string>({
-  legend,
-  hint,
-  describedBy,
-  name,
-  value,
-  onChange,
-  options,
-}: {
-  legend: string;
-  hint?: React.ReactNode;
-  describedBy?: string | undefined;
-  name: string;
-  value: T;
-  onChange: (value: T) => void;
-  options: Array<{ value: T; label: string; icon?: React.ReactNode; disabled?: boolean; title?: string }>;
-}) {
+/** A setting on one line: its label, then its control at the end. */
+function Setting({ label, children }: { label: React.ReactNode; children: React.ReactNode }) {
   return (
-    <fieldset aria-describedby={describedBy} className="m-0 min-w-0 border-0 p-0">
-      <legend className="mb-1.5 p-0 text-label text-muted-foreground">
-        {legend}
-        {hint}
-      </legend>
-      <div className="flex w-fit flex-wrap">
-        {options.map((o) => (
-          <label
-            key={o.value}
-            title={o.title}
-            className={cn(
-              toggleVariants({ variant: "outline" }),
-              "cursor-pointer gap-1.5 rounded-none border-s-0 px-2 first:rounded-s-lg first:border-s last:rounded-e-lg has-checked:selected has-disabled:pointer-events-none has-disabled:opacity-50 has-focus-visible:z-10 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring",
-            )}
-          >
-            <input
-              type="radio"
-              name={name}
-              value={o.value}
-              checked={value === o.value}
-              disabled={o.disabled}
-              onChange={() => onChange(o.value)}
-              className="sr-only"
-            />
-            {o.icon}
-            {o.label}
-          </label>
-        ))}
-      </div>
-    </fieldset>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <span className="text-label text-muted-foreground">{label}</span>
+      {children}
+    </div>
   );
 }
 

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { GovernanceRecord } from "@scoutui/web-shared";
+import type { ComponentSummary, GovernanceRecord, PackageSummary, RepoSummary } from "@scoutui/web-shared";
 import type { GovernanceTarget } from "@scoutui/web-shared";
 import type { CohortSelector } from "@scoutui/web-shared";
 import { cohortKey } from "@scoutui/web-shared/client";
 import type { PickableComponent } from "@/lib/chart-builder-series";
-import { MAX_COMPONENT_ROWS, type SearchGroup, type SearchInput, type SearchRow, type SeriesSearchInput, groupSeries, searchSeries, searchTargets } from "@/lib/identity-search";
+import { MAX_COMPONENT_ROWS, type SearchGroup, type SearchInput, type SearchRow, type SeriesSearchInput, groupSeries, type RecordSummary, searchEverything, searchSeries, searchTargets } from "@/lib/identity-search";
 
 const target = (packageName: string, exportName: string, occurrences: number): GovernanceTarget => ({ packageName, exportName, occurrences });
 const pkg = (packageName: string, occurrences: number): GovernanceTarget => ({ packageName, occurrences });
@@ -254,6 +254,13 @@ describe("searchSeries", () => {
       expect(grouped({ components: kit, packages: ["@example/button-kit"], query: "button" })).toEqual(["@example/button-kit 1/7+: KitButton"]);
     });
 
+    it("finds a component under its package by a name files write", () => {
+      const item = { ...comp("menu-item", "Item", "@example/menu", 4), writtenNames: ["Menu.Item"] };
+      expect(groupSeries({ components: [item, comp("menu-bar", "Bar", "@example/menu", 2)], packages: [], query: "menu.it", added: new Set() }).groups).toMatchObject([
+        { packageName: "@example/menu", matched: 1, components: 2, rows: [{ exportName: "Item", written: { name: "Menu.Item", matched: [[0, 7]] } }] },
+      ]);
+    });
+
     it("lists components no package holds apart from the packages", () => {
       expect(groupSeries({ components: charted, packages, query: "header", added: new Set() })).toMatchObject({ groups: [], unpackaged: [{ exportName: "Header" }] });
     });
@@ -263,6 +270,88 @@ describe("searchSeries", () => {
       const result = groupSeries({ components: [...icons, comp("x", "IconX", "@example/more", 0)], packages: [], query: "icon", added: new Set() });
       expect(result.groups.map((g) => [g.packageName, g.rows.length])).toEqual([["@example/glyphs", MAX_COMPONENT_ROWS]]);
       expect(result.total).toBe(61);
+    });
+  });
+});
+
+describe("searchEverything", () => {
+  const component = (displayName: string, packageName: string, totalOccurrences: number): ComponentSummary => ({
+    componentId: `${packageName}:${displayName}`, kind: "react", displayName, packageName, scope: "external", disambiguator: null,
+    totalOccurrences, repoCount: 1, repoId: null, deprecated: false, usage: "direct",
+  });
+  const pkgSummary = (packageName: string, totalOccurrences: number): PackageSummary => ({
+    packageName, consumerCount: 1, componentCount: 1, totalOccurrences, deprecatedCount: 0, distinctVersionCount: 1, versionRange: null,
+  });
+  const repo = (repoId: string): RepoSummary => ({
+    repoId, gitRemote: null, branch: null, commit: "c", committedAt: "t", arrivedAt: "t", scanCount: 1, componentCount: 0,
+    externalComponentCount: 0, localComponentCount: 0, packageCount: 0, deprecatedCount: 0, totalOccurrences: 0, frameworkCounts: [], delta: null,
+  });
+  const find = (query: string, over: Partial<Parameters<typeof searchEverything>[0]> = {}) =>
+    searchEverything({ components: [], packages: [], repos: [], records: [], charts: [], query, ...over });
+
+  it("lists components by where the term matches their own name, then by use, leaving out those only their package's name matches", () => {
+    const components = [
+      component("IconButton", "@example/new-ui", 90), component("ButtonGroup", "@example/old-ui", 6),
+      component("Button", "@example/old-ui", 60), component("Avatar", "@example/button-kit", 50),
+    ];
+    expect(find("button", { components }).components.map((r) => [r.exportName, r.matched, r.pick.totalOccurrences])).toEqual([
+      ["Button", [[0, 6]], 60], ["ButtonGroup", [[0, 6]], 6], ["IconButton", [[4, 10]], 90],
+    ]);
+  });
+
+  it("finds a component by a name files write when its own doesn't match as well, after own names that match as well, and says which", () => {
+    const written = (displayName: string, uses: number, writtenNames: string[]) => ({ ...component(displayName, "@example/ui", uses), writtenNames });
+    const components = [written("Item", 90, ["RowItem", "Menu.Item", "MenuItem"]), written("Root", 50, ["Menu.Root"]), component("MenuBar", "@example/ui", 2), component("Submenu", "@example/ui", 1)];
+    const found = (query: string) => find(query, { components }).components.map((r) => [r.exportName, r.matched, r.written]);
+    expect(found("menu.item")).toEqual([["Item", [], { name: "Menu.Item", matched: [[0, 9]] }]]);
+    expect(found("menu")).toEqual([
+      ["MenuBar", [[0, 4]], undefined],
+      ["Item", [], { name: "Menu.Item", matched: [[0, 4]] }], ["Root", [], { name: "Menu.Root", matched: [[0, 4]] }],
+      ["Submenu", [[3, 7]], undefined],
+    ]);
+    expect(found("root")).toEqual([["Root", [[0, 4]], undefined]]);
+    const items = [["List.Item", 90], ["Menu.Item", 5]].map(([name, uses]) => ({ ...component("Item", "@example/menu", Number(uses)), writtenNames: [String(name)] }));
+    expect(find("menu item", { components: items }).components.map((r) => [r.pick.totalOccurrences, r.written?.name])).toEqual([[5, "Menu.Item"], [90, undefined]]);
+  });
+
+  it("lists packages every word matches, the best match first, then the most used, with the parts that matched", () => {
+    const packages = [pkgSummary("@example/new-ui", 26), pkgSummary("@example/ui-kit", 5), pkgSummary("@other/kit", 300), pkgSummary("ui-core", 1), pkgSummary("@example/old-ui", 120)];
+    expect(find("ui", { packages }).packages.map((p) => [p.summary.packageName, p.matched])).toEqual([
+      ["ui-core", [[0, 2]]], ["@example/old-ui", [[13, 15]]], ["@example/new-ui", [[13, 15]]], ["@example/ui-kit", [[9, 11]]],
+    ]);
+  });
+
+  it("lists the records whose own name or replacement matches every word, the best match first, with the parts of each that matched", () => {
+    const record = (name: string, packageName: string | null, replacement: RecordSummary["replacement"]): RecordSummary => ({ id: name, name, packageName, replacement, trackingId: null });
+    const records = [
+      record("Action", "@example/old-ui", { name: "Button", packageName: "@example/new-ui" }),
+      record("@example/button-kit", null, { name: "@example/new-ui", packageName: null }),
+      record("Button", "@example/old-ui", { name: "Button", packageName: "@example/new-ui" }),
+      record("Button", "@example/kit", null),
+      record("Avatar", "@example/old-ui", null),
+    ];
+    const found = (query: string) => find(query, { records }).records.map((r) => [r.summary.name, r.summary.packageName, r.matched, r.replacementMatched]);
+    expect(found("button")).toEqual([
+      ["Button", "@example/kit", [[0, 6]], []], ["Button", "@example/old-ui", [[0, 6]], [[0, 6]]],
+      ["@example/button-kit", null, [[9, 15]], []], ["Action", "@example/old-ui", [], [[0, 6]]],
+    ]);
+    expect(found("action new-ui")).toEqual([["Action", "@example/old-ui", [[0, 6]], []]]);
+    expect(found("avatar new-ui")).toEqual([]);
+  });
+
+  it("lists the charts whose name matches every word, the best match first, then by name", () => {
+    const charts = ["Web button share", "Button uptake", "Button by repo", "Icons"].map((name) => ({ id: name, name, chartType: "trend" as const }));
+    expect(find("button", { charts }).charts.map((c) => [c.summary.name, c.matched])).toEqual([
+      ["Button by repo", [[0, 6]]], ["Button uptake", [[0, 6]]], ["Web button share", [[4, 10]]],
+    ]);
+  });
+
+  it("lists the repos whose ids match in the order given, and nothing of any kind with nothing typed", () => {
+    const repos = [repo("acme/web"), repo("acme/button-playground"), repo("acme/admin")];
+    expect(find("butt", { repos }).repos.map((r) => [r.summary.repoId, r.matched])).toEqual([["acme/button-playground", [[5, 9]]]]);
+    expect(find("acme", { repos }).repos.map((r) => r.summary.repoId)).toEqual(["acme/web", "acme/button-playground", "acme/admin"]);
+    expect(find(" ", { repos, components: [component("Button", "@example/ui", 1)], packages: [pkgSummary("@example/ui", 1)] })).toEqual({
+      components: [], packages: [], repos: [], records: [], charts: [],
     });
   });
 });

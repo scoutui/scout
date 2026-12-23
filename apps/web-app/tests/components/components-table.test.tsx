@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from "vitest";
 import { render, screen, within, fireEvent } from "@testing-library/react";
-import { type ComponentProps, useState } from "react";
-import { ComponentsTable as Table, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
+import { type ComponentProps, useRef, useState } from "react";
+import { ComponentsTable as Table, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ghostRow } from "@/lib/scan-diff-view";
 
 import type { ComponentRow, DiffMark } from "@scoutui/web-shared";
@@ -22,19 +22,33 @@ describe("ComponentsTable", () => {
   it("renders one row per component with the displayed fields", () => {
     render(<ComponentsTable repoId="r1" rows={[row]} />);
     expect(screen.getByText("Button")).toBeInTheDocument();
-    // Package / version / counts each render twice: the column cell and the
+    // Package and counts each render twice: the column cell and the
     // stacked rows' tier.
     expect(screen.getAllByText("@x/lib").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1.0.0").length).toBeGreaterThan(0);
     expect(screen.getAllByText("7").length).toBeGreaterThan(0);
   });
 
   it("says which written name the search matched when the component's name doesn't contain it", () => {
     const header: ComponentRow = { ...row, componentId: "c2", displayName: "Header", writtenNames: ["PageHeader", "SettingsHeader"] };
     const { rerender } = render(<ComponentsTable repoId="r1" rows={[header]} search="settings" />);
-    expect(screen.getByText(/^written as/).textContent).toBe("written as SettingsHeader");
+    expect(screen.getByTitle("Files write Header as SettingsHeader").textContent).toBe("written as SettingsHeader");
     rerender(<ComponentsTable repoId="r1" rows={[header]} search="head" />);
     expect(screen.queryByText(/^written as/)).toBeNull();
+  });
+
+  it("shows the dotted name files write a repo's own component as, once, beside its path, and not an installed package's", () => {
+    const own: ComponentRow = { ...row, scope: "local", componentId: "c2", displayName: "Item", disambiguator: "src/Menu.tsx", writtenNames: ["MenuItem", "Menu.Item", "List.Item"] };
+    const installed: ComponentRow = { ...row, componentId: "c3", displayName: "Close", writtenNames: ["Dialog.Close"] };
+    const other = () => screen.queryAllByTitle(/^Files write/).map((name) => name.textContent);
+    const { rerender } = render(<ComponentsTable repoId="r1" rows={[own, installed]} />);
+    expect(other()).toEqual(["written as Menu.Item"]);
+    expect(screen.getByText("written as")).toHaveClass("sr-only");
+    expect(screen.getByTitle("Files write Item as Menu.Item").parentElement).toHaveTextContent("src/Menu.tsx");
+    rerender(<ComponentsTable repoId="r1" rows={[own]} search="menu.item" />);
+    expect(other()).toEqual(["written as Menu.Item"]);
+    rerender(<ComponentsTable repoId="r1" rows={[own]} search="list.item" />);
+    expect(other()).toEqual(["written as List.Item"]);
+    expect(screen.getByText(/^written as/)).not.toHaveClass("sr-only");
   });
 
   it("has exactly one link per row, named by the component, to its detail page", () => {
@@ -72,7 +86,7 @@ describe("ComponentsTable", () => {
     const mark = word.parentElement as HTMLElement;
     expect(mark.className).toBe("inline-flex shrink-0 text-status-warn");
     expect(mark.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    expect(mark.closest("tr")?.querySelector(".rounded-4xl")).toBeNull();
+    expect(mark.closest("tr")?.querySelector("[data-slot=badge]")).toBeNull();
     const name = screen.getByRole("link", { name: "Button" });
     expect(name).toHaveAttribute("title", "Button (deprecated)");
     expect(name.className).not.toMatch(/status-err|status-warn|destructive/);
@@ -80,9 +94,9 @@ describe("ComponentsTable", () => {
   });
 
   it.each<[string, number, boolean, number]>([
-    ["a short typical name keeps 14rem", 10, false, 16.5 + 14],
-    ["a 29-character typical name, beside a Change column", 29, true, 22.5 + 29 * 0.5425 + 1.5],
-    ["a long typical name stops at 22rem", 47, false, 16.5 + 22],
+    ["a short typical name keeps 14rem", 10, false, 10 + 14],
+    ["a 29-character typical name, beside a Change column", 29, true, 16 + 29 * 0.48 + 1.5],
+    ["a long typical name stops at 22rem", 47, false, 10 + 22],
   ])("leaves Package the table's width less the fixed columns and Component's room: %s", (_title, nameChars, change, reserved) => {
     render(<ComponentsTable repoId="r1" rows={[row]} nameChars={nameChars} marks={change ? { c1: { kind: "changed", delta: 2 } } : undefined} />);
     const width = screen.getByRole("columnheader", { name: "Package" }).style.width;
@@ -149,21 +163,6 @@ describe("ComponentsTable", () => {
     });
   });
 
-  describe("version sort", () => {
-    const v = (id: string, version: string | null): ComponentRow => ({
-      ...row, componentId: id, displayName: id, version,
-    });
-    const names = () => screen.getAllByRole("link").map((l) => l.textContent);
-
-    it("sorts 1.5.0 before 1.14.11 ascending, and keeps unversioned rows last both ways", () => {
-      render(<ComponentsTable repoId="r1" rows={[v("A", "1.14.11"), v("N", null), v("B", "1.5.0")]} />);
-      fireEvent.click(screen.getByRole("button", { name: /version/i }));
-      expect(names()).toEqual(["B", "A", "N"]);
-      fireEvent.click(screen.getByRole("button", { name: /version/i }));
-      expect(names()).toEqual(["A", "B", "N"]);
-    });
-  });
-
   describe("unused props pill", () => {
     // The pill counts props this repo can drop, so it reads on local components only.
     const local: ComponentRow = { ...row, scope: "local", packageName: null };
@@ -186,7 +185,7 @@ describe("ComponentsTable", () => {
     it("shows nothing about unused props while the filter is off, and adds no column", () => {
       render(<ComponentsTable repoId="r1" rows={[panel]} />);
       expect(screen.queryByText(/unused/)).toBeNull();
-      expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+      expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     });
 
     it("reads `N unused props` beside the name while the filter is on, after the deprecated mark", () => {
@@ -196,7 +195,7 @@ describe("ComponentsTable", () => {
       const nameLine = screen.getByRole("link", { name: "Panel" }).parentElement as HTMLElement;
       expect(nameLine).toContainElement(pill);
       expect(within(nameLine).getByText("deprecated").compareDocumentPosition(pill) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-      expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+      expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     });
 
     it("gives no pill to a component with every declared prop passed, or without a declared API", () => {
@@ -224,30 +223,36 @@ describe("ComponentsTable", () => {
     const named = (id: string, displayName: string, occurrenceCount: number): ComponentRow => ({ ...row, componentId: id, displayName, occurrenceCount });
     const rows = [named("a", "Alpha", 30), named("b", "Beta", 20), named("c", "Gamma", 10)];
     const gone = ghostRow({ componentId: "gone", displayName: "Gone", packageName: "@x/lib", scope: "external", kind: "react-component", occurrenceCount: 25, deprecated: false, tags: [] });
-    function Selecting({ given = rows, marks, onSelect }: { given?: ComponentRow[]; marks?: Record<string, DiffMark>; onSelect?: (id: string) => void }) {
+    function Selecting({ given = rows, marks, onSelect }: { given?: ComponentRow[]; marks?: Record<string, DiffMark>; onSelect?: (id: string, how: SelectHow) => void }) {
       const [selectedId, setSelectedId] = useState<string | null>("a");
+      const shownId = useRef<string | null>("a");
       return (
-        <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId}
-          onSelect={(id) => { setSelectedId(id); onSelect?.(id); }} />
+        <ComponentsTable repoId="r1" rows={given} marks={marks} changedView={false} selectedId={selectedId} pickedId={selectedId} shownId={shownId}
+          onSelect={(id, how) => { setSelectedId(id); onSelect?.(id, how); }} />
       );
     }
     const link = (name: string) => screen.getByRole("link", { name });
     const button = (name: string) => screen.getByRole("button", { name: `Details for ${name}` });
 
-    it("selects a row from its button, focusing it and marking it current; a click on the name only follows the link", () => {
+    it("selects a row from its button, focusing it and marking it current, and from a plain click on its name, which still follows the link", () => {
       const onSelect = vi.fn();
       render(<Selecting onSelect={onSelect} />);
       expect(button("Alpha")).toHaveAttribute("aria-current", "true");
       fireEvent.click(button("Beta"));
-      expect(onSelect).toHaveBeenLastCalledWith("b");
+      expect(onSelect).toHaveBeenLastCalledWith("b", "click");
       expect(button("Beta")).toHaveAttribute("aria-current", "true");
       expect(button("Beta")).toHaveFocus();
       expect(button("Alpha")).not.toHaveAttribute("aria-current");
       const stay = (e: Event) => e.preventDefault();
       window.addEventListener("click", stay);
+      fireEvent.click(link("Gamma"), { metaKey: true });
+      expect(onSelect).toHaveBeenCalledTimes(1);
       fireEvent.click(link("Gamma"));
       window.removeEventListener("click", stay);
-      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect).toHaveBeenCalledTimes(2);
+      expect(onSelect).toHaveBeenLastCalledWith("c", "link");
+      // The focus stays on the row it was on: the page is leaving.
+      expect(button("Beta")).toHaveFocus();
     });
 
     it("moves the selection and focus between rows' buttons with ↓ and ↑, from a button or a name, past a removed row; the selected row's button, then its name, are the only tab stops", () => {
@@ -285,26 +290,25 @@ describe("ComponentsTable", () => {
 
     const headers = () =>
       screen.getAllByRole("columnheader").map((h) => ({ name: h.textContent, width: /^[\d.]+rem$/.test(h.style.width) ? h.style.width : undefined }));
-    const FIVE = [
+    const FOUR = [
       { name: "Component", width: undefined },
       { name: "Package", width: undefined },
-      { name: "Version", width: "6rem" },
-      { name: "Files", width: "4.5rem" },
-      { name: "Uses", width: "6rem" },
+      { name: "Files", width: "5rem" },
+      { name: "Uses", width: "5rem" },
     ];
     const cells = (tr: HTMLElement) => within(tr).getAllByRole("cell");
-    const usesCell = (tr: HTMLElement) => cells(tr).at(4) as HTMLElement;
-    const changeCell = (tr: HTMLElement) => cells(tr).at(5) as HTMLElement;
+    const usesCell = (tr: HTMLElement) => cells(tr).at(3) as HTMLElement;
+    const changeCell = (tr: HTMLElement) => cells(tr).at(4) as HTMLElement;
 
     it("adds a Change column only when given the diff's marks, keeping the other columns' widths", () => {
       const { unmount } = render(<ComponentsTable repoId="r1" rows={[row]} />);
-      expect(headers()).toEqual(FIVE);
-      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(5);
+      expect(headers()).toEqual(FOUR);
+      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(4);
       unmount();
       render(<ComponentsTable repoId="r1" rows={[row, removed]} marks={{ c1: { kind: "changed", delta: 2 }, gone: { kind: "removed" } }} />);
-      expect(headers()).toEqual([...FIVE, { name: "Change", width: "6rem" }]);
-      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(6);
-      expect(cells(rowOf(screen.getByText("OldModal")))).toHaveLength(6);
+      expect(headers()).toEqual([...FOUR, { name: "Change", width: "6rem" }]);
+      expect(cells(rowOf(screen.getByText("Button")))).toHaveLength(5);
+      expect(cells(rowOf(screen.getByText("OldModal")))).toHaveLength(5);
     });
 
     it("keeps the Uses cell the bare medium-weight count beside a Change column", () => {
@@ -339,7 +343,7 @@ describe("ComponentsTable", () => {
       // `removed` is an outline Badge (a metadata chip), a word rather than a colour
       // cue, with a border that reads on the dark panel and a muted word.
       const marker = within(tr).getByText("Removed");
-      expect(marker.className).toMatch(/rounded-4xl/);
+      expect(marker).toHaveAttribute("data-slot", "badge");
       expect(marker.className).toMatch(/border-muted-foreground\/70/);
       expect(marker.className).not.toMatch(/border-border/);
       expect(marker.className).toMatch(/text-muted-foreground/);
@@ -354,7 +358,7 @@ describe("ComponentsTable", () => {
       expect(usesCell(tr).className).toMatch(/text-muted-foreground/);
       expect(changeCell(tr).textContent).toBe("−5");
       expect(within(changeCell(tr)).getByText("−5").className).toMatch(/font-medium/);
-      expect(within(tr).getAllByText("—")).toHaveLength(2); // version, files
+      expect(within(tr).getAllByText("—")).toHaveLength(1); // files
       expect(within(tr).queryByText(/^(external|local)$/)).toBeNull(); // no origin word: the table has no Origin column
     });
 

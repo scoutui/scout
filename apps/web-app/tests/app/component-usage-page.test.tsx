@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Component, PropValueState } from "@scoutui/scan-format";
 import { PostgresDriver } from "@scoutui/web-shared";
 import { artifact, component, packageExport, repoDeclaration, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
+import { GlobalSearch } from "@/components/nav/global-search";
 import { publishScan } from "../../src/lib/scan-projection.ts";
 import { openReadModelDatabase } from "../helpers/read-model-db.ts";
 
@@ -17,8 +18,8 @@ vi.mock("next/navigation", async () => ({
   ...(await vi.importActual<typeof import("next/navigation")>("next/navigation")),
   ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
   usePathname: () => window.location.pathname,
+  useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("@/components/component-detail/composition/flow-canvas", () => ({ FlowCanvas: () => <div data-testid="canvas-stub" /> }));
 
 const written = (value: string): PropValueState => ({ tier: "written", value });
 const declaredOnly = () => ({ values: [], dynamic: 0, omitted: 0 });
@@ -80,19 +81,21 @@ const tagline = component(repoDeclaration("shop", "src/Tagline.tsx", "Tagline"),
   props: { text: { values: [{ provenance: "written", value: "Hi", count: 1 }], dynamic: 0, omitted: 0 }, grid: { values: [{ provenance: "written", value: true, count: 1 }], dynamic: 0, omitted: 0 } },
 });
 const taglineCalls = [resolvedAt(tagline, "src/home/Hero.tsx", 6, { props: { text: written("Hi"), grid: { tier: "written", value: true } } })];
+const icon = component(packageExport("@example/ui", "Icon"), { props: { name: declaredOnly() } });
+const iconCalls = ["add", "add", "add", "edit", "edit", "edit", "copy", "copy", "move", "undo"].map((name, n) => resolvedAt(icon, `src/icons/Use${n}.tsx`, 1, { props: { name: written(name) } }));
 /** Every component the page tests open. */
-const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline];
-const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls];
+const components: Component[] = [button, tag, card, payForm, payDialog, panel, unused, badge, oldButton, link, chip, field, tagline, icon];
+const occurrences = [...buttonCalls, ...tagCalls, ...cardCalls, ...badgeCalls, ...oldCalls, ...linkCalls, ...chipCalls, ...fieldCalls, ...taglineCalls, ...iconCalls];
 
-async function show(componentId: string, search = "") {
-  window.history.replaceState(null, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
+async function show(componentId: string, search = "", state: unknown = null) {
+  window.history.replaceState(state, "", `/repos/shop/components/${encodeURIComponent(componentId)}${search}`);
   const { default: page } = await import("@/app/repos/[repoId]/components/[componentId]/page");
   return render(await page({ params: Promise.resolve({ repoId: "shop", componentId: encodeURIComponent(componentId) }) }));
 }
 const query = () => new URLSearchParams(window.location.search);
 const fileButtons = () => screen.getAllByRole("button", { name: /^Uses in / }).map(button => button.getAttribute("aria-label"));
 
-describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, () => {
+describe.skipIf(!databaseUrl)("component page", { timeout: 60_000 }, () => {
   let close: () => Promise<void>;
   beforeAll(async () => {
     // jsdom has no scrolling; the "Rendered by" link scrolls to the top, and F scrolls the filters into view.
@@ -109,30 +112,25 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
   });
   afterAll(async () => close?.());
 
-  it("has two tabs, Usage with its call count and Composition", async () => {
-    await show(button.id);
-    expect(screen.getByRole("tab", { name: /Usage/ })).toHaveTextContent("7");
-    expect(screen.getAllByRole("tab")).toHaveLength(2);
-    expect(screen.getByRole("tab", { name: /Composition/ })).toBeInTheDocument();
-  });
-
-  it.each(["events", "props"])("opens Usage for an old ?tab=%s link", async (tab) => {
-    await show(button.id, `?tab=${tab}`);
-    expect(screen.getByRole("tab", { name: /Usage/ })).toHaveAttribute("aria-selected", "true");
+  it.each(["", "?tab=composition&pin=up:gone", "?tab=events"])("opens on the uses, with no tabs, at %j", async (search) => {
+    await show(button.id, search);
+    expect(screen.queryByRole("tab")).toBeNull();
+    expect(document.body).toHaveTextContent("7 uses in 4 files");
   });
 
   it("shows one line per call site, naming every component that renders it", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
     expect(screen.getAllByText(":6")).toHaveLength(1);
-    const renderers = (line: string) => within(screen.getByText(line).closest("tr") as HTMLElement).getAllByRole("link", { name: /^Show .+ in Composition$/ }).map(link => link.textContent);
-    expect([renderers(":6"), renderers(":12")]).toEqual([["PayForm", "PayDialog"], ["PayForm"]]);
+    const renderers = (line: string) => within(screen.getByText(line).closest("tr") as HTMLElement).getAllByRole("link", { name: /^Pay/ }).map(link => [link.textContent, link.getAttribute("href")]);
+    const href = (c: Component) => `/repos/shop/components/${c.id}`;
+    expect([renderers(":6"), renderers(":12")]).toEqual([[["PayForm", href(payForm)], ["PayDialog", href(payDialog)]], [["PayForm", href(payForm)]]]);
   });
 
   it("names the renderer once for a file one component renders", async () => {
     await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));
-    expect(screen.getAllByRole("link", { name: "Show Panel in Composition" })).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: "Panel" })).toHaveLength(1);
   });
 
   it("shows no renderer for a call outside any component", async () => {
@@ -142,26 +140,15 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(screen.queryByText(/Rendered by/)).toBeNull();
   });
 
-  it("opens Composition with the renderer pinned, as a new history entry", async () => {
-    await show(button.id);
-    fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
-    const before = window.history.length;
-    fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
-    expect([query().get("tab"), query().get("pin"), window.history.length]).toEqual(["composition", `up:${payDialog.id}`, before + 1]);
-    expect(await screen.findByTestId("canvas-stub")).toBeInTheDocument();
-  });
-
-  it("reopens the rows, props and filter panel the reader left open on Back from Composition, and keeps rows opened later through an empty list", async () => {
-    await show(button.id);
+  it("reopens the rows, props and filter panel the reader left open on Back from a renderer's page, and keeps rows opened later through an empty list", async () => {
+    const left = await show(button.id);
     fireEvent.click(screen.getByRole("button", { name: "Used in and prop values" }));
     fireEvent.click(screen.getByRole("button", { name: "size" }));
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/checkout/Pay.tsx" }));
-    fireEvent.click(screen.getAllByRole("link", { name: "Show PayDialog in Composition" })[0] as HTMLElement);
-    await screen.findByTestId("canvas-stub");
-    await act(() => new Promise(resolve => {
-      window.addEventListener("popstate", resolve, { once: true });
-      window.history.back();
-    }));
+    fireEvent.click(screen.getAllByRole("link", { name: "PayDialog" })[0] as HTMLElement);
+    left.unmount();
+    const state = window.history.state;
+    await show(button.id, "", state);
     const expanded = (name: string | RegExp) => screen.getByRole("button", { name }).getAttribute("aria-expanded");
     expect([expanded("Used in and prop values"), expanded("size"), expanded("Uses in src/checkout/Pay.tsx"), expanded("Uses in src/settings/Panel.tsx")]).toEqual(["true", "true", "true", "false"]);
     fireEvent.click(screen.getByRole("button", { name: "Uses in src/settings/Panel.tsx" }));
@@ -318,15 +305,11 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(screen.getByRole("button", { name: "Remove the filter package @example/admin" })).toBeInTheDocument();
   });
 
-  it("gives a package's scope a short form, @…, for a row too narrow for its whole name", async () => {
+  it("shows a package's whole name in its row, breaking after its scope where the row is too narrow", async () => {
     await show(link.id);
-    const name = screen.getByRole("button", { name: /^Package @example\/admin,/ }).firstElementChild?.firstElementChild as HTMLElement;
-    expect(name.style.getPropertyValue("--chars")).toBe("14");
-    expect([...name.children].map(part => [part.textContent, part.className.match(/if-name-\w+/)?.[0] ?? null])).toEqual([
-      ["@example", "if-name-fits"],
-      ["@…", "if-name-overflows"],
-      ["/admin", null],
-    ]);
+    const row = screen.getByRole("button", { name: /^Package @example\/admin,/ });
+    expect([...row.querySelectorAll(".inline-block")].map(part => part.textContent)).toEqual(["@example/", "admin"]);
+    expect(row.querySelector(".font-mono")).toBeNull();
   });
 
   it("names the one package its calls are in above their folders", async () => {
@@ -364,6 +347,23 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     fireEvent.click(screen.getByRole("button", { name: "size large, 4 uses" }));
     fireEvent.click(screen.getByRole("button", { name: "size small, 2 uses" }));
     expect([query().get("sel"), document.body.textContent?.includes("6 of 7 uses")]).toEqual(["size~value~large,size~value~small", true]);
+  });
+
+  it("shows a prop's first three values and any filtered one, each with its share of the uses, until Show all", async () => {
+    await show(icon.id, "?sel=name~value~undo");
+    const values = () => screen.getAllByRole("button", { name: /^name \w+, / }).map(b => [b.getAttribute("aria-label"), b.querySelector<HTMLElement>("[style*=scaleX]")?.style.transform]);
+    const first = [["name add, 3 uses", "scaleX(0.3)"], ["name edit, 3 uses", "scaleX(0.3)"], ["name copy, 2 uses", "scaleX(0.2)"]];
+    const undo = ["name undo, 1 use", "scaleX(0.1)"];
+    expect(values()).toEqual([...first, undo]);
+    fireEvent.click(screen.getByRole("button", { name: "Show all values of name" }));
+    expect(values()).toEqual([...first, ["name move, 1 use", "scaleX(0.1)"], undo]);
+    fireEvent.click(screen.getByRole("button", { name: "Show fewer values of name" }));
+    expect(values()).toEqual([...first, undo]);
+  });
+
+  it("offers no Show all for a prop with three values or fewer", async () => {
+    await show(button.id, "?sel=size~value~large");
+    expect(screen.queryByRole("button", { name: /^Show all/ })).toBeNull();
   });
 
   it("lists styling, events and attributes in their own sections, each name opening to its values, with no count of uses", async () => {
@@ -447,10 +447,17 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "size" }));
   });
 
-  it("focuses the search on /", async () => {
-    await show(button.id);
+  it("focuses its search on / rather than opening the top bar's, except where it has none", async () => {
+    render(<GlobalSearch person="guest" canEdit={false} />);
+    const { unmount } = await show(button.id);
     fireEvent.keyDown(document.body, { key: "/" });
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search files and props" }));
+    expect(screen.queryByRole("dialog", { name: "Search" })).toBeNull();
+    unmount();
+
+    await show(badge.id);
+    fireEvent.keyDown(document.body, { key: "/" });
+    expect(screen.getByRole("dialog", { name: "Search" })).toBeInTheDocument();
   });
 
   it("opens the filter panel and moves focus into it on F, but not while typing in the search", async () => {
@@ -488,7 +495,7 @@ describe.skipIf(!databaseUrl)("component page Usage tab", { timeout: 60_000 }, (
 
   it("counts a deprecated component's calls as still to migrate", async () => {
     await show(oldButton.id);
-    expect(document.body).toHaveTextContent("still to migrate");
+    expect(document.body).toHaveTextContent("6 uses still to migrate in 6 files");
     expect(screen.getByRole("heading", { name: "Still used in" })).toBeInTheDocument();
   });
 

@@ -31,7 +31,7 @@ const CALL_COUNT = 3;
 const SELECTION = "variant=danger";
 
 /**
- * The Usage tab of `@acme/ui`'s Button in partner-portal, filtered to `variant=danger`: the props rail and the uses
+ * The page of `@acme/ui`'s Button in partner-portal, filtered to `variant=danger`: the props rail and the uses
  * in one panel, side by side from 768px and stacked below. Laid out left to right whatever the page
  * direction, as the web app is.
  */

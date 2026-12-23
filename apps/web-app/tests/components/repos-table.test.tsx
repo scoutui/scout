@@ -5,12 +5,15 @@ import type { RepoSummary } from "@scoutui/web-shared";
 import { ReposTable } from "@/components/repos/repos-table";
 import { ReposExplorer } from "@/components/repos/repos-explorer";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
+import { renderAMinuteApart } from "../helpers/render-twice";
 
 // ReposExplorer reads its search text from the URL; the mock re-renders on a
 // history write, as Next.js does.
 vi.mock("next/navigation", async () =>
   (await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
 );
+
+const now = new Date("2026-07-20T12:00:00.000Z");
 
 function repo(overrides: Partial<RepoSummary> & { repoId: string }): RepoSummary {
   return {
@@ -63,20 +66,35 @@ const rows: RepoSummary[] = [
 ];
 
 describe("ReposTable", () => {
-  it("renders all rows, most recently scanned first, with the scan time in the Last scan column", () => {
-    render(<ReposTable rows={rows} />);
+  it("renders all rows, newest commit first, with the commit time before the scan time", () => {
+    render(<ReposTable now={now} rows={rows} />);
     const rendered = screen.getAllByRole("row").slice(1);
     expect(rendered.map(r => r.textContent ?? "")).toEqual([
-      expect.stringContaining("gamma-tool"), // scanned last, though committed first
       expect.stringContaining("beta-app"),
       expect.stringContaining("acme-web"),
+      expect.stringContaining("gamma-tool"), // scanned last, but its commit is the oldest
     ]);
-    const lastScan = within(rendered[0] as HTMLElement).getAllByRole("cell")[1]!;
-    expect(lastScan.querySelector("span")).toHaveAttribute("title", formatAbsoluteUtc("2026-07-20T10:00:00.000Z"));
+    const [, committed, scanned] = within(rendered[0] as HTMLElement).getAllByRole("cell");
+    expect(committed?.querySelector("span")).toHaveAttribute("title", formatAbsoluteUtc("2026-07-19T10:00:00.000Z"));
+    expect(scanned?.querySelector("span")).toHaveAttribute("title", formatAbsoluteUtc("2026-07-19T10:05:00.000Z"));
+  });
+
+  it("says how long ago each repo was committed and scanned as of the server's time, whatever the browser's clock says", () => {
+    const row = repo({ repoId: "fresh", committedAt: "2026-07-20T11:56:01.000Z", arrivedAt: "2026-07-20T11:57:01.000Z" });
+    const [server, browser] = renderAMinuteApart(<ReposTable now={now} rows={[row]} />, now);
+    expect(server).toContain(">3m ago<");
+    expect(server).toContain(">2m ago<");
+    expect(browser).toBe(server);
+  });
+
+  it("opens the stacked tier with the commit time", () => {
+    render(<ReposTable now={now} rows={rows.slice(2)} />);
+    const times = screen.getAllByTitle(formatAbsoluteUtc("2026-07-01T10:00:00.000Z"));
+    expect(times.map((t) => t.textContent)).toContainEqual(expect.stringMatching(/^Committed /));
   });
 
   it("shows the component count as a plain size cue, no origin split", () => {
-    render(<ReposTable rows={rows} />);
+    render(<ReposTable now={now} rows={rows} />);
     const row = screen.getByRole("link", { name: "acme-web" }).closest("tr")!;
     const componentsCell = within(row as HTMLElement).getAllByRole("cell")[3]!;
     expect(componentsCell).toHaveTextContent("50");
@@ -84,7 +102,7 @@ describe("ReposTable", () => {
   });
 
   it("sorts by component count when the Components header is clicked", () => {
-    render(<ReposTable rows={rows} />);
+    render(<ReposTable now={now} rows={rows} />);
     fireEvent.click(screen.getByRole("button", { name: /^components/i }));
     const rendered = screen.getAllByRole("row").slice(1).map(r => r.textContent ?? "");
     expect(rendered[0]).toContain("gamma-tool"); // 300
@@ -93,15 +111,15 @@ describe("ReposTable", () => {
   });
 
   it("puts aria-sort on the active column header, not the button", () => {
-    render(<ReposTable rows={rows} />);
-    const lastScan = screen.getByRole("columnheader", { name: /last scan/i });
-    expect(lastScan).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getByRole("columnheader", { name: /committed/i })).not.toHaveAttribute("aria-sort");
-    expect(screen.getByRole("button", { name: /last scan/i })).not.toHaveAttribute("aria-sort");
+    render(<ReposTable now={now} rows={rows} />);
+    const committed = screen.getByRole("columnheader", { name: /committed/i });
+    expect(committed).toHaveAttribute("aria-sort", "descending");
+    expect(screen.getByRole("columnheader", { name: /scanned/i })).not.toHaveAttribute("aria-sort");
+    expect(screen.getByRole("button", { name: /committed/i })).not.toHaveAttribute("aria-sort");
   });
 
   it("flags deprecated rows with warn styling and mutes zero to a dash", () => {
-    render(<ReposTable rows={rows} />);
+    render(<ReposTable now={now} rows={rows} />);
     const acmeRow = screen.getByRole("link", { name: "acme-web" }).closest("tr")!;
     const acmeCells = within(acmeRow as HTMLElement).getAllByRole("cell");
     // Deprecated is second to last: the Changes column follows it.
@@ -116,7 +134,7 @@ describe("ReposTable", () => {
   });
 
   it("has exactly one link per row, named by the repo id, to the detail page", () => {
-    render(<ReposTable rows={rows} />);
+    render(<ReposTable now={now} rows={rows} />);
     const row = screen.getByRole("link", { name: "acme-web" }).closest("tr")!;
     const links = within(row as HTMLElement).getAllByRole("link");
     expect(links).toHaveLength(1);
@@ -126,7 +144,7 @@ describe("ReposTable", () => {
   });
 
   it("shows branch and short commit under the name, never the scan count", () => {
-    render(<ReposTable rows={[repo({ repoId: "many", scanCount: 54, branch: "develop" })]} />);
+    render(<ReposTable now={now} rows={[repo({ repoId: "many", scanCount: 54, branch: "develop" })]} />);
     const name = screen.getByRole("link", { name: "many" });
     expect(name.closest("td")).toHaveTextContent("develop·abcdef1");
     expect(name).toHaveAttribute("title", "many\ndevelop · abcdef1");
@@ -143,12 +161,12 @@ describe("ReposExplorer", () => {
     [rows.slice(0, 1), "Search 1 repo…"],
     [rows, "Search 3 repos…"],
   ])("counts the repos in the search box's placeholder", (given, placeholder) => {
-    render(<ReposExplorer rows={given} />);
+    render(<ReposExplorer now={now} rows={given} />);
     expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument();
   });
 
   it("filters rows by repo id (substring, case-insensitive)", () => {
-    render(<ReposExplorer rows={rows} />);
+    render(<ReposExplorer now={now} rows={rows} />);
     fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "ACME" } });
     expect(screen.getByText("acme-web")).toBeInTheDocument();
     expect(screen.queryByText("beta-app")).toBeNull();
@@ -156,7 +174,7 @@ describe("ReposExplorer", () => {
   });
 
   it("filters rows by branch", () => {
-    render(<ReposExplorer rows={rows} />);
+    render(<ReposExplorer now={now} rows={rows} />);
     fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "develop" } });
     expect(screen.getByText("beta-app")).toBeInTheDocument();
     expect(screen.queryByText("acme-web")).toBeNull();
@@ -164,13 +182,13 @@ describe("ReposExplorer", () => {
 
   it("seeds the search from ?q= in the URL", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos?q=gamma");
-    render(<ReposExplorer rows={rows} />);
+    render(<ReposExplorer now={now} rows={rows} />);
     expect(screen.getByText("gamma-tool")).toBeInTheDocument();
     expect(screen.queryByText("acme-web")).toBeNull();
   });
 
   it("renders a no-results state with a clear affordance", () => {
-    render(<ReposExplorer rows={rows} />);
+    render(<ReposExplorer now={now} rows={rows} />);
     fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "zzzzz" } });
     expect(screen.getByText(/No repos match/i)).toBeInTheDocument();
     // Two controls share the "Clear search" name (input X + empty-state button);
@@ -192,19 +210,19 @@ describe("ReposTable: Changes", () => {
   const wordsOf = (name: string) => lastCell(rowOf(name));
   const HEADER_NAME = "Changes: added, removed or changed since the previous scan";
 
-  it("reads in words, `+3 added · −16 removed · 18 changed`, zero parts omitted, numbers ink and words muted", () => {
+  it("reads in words, `+3 added · −16 removed · 18 changed`, zero parts omitted, all muted", () => {
     const changedOnly = repo({ repoId: "changed-only", scanCount: 2, delta: { added: 0, removed: 0, changed: 18, deprecated: 0 } });
-    render(<ReposTable rows={[...moved, changedOnly]} />);
+    render(<ReposTable now={now} rows={[...moved, changedOnly]} />);
     const big = wordsOf("big-move");
     expect(big.textContent).toBe("+3 added · −16 removed · 18 changed");
     expect(big.className).toMatch(/text-muted-foreground/);
-    for (const n of ["+3", "−16", "18"]) expect(within(big).getByText(n).className).toBe("font-medium text-foreground");
+    expect(big.querySelector("[class*=text-foreground], [class*=font-medium]")).toBeNull();
     expect(wordsOf("small-move").textContent).toBe("−2 removed");
     expect(wordsOf("changed-only").textContent).toBe("18 changed");
   });
 
   it("the header's title spells out what Changes counts; a dash when unmoved, visible first-scan text", () => {
-    render(<ReposTable rows={moved} />);
+    render(<ReposTable now={now} rows={moved} />);
     const sort = screen.getByRole("button", { name: HEADER_NAME });
     expect(sort).toHaveAttribute("title", HEADER_NAME);
     expect(sort.textContent).toBe("Changes");
@@ -216,7 +234,7 @@ describe("ReposTable: Changes", () => {
 
   it("shows the deprecated Δ in brackets beside the orange count, `14 (−2)`: only the number takes the retirement polarity", () => {
     const grew = repo({ repoId: "dep-grew", scanCount: 2, deprecatedCount: 5, delta: { added: 0, removed: 0, changed: 0, deprecated: 2 } });
-    render(<ReposTable rows={[...moved, grew]} />);
+    render(<ReposTable now={now} rows={[...moved, grew]} />);
     const depCell = (name: string) => {
       const cells = within(rowOf(name)).getAllByRole("cell");
       return cells[cells.length - 2] as HTMLElement;
@@ -224,16 +242,16 @@ describe("ReposTable: Changes", () => {
     expect(depCell("big-move").textContent).toBe("14 (−2)");
     expect(depCell("big-move").className).toMatch(/font-medium text-status-warn-text/);
     const fewer = within(depCell("big-move")).getByText("−2");
-    expect(fewer.className).toBe("font-medium text-foreground");
+    expect(fewer.className).toBe("text-foreground");
     // The brackets and the space are muted, separating the number from the orange count.
     expect(fewer.parentElement?.className).toBe("font-normal text-muted-foreground");
     expect(depCell("dep-grew").textContent).toBe("5 (+2)");
-    expect(within(depCell("dep-grew")).getByText("+2").className).toBe("font-medium text-status-err");
+    expect(within(depCell("dep-grew")).getByText("+2").className).toBe("text-status-err");
   });
 
   it("a finished retirement reads as a number beside its Δ; an unmoved zero keeps the dash", () => {
     const retired = repo({ repoId: "retired", scanCount: 2, deprecatedCount: 0, delta: { added: 0, removed: 0, changed: 0, deprecated: -2 } });
-    render(<ReposTable rows={[retired, moved[2] as RepoSummary]} />);
+    render(<ReposTable now={now} rows={[retired, moved[2] as RepoSummary]} />);
     const retiredCells = within(rowOf("retired")).getAllByRole("cell");
     expect(retiredCells[retiredCells.length - 2]?.textContent).toBe("0 (−2)");
     const stillCells = within(rowOf("still")).getAllByRole("cell");
@@ -243,7 +261,7 @@ describe("ReposTable: Changes", () => {
   it("sorts by added + removed + changed + |deprecated Δ| descending, first scans last", () => {
     const depOnly = repo({ repoId: "dep-move", scanCount: 2, delta: { added: 0, removed: 0, changed: 0, deprecated: -5 } });
     const changedOnly = repo({ repoId: "changed-move", scanCount: 2, delta: { added: 0, removed: 0, changed: 4, deprecated: 0 } });
-    render(<ReposTable rows={[...moved, depOnly, changedOnly]} />);
+    render(<ReposTable now={now} rows={[...moved, depOnly, changedOnly]} />);
     fireEvent.click(screen.getByRole("button", { name: HEADER_NAME }));
     const order = screen.getAllByRole("row").slice(1).map((r) => r.textContent ?? "");
     expect(order[0]).toContain("big-move");     // 3 + 16 + 18 + 2 = 39
@@ -256,10 +274,10 @@ describe("ReposTable: Changes", () => {
 
   it("mobile tier spells the movement out on one line, only the deprecated number toned", () => {
     const grew = repo({ repoId: "dep-grew", scanCount: 2, delta: { added: 1, removed: 0, changed: 0, deprecated: 2 } });
-    render(<ReposTable rows={[moved[0] as RepoSummary, grew]} />);
+    render(<ReposTable now={now} rows={[moved[0] as RepoSummary, grew]} />);
     const line = (t: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === t;
     const big = within(rowOf("big-move")).getByText(line("+3 added · −16 removed · 18 changed · deprecated (−2) since previous scan"));
-    expect(big.className).toBe("text-xs font-medium tabular-nums text-foreground");
+    expect(big.className).toBe("text-xs tabular-nums text-muted-foreground");
     expect(within(big).getByText("−2").className).toBe("text-foreground");
     const up = within(rowOf("dep-grew")).getByText(line("+1 added · deprecated (+2) since previous scan"));
     expect(within(up).getByText("+2").className).toBe("text-status-err");
@@ -267,12 +285,12 @@ describe("ReposTable: Changes", () => {
 
   it("mobile tier omits a null movement part on a deprecated-only move", () => {
     const deprecatedOnly = repo({ repoId: "dep-only", scanCount: 2, delta: { added: 0, removed: 0, changed: 0, deprecated: -2 } });
-    render(<ReposTable rows={[deprecatedOnly]} />);
+    render(<ReposTable now={now} rows={[deprecatedOnly]} />);
     // Scoped to the mobile-tier movement span: the desktop Changes cell
     // renders "—" for this row's zero added and removed.
     const line = (t: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === t;
     const mobileMovement = within(rowOf("dep-only")).getByText(line("deprecated (−2) since previous scan"));
-    expect(mobileMovement.className).toBe("text-xs font-medium tabular-nums text-foreground");
+    expect(mobileMovement.className).toBe("text-xs tabular-nums text-muted-foreground");
     expect(mobileMovement.textContent).not.toContain("—");
   });
 });
@@ -290,7 +308,7 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
   beforeEach(() => window.history.replaceState(null, "", "http://localhost:3000/repos"));
 
   it("counts the repos that moved, a changed-only repo included; pressing narrows to them, pressing again restores", () => {
-    render(<ReposExplorer rows={mixed} />);
+    render(<ReposExplorer now={now} rows={mixed} />);
     expect(chip()).toHaveAttribute("aria-pressed", "false");
     expect(chip().textContent).toBe("Changed since previous scan3");
     expect(screen.getByText("quiet")).toBeInTheDocument();
@@ -312,14 +330,14 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
 
   it("renders no chip when no repo moved, and a pasted ?changed=true narrows nothing", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos?changed=true");
-    render(<ReposExplorer rows={[mixed[2] as RepoSummary]} />); // quiet
+    render(<ReposExplorer now={now} rows={[mixed[2] as RepoSummary]} />); // quiet
     expect(screen.queryByRole("button", { name: /^Changed since previous scan/ })).toBeNull();
     expect(screen.getByText("quiet")).toBeInTheDocument();
   });
 
   it("?changed=true arrives pressed; text search narrows on top and keeps it", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos?changed=true");
-    render(<ReposExplorer rows={mixed} />);
+    render(<ReposExplorer now={now} rows={mixed} />);
     expect(chip()).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("quiet")).toBeNull();
     fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "moved-b" } });

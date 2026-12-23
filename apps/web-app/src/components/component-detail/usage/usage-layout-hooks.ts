@@ -46,14 +46,14 @@ export function useCharWidth(ref: RefObject<HTMLElement | null>): number {
 }
 
 /**
- * Sets `--pin-top` on `root` to the height of the page's sticky top nav, where the file toolbar pins, and `--bar-h` to
+ * Sets `--pin-top` on `root` to the height of the page's sticky top bar, where the file toolbar pins, and `--bar-h` to
  * the toolbar's height while it's sticky, where the table headings pin below it.
  */
 export function usePinTop(root: RefObject<HTMLElement | null>, bar: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    const nav = [...document.querySelectorAll("nav")].find((n) => getComputedStyle(n).position === "sticky") ?? null;
+    const nav = [...document.querySelectorAll("header")].find((n) => getComputedStyle(n).position === "sticky") ?? null;
     const update = () => {
       el.style.setProperty("--pin-top", `${nav?.getBoundingClientRect().height ?? 0}px`);
       const stuck = bar.current && getComputedStyle(bar.current).position === "sticky" ? bar.current : null;
@@ -159,9 +159,11 @@ export function useStickyColumn(
       place(held ? top + step : top);
     };
 
-    // The row or field about to change the column, and where it is on screen, before the change renders.
+    // The row or field about to change the column, and where it is on screen, before the change renders. Show all adds
+    // its rows above itself, so its prop's line is kept in place instead.
     const remember = (e: Event) => {
-      const el = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, input");
+      const pressed = (e.target as HTMLElement | null)?.closest<HTMLElement>("button, input");
+      const el = pressed?.matches("[data-show-all]") ? (pressed.closest("ul")?.previousElementSibling as HTMLElement | null) : pressed;
       anchor = el ? { el, top: el.getBoundingClientRect().top, y: window.scrollY, at: performance.now(), focused: document.activeElement } : null;
     };
 

@@ -48,6 +48,9 @@ const sidebars: SidebarsConfig = {
             "guides/deploy-the-dashboard",
             "guides/deploy-with-your-own-chart",
             "guides/manage-people-and-roles",
+            "guides/get-slack-messages",
+            "guides/get-discord-messages",
+            "guides/send-messages-to-a-webhook",
           ],
         },
         "guides/upgrade-scout",
@@ -64,6 +67,8 @@ const sidebars: SidebarsConfig = {
         "reference/artifact",
         "reference/diagnostics",
         "reference/framework-support",
+        "reference/webhook-messages",
+        "reference/telemetry",
       ],
     },
     {

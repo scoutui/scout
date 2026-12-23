@@ -132,7 +132,7 @@ export function TagEditor({
   }
 
   return (
-    <tr className="max-md:block">
+    <tr className="max-md:block md:not-first:border-t md:not-last:border-b">
       <td colSpan={4} className="p-0 max-md:block">
         <div className={cn("flex flex-col gap-4 p-3 md:items-start md:gap-x-0 md:gap-y-3 md:px-0", FORM_GRID)}>
           <div className={FIELD}>
@@ -149,7 +149,7 @@ export function TagEditor({
               aria-labelledby={TAG_COLUMN_ID.name}
               aria-describedby={nameMissing ? "tag-name-error" : undefined}
               aria-invalid={nameMissing || undefined}
-              className="h-8 font-mono text-base sm:text-xs md:text-xs"
+              className="font-mono"
               autoFocus
             />
             {nameMissing ? (
@@ -172,7 +172,7 @@ export function TagEditor({
                   value={c}
                   aria-label={tagColourName(c)}
                   title={tagColourName(c)}
-                  className="group/swatch flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors duration-150 ease-out not-data-checked:hover:bg-muted motion-reduce:transition-none"
+                  className="group/swatch flex size-6 cursor-pointer items-center justify-center rounded-full transition-colors not-data-checked:hover:bg-muted motion-reduce:transition-none"
                 >
                   <TagSwatch
                     color={c}
@@ -194,7 +194,7 @@ export function TagEditor({
               rows={3}
               aria-labelledby={TAG_COLUMN_ID.packages}
               aria-describedby="tag-packages-hint"
-              className="w-full resize-y rounded-lg border border-control bg-transparent px-2.5 py-1.5 font-mono text-base transition-colors sm:text-xs dark:bg-input/30"
+              className="w-full resize-y rounded-md border border-control bg-transparent px-2.5 py-1.5 font-mono text-base transition-colors sm:text-xs dark:bg-input/30"
             />
             <p id="tag-packages-hint" className="text-xs text-muted-foreground">
               One package name or pattern per line. <span className="font-mono">*</span> matches anything.
@@ -239,7 +239,6 @@ export function TagEditor({
                 <Button
                   ref={deleteRef}
                   variant={confirmingDelete ? "destructive" : "ghost"}
-                  size="sm"
                   onClick={confirmingDelete ? remove : () => setConfirmingDelete(true)}
                   disabled={pending}
                   aria-describedby={confirmingDelete ? "tag-delete-prompt" : undefined}
@@ -251,7 +250,6 @@ export function TagEditor({
                 {confirmingDelete ? (
                   <Button
                     variant="ghost"
-                    size="sm"
                     onClick={() => {
                       setConfirmingDelete(false);
                       deleteRef.current?.focus();
@@ -264,10 +262,10 @@ export function TagEditor({
               </div>
             ) : null}
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={onDone} disabled={pending}>
+              <Button variant="ghost" onClick={onDone} disabled={pending}>
                 Cancel
               </Button>
-              <Button size="sm" onClick={submit} disabled={pending}>
+              <Button onClick={submit} disabled={pending}>
                 {tag ? "Save" : "Create"}
               </Button>
             </div>

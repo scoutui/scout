@@ -22,21 +22,21 @@ function entry(over: Partial<GovernanceTracking>): GovernanceTracking {
     active: true,
     remaining: 5,
     progress: 0.5,
-    delta: 2,
-    reposAdded: 0,
+    change: {},
     ...over,
   };
 }
 
 describe("TrackingReadout", () => {
   it.each([
-    [{}, "50% migrated · 5 left · 2 more in the last 30 days"],
-    [{ delta: -14, reposAdded: 1 }, "50% migrated · 5 left · 14 fewer in the last 30 days · 1 repo added"],
-    [{ delta: null }, "50% migrated · 5 left"],
-    [{ progress: null, remaining: 0, delta: null }, "— migrated · 0 left"],
-    [{ kind: "retirement" as const, progress: null, delta: 0 }, "5 left · no change in the last 30 days"],
-  ])("reads %o as %s", (over, text) => {
-    const { container } = render(<TrackingReadout entry={entry(over)} />);
-    expect(container.textContent).toBe(text);
+    [{}, { delta: 2 }, "50% migrated · 5 left · 2 more since 14 Sep"],
+    [{}, { delta: -14, reposAdded: 1 }, "50% migrated · 5 left · 14 fewer since 14 Sep · 1 repo added"],
+    [{}, { delta: null }, "50% migrated · 5 left"],
+    [{}, null, "50% migrated · 5 left"],
+    [{ progress: null, remaining: 0 }, null, "— migrated · 0 left"],
+    [{ kind: "retirement" as const, progress: null }, { delta: 0 }, "5 left · no change since 14 Sep"],
+  ])("reads %o with the change %o as %s", (over, change, text) => {
+    const { container } = render(<TrackingReadout entry={entry(over)} change={change} since="14 Sep" />);
+    expect([...(container.firstElementChild?.children ?? [])].map((fact) => fact.textContent)).toEqual(text.split(" · "));
   });
 });

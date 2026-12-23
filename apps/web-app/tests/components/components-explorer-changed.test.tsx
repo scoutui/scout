@@ -35,8 +35,8 @@ const sentence = (t: string) => (_: string, el: Element | null) => el?.tagName =
 const cellOf = (name: string, index: number) =>
   within(screen.getByText(name).closest("tr") as HTMLElement).getAllByRole("cell").at(index)?.textContent;
 // A row's desktop Uses cell, and its Change cell when the table has one.
-const occurrencesOf = (name: string) => cellOf(name, 4);
-const changeOf = (name: string) => cellOf(name, 5);
+const occurrencesOf = (name: string) => cellOf(name, 3);
+const changeOf = (name: string) => cellOf(name, 4);
 // Anchored: the Change header's name also ends in "since previous scan".
 const sinceChip = () => screen.getByRole("button", { name: /^since previous scan/ });
 
@@ -49,7 +49,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.queryByText("Gone")).toBeNull();
     expect(sinceChip()).toHaveAttribute("aria-pressed", "false");
     expect(occurrencesOf("Grew")).toBe("9");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     expect(screen.queryByText("Added")).toBeNull();
     expect(screen.getByRole("columnheader", { name: "Uses" })).toHaveAttribute("aria-sort", "descending");
   });
@@ -63,7 +63,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.getByText("Gone")).toBeInTheDocument();
     expect([occurrencesOf("Grew"), changeOf("Grew")]).toEqual(["9", "+3"]);
     expect([occurrencesOf("Gone"), changeOf("Gone")]).toEqual(["0", "−6"]);
-    expect(screen.getAllByRole("columnheader")).toHaveLength(6);
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
     expect(screen.getByRole("columnheader", { name: /^Change/ })).toHaveAttribute("aria-sort", "ascending");
     // The chip counts every row the view shows: 1 added + 1 changed + 1 removed.
     const chip = sinceChip();
@@ -84,10 +84,9 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.getByText("Same")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
-    // Inert, so the toolbar does not read as filtering: the plain total, not "3 of 3".
+    expect(screen.getAllByRole("columnheader")).toHaveLength(4);
+    // Inert, so the toolbar does not read as filtering.
     expect(screen.queryByText(sentence("3 of 3 components"))).toBeNull();
-    expect(screen.getByText(sentence("3 components"))).toBeInTheDocument();
   });
 
   it("ignores ?changed=true when only the deprecated count moved: every row, no chip, no Δ", () => {
@@ -98,7 +97,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
     expect(screen.getByRole("columnheader", { name: "Uses" })).toHaveAttribute("aria-sort", "descending");
-    expect(screen.getByText(sentence("3 components"))).toBeInTheDocument();
+    expect(screen.queryByText(sentence("3 of 3 components"))).toBeNull();
   });
 
   it("keeps a tagged ghost under tag:forms and hides an untagged one; chip and toolbar count what the tag leaves, anchored to the whole view", () => {
@@ -299,7 +298,7 @@ describe("ComponentsExplorer ?used-in", () => {
     expect(screen.getByText(sentence("1 of 2 components"))).toBeInTheDocument();
   });
 
-  it("links a component used in more than one package to its Usage tab with the package picked", () => {
+  it("links a component used in more than one package to its page with the package picked", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?used-in=@example/web");
     const onlyWeb: ComponentRow = { ...base, componentId: "d", displayName: "Card", occurrenceCount: 3, fileCount: 2, usedIn: { "@example/web": counts(3, 2) } };
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={[...usedInRows, onlyWeb]} deprecatedTotal={0} diff={usedInDiff} packages={packages} canEdit />);
@@ -412,11 +411,11 @@ describe("ComponentsExplorer details", () => {
     const details = () => screen.getByRole("complementary", { name: /^Details for/ });
     const summary = (text: string) => within(details()).findByText((_, el) => el?.tagName === "P" && el.textContent === text);
     const { unmount } = explorer();
-    expect(await summary("6 to 9 uses in 3 months · +3 since previous scan")).toBeInTheDocument();
+    expect(await summary("6 to 9 uses since 1 Sep · +3 since previous scan")).toBeInTheDocument();
     unmount();
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?changed=true");
     explorer();
-    expect(await summary("6 to 9 uses in 3 months")).toBeInTheDocument();
+    expect(await summary("6 to 9 uses since 1 Sep")).toBeInTheDocument();
     expect(within(details()).queryByText(/since previous scan|in this scan/)).toBeNull();
   });
 
@@ -449,7 +448,7 @@ describe("ComponentsExplorer details", () => {
     fireEvent.keyDown(link("Same"), { key: "ArrowUp" });
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(requested().slice(2)).toEqual(["/api/repos/r1/components/fresh?scan=S2"]);
-    expect(screen.getByRole("link", { name: "1 other repo" })).toHaveAttribute("href", "/components/grew");
+    expect(screen.getByRole("link", { name: "1 other repo" })).toHaveAttribute("href", "/packages/%40x%2Flib?open=grew");
   });
 
   const used = { occurrenceCount: 1, fileCount: 1 };
@@ -522,15 +521,15 @@ describe("ComponentsExplorer details", () => {
     const busy = () => [...aside().querySelectorAll<HTMLElement>('[aria-busy="true"]')];
     const [story, props] = busy();
     expect(busy().map((el) => el.className)).toEqual(["opacity-60", "opacity-60"]);
-    expect(within(story as HTMLElement).getByRole("heading", { name: "Uses · 3 months" })).toBeInTheDocument();
-    expect(story).toHaveTextContent("8 to 9 uses in 3 months");
+    expect(within(story as HTMLElement).getByRole("heading", { name: "Uses" })).toBeInTheDocument();
+    expect(story).toHaveTextContent("8 to 9 uses since 1 Sep");
     expect(within(props as HTMLElement).getByText("primary").closest("a, span.rounded-md")?.tagName).toBe("SPAN");
     expect(screen.queryByRole("link", { name: /source/ })).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(200));
     expect(busy()[1]).toHaveTextContent("variant");
     await land("same", topProp("size", "small", 4));
     expect(busy()).toEqual([]);
-    expect(within(aside()).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 to 4 uses in 3 months")).toBeInTheDocument();
+    expect(within(aside()).getByText((_, el) => el?.tagName === "P" && el.textContent === "3 to 4 uses since 1 Sep")).toBeInTheDocument();
     expect(screen.queryByText("primary")).toBeNull();
     expect(screen.getByRole("link", { name: "small, 4 uses, size" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View Same source" })).toHaveAttribute("href", "https://github.com/example/app/blob/abc/src/size.tsx#L1");
@@ -565,7 +564,7 @@ describe("ComponentsExplorer details", () => {
       id, grain: "component", targetPackage: "@acme/old", targetExport,
       disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Button" } }, createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z",
     });
-    const tracking = deriveGovernanceTracking([replaced("g-badge", "Badge"), replaced("g-button", "Button"), replaced("g-card", "Card")], scans, { kind: "repo", repoId: "r1" }, "2026-11-14T00:00:00.000Z");
+    const tracking = deriveGovernanceTracking([replaced("g-badge", "Badge"), replaced("g-button", "Button"), replaced("g-card", "Card")], scans, { kind: "repo", repoId: "r1" });
     const card: ComponentRow = {
       ...base, componentId: "card", packageName: "@acme/old", displayName: "Card", occurrenceCount: 27, deprecated: true,
       migration: { status: { status: "superseded", by: { packageName: "@acme/new", exportName: "Button" } }, recordId: "g-card" },
@@ -580,7 +579,7 @@ describe("ComponentsExplorer details", () => {
     mergedMigration(1440, rows);
     await act(() => vi.advanceTimersByTimeAsync(200));
     await land("card", topProp("variant", "primary", 27));
-    expect(within(aside()).getByRole("heading", { name: "Migration · 3 months" })).toBeInTheDocument();
+    expect(within(aside()).getByRole("heading", { name: "Migration" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "primary, 27 uses, variant" })).toBeInTheDocument();
     fireEvent.keyDown(within(screen.getByRole("table")).getByRole("link", { name: "Card" }), { key: "ArrowDown" });
     expect(within(aside()).getByRole("heading", { level: 2, name: "Grew" })).toBeInTheDocument();
@@ -619,6 +618,6 @@ describe("ComponentsExplorer details", () => {
     viewport(1440);
     const fresh: ComponentRow = { ...base, componentId: "fresh", displayName: "Fresh", usedIn: { "@example/web": { occurrenceCount: 1, fileCount: 1 } } };
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={[fresh]} deprecatedTotal={0} diff={diff} packages={[{ name: "@example/web", folder: "apps/web" }]} canEdit />);
-    expect(await screen.findByText("New in this scan, so its history starts here.")).toBeInTheDocument();
+    expect(await screen.findByText("First seen in this scan.")).toBeInTheDocument();
   });
 });

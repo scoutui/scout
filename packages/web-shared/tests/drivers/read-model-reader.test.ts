@@ -145,7 +145,7 @@ describe.skipIf(!process.env.DATABASE_URL)("stored read models", () => {
       for (const update of ["state = 'failed'", "projection_version = 0", "format_version = 999", "actual_counts = '{}'::jsonb", "build_revision = 0"]) {
         await pool.query(`UPDATE scan_read_models SET ${update} WHERE scan_id = 'second'`);
         expect(await driver.withReadSnapshot(async snapshot => ({
-          repoCount: (await snapshot.getCrossRepoComponent(first.components[0].id))?.repoCount, skipped: snapshot.skippedScans().fallbacks,
+          repoCount: (await snapshot.getCrossRepoComponent(first.components[0].id))?.usages.length, skipped: snapshot.skippedScans().fallbacks,
         }))).toEqual({ repoCount: 1, skipped: [{ repoId: "second", skipped: [{ scanId: "second", rebuilding: true }], shownScanId: null }] });
         await expect(driver.getRepo("second")).rejects.toMatchObject({ name: "ReadModelUnavailableError", scanIds: ["second"], state: update === "state = 'failed'" ? "failed" : "preparing", retryable: update !== "state = 'failed'" });
         await pool.query("UPDATE scan_read_models SET state = 'ready', projection_version = 1, format_version = 1, build_revision = 1, actual_counts = expected_counts WHERE scan_id = 'second'");

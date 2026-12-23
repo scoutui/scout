@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ListFilter, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { paletteToken } from "@/lib/chart-palette";
 import { cn } from "@/lib/utils";
@@ -63,15 +64,19 @@ export function FacetedFilterBar({
   pills,
   onClearAll,
   actions,
+  flush = false,
 }: {
   search: { value: string; onChange: (text: string) => void; label: string; placeholder: string };
   chips: React.ReactNode;
   facets: Facet[];
-  count: React.ReactNode;
+  /** Nothing leaves the line out. */
+  count?: React.ReactNode;
   pills: FilterPill[];
   onClearAll: () => void;
   /** Controls after the Filter menu that act on the view rather than filter it. */
   actions?: React.ReactNode;
+  /** For a bar that sits straight on the page, above a `flush` table. */
+  flush?: boolean;
 }) {
   const allPills: FilterPill[] = search.value.trim()
     ? [{ key: "text", field: "name", value: search.value.trim(), mono: true, onRemove: () => search.onChange("") }, ...pills]
@@ -80,12 +85,12 @@ export function FacetedFilterBar({
   // Below sm the count takes its own line; from sm up it sits at the end of its
   // row, so its width only changes the free gap. It ends the pills row while
   // pills show, and the controls row otherwise.
-  const countLine = (
+  const countLine = count ? (
     <span className="shrink-0 basis-full text-xs text-muted-foreground tabular-nums sm:ms-auto sm:basis-auto">{count}</span>
-  );
+  ) : null;
 
   return (
-    <div className="flex flex-col gap-2 border-b px-3 py-2.5">
+    <div className={cn("flex flex-col gap-2", !flush && "border-b px-3 py-2.5")}>
       {/* Wraps below sm: search, both status chips and Filter don't fit a
           390px line, so search takes its own line. From sm up the search is
           capped, so a change in the count's width goes to the count's
@@ -93,28 +98,13 @@ export function FacetedFilterBar({
           max-w-xs below xl because at 1024 only ~328px is left beside the
           controls and the changed view's count. */}
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md">
-          <Search aria-hidden className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          {/* pe-8 keeps the value clear of the absolutely-positioned clear
-              button; without it a long term runs underneath the ×. */}
-          <Input
-            aria-label={search.label}
-            value={search.value}
-            onChange={(e) => search.onChange(e.target.value)}
-            placeholder={search.placeholder}
-            className="h-8 ps-8 pe-8 font-mono text-base placeholder:font-sans sm:text-xs"
-          />
-          {search.value ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              onClick={() => search.onChange("")}
-              className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          aria-label={search.label}
+          value={search.value}
+          onValueChange={search.onChange}
+          placeholder={search.placeholder}
+          className={cn("grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md", flush && "sm:max-w-70 xl:max-w-70")}
+        />
 
         {chips}
 
@@ -134,13 +124,9 @@ export function FacetedFilterBar({
               <span className={cn("font-medium", p.mono && "font-mono")}>{p.value}</span>
             </Pill>
           ))}
-          <button
-            type="button"
-            onClick={onClearAll}
-            className="ms-1 inline-flex h-6 items-center rounded-md px-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
+          <Button variant="ghost" size="xs" onClick={onClearAll} className="ms-1 text-muted-foreground">
             Clear all
-          </button>
+          </Button>
           {countLine}
         </div>
       ) : null}
@@ -161,13 +147,12 @@ export function tagFacet(
     values: tags.map((t) => ({ value: t.value, count: t.count, color: t.color })),
     selected,
     onSelect,
-    mono: true,
     searchPlaceholder: "Search tags…",
     empty: canEdit ? (
       <>
         No library tags yet.{" "}
-        <Link href="/governance#tags" className="text-foreground underline-offset-4 hover:underline">
-          Add one in Governance
+        <Link href="/packages?tab=tags" className="text-foreground underline-offset-4 hover:underline">
+          Add a tag
         </Link>
       </>
     ) : (
@@ -186,7 +171,6 @@ export function tagPills(
     key: `tag:${t}`,
     field: "tag",
     value: t,
-    mono: true,
     color: tags.find((o) => o.value === t)?.color,
     onRemove: () => onSelect(selected.filter((x) => x !== t)),
   }));
@@ -215,7 +199,7 @@ function FilterMenu({ facets }: { facets: Facet[] }) {
     >
       <PopoverTrigger
         render={
-          <Button variant="outline" size="sm" className="shrink-0 gap-1.5 font-normal">
+          <Button variant="outline" className="shrink-0 font-normal">
             <ListFilter aria-hidden />
             Filter
             {count > 0 ? (
@@ -251,14 +235,15 @@ function FilterMenu({ facets }: { facets: Facet[] }) {
         ) : (
           <div className="flex flex-col">
             <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                size="icon-xs"
                 onClick={() => setView(null)}
                 aria-label="Back to filters"
-                className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="text-muted-foreground"
               >
                 <ChevronLeft className="size-4" />
-              </button>
+              </Button>
               <span className="text-label text-muted-foreground">{current.label}</span>
             </div>
             {isList(current) ? <ValueList facet={current} /> : current.picker}
@@ -291,7 +276,7 @@ function ValueList({ facet }: { facet: ListFacet }) {
     <div className="flex flex-col">
       {offered.length > 8 ? (
         <div className="border-b p-1.5">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={facet.searchPlaceholder} className="h-7 text-base sm:text-xs" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={facet.searchPlaceholder} />
         </div>
       ) : null}
       <ul className="flex max-h-64 flex-col overflow-y-auto py-1">
@@ -372,7 +357,7 @@ function Pill({ children, label, onRemove }: { children: React.ReactNode; label:
         type="button"
         onClick={onRemove}
         aria-label={label}
-        className="inline-flex size-4 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        className="inline-flex size-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <X className="size-3" />
       </button>

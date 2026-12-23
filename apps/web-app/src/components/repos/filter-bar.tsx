@@ -94,7 +94,6 @@ export function FilterBar({
       values: options.packages,
       selected: facets.packages,
       onSelect: (packages) => onChange({ ...facets, packages }),
-      mono: true,
       searchPlaceholder: "Search packages…",
       empty: "No packages.",
     },
@@ -108,7 +107,6 @@ export function FilterBar({
       selected: facets.usedIn ? [facets.usedIn] : [],
       onSelect: ([pkg]) => onChange({ ...facets, usedIn: pkg ?? null }),
       single: true,
-      mono: true,
       searchPlaceholder: "Search packages…",
       dropsWithOneValue: true,
     },
@@ -149,11 +147,10 @@ export function FilterBar({
       key: `pkg:${p}`,
       field: "package",
       value: p,
-      mono: true,
       onRemove: () => onChange({ ...facets, packages: facets.packages.filter((x) => x !== p) }),
     })),
     ...(facets.usedIn
-      ? [{ key: "used-in", field: "used in", value: facets.usedIn, mono: true, onRemove: () => onChange({ ...facets, usedIn: null }) }]
+      ? [{ key: "used-in", field: "used in", value: facets.usedIn, onRemove: () => onChange({ ...facets, usedIn: null }) }]
       : []),
     ...tagPills(options.tags, facets.tags, setTags),
     // Only `deprecated: false` gets a pill: `true` shows as the chip's pressed
@@ -181,6 +178,7 @@ export function FilterBar({
 
   return (
     <FacetedFilterBar
+      flush
       search={{
         value: facets.text,
         onChange: (text) => onChange({ ...facets, text }),
@@ -232,9 +230,9 @@ export function FilterBar({
           <>
             {inkCount(resultCount)} of {total.toLocaleString()} components
           </>
-        ) : (
+        ) : facets.usedIn ? (
           <>{total.toLocaleString()} components</>
-        )
+        ) : null
       }
       pills={pills}
       onClearAll={() => onChange(emptyFacets())}
@@ -310,7 +308,7 @@ function OccurrencePicker({ facets, onChange }: { facets: FacetState; onChange: 
                   setOp(symOp);
                   apply(symOp, value);
                 }}
-                className={cn("inline-flex size-5 items-center justify-center rounded text-xs transition-colors", active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("inline-flex size-5 items-center justify-center rounded-sm text-xs transition-colors", active ? "bg-muted font-medium text-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {sym}
               </button>
@@ -326,7 +324,7 @@ function OccurrencePicker({ facets, onChange }: { facets: FacetState; onChange: 
             apply(op, v);
           }}
           placeholder="count"
-          className="h-7 flex-1 text-base tabular-nums sm:text-xs"
+          className="flex-1 tabular-nums"
         />
       </div>
     </div>

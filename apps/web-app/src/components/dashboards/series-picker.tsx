@@ -5,30 +5,11 @@ import type { CohortSelector } from "@scoutui/web-shared";
 import { cohortKey } from "@scoutui/web-shared/client";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";
 import type { LegendSeries } from "@/components/dashboards/series-legend";
-import { count, GroupedSearch, marked, rowHover, Section } from "@/components/grouped-search";
+import { CheckRow, count, GroupedSearch, marked, rowHover, Section } from "@/components/grouped-search";
 import type { LibraryTag } from "@/lib/chart-builder-series";
 import { paletteToken } from "@/lib/chart-palette";
 import type { SeriesSearchResult } from "@/lib/identity-search";
 import { cn } from "@/lib/utils";
-
-/** A checkable row: the checkbox, an icon slot and the row's text. */
-function CheckRow({ checked, onToggle, icon, children, className }: { checked: boolean; onToggle: (input: HTMLInputElement) => void; icon: ReactNode; children: ReactNode; className?: string }) {
-  return (
-    <label className={cn("flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-2.5 py-1.5 text-xs", className)}>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onToggle(e.currentTarget)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.preventDefault();
-        }}
-        className="size-3.5 shrink-0 accent-foreground"
-      />
-      <span aria-hidden className="flex w-3.5 shrink-0 justify-center">{icon}</span>
-      {children}
-    </label>
-  );
-}
 
 /**
  * The chart builder's series column: a search box over a checklist of Tags, Your code (Local components) and Packages,
@@ -87,7 +68,7 @@ export function SeriesPicker({
   }
 
   const swatch = (sel: CohortSelector, fallback = "") => (
-    <CohortSwatch cohortKey={cohortKey(sel)} color={colors.get(cohortKey(sel)) ?? fallback} role={roles.get(cohortKey(sel))} />
+    <CohortSwatch color={colors.get(cohortKey(sel)) ?? fallback} role={roles.get(cohortKey(sel))} />
   );
 
   return (
@@ -95,12 +76,13 @@ export function SeriesPicker({
       inputId={inputId}
       inputRef={inputRef}
       label="Add a series"
-      placeholder="Add a series"
+      placeholder="Add a series…"
+      boxed={false}
       describedBy={describedBy}
       search={search}
       emptyText="Nothing scanned yet"
-      className="flex-1"
-      listClassName="flex-1"
+      className="flex-1 gap-1"
+      listClassName="-mx-2.5 flex-1"
       scrollerRef={scrollerRef}
       sections={(rows) => {
         const tags = rows.filter((r) => r.kind === "tag");
@@ -111,9 +93,9 @@ export function SeriesPicker({
               <Section title="Tags">
                 {tags.map((row) => (
                   <div key={`tag:${row.tagId}`} className={cn("flex min-w-0", rowHover)}>
-                    <CheckRow checked={isAdded(row.pick)} onToggle={(input) => toggle(input, row.pick)} icon={swatch(row.pick, tagColors.get(row.tagId))}>
+                    <CheckRow checked={isAdded(row.pick)} onToggle={(input) => toggle(input, row.pick)} icon={swatch(row.pick, tagColors.get(row.tagId))} className="text-sm">
                       <span className="min-w-0 flex-1 truncate font-medium">{marked(row.label, row.matched)}</span>
-                      <span className="shrink-0 text-muted-foreground">{count(row.packages, "package")}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{count(row.packages, "package")}</span>
                     </CheckRow>
                   </div>
                 ))}
@@ -127,6 +109,7 @@ export function SeriesPicker({
                       checked={isAdded(row.pick)}
                       onToggle={(input) => toggle(input, row.pick)}
                       icon={<Folder className="size-3.5 text-muted-foreground" strokeWidth={1.75} />}
+                      className="text-sm"
                     >
                       <span className="min-w-0 flex-1 truncate font-medium">{marked(row.label, row.matched)}</span>
                     </CheckRow>
@@ -140,7 +123,7 @@ export function SeriesPicker({
       renderPackage={(group, slot) => {
         const sel: CohortSelector = { kind: "package", packageName: group.packageName };
         return (
-          <CheckRow checked={isAdded(sel)} onToggle={(input) => toggle(input, sel)} icon={slot.icon} className={slot.className}>
+          <CheckRow checked={isAdded(sel)} onToggle={(input) => toggle(input, sel)} icon={slot.icon} className={cn(slot.className, "font-sans text-sm font-medium")}>
             {slot.children}
           </CheckRow>
         );
@@ -148,8 +131,9 @@ export function SeriesPicker({
       renderComponent={(row, slot) => {
         const added = isAdded(row.pick);
         return (
-          <CheckRow checked={added} onToggle={(input) => toggle(input, row.pick)} icon={added ? swatch(row.pick) : null} className={slot.className}>
+          <CheckRow checked={added} onToggle={(input) => toggle(input, row.pick)} className={cn(slot.className, "font-sans text-sm")}>
             {slot.children}
+            {added ? <span aria-hidden className="shrink-0">{swatch(row.pick)}</span> : null}
           </CheckRow>
         );
       }}

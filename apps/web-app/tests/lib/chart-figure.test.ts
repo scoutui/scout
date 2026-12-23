@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CohortPoint, CohortSelector, CohortSeries, DashboardConfig, DashboardView } from "@scoutui/web-shared";
+import { type CohortPoint, type CohortSelector, type CohortSeries, type DashboardConfig, type DashboardView, type DigestScan, deriveGovernanceTracking, type GovernanceRecord } from "@scoutui/web-shared";
+import { component, packageExport } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { chartFigure, type ChartFigure, type FigureText } from "@/lib/chart-figure";
 import { figureTexts } from "../helpers/figure-texts";
 
@@ -40,6 +41,7 @@ const colors: Record<string, string> = {
   "var(--viz-cat-5)": "#c45bd6",
   "var(--viz-local)": "#b5b8bd",
   "var(--viz-deprecated)": "#d9822b",
+  "var(--viz-other)": "#8a8d93",
   background: "#ffffff",
   ink: "#1c1d20",
   muted: "#5d6067",
@@ -157,7 +159,7 @@ describe("chartFigure", () => {
       "bars: title, subtitle, each bar's name and value, and footer",
       config("bars"),
       barsView,
-      ["All repos · latest scans", ...["Button · @example/ui", "125", "@example/web", "50"]],
+      ["All repos · latest scans", ...["Button · @example/ui", "125 · 71.4%", "@example/web", "50 · 28.6%"]],
     ],
   ];
 
@@ -179,6 +181,13 @@ describe("chartFigure", () => {
     });
   });
 
+  it("puts the year on the first date on the time axis and the first one there's room for in a new year", () => {
+    const days = ["2025-09-01", "2025-12-31", "2026-01-02", "2026-03-15", "2026-06-01", "2026-11-13"];
+    const years: CohortSeries[] = [{ ...web, points: days.map((day, value) => ({ t: `${day}T08:00:00Z`, value })) }];
+    const { xLabels } = drawn(config("trend"), { kind: "series", series: years, coverage });
+    expect(lines(xLabels)).toEqual(["1 Sep 2025", "31 Dec", "15 Mar 2026", "1 Jun", "13 Nov"]);
+  });
+
   it("gives a line drawn from part of the chart the colour it has in the whole chart", () => {
     const wholeView: DashboardView = { kind: "series", series: countSeries.map((s, i) => (i === 0 ? { ...s, role: "deprecated" as const } : s)), coverage };
     const whole = drawn(config("trend"), wholeView);
@@ -198,7 +207,7 @@ describe("chartFigure", () => {
     expect(part.marks.lines.map((l) => l.color)).toEqual([whole.marks.lines[1]?.color]);
   });
 
-  it("draws one line per trend series from its own first point, even with six series", () => {
+  it("draws the first five of six trend series, each from its own first point", () => {
     const six: CohortSeries[] = ["a", "b", "c", "d", "e", "f"].map((name, i) => ({
       cohortKey: `package:@example/${name}`,
       label: `@example/${name}`,
@@ -207,7 +216,7 @@ describe("chartFigure", () => {
     }));
     const sixConfig: DashboardConfig = { ...config("trend"), cohorts: six.map((s) => ({ kind: "package", packageName: s.label })) };
     const result = drawn(sixConfig, { kind: "series", series: six, coverage });
-    expect(result.marks.kind === "lines" ? result.marks.lines : []).toHaveLength(6);
+    expect(result.marks.kind === "lines" ? result.marks.endLabels.map((l) => l.name.text) : []).toEqual(["@example/e", "@example/d", "@example/c", "@example/b", "@example/a"]);
 
     const trend = drawn(config("trend"), trendView);
     if (trend.marks.kind !== "lines") throw new Error("expected lines");
@@ -228,14 +237,27 @@ describe("chartFigure", () => {
     expect(last?.top).toHaveLength(3);
   });
 
-  it("draws bars largest first, each named with its value", () => {
+  it("draws bars largest first in teal, each named with its uses and their share", () => {
     const result = drawn(config("bars"), barsView);
     if (result.marks.kind !== "bars") throw new Error("expected bars");
     expect(result.marks.bars.map((b) => [b.name.text, b.value.text, b.color])).toEqual([
-      ["Button · @example/ui", "125", "#7a3fd1"],
-      ["@example/web", "50", "#008080"],
+      ["Button · @example/ui", "125 · 71.4%", "#008080"],
+      ["@example/web", "50 · 28.6%", "#008080"],
     ]);
     expect(result.marks.bars[1]?.rect.width).toBeCloseTo((result.marks.bars[0]?.rect.width ?? 0) * 0.4);
+  });
+
+  const legacy = { cohortKey: "component:old", label: "Button · @example/legacy", color: "", role: "deprecated" as const };
+  const kits = { cohortKey: "tag:kits", label: "ui-kits", color: "", role: "deprecated" as const };
+  const deprecatedCases: Array<[string, DashboardConfig["chartType"], DashboardView, (result: ChartFigure) => unknown]> = [
+    ["a trend", "trend", { kind: "series", series: [legacy, kits].map((s, i) => ({ ...s, points: [{ t: MORNING, value: 9 - i }, { t: LATER, value: 9 - i }] })), coverage }, ({ marks }) => marks.kind === "lines" && marks.endLabels.map((l) => [l.name.text, ...l.details.map((d) => d.text)].join(" · "))],
+    ["a stacked chart", "stacked-share", { kind: "series", series: [legacy, kits].map((s, i) => ({ ...s, points: [{ t: MORNING, value: 9 - i }, { t: LATER, value: 9 - i }] })), coverage }, ({ legend }) => legend.map((l) => `${l.label}${l.mark}`)],
+    ["bars", "bars", { kind: "snapshot", points: [legacy, kits].map((s, i) => ({ ...s, value: 9 - i, componentCount: 1 })) }, ({ marks }) => marks.kind === "bars" && marks.bars.map((b) => `${b.name.text}${b.name.mark}`)],
+  ];
+
+  it.each(deprecatedCases)("says which series are deprecated in %s", (_, chartType, view, labels) => {
+    const selected: CohortSelector[] = [{ kind: "component", componentId: "old" }, { kind: "tag", tagId: "kits", deprecatedOnly: true }];
+    expect(labels(drawn({ ...config(chartType), cohorts: selected }, view))).toEqual(["Button · @example/legacy · Deprecated", "ui-kits · deprecated only"]);
   });
 
   const manyBars = (n: number): DashboardView => ({
@@ -383,12 +405,13 @@ describe("chartFigure", () => {
   const manyFigure = (chartType: DashboardConfig["chartType"], n: number) =>
     drawn(manyConfig(chartType, many(n)), { kind: "series", series: many(n), coverage });
 
-  it("names the ten lines with the highest latest value, apart and inside the plot, and colours every line in turn", () => {
+  const turn = ["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-cat-5)"].map((token) => colors[token]);
+
+  it("draws a trend's first five lines, each in its own colour, and names them apart and inside the plot", () => {
     const result = manyFigure("trend", 12);
     if (result.marks.kind !== "lines") throw new Error("expected lines");
-    expect(result.marks.endLabels.map((l) => l.name.text)).toEqual(Array.from({ length: 10 }, (_, i) => `@example/p${11 - i}`));
-    const turn = ["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-cat-5)"].map((token) => colors[token]);
-    expect(result.marks.lines.map((l) => l.color)).toEqual(many(12).map((_, i) => turn[i % turn.length]));
+    expect(result.marks.endLabels.map((l) => l.name.text)).toEqual(["@example/p4", "@example/p3", "@example/p2", "@example/p1", "@example/p0"]);
+    expect(result.marks.lines.map((l) => l.color)).toEqual(turn);
     result.marks.endLabels.slice(1).forEach((label, i) => {
       expect(label.name.y - (result.marks.kind === "lines" ? (result.marks.endLabels[i]?.name.y ?? 0) : 0)).toBeGreaterThanOrEqual(18);
     });
@@ -398,7 +421,7 @@ describe("chartFigure", () => {
     }
   });
 
-  it("names ten same-named lines from long packages inside the plot, each with its package and path on one line beneath", () => {
+  it("names five same-named lines from long packages inside the plot, each with its package and path on one line beneath", () => {
     const packageOf = (i: number) => (i % 2 === 0 ? "@example/a-package-too-long-to-share-a-line" : "@example/another-package-too-long-for-one");
     const tall: CohortSeries[] = Array.from({ length: 10 }, (_, i) => ({
       cohortKey: `component:c${i}`,
@@ -417,33 +440,90 @@ describe("chartFigure", () => {
       ...widths,
     });
     if (result?.marks.kind !== "lines") throw new Error("expected lines");
-    expect(endLabelTexts(result)).toEqual(Array.from({ length: 10 }, (_, i) => ["SkeletonItem", `${20 - i}`, `${packageOf(i)} · folder-${i}`]));
+    expect(endLabelTexts(result)).toEqual(Array.from({ length: 5 }, (_, i) => ["SkeletonItem", `${20 - i}`, `${packageOf(i)} · folder-${i}`]));
     for (const text of result.marks.endLabels.flatMap((l) => [l.name, ...l.details])) {
       expect(text.y).toBeGreaterThanOrEqual(result.plot.y);
       expect(text.y).toBeLessThanOrEqual(result.plot.y + result.plot.height);
     }
   });
 
-  it("keeps the colour the whole chart gives a line drawn on its own, and names it", () => {
+  const ticked = (chartType: DashboardConfig["chartType"], lines: Array<string | null> | undefined, savedLines?: Array<string | null>) => {
     const series = many(12);
     const result = chartFigure({
       title: "Button adoption",
-      config: manyConfig("trend", series),
-      view: { kind: "series", series: series.slice(8, 9), coverage },
-      whole: { kind: "series", series, coverage },
+      config: { ...manyConfig(chartType, series), ...(savedLines ? { lines: savedLines } : {}) },
+      view: { kind: "series", series, coverage },
+      lines,
       host: "scout.example.com",
       exportedAt: new Date(2026, 9, 4, 12),
       colors,
       ...widths,
     });
-    if (result?.marks.kind !== "lines") throw new Error("expected lines");
-    expect(result.marks.lines.map((l) => l.color)).toEqual([colors["var(--viz-cat-4)"]]);
-    expect(endLabelTexts(result)).toEqual([["@example/p8", "8"]]);
+    if (result === null) throw new Error("expected a figure");
+    return result;
+  };
+
+  it("draws only the ticked lines, each in its slot's colour, and names them", () => {
+    const result = ticked("trend", [null, "package:@example/p9", null, "package:@example/p7", null]);
+    if (result.marks.kind !== "lines") throw new Error("expected lines");
+    expect(result.marks.lines.map((l) => l.color)).toEqual([colors["var(--viz-cat-4)"], colors["var(--viz-cat-2)"]]);
+    expect(endLabelTexts(result)).toEqual([["@example/p9", "9"], ["@example/p7", "7"]]);
   });
 
-  it("lists a stacked chart's ten largest series", () => {
+  it("draws the lines its config saves when the page ticks none", () => {
+    const result = ticked("trend", undefined, ["package:@example/p11"]);
+    expect(endLabelTexts(result)).toEqual([["@example/p11", "11"]]);
+  });
+
+  it("stacks a chart's five drawn series under an Everything else band holding the rest, which lists last", () => {
     const result = manyFigure("stacked-share", 12);
-    expect(result.legend.map((e) => e.label)).toEqual(Array.from({ length: 10 }, (_, i) => `@example/p${11 - i}`));
+    expect(result.legend.map((e) => [e.label, e.value, e.color])).toEqual([
+      ...([[4, "6.1%"], [3, "4.5%"], [2, "3%"], [1, "1.5%"], [0, "0%"]] as const).map(([i, share]) => [`@example/p${i}`, share, turn[i]]),
+      ["Everything else", "84.8%", colors["var(--viz-other)"]],
+    ]);
+    if (result.marks.kind !== "areas") throw new Error("expected areas");
+    expect(result.marks.areas.map((a) => a.color)).toEqual([...turn, colors["var(--viz-other)"]]);
+    for (const p of result.marks.areas.at(-1)?.top ?? []) expect(p.y).toBeCloseTo(result.plot.y);
+    const fifth = result.marks.areas[4]?.top.at(-1)?.y ?? 0;
+    expect(fifth).toBeCloseTo(result.plot.y + result.plot.height * (1 - 10 / 66));
+  });
+
+  it("stacks the ticked series of a stacked chart, each a share of every series", () => {
+    const result = ticked("stacked-share", ["package:@example/p11", null, null, null, null]);
+    expect(result.legend.map((e) => [e.label, e.value])).toEqual([
+      ["@example/p11", "16.7%"],
+      ["Everything else", "83.3%"],
+    ]);
+  });
+
+  it("stacks the ticked series in series order, under Everything else, whatever slots they hold", () => {
+    const result = ticked("stacked-share", ["package:@example/p9", null, "package:@example/p2", "package:@example/p7", null]);
+    if (result.marks.kind !== "areas") throw new Error("expected areas");
+    expect(result.marks.areas.map((a) => a.color)).toEqual(["var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-primary)", "var(--viz-other)"].map((token) => colors[token]));
+  });
+
+  it("draws a migration's replacement among its five lines when it has more old parts than fit", () => {
+    const parts = ["Alert", "Badge", "Button", "Card", "Dialog", "Input", "Select"];
+    const scans: DigestScan[] = [MORNING, LATER].map((t, n) => ({
+      meta: { scanId: `s${n}`, committedAt: t, arrivedAt: t, repo: { id: "r1" } },
+      components: [
+        ...parts.map((name, i) => component(packageExport("@acme/old", name), { stats: { occurrenceCount: 40 - i - n, fileCount: 1 }, usage: "direct" })),
+        component(packageExport("@acme/new", "NewButton"), { stats: { occurrenceCount: 1 + n, fileCount: 1 }, usage: "direct" }),
+      ],
+    }));
+    const records: GovernanceRecord[] = parts.map((name) => ({
+      id: `g-${name}`,
+      grain: "component",
+      targetPackage: "@acme/old",
+      targetExport: name,
+      disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "NewButton" } },
+      createdAt: "2026-01-01T00:00:00Z",
+      updatedAt: "2026-01-01T00:00:00Z",
+    }));
+    const [migration] = deriveGovernanceTracking(records, scans, { kind: "all" });
+    if (!migration?.lines) throw new Error("expected a migration drawn line by line");
+    const result = drawn(migration.config, { kind: "series", series: migration.lines.series, coverage: migration.coverage });
+    expect(endLabelTexts(result)?.map(([name]) => name)).toEqual(["Alert · Deprecated", "Badge · Deprecated", "Button · Deprecated", "Card · Deprecated", "NewButton · @acme/new"]);
   });
 
   it.each([["trend", 12] as const, ["stacked-share", 10] as const])("keeps a %s chart's plot as tall with 50 series as with %i", (chartType, fewer) => {

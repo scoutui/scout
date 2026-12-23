@@ -1,5 +1,5 @@
 ---
-description: "Sign the Scout CLI in to a dashboard so scout scan uploads as you, and control which dashboard your uploads go to."
+description: "Sign the Scout CLI in to a dashboard so your scans upload as you, and control which dashboard your uploads go to."
 sidebar_label: "Authenticate uploads"
 ---
 
@@ -7,7 +7,7 @@ sidebar_label: "Authenticate uploads"
 
 Sign the CLI in to your dashboard so `scout scan` can upload scans as you. For uploads from a CI job, where nobody can open a browser, see [Run a scan and upload in CI](/docs/guides/run-in-ci) instead.
 
-You need the CLI installed ([Install the CLI](/docs/guides/install)) and a running dashboard ([Run the dashboard locally](/docs/guides/run-the-dashboard-locally) or [Deploy the dashboard](/docs/guides/deploy-the-dashboard)). To upload, you need the Editor or Admin role on the dashboard ([Manage people and roles](/docs/guides/manage-people-and-roles)).
+You need the CLI installed, as [Install the CLI](/docs/guides/install) describes, and a running dashboard: see [Run the dashboard locally](/docs/guides/run-the-dashboard-locally) or [Deploy the dashboard](/docs/guides/deploy-the-dashboard). To upload, you need the Editor or Admin role on the dashboard. See [Manage people and roles](/docs/guides/manage-people-and-roles).
 
 ## Sign in
 
@@ -17,7 +17,7 @@ You need the CLI installed ([Install the CLI](/docs/guides/install)) and a runni
    npx scout auth login --host https://scout.example.com
    ```
 
-   Without a scheme the CLI assumes `https://`, so write a local dashboard out in full as `http://localhost:3000`. The CLI accepts plain `http://` only for `localhost`, `127.0.0.1` and `[::1]`.
+   Without a scheme the CLI assumes `https://`, so write a local dashboard out in full as `http://localhost:3000`. The CLI accepts plain `http://` only for `localhost`, `127.0.0.1`, and `[::1]`.
 
 2. The CLI prints a code and opens your browser:
 
@@ -51,16 +51,16 @@ The CLI saves your session in the system keychain. When it can't use one, for ex
 Your sign-in ends when the first of these happens:
 
 - You run `auth logout`.
-- An Admin [removes you](/docs/guides/manage-people-and-roles#remove-someone) on the dashboard's **People** page.
+- An Admin [removes you](/docs/guides/manage-people-and-roles#remove-someone) on the **People** tab of the dashboard's **Settings**.
 - You don't use it for 30 days. Every upload and every `auth status` counts as use.
 - 90 days pass since you signed in, however often you use it.
 - You sign out of your identity provider, if the dashboard [receives back-channel logouts](/docs/guides/deploy-the-dashboard#end-sessions-when-people-sign-out-of-the-provider) from it.
 
-When it ends, `scan` and `auth status` tell you to sign in again (see [Check or end your sign-in](#check-or-end-your-sign-in)). Don't use a personal sign-in in CI: it ends after 90 days at most. Use a CI upload token instead: see [Run a scan and upload in CI](/docs/guides/run-in-ci).
+When it ends, `scan` and `auth status` say to sign in again. See [Check or end your sign-in](#check-or-end-your-sign-in). Don't use a personal sign-in in CI: it ends after 90 days at most. Use a CI upload token instead: see [Run a scan and upload in CI](/docs/guides/run-in-ci).
 
 ## Name the host you upload to
 
-`scan` sends the scan to the first of these that is set: the `--host` flag, the `SCOUTUI_HOST` environment variable, the `host` field in `scout.config.json`, and finally your default host.
+`scan` sends the scan to the first of these that's set: the `--host` flag, the `SCOUTUI_HOST` environment variable, the `host` field in `scout.config.json`, and finally your default host.
 
 Your default host is the first dashboard you signed in to, and signing in to another one doesn't change it. If you use more than one dashboard, name the host every time: add `"host": "https://scout.example.com"` to the repo's `scout.config.json`, or pass `--host` to `scan`.
 
@@ -82,9 +82,9 @@ If the dashboard stops accepting your session, `auth status` prints this instead
 Error: Session for https://scout.example.com is no longer valid. Run scout auth login --host https://scout.example.com.
 ```
 
-Run the `auth login` command it names. If `auth status` prints `Error: Couldn't reach <host>. Check your connection and try again.`, you are still signed in: check your network and try again.
+Run the `auth login` command it names. If `auth status` prints `Error: Couldn't reach <host>. Check your connection and try again.`, you're still signed in: check your network and try again.
 
-To sign out, run `npx scout auth logout --host <url>`. It ends the session on the dashboard and removes it from your computer. If the dashboard can't be reached, your session stays saved so you can try again.
+To sign out, run `npx scout auth logout --host <url>`. It ends the session on the dashboard and removes it from your computer. If the CLI can't reach the dashboard, your session stays saved so you can try again.
 
 To upload as a different account, sign out, then sign in again. If the approval page still shows the old account, press **Use another account**.
 

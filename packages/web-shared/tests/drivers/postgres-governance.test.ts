@@ -177,12 +177,6 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver governance on the pag
         components: [{ componentId: button.id, deprecated: true }, { componentId: card.id, deprecated: false }],
       });
       expect(await driver.listComponents()).toMatchObject([{ componentId: button.id, deprecated: true }, { componentId: card.id, deprecated: false }]);
-      expect(await driver.getCrossRepoComponent(button.id)).toMatchObject({
-        deprecatedAnywhere: true, migrationStatus: retired, governedByRecordId: record.id, usages: [{ repoId: "sample-app", deprecated: true }],
-      });
-      expect(await driver.getCrossRepoComponent(card.id)).toMatchObject({
-        deprecatedAnywhere: false, migrationStatus: active, governedByRecordId: null, usages: [{ repoId: "sample-app", deprecated: false }],
-      });
     });
   });
 
@@ -210,13 +204,9 @@ describe.skipIf(!process.env.DATABASE_URL)("PostgresDriver governance on the pag
       await publishScan(pool, artifact({ repoId: "repo-a", scanId: "older", scannedAt: "2026-06-01T00:00:00.000Z", components: [attributed], occurrences: [resolvedAt(attributed, "src/App.tsx")] }), { uploadedByUserId: null });
       await publishScan(pool, artifact({ repoId: "repo-b", scanId: "newer", scannedAt: "2026-06-02T00:00:00.000Z", components: [unattributed], occurrences: [resolvedAt(unattributed, "src/App.tsx")] }), { uploadedByUserId: null });
       const driver = new PostgresDriver(pool);
-      const record = await driver.createGovernance({ grain: "component", targetPackage: "@example/ui", targetExport: "x-card", disposition });
-      expect(await driver.getCrossRepoComponent(attributed.id)).toMatchObject({
-        packageName: null,
-        migrationStatus: retired,
-        governedByRecordId: record.id,
-        usages: [{ repoId: "repo-a", deprecated: true }, { repoId: "repo-b", deprecated: false }],
-      });
+      await driver.createGovernance({ grain: "component", targetPackage: "@example/ui", targetExport: "x-card", disposition });
+      expect(await driver.listComponents()).toMatchObject([{ componentId: attributed.id, packageName: null, deprecated: true }]);
+      expect(await driver.getPackage("@example/ui")).toMatchObject({ deprecatedCount: 1, components: [{ componentId: attributed.id, deprecated: true }] });
     });
   });
 });

@@ -1,8 +1,7 @@
 import Link from "next/link";
-import { BackLink } from "@/components/ui/back-link";
 import { notFound, redirect } from "next/navigation";
 import { AlertTriangle, Clock, SearchX } from "lucide-react";
-import { changeByRange, cohortChange, componentDisambiguators, leftOutCohorts, renderDashboard, unknownCohortKeys, type ChangeByRange, type Dashboard, type DashboardMetric, type DashboardScope, type DashboardView, type GovernanceTracking, type LeftOutCohort } from "@scoutui/web-shared";
+import { changeByRange, cohortChange, componentDisambiguators, leftOutCohorts, renderDashboard, unknownCohortKeys, type ChangeByRange, type Dashboard, type DashboardScope, type DashboardView, type GovernanceTracking, type LeftOutCohort } from "@scoutui/web-shared";
 import { getPool } from "@/db/client";
 import { getStorage } from "@/lib/storage";
 import { chartResultsNotice, chartResultsUnavailable } from "@/lib/read-model-progress";
@@ -10,31 +9,58 @@ import { readModelPage, readModelTitle } from "@/lib/read-model-page";
 import { ChartResultsState, ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { ChartTitleLabel } from "@/components/dashboards/chart-title-label";
 import { LinkedDashboardChart } from "@/components/dashboards/dashboard-chart";
+import { RememberPage } from "@/components/nav/remember-page";
 import { EmptyState } from "@/components/ui/empty-state";
 import { DashboardScopeBadge } from "@/components/dashboards/dashboard-scope-badge";
-import { DashboardMetricToggle } from "@/components/dashboards/dashboard-metric-toggle";
 import { ChartExportProvider } from "@/components/dashboards/chart-export-context";
 import { ChartMenu } from "@/components/dashboards/chart-menu";
 import { ChartVisibilityLabel } from "@/components/dashboards/chart-visibility";
-import { DeleteDashboardButton } from "@/components/dashboards/delete-dashboard-button";
 import { privateChart } from "@/components/dashboards/private-chart";
-import { TrackingReadout } from "@/components/dashboards/tracking-rows";
+import { ChartTrackingReadout } from "@/components/dashboards/chart-tracking-readout";
 import { LeftOutSeriesNotice } from "@/components/dashboards/left-out-series-notice";
-import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
-import { derivedChartHref } from "@/lib/derived-dashboards";
+import { componentsByLine, derivedChartHref, type UsedComponent } from "@/lib/derived-dashboards";
 import { chartSkippedNotices, loadChartDigests } from "@/lib/dashboard-load";
-import { chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
+import { chartMetric, chartRange, isEmptyView } from "@/lib/dashboard-chart-data";
 import { buttonVariants } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
 import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata({ params }: { params: Promise<{ dashboardId: string }> }) {
+/** What a migration or retirement moves away from, as its page heading reads. */
+function trackingSource({ fromCount, fromLabel }: GovernanceTracking): string {
+  return fromCount ? `${fromCount.components} components${fromCount.packageName ? ` · ${fromCount.packageName}` : ""}` : fromLabel;
+}
+
+/** A migration or retirement's title: what it moves away from, and what to, as its page heading reads. */
+function trackingTitle(entry: GovernanceTracking): string {
+  return `${entry.kind === "migration" ? "Migration" : "Retirement"}: ${trackingSource(entry)}${entry.toLabel ? ` → ${entry.toLabel}` : ""}`;
+}
+
+/** The scope a migration or retirement page counts in: one repo with `?repo=`, else every repo. */
+function trackingScopeOf(sp: Record<string, string | string[] | undefined>): DashboardScope {
+  // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
+  const repoParam = sp["repo"];
+  return typeof repoParam === "string" && repoParam ? { kind: "repo", repoId: repoParam } : { kind: "all" };
+}
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ dashboardId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { dashboardId } = await params;
   const id = decodeURIComponent(dashboardId);
-  if (id.startsWith("migration:") || id.startsWith("retirement:")) return { title: "Chart" };
+  if (id.startsWith("migration:") || id.startsWith("retirement:")) {
+    const scope = trackingScopeOf(await searchParams);
+    const tracking = await readModelPage(getStorage(), snapshot => snapshot.getStoredTracking(scope));
+    const entry = tracking.state === "ready" ? tracking.value?.find((t) => t.id === id) : undefined;
+    return { title: entry ? trackingTitle(entry) : "Chart" };
+  }
   const page = await readModelPage(getStorage(), snapshot => snapshot.getDashboard(id));
   if (page.state !== "ready") return { title: readModelTitle(page.state) };
   const dashboard = page.value;
@@ -58,9 +84,7 @@ export default async function DashboardViewPage({
   const metricParam = Array.isArray(rawMetric) ? rawMetric[0] : rawMetric;
   // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
   const rangeParam = chartRange(sp["range"]);
-  // biome-ignore lint/complexity/useLiteralKeys: index-signature access requires bracket notation (noPropertyAccessFromIndexSignature)
-  const repoParam = sp["repo"];
-  const trackingScope: DashboardScope = typeof repoParam === "string" && repoParam ? { kind: "repo", repoId: repoParam } : { kind: "all" };
+  const trackingScope = trackingScopeOf(sp);
 
   const governancePage = id.startsWith("migration:") || id.startsWith("retirement:");
   const identity = await identify({ browser: true });
@@ -102,6 +126,7 @@ export default async function DashboardViewPage({
   let change: ChangeByRange | undefined;
   let paths: Record<string, string> = {};
   let leftOut: LeftOutCohort[] = [];
+  let used: { repoId: string; byKey: Record<string, UsedComponent[]> } | undefined;
   if (page.value.kind === "tracking") {
     const { tracking, registry, governance } = page.value;
     const entry = tracking?.find((t) => t.id === id);
@@ -117,6 +142,11 @@ export default async function DashboardViewPage({
     }
     if (!governance.some((r) => entry.recordIds.includes(r.id))) notFound();
     derivedEntry = entry;
+    if (trackingScope.kind === "repo") {
+      const rows = await readModelPage(getStorage(), snapshot => snapshot.listComponentsForRepo(trackingScope.repoId, ""));
+      const byKey = rows.state === "ready" ? componentsByLine(entry, rows.value) : {};
+      if (Object.keys(byKey).length > 0) used = { repoId: trackingScope.repoId, byKey };
+    }
     dashboard = {
       id,
       name: entry.name,
@@ -135,9 +165,8 @@ export default async function DashboardViewPage({
     const { digests, names, tags, governance } = page.value;
     missingRepo = page.value.missingRepo;
     dashboard = page.value.dashboard;
-    const metricOverride: DashboardMetric =
-      metricParam === "share" || metricParam === "count" ? metricParam : dashboard.config.metric;
-    dashboard = { ...dashboard, config: { ...dashboard.config, metric: metricOverride } };
+    const metric = chartMetric(dashboard.config.chartType, metricParam === "share" || metricParam === "count" ? metricParam : dashboard.config.metric);
+    dashboard = { ...dashboard, config: { ...dashboard.config, metric } };
     const asOf = new Date().toISOString();
     view = renderDashboard(dashboard.config, digests, tags, asOf, governance, names);
     paths = componentDisambiguators(dashboard.config.cohorts, [...digests, ...names]);
@@ -148,95 +177,89 @@ export default async function DashboardViewPage({
   }
   const notice = derivedEntry ? await chartResultsNotice(getPool(), true) : null;
   const config = dashboard.config;
-  const metric = config.metric;
+  const range = rangeParam ?? config.range ?? "all";
   const skipped = page.value.kind === "saved" ? chartSkippedNotices(config, page) : { fallbacks: [], gaps: [] };
 
   const derived = governancePage;
   const canEdit = can(identity, "edit");
   const canChange = !derived && can(identity, "edit", { chart: dashboard });
-  const showMetricToggle = !governancePage && config.chartType !== "stacked-share";
+  const mine = identity?.kind === "person" && identity.userId === dashboard.createdByUserId;
   const counted = derivedEntry?.fromCount;
-  const title = derivedEntry
-    ? `${derivedEntry.kind === "migration" ? "Migration" : "Retirement"}: ${counted ? `${counted.components} components${counted.packageName ? ` · ${counted.packageName}` : ""}` : derivedEntry.fromLabel}${derivedEntry.toLabel ? ` → ${derivedEntry.toLabel}` : ""}`
-    : dashboard.name;
+  const title = derivedEntry ? trackingTitle(derivedEntry) : dashboard.name;
 
   return (
     <div>
-      <div className="mb-2">
-        <BackLink href="/charts">Charts</BackLink>
-      </div>
-
+      <RememberPage type={derivedEntry?.kind ?? "chart"} id={id} name={derivedEntry ? trackingSource(derivedEntry) : dashboard.name} />
       <ChartExportProvider title={title}>
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-xl font-semibold tracking-headline sm:text-2xl">
-              {derivedEntry ? (
+        <PageHeader
+          className="mb-6"
+          crumbs={derivedEntry && trackingScope.kind === "repo"
+            ? [{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(trackingScope.repoId)}?tab=migrations`, label: trackingScope.repoId }]
+            : [derived ? { href: "/migrations", label: "Migrations" } : { href: "/charts", label: "Charts" }]}
+          title={derivedEntry ? (
+            <>
+              {derivedEntry.kind === "migration" ? "Migration: " : "Retirement: "}
+              {counted ? (
                 <>
-                  {derivedEntry.kind === "migration" ? "Migration: " : "Retirement: "}
-                  {counted ? (
+                  {counted.components} components
+                  {counted.packageName ? (
                     <>
-                      {counted.components} components
-                      {counted.packageName ? (
-                        <>
-                          {" · "}
-                          <span className="font-mono tracking-normal"><ChartTitleLabel text={counted.packageName} /></span>
-                        </>
-                      ) : null}
-                    </>
-                  ) : (
-                    <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.fromLabel} /></span>
-                  )}
-                  {derivedEntry.toLabel ? (
-                    <>
-                      <span className="sr-only"> replaced by </span>
-                      <span aria-hidden className="text-muted-foreground">
-                        {" → "}
-                      </span>
-                      <span className="font-mono tracking-normal"><ChartTitleLabel text={derivedEntry.toLabel} /></span>
+                      {" · "}
+                      <ChartTitleLabel text={counted.packageName} />
                     </>
                   ) : null}
                 </>
               ) : (
-                dashboard.name
+                <ChartTitleLabel text={derivedEntry.fromLabel} />
               )}
-            </h1>
-            {derivedEntry ? (
-              <div className="mt-1">
-                <TrackingReadout entry={derivedEntry} />
-              </div>
-            ) : null}
-            {dashboard.description ? (
-              <p className="mt-1 max-w-prose text-sm text-muted-foreground">{dashboard.description}</p>
-            ) : null}
-            <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-              <span>{CHART_KIND_LABEL[config.chartType]}</span>
-              <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
-              {dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
-              {derived ? null : (
-                <ChartVisibilityLabel
-                  visibility={dashboard.visibility}
-                  mine={identity?.kind === "person" && identity.userId === dashboard.createdByUserId}
-                />
-              )}
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {showMetricToggle ? <DashboardMetricToggle metric={metric} /> : null}
-            {canChange ? (
-              <>
-                <Link href={`/charts/${encodeURIComponent(dashboard.id)}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+              {derivedEntry.toLabel ? (
+                <>
+                  <span className="sr-only"> replaced by </span>
+                  <span aria-hidden className="text-muted-foreground">
+                    {" → "}
+                  </span>
+                  <ChartTitleLabel text={derivedEntry.toLabel} />
+                </>
+              ) : null}
+            </>
+          ) : (
+            dashboard.name
+          )}
+          actions={
+            <>
+              {canChange ? (
+                <Link href={`/charts/${encodeURIComponent(dashboard.id)}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
                   Edit
                 </Link>
-                <DeleteDashboardButton id={dashboard.id} />
-              </>
-            ) : null}
-            <ChartMenu
-              id={dashboard.id}
-              canDuplicate={!derived && canEdit}
-              visibility={canChange ? dashboard.visibility : null}
-            />
-          </div>
-        </div>
+              ) : null}
+              <ChartMenu
+                id={dashboard.id}
+                canDuplicate={!derived && canEdit}
+                visibility={canChange ? dashboard.visibility : null}
+                canDelete={canChange}
+              />
+            </>
+          }
+          belowTitle={
+            <>
+              {derivedEntry ? <ChartTrackingReadout entry={derivedEntry} range={range} /> : null}
+              {dashboard.description ? <p className="mb-1 max-w-2xl text-sm">{dashboard.description}</p> : null}
+            </>
+          }
+          meta={
+            <>
+              {config.scope.kind === "repo" && !missingRepo ? (
+                <Link href={`/repos/${encodeURIComponent(config.scope.repoId)}`} className="underline-offset-4 hover:underline">
+                  {config.scope.repoId}
+                </Link>
+              ) : (
+                <DashboardScopeBadge scope={config.scope} missing={missingRepo?.missing} />
+              )}
+              {dashboard.createdBy ? <span>Created by {dashboard.createdBy}</span> : null}
+              {!derived && (mine || dashboard.visibility === "private") ? <ChartVisibilityLabel visibility={dashboard.visibility} mine={mine} /> : null}
+            </>
+          }
+        />
 
         {notice ? (
           <div className="mb-6">
@@ -291,24 +314,9 @@ export default async function DashboardViewPage({
             description={canChange ? "Edit the chart to pick them again." : undefined}
           />
         ) : (
-          /* A table runs flush to the panel edge; plotted charts sit inset. */
-          <div className={config.chartType === "table" ? "panel overflow-hidden" : "panel p-4"}>
-            <LinkedDashboardChart config={config} view={view} range={rangeParam ?? config.range ?? "all"} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} />
-          </div>
+          <LinkedDashboardChart title={title} pickMetric={!derived} config={config} view={view} range={range} change={change} migration={derivedEntry?.kind === "migration"} paths={paths} used={used} />
         )}
       </ChartExportProvider>
-
-      {derivedEntry && canEdit ? (
-        <p className="mt-3 text-xs text-muted-foreground">
-          {derivedEntry.recordIds.length === 1
-            ? "Created from a Governance record."
-            : `Created from ${derivedEntry.recordIds.length.toLocaleString()} Governance records.`}{" "}
-          <Link href={`/governance#record-${derivedEntry.record.id}`} className="underline underline-offset-2 transition-colors hover:text-foreground">
-            Manage records
-          </Link>{" "}
-          in Governance.
-        </p>
-      ) : null}
     </div>
   );
 }

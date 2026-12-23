@@ -1,17 +1,17 @@
-import type {
-  CohortSelector,
-  CohortSeries,
-  DashboardConfig,
-  DashboardScope,
-  GovernanceRecord,
+import {
+  ChartRangeSchema,
+  type ChartRange,
+  type CohortSelector,
+  type CohortSeries,
+  type DashboardConfig,
+  type DashboardScope,
+  type GovernanceRecord,
 } from "./dto.js";
 import type { DigestScan } from "./digest.js";
-import { changeByRange, type ChangeByRange } from "./chart-range.js";
+import { changeByRange, chartStart, type ChangeByRange } from "./chart-range.js";
 import { cohortKey, projectRepoCoverage, projectSeries, type RepoCoverage, type SeriesCohort } from "./cohorts.js";
 import { governanceHash, governedComponentIds, type GovernanceRule } from "./governance.js";
 import { newestScanFirst, scanOrderTime } from "./scan-order.js";
-
-const CHANGE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
  * Per-digest-set memo: `deriveChartResults` derives tracking from one digest array
@@ -35,11 +35,9 @@ const trackingMemo = new WeakMap<object, Map<string, GovernanceTracking[]>>();
  * the repos that have used the deprecated side in some scan, so a repo that
  * only uses the successor doesn't count; with no such repo, `progress` is null.
  *
- * `delta` is the change in `remaining` over the 30 days up to the derivation's
- * `asOf`, each repo in scope compared with itself (from its first scan when it
- * joined inside the window). Null until some repo with old uses has two scans.
- * `reposAdded` counts the repos that joined inside the window and still have
- * old uses, when some repo was scanned before it.
+ * `change` holds, at each range a chart offers, the change in `remaining` since
+ * the day the chart starts at that range (`since`), measured by `changeIn` over
+ * the same scans as `series`. No range has one for a chart with no points.
  *
  * `lines` is what the chart of a migration of several old components draws: each
  * old component's own count, most uses left first, then the replacement's, over
@@ -71,9 +69,11 @@ export type GovernanceTracking = {
   active: boolean;
   remaining: number;
   progress: number | null;
-  delta: number | null;
-  reposAdded: number;
+  change: Partial<Record<ChartRange, TrackingChange>>;
 };
+
+/** A change in what is left since `since`, the day a chart starts, as `changeIn` measures it. */
+export type TrackingChange = Change & { since: string };
 
 /**
  * Governance records + digests + scope → tracking entries, sorted most-remaining
@@ -89,9 +89,8 @@ export function deriveGovernanceTracking(
   records: GovernanceRecord[],
   digests: DigestScan[],
   scope: DashboardScope,
-  asOf: string,
 ): GovernanceTracking[] {
-  return track("merged", records, digests, scope, asOf);
+  return track("merged", records, digests, scope);
 }
 
 /** `deriveGovernanceTracking` with one entry per record, never merged. */
@@ -99,9 +98,8 @@ export function deriveRecordTracking(
   records: GovernanceRecord[],
   digests: DigestScan[],
   scope: DashboardScope,
-  asOf: string,
 ): GovernanceTracking[] {
-  return track("records", records, digests, scope, asOf);
+  return track("records", records, digests, scope);
 }
 
 function track(
@@ -109,20 +107,19 @@ function track(
   records: GovernanceRecord[],
   digests: DigestScan[],
   scope: DashboardScope,
-  asOf: string,
 ): GovernanceTracking[] {
-  const scopeKey = `${scope.kind === "repo" ? `repo:${scope.repoId}` : "all"}:${Date.parse(asOf)}`;
+  const scopeKey = scope.kind === "repo" ? `repo:${scope.repoId}` : "all";
   const innerKey = `${grouping}::${scopeKey}::gov=${governanceHash(records)}`;
   let perDigests = trackingMemo.get(digests);
   const hit = perDigests?.get(innerKey);
   if (hit !== undefined) return hit;
 
   const groups = grouping === "merged" ? byReplacement(records) : records.map((record) => [record]);
-  if (grouping === "merged" && groups.every((group) => group.length === 1)) return track("records", records, digests, scope, asOf);
+  if (grouping === "merged" && groups.every((group) => group.length === 1)) return track("records", records, digests, scope);
   const scans = scope.kind === "repo" ? digests.filter((d) => d.meta.repo.id === scope.repoId) : digests;
   const out: GovernanceTracking[] = [];
   for (const members of groups) {
-    const entry = deriveOne(members, records, scans, scope, asOf);
+    const entry = deriveOne(members, records, scans, scope);
     if (entry) out.push(entry);
   }
   out.sort((a, b) => b.remaining - a.remaining);
@@ -215,7 +212,6 @@ function deriveOne(
   records: GovernanceRecord[],
   scans: DigestScan[],
   scope: DashboardScope,
-  asOf: string,
 ): GovernanceTracking | null {
   // The deprecated side follows each record's grain: a component-grain record
   // charts its component, not its whole package.
@@ -226,7 +222,6 @@ function deriveOne(
   const fromCount = countOf(from.rules);
   const shortFrom = fromCount ? `${fromCount.components} components` : fromLabel.split(", ").map((part) => part.split(" · ")[0]).join(", ");
   const deprecated: SeriesCohort = { key: `deprecated:${record.id}`, label: fromLabel, color: "", role: "deprecated", occurrences: from.occurrences };
-  const change = changeIn(scans, from.occurrences, thirtyDaysBefore(asOf));
 
   if (record.disposition.kind === "retired") {
     const config: DashboardConfig = { scope, cohorts: from.cohorts, chartType: "trend", metric: "count" };
@@ -249,7 +244,7 @@ function deriveOne(
       active: remaining > 0,
       remaining,
       progress: null,
-      ...change,
+      change: changeSinceStart(counts, scans, from.occurrences),
     };
   }
 
@@ -307,7 +302,7 @@ function deriveOne(
     active: remaining > 0,
     remaining,
     progress,
-    ...change,
+    change: changeSinceStart(counts, counting, from.occurrences),
   };
 }
 
@@ -332,9 +327,14 @@ function reposWithUses(scans: DigestScan[], countOf: (scan: DigestScan) => numbe
   return used;
 }
 
-/** Where the 30 days up to `asOf` start, in epoch ms. */
-export function thirtyDaysBefore(asOf: string): number {
-  return Date.parse(asOf) - CHANGE_WINDOW_MS;
+/** The change in a count per scan since the day the chart of `series` starts at each range (`chartStart`), measured by `changeIn`. */
+function changeSinceStart(series: CohortSeries[], scans: DigestScan[], countOf: (scan: DigestScan) => number): GovernanceTracking["change"] {
+  return Object.fromEntries(
+    ChartRangeSchema.options.flatMap((range) => {
+      const start = chartStart(series, range);
+      return start === null ? [] : [[range, { ...changeIn(scans, countOf, start), since: new Date(start).toISOString() }]];
+    }),
+  );
 }
 
 /**

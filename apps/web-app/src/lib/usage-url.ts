@@ -1,6 +1,5 @@
 "use client";
 import { createContext, type Dispatch, type SetStateAction, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
 import {
   DEFAULT_USAGE_SORT,
   type UsageFilters,
@@ -62,7 +61,7 @@ const sameText = (q: string) => q;
 const parseArea = (q: string): string | null => q || null;
 const serializeArea = (area: string | null) => area ?? "";
 
-/** The Usage tab's filters, read from and written to the URL (`find`, `area`, `sel`, `sort`). */
+/** The component page's filters, read from and written to the URL (`find`, `area`, `sel`, `sort`). */
 export function useUsageFilters() {
   const [find, setFind] = useQuerySyncedState(sameText, sameText, "find");
   const [area, setArea] = useQuerySyncedState(parseArea, serializeArea, "area");
@@ -77,12 +76,7 @@ export function useUsageFilters() {
   return { filters, setFind, setArea, setPicks, setSort, clearFilters };
 }
 
-/** A component's page for one repo, which opens on its Usage tab, with `params` (such as `area` or `sel`) set. */
-export function componentHref(repoId: string, componentId: string, params: Array<[string, string]> = []): string {
-  return hrefWithQuery(`/repos/${encodeURIComponent(repoId)}/components/${encodeURIComponent(componentId)}`, params);
-}
-
-/** `area` set to `pkg`, when the component's uses span more than one package: only then does its Usage tab read an area as a package. */
+/** `area` set to `pkg`, when the component's uses span more than one package: only then does its page read an area as a package. */
 export function packageArea(usedIn: Record<string, unknown> | undefined, pkg: string | null | undefined): Array<[string, string]> {
   return pkg && Object.keys(usedIn ?? {}).length > 1 ? [["area", pkg]] : [];
 }
@@ -97,24 +91,9 @@ export function hrefFrom(pathname: string, search: string, params: Record<string
   return hrefWithQuery(pathname, [...query]);
 }
 
-/** hrefFrom over the current `usePathname()` and `useSearchParams()`; safe during a server render. */
-export function useHrefWith(): (params: Record<string, string | null>) => string {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  return useCallback(
-    (params: Record<string, string | null>) => hrefFrom(pathname, searchParams.toString(), params),
-    [pathname, searchParams],
-  );
-}
-
-/** Navigate to the current URL with `params` set, as a new history entry, without a server round trip. Click handlers only: it reads `window`. */
-export function pushQuery(params: Record<string, string | null>): void {
-  window.history.pushState(null, "", hrefFrom(window.location.pathname, window.location.search, params));
-}
-
-/** Where the reader was on one component's Usage tab: the page's scroll position and each kept value by its key. */
+/** Where the reader was on one component's page: the page's scroll position and each kept value by its key. */
 type Place = { componentId: string; y: number; values: Record<string, unknown> };
-/** One component's Usage tab: the place Back restored, if any, and the values its parts keep. */
+/** One component's page: the place Back restored, if any, and the values its parts keep. */
 type Kept = { componentId: string; restored: Place | null; values: Map<string, unknown> };
 
 const PLACE = "usagePlace";
@@ -128,7 +107,7 @@ function readPlace(componentId: string): Place | null {
 }
 
 /**
- * The Usage tab's kept values for `componentId`, starting from the place saved in this history entry when "Rendered
+ * The component page's kept values for `componentId`, starting from the place saved in this history entry when "Rendered
  * by" left it. A page the server rendered starts from nothing, so its first client render matches.
  */
 export function useKeptPlace(componentId: string): Kept {
@@ -138,7 +117,7 @@ export function useKeptPlace(componentId: string): Kept {
 }
 
 /**
- * State the Usage tab keeps for Back after "Rendered by". It starts from its latest value when its part mounts again,
+ * State the component page keeps for Back after "Rendered by". It starts from its latest value when its part mounts again,
  * such as the file list after a search that matched nothing, else from the value restored under `key`, else `initial`.
  */
 export function useKept<T>(key: string, initial: T): [T, Dispatch<SetStateAction<T>>] {
@@ -154,7 +133,7 @@ export function useKept<T>(key: string, initial: T): [T, Dispatch<SetStateAction
   return [value, setValue];
 }
 
-/** A function that saves the page's scroll position and the Usage tab's kept values in the current history entry. */
+/** A function that saves the page's scroll position and the component page's kept values in the current history entry. */
 export function useKeepPlace(): () => void {
   const kept = useContext(KeptContext);
   return () => {

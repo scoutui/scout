@@ -3,10 +3,9 @@ import Link from "next/link";
 import { AlertTriangle } from "lucide-react";
 import type { LeftOutCohort } from "@scoutui/web-shared";
 import { CollapsibleNotice, CollapsibleNoticeRow } from "@/components/collapsible-notice";
+import { SeparatorDot } from "@/components/ui/separator-dot";
 
 const SHOWN = 3;
-
-const Dot = () => <span aria-hidden className="text-faint">·</span>;
 
 /** The series a reason row lists: names first, then a count of each kind it has no name for. */
 function seriesNames(series: LeftOutCohort[]): string[] {
@@ -41,7 +40,7 @@ export function LeftOutSeriesNotice({ series, repoId, editHref }: { series: Left
         <>
           <span className="font-medium text-foreground">{series.length === 1 ? "1 series is left out" : `${series.length} series are left out`}</span>
           <span className="flex flex-wrap items-baseline gap-x-1.5 text-muted-foreground">
-            <Dot />
+            <SeparatorDot />
             {reasons.map((reason, i) => (
               <span key={reason.key}>
                 {reasons.length > 1 ? <span className="tabular-nums">{reason.series.length} </span> : null}
@@ -64,11 +63,11 @@ export function LeftOutSeriesNotice({ series, repoId, editHref }: { series: Left
             <p className="flex flex-wrap gap-x-1.5 text-muted-foreground">
               {names.slice(0, SHOWN).map((name, i) => (
                 <span key={name} className="flex min-w-0 items-baseline gap-x-1.5">
-                  {i > 0 ? <Dot /> : null}
+                  {i > 0 ? <SeparatorDot /> : null}
                   <span className="break-all font-mono text-foreground/80">{name}</span>
                 </span>
               ))}
-              {more > 0 ? <span className="flex items-baseline gap-x-1.5 whitespace-nowrap"><Dot /> {more} more</span> : null}
+              {more > 0 ? <span className="flex items-baseline gap-x-1.5 whitespace-nowrap"><SeparatorDot /> {more} more</span> : null}
             </p>
           </CollapsibleNoticeRow>
         );

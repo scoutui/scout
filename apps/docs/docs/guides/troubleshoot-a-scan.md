@@ -1,5 +1,5 @@
 ---
-description: "Match what a failing or incomplete scout scan prints to its cause, and fix it."
+description: "Match what a failing or incomplete Scout scan prints to its cause, and fix it."
 sidebar_label: "Troubleshoot a scan"
 ---
 
@@ -7,7 +7,7 @@ import Link from '@docusaurus/Link';
 
 # Troubleshoot a scan
 
-Find the symptom you see, apply the fix under it, then scan again. This guide assumes the repo already has a `scout.config.json`; if it doesn't, see [Configure a scan](/docs/guides/configure-a-scan).
+Find the symptom you see, apply the fix under it, then scan again. This guide assumes the repo already has a `scout.config.json`. If it doesn't, see [Configure a scan](/docs/guides/configure-a-scan).
 
 ## The scan stops with `Error:`
 
@@ -32,9 +32,9 @@ If it stops with `Error: Couldn't scan: git failed in <path>.`, run `git status`
 
 If the scan stops with `Error: No files match "include"`, your `include` patterns don't match your code. If the summary counts fewer files than your repo has, `include` or `exclude` leaves some of them out. See [Check that the scan reads your files](/docs/guides/configure-a-scan#check-that-the-scan-reads-your-files).
 
-If your config has no `include`, the scan reads every `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts` and `.vue` file below the config's folder. When there are none, it stops with `Error: No JavaScript, TypeScript or Vue files to scan in /home/dev/storefront.` Run the scan from the folder that holds your source files, or check that `exclude` doesn't leave them all out.
+If your config has no `include`, the scan reads every `.js`, `.jsx`, `.ts`, `.tsx`, `.mjs`, `.cjs`, `.mts`, `.cts`, and `.vue` file below the config's folder. When there are none, it stops with `Error: No JavaScript, TypeScript or Vue files to scan in /home/dev/storefront.` Run the scan from the folder that holds your source files, or check that `exclude` doesn't leave them all out.
 
-The scan always leaves out test, spec and story files, files in `__tests__` folders, type declaration files (`.d.ts`, `.d.mts`, `.d.cts`) and `node_modules`, even when `include` names them. Their uses aren't counted.
+The scan always leaves out test, spec, and story files, files in `__tests__` folders, type declaration files (`.d.ts`, `.d.mts`, `.d.cts`), and `node_modules`, even when `include` names them. Their uses aren't counted.
 
 The summary doesn't count a file the scan couldn't read or parse. It prints `Warning: Skipped src/Checkout.tsx: couldn't read it.`, often because of the file's permissions, or `Warning: Skipped src/Checkout.tsx: couldn't parse it (Unexpected token).`, which [A file has syntax errors](#a-file-has-syntax-errors) covers. A file with an extension the scan doesn't read, such as `.md`, isn't counted either, even when `include` matches it.
 
@@ -50,7 +50,7 @@ A line such as `Warning: Skipped src/Broken.tsx: couldn't parse it (Unexpected t
 
 ## Components are missing: Scout couldn't match some uses {#unresolved-occurrences}
 
-When the scan sees a component used but can't tell which one it is, it records an [unmatched use](/docs/reference/glossary#unmatched-use). The component gets no entry for that use, and the dashboard leaves it out. The summary counts them in a line such as `Scout couldn't match 3 more uses to a component.`
+When the scan finds a component used but can't tell which one it is, it records an [unmatched use](/docs/reference/glossary#unmatched-use). The component gets no entry for that use, and the dashboard leaves it out. The summary counts them in a line such as `Scout couldn't match 3 more uses to a component.`
 
 List them with the reason, the file and line, and the import or name that failed. The command reads `scout-scan.json`, so run `npx scout scan --dry-run` first to write it:
 
@@ -70,8 +70,8 @@ Fix each reason as follows. The [scan file reference](/docs/reference/artifact#u
 | --- | --- |
 | `package-not-installed` | Install the repo's dependencies. See [Dependencies aren't installed](#dependencies-arent-installed). |
 | `module-not-found` | Fix the import path. For a path alias such as `@/components`, see [Resolve imports in a monorepo](/docs/guides/resolve-imports-in-a-monorepo#find-imports-that-didnt-resolve). If a build step generates the file, run it before you scan. |
-| `unbound-name` | Nothing in the file imports the name. In a Nuxt app, the scan also warns that the app hasn't been prepared: run `npx nuxt prepare`, then scan again. A Vue component registered with `app.component()` or by a plugin, such as `<RouterLink>`, is matched only when the file imports it or a [list of auto-imports](/docs/reference/framework-support#vue) names it. |
-| `chain-bailed` | An installed package's re-exports loop or run too deep. There is nothing to fix in your repo; see [Package re-export codes](/docs/reference/diagnostics#package-re-export-codes). |
+| `unbound-name` | Nothing in the file imports the name. In a Nuxt app, the scan also warns that the app hasn't been prepared: run `npx nuxt prepare`, then scan again. The scan matches a Vue component registered with `app.component()` or by a plugin, such as `<RouterLink>`, only when the file imports it or a [list of auto-imports](/docs/reference/framework-support#vue) names it. |
+| `chain-bailed` | An installed package's re-exports loop or run too deep. There's nothing to fix in your repo. See [Package re-export codes](/docs/reference/diagnostics#package-re-export-codes). |
 
 ## Dependencies aren't installed
 
@@ -104,14 +104,14 @@ jq -r '.diagnostics[] | select(.code == "late-bound-render" or .code == "unresol
 | Message starts with | Fix |
 | --- | --- |
 | `Error: Couldn't upload the scan: this checkout has no remote` | Add the remote the dashboard follows, for example `git remote add origin <url>`, then scan again. |
-| `Error: Couldn't upload the scan: this checkout has several remotes` | Choose the remote the dashboard follows with `git config scout.remote <name>`. The choice is saved in this clone. |
+| `Error: Couldn't upload the scan: this checkout has several remotes` | Choose the remote the dashboard follows with `git config scout.remote <name>`. Git saves the choice in this clone. |
 | `Error: Couldn't upload the scan: couldn't tell which branch the dashboard tracks.` | Run the `git remote set-head <remote> --auto` command the line names, or set `branch` in `scout.config.json`. |
 | `Error: Couldn't upload the scan: there's no <branch> on <remote>.` | Fetch the branch with `git fetch <remote>`. If it was renamed, change `branch` in `scout.config.json`. |
 | `Error: Couldn't upload the scan: this commit isn't on <remote>/<branch> yet.` | Push the commit to the tracked branch, or merge it there, then scan again. |
 | `Error: Couldn't upload the scan: you're on <branch>, and the dashboard tracks <branch>.` | Switch to the tracked branch, pull, and scan again. Scans of other branches never reach the dashboard. |
 | `Error: Couldn't upload the scan: commit <commit> isn't on <branch>.` | Check out the tracked branch and scan again. A commit that came into the branch through a merge doesn't count, even though the branch contains it: scan the merge commit instead. |
 | `Error: Couldn't upload the scan: this checkout doesn't have the full history.` | Run `git fetch --unshallow`, then scan again. In CI, see [Fetch full history](/docs/guides/run-in-ci#fetch-full-history). |
-| `Error: Couldn't upload the scan: you have uncommitted changes.` | Commit or stash them. A change to any tracked file counts, and so does a new file the scan would read, staged or not. A new `scout.config.json` or scan file doesn't. Add `--debug` to list the files. |
+| `Error: Couldn't upload the scan: you have uncommitted changes.` | Commit or stash them. A change to any tracked file counts, and so does a new file the scan would read, whether it's staged or not. A new `scout.config.json` or scan file doesn't. Add `--debug` to list the files. |
 | `Error: Couldn't upload the scan: package.json or its lockfile has uncommitted changes.` | You installed the CLI, or another package, without committing it. Commit and push `package.json` and the lockfile, then scan again. |
 | `Error: Couldn't upload the scan: <package> is listed in <package.json> but isn't installed.` | [Install dependencies](#dependencies-arent-installed), then scan again. |
 | `Error: Couldn't upload the scan: this Nuxt app hasn't been prepared.` | Run `npx nuxt prepare`, then scan again. |
@@ -121,8 +121,8 @@ jq -r '.diagnostics[] | select(.code == "late-bound-render" or .code == "unresol
 | <Link id="repository-from-another-remote" />`Error: Couldn't upload the scan: <repoId> on the dashboard comes from <address>.` | Another repository already uploads under this `repoId`. Scan a clone of the repository the message names, or set a different `repoId` in `scout.config.json`. If the repository was renamed or moved, ask your dashboard administrator to [reset its remote](/docs/guides/deploy-the-dashboard#reset-a-repositorys-remote). |
 | `Error: Couldn't upload the scan: it comes from a CLI this dashboard no longer accepts.` | [Install `@scoutui/cli`](/docs/guides/install), then scan again. |
 | `Error: Couldn't upload the scan: <host> didn't answer like a Scout dashboard.` | The address isn't the dashboard's. Check `host` in `scout.config.json`, `--host` or `SCOUTUI_HOST`, whichever you set. |
-| Any other `Error:` line about the upload | See [Fix a failed upload](/docs/guides/run-in-ci#fix-a-failed-upload), which lists every upload error. On your own machine, run `scout auth status --host <url>` to check you are signed in, and see [Authenticate the CLI for uploads](/docs/guides/authenticate-uploads). Add `--debug` to see the detail behind the line, such as the dashboard's reply. |
+| Any other `Error:` line about the upload | See [Fix a failed upload](/docs/guides/run-in-ci#fix-a-failed-upload), which lists every upload error. On your own machine, run `scout auth status --host <url>` to check you're signed in, and see [Authenticate the CLI for uploads](/docs/guides/authenticate-uploads). Add `--debug` to see the detail behind the line, such as the dashboard's reply. |
 
 ## Check the fix
 
-Run `npx scout scan --dry-run` again and rerun the command from [Components are missing](#unresolved-occurrences). The uses you fixed are gone from the list, and the summary's "couldn't match" count drops.
+Run `npx scout scan --dry-run` again and rerun the command from [Components are missing](#unresolved-occurrences). The uses you fixed no longer appear in the list, and the summary's "couldn't match" count drops.

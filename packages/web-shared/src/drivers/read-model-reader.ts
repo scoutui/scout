@@ -44,6 +44,10 @@ function factProjection(fields: readonly string[]): string {
   return fields.map(field => `'${field}', fact.payload->'fact'->'${field}'`).join(", ");
 }
 
+function digestMeta({ scanId, committedAt, arrivedAt, repo: { id, branchPosition } }: StoredScanMeta): DigestScan["meta"] {
+  return { scanId, committedAt, arrivedAt, repo: { id, ...(branchPosition === undefined ? {} : { branchPosition }) } };
+}
+
 /** Only a successful build writes a scan's model header, so a header on a scan that isn't ready is from an earlier version. */
 function skippedScan(scan: ScanSelection): SkippedScan {
   return { scanId: scan.scan_id, rebuilding: scan.state !== null };
@@ -182,12 +186,13 @@ export class ReadModelReader {
     });
   }
 
+  /** Each scan's component facts, or with a selector, one component's or those of every component some of `scans` holds under `packageName`. */
   async facts<K extends keyof ComponentFact>(scans: ScanSelection[], fields: readonly K[], selector?: { componentId: string } | { packageName: string }): Promise<FactScan<Pick<ComponentFact, K>>[]> {
     const repos = await this.repos(scans);
     if (!scans.length) return [];
     const projection = factProjection(fields);
     const clause = selector && "componentId" in selector ? "AND fact.component_id = $2"
-      : selector ? "AND EXISTS (SELECT 1 FROM scan_package_contributions p WHERE p.scan_id = fact.scan_id AND p.component_id = fact.component_id AND p.package_name = $2)" : "";
+      : selector ? "AND fact.component_id IN (SELECT component_id FROM scan_package_contributions WHERE scan_id = ANY($1::text[]) AND package_name = $2)" : "";
     const values: unknown[] = [scans.map(scan => scan.scan_id)];
     if (selector) values.push("componentId" in selector ? selector.componentId : selector.packageName);
     const { rows } = await this.client.query<{ scan_id: string; fact: Pick<ComponentFact, K> }>(`
@@ -253,12 +258,14 @@ export class ReadModelReader {
       const list = components.get(repo.scanId) ?? [];
       const scan = scans[index];
       if (!scan || list.length !== scan.expected_counts?.component) this.unavailable([repo.scanId]);
-      const { branchPosition } = repo.meta.repo;
-      return {
-        meta: { scanId: repo.scanId, committedAt: repo.meta.committedAt, arrivedAt: repo.meta.arrivedAt, repo: { id: repo.meta.repo.id, ...(branchPosition === undefined ? {} : { branchPosition }) } },
-        components: list,
-      };
+      return { meta: digestMeta(repo.meta), components: list };
     });
+  }
+
+  /** The digests of just the components some of `scans` holds under `packageName`, in every one of them. */
+  async packageDigests(scans: ScanSelection[], packageName: string): Promise<DigestScan[]> {
+    const facts = await this.facts(scans, ["digest"], { packageName });
+    return facts.map(({ meta, components }) => ({ meta: digestMeta(meta), components: components.map(c => c.digest) }));
   }
 
   /** The digests of just `componentIds` in each of `scans`; a scan that holds none of them is left out. */

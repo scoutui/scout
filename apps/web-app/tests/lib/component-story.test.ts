@@ -5,7 +5,6 @@ import { componentStory, type ComponentStory } from "@/lib/component-story";
 
 const DAY = 24 * 60 * 60 * 1000;
 const LATEST = Date.UTC(2026, 10, 13);
-const asOf = "2026-11-14T00:00:00.000Z";
 const weekly = (weeks: number) => Array.from({ length: weeks }, (_, i) => new Date(LATEST - (weeks - 1 - i) * 7 * DAY).toISOString());
 const used = (packageName: string, exportName: string, occurrenceCount: number) =>
   component(packageExport(packageName, exportName), { stats: { occurrenceCount, fileCount: 1 }, usage: "direct" });
@@ -38,7 +37,7 @@ const records = [
   record("g-tag", { targetPackage: "@acme/ui", targetExport: "Tag", disposition: { kind: "superseded", by: { packageName: "@acme/next", exportName: "Pill" } } }),
 ];
 const entryFor = (repoId: string, recordId: string) =>
-  deriveGovernanceTracking(records, [...storefront, ...rare], { kind: "repo", repoId }, asOf).find((e) => e.recordIds.includes(recordId)) ?? null;
+  deriveGovernanceTracking(records, [...storefront, ...rare], { kind: "repo", repoId }).find((e) => e.recordIds.includes(recordId)) ?? null;
 
 const row: ComponentRow = {
   componentId: "c1", kind: "react-component", scope: "external", packageName: "@acme/old",
