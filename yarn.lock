@@ -6427,7 +6427,7 @@ __metadata:
     typescript: "npm:5.9.3"
     vitest: "npm:4.1.11"
     wrangler: "npm:4.173.1"
-    zod: "npm:3.25.76"
+    zod: "npm:4.6.6"
   languageName: unknown
   linkType: soft
 
