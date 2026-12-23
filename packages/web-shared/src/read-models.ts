@@ -3,7 +3,7 @@ import type { ComponentApiUsage, ComponentDetailHead, ComponentSummaryBand, Comp
 import { type ComponentDigest, toComponentDigest } from "./digest.js";
 import type { CompositionGraphEdge, CompositionGraphNode } from "./composition-graph.js";
 import { shownWrittenName } from "./display-name.js";
-import { disambiguatorOf, governanceIdentity, presentIdentity, type GovernanceIdentity } from "./present-identity.js";
+import { creditedThrough, disambiguatorOf, governanceIdentity, presentIdentity, type GovernanceIdentity } from "./present-identity.js";
 import { deriveScanFindings } from "./scan-findings.js";
 import { propGroup } from "./prop-group.js";
 import { createProjectionContext, displayNameCollisionKey, packageExportKey, type ComponentProjectionContext, type OccurrenceStatistics, type ProjectionContext } from "./projection-context.js";
@@ -17,7 +17,7 @@ export const PROJECTION_VERSION: number = 14;
 export const READ_MODEL_FORMAT_VERSION: number = 6;
 
 export type ImmutableDetailHead = Omit<ComponentDetailHead, "claimedBy" | "deprecated" | "migrationStatus" | "governedByRecordId">;
-export type ComponentFact = Pick<Component, "id" | "identity" | "framework" | "attribution" | "owningPackage" | "stats" | "usage" | "version"> & {
+export type ComponentFact = Pick<Component, "id" | "identity" | "framework" | "attribution" | "owningPackage" | "stats" | "usage" | "version" | "basedOn"> & {
   displayName: string;
   /** The other names files render this component under, most used first. */
   writtenNames: string[];
@@ -29,11 +29,7 @@ export type ComponentFact = Pick<Component, "id" | "identity" | "framework" | "a
   usedIn?: Record<string, PackageCounts>;
   /** Declared-prop counts, from `deriveApiUsageCounts`; absent when the component has no declared API. */
   apiUsage?: ComponentApiUsage;
-  /** The component this one is based on (an AEM component's super type), as pages name it; absent when none. */
-  basedOn?: BasedOnFact;
 };
-/** A component another is based on: its id, display name, package (null for a repo's own) and version. */
-export type BasedOnFact = { componentId: string; displayName: string; packageName: string | null; version: string | null };
 /** A stored scan's meta as pages read it: the scan file's, with the commit date and arrival time of its `scans` row in place of the file's `scannedAt`. */
 export type StoredScanMeta = Omit<ScanArtifact["meta"], "scannedAt"> & { committedAt: string; arrivedAt: string };
 export type FactScan<T = ComponentFact> = {
@@ -51,7 +47,7 @@ export type PackageContributionRow = RowKey & {
   usedIdentityKey: string | null;
   occurrenceCount: number;
   governanceTarget: GovernanceIdentity;
-  /** The component is based on one from this package and credits it its uses (`ComponentFact.basedOn`); absent for the component's own package. */
+  /** The component is based on one of this package's and credits it its uses (`creditedThrough`). */
   through?: true;
 };
 export type DetailRow = RowKey & { kind: "detail"; selector: string; head: ImmutableDetailHead; governanceTarget: GovernanceIdentity };
@@ -169,17 +165,7 @@ function deriveComponentFact(context: ComponentProjectionContext, component: Com
       ? { usedIn: Object.fromEntries([...stats.byPackage].map(([name, inPackage]) => [name, { occurrenceCount: inPackage.count, fileCount: inPackage.files.size }])) }
       : {}),
     ...(apiUsage ? { apiUsage: { declaredCount: apiUsage.declaredCount, neverUsedCount: apiUsage.neverUsedCount, ...verdictCounts } } : {}),
-    ...(component.basedOn !== undefined ? { basedOn: basedOnFact(component.basedOn, context.titles) } : {}),
-  };
-}
-
-function basedOnFact(basedOn: NonNullable<Component["basedOn"]>, titles: ReadonlyMap<string, string>): BasedOnFact {
-  const { identity } = basedOn;
-  return {
-    componentId: basedOn.id,
-    displayName: titles.get(basedOn.id) ?? displayNameOf({ identity }),
-    packageName: identity.kind === "package-export" ? identity.packageName : null,
-    version: basedOn.version,
+    ...(component.basedOn !== undefined ? { basedOn: component.basedOn } : {}),
   };
 }
 
@@ -223,9 +209,9 @@ export function* deriveReadModelRows(artifact: ScanArtifact, context: Projection
     for (const contribution of fact.packages) {
       yield { kind: "package", scanId, ordinal, componentId: component.id, ...contribution, usedIdentityKey: fact.usedIdentityKey, occurrenceCount: component.stats.occurrenceCount, governanceTarget: governanceIdentity(component) };
     }
-    // A component based on a package's component credits that package its uses, so the package's page finds it.
-    const base = fact.basedOn;
-    if (base?.packageName != null && !fact.packages.some((p) => p.packageName === base.packageName)) {
+    // So the page of a package this component credits its uses to finds it.
+    const base = creditedThrough(component);
+    if (base !== null) {
       yield {
         kind: "package", scanId, ordinal, componentId: component.id, packageName: base.packageName,
         versions: base.version !== null ? [base.version] : [], usedIdentityKey: fact.usedIdentityKey,

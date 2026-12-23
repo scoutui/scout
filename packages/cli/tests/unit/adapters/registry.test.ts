@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FrameworkAdapter } from "../../../src/adapters/adapter.js";
-import { ADAPTERS, IMMEDIATE_ADAPTERS, createAdapters, adapterById, adapterExtensions, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
-import { isParsable, parseByExt } from "../../../src/parse-by-ext.js";
+import { ADAPTERS, IMMEDIATE_ADAPTERS, createAdapters, adapterById, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
+import { parseByExt } from "../../../src/parse-by-ext.js";
 
 const fileRef = (path: string, source: string) => ({ graphKey: path, definitionPath: path, absPath: `/repo/${path}`, source, parsed: parseByExt(path, source) });
 
@@ -23,16 +23,8 @@ describe("adapter registry", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("has an adapter that parses every extension a manifest lists", () => {
-    for (const ext of adapterExtensions()) {
-      expect(ADAPTERS.some((a) => a.parse !== undefined && a.manifest.extensions.includes(ext)), ext).toBe(true);
-    }
-    // Script and Vue files are still parsed by the shared parser.
-    for (const ext of [".tsx", ".ts", ".jsx", ".js", ".vue"]) expect(isParsable(`file${ext}`), ext).toBe(true);
-  });
-
   it("has every optional member called by at least one adapter, so no member is speculative", () => {
-    const optional: (keyof FrameworkAdapter)[] = ["parse", "collect", "prepare", "indexLibraries", "indexLocal", "isEntryPoint", "normalisePropName"];
+    const optional: (keyof FrameworkAdapter)[] = ["reads", "parse", "collect", "prepare", "indexLibraries", "indexLocal", "isEntryPoint", "normalisePropName"];
     for (const member of optional) expect(ADAPTERS.some((a) => a[member] !== undefined), member).toBe(true);
   });
 
@@ -69,10 +61,11 @@ describe("adapter registry", () => {
   });
 
   it("scans the files some adapter parses, and no others", () => {
-    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue", "a.html", "a.xml"]) {
-      expect(isScannable(path), path).toBe(true);
-    }
+    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue"]) expect(isScannable(path), path).toBe(true);
     for (const path of ["a.svelte", "a.css", "a.json"]) expect(isScannable(path), path).toBe(false);
+    // HTML and XML are read only inside an AEM package, so an Angular repo's templates aren't read twice.
+    for (const path of ["ui.apps/jcr_root/apps/site/x/x.html", "ui.content/jcr_root/content/site/.content.xml"]) expect(isScannable(path), path).toBe(true);
+    for (const path of ["src/app/app.component.html", "pom.xml", "ui.content/jcr_root/content/dam/site/.content.xml", "ui.content/jcr_root/content/site/page.html"]) expect(isScannable(path), path).toBe(false);
   });
 
   it("leaves HTML and XML outside an AEM jcr_root unparsed, so they are not scanned", () => {

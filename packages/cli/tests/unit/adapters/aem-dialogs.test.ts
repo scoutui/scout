@@ -31,6 +31,11 @@ describe("AEM dialog merge (Sling Resource Merger)", () => {
     expect(Object.keys(mergedProps([dialogLevel(parseXml(`<jcr:root><content sling:hideChildren="*"/></jcr:root>`)), base]))).toEqual([]);
   });
 
+  it("reads a boolean written without its type, as hand-edited dialogs write it", () => {
+    expect(Object.keys(mergedProps([dialog(`<group sling:hideResource="true"/>`), base]))).toEqual(["alpha", "beta"]);
+    expect(mergedProps([dialog(`<e name="./epsilon" required="true"/>`)])).toEqual({ epsilon: { required: true } });
+  });
+
   it("does not let a false hideResource hide anything", () => {
     expect(Object.keys(mergedProps([dialog(`<a sling:hideResource="{Boolean}false"/>`), base]))).toContain("alpha");
   });

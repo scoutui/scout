@@ -89,12 +89,12 @@ function describe(starts: readonly number[], offset: number): string {
   return `${line}:${column}`;
 }
 
-/** The position of each match of `pattern` (global) in `source`, with its first group. */
+/** Each match of `pattern` (global) in `source`: its first group that matched, and its position. */
 export function matchesWithPositions(source: string, pattern: RegExp): { value: string; line: number; column: number }[] {
   const starts = lineStarts(source);
   const found: { value: string; line: number; column: number }[] = [];
   for (const match of source.matchAll(pattern)) {
-    const value = match[1];
+    const value = match.slice(1).find((group) => group !== undefined);
     if (value !== undefined) found.push({ value, ...positionOf(starts, match.index) });
   }
   return found;

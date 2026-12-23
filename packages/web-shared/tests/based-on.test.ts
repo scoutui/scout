@@ -72,6 +72,19 @@ describe("based on: a component credits the component it's based on", () => {
     expect([...byName.keys()].sort()).toEqual(["Image v2", "Image v3", "Teaser v2"]);
   });
 
+  it("keeps a repo that uses a base only through a proxy out of its direct repos, and carries the base's version", () => {
+    // Repo A uses Core Teaser v2 directly; repo B only through its own Teaser.
+    const direct = aem(core("teaser/v2"), 1);
+    direct.c.version = "2.23.0";
+    const a = artifact({ repoId: "a", components: [direct.c], occurrences: direct.occurrences });
+    const proxy = aem(repoDeclaration("b", "apps/b/components/teaser", "Teaser"), 3, basedOn(core("teaser/v2"), "2.32.4"));
+    const b = artifact({ repoId: "b", components: [proxy.c], occurrences: proxy.occurrences });
+    const row = reducePackageDetail([a, b].map((scan) => ({ ...deriveFactScan(scan), meta: received(scan).meta })), CORE)?.components[0];
+    expect(row).toMatchObject({ totalOccurrences: 4, directOccurrences: 1, consumerCount: 2 });
+    expect(row?.repos).toEqual([{ repoId: "a", version: "2.23.0", occurrenceCount: 1 }]);
+    expect(row?.through).toEqual([{ componentId: proxy.c.id, displayName: "Teaser", repoId: "b", version: "2.32.4", occurrenceCount: 3 }]);
+  });
+
   it("writes a through contribution row only for a base in another package", () => {
     const { wknd } = facts();
     const rows = [...deriveReadModelRows(wknd, createProjectionContext(wknd))].filter((r) => r.kind === "package");

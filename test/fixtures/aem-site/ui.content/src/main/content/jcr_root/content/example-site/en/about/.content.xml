@@ -18,6 +18,14 @@
                 sling:resourceType="example-site/components/teaser"
                 linkURL="/content/example-site/en"
                 variant="wide"/>
+            <banner
+                jcr:primaryType="nt:unstructured"
+                sling:resourceType="example-site/components/banner"
+                headline="Hello"/>
+            <quote
+                jcr:primaryType="nt:unstructured"
+                sling:resourceType="/apps/example-site/components/quote"
+                author="Ada"/>
             <legacy
                 jcr:primaryType="nt:unstructured"
                 sling:resourceType="example-site/components/retired-banner"/>

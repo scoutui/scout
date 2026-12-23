@@ -49,6 +49,20 @@ describe("integration: an AEM project", () => {
     });
   });
 
+  it("reads a dialog in each of FileVault's forms: its own folder, one file, or inside the component's file", () => {
+    expect(component("title")?.declared?.props).toHaveProperty("text");
+    expect(component("quote")?.declared).toEqual({ props: { author: { required: true } }, hasRest: false });
+    // Banner's inline dialog adds `headline` to what Core Teaser v2 declares.
+    expect(Object.keys(component("banner")?.declared?.props ?? {})).toEqual(["pretitle", "titleFromPage", "linkURL", "actionsEnabled", "headline"]);
+  });
+
+  it("matches a resource type written as an absolute path, in content, in a template and as a super type", () => {
+    const quote = usesOf(component("quote")?.id);
+    expect(quote.map((o) => o.filePath.split("/").at(-1)).sort()).toEqual([".content.xml", "container.html"]);
+    expect(quote.find((o) => o.filePath.endsWith("container.html"))).toMatchObject({ line: 5, ownerComponentId: component("container")?.id });
+    expect(component("banner")?.basedOn?.identity).toMatchObject({ kind: "package-export", exportName: "teaser/v2" });
+  });
+
   it("says a component may have unlisted props when its chain leaves what Scout can read", () => {
     // Page → Core Page v3 → wcm/foundation, which no checkout holds.
     expect(component("page")?.declared).toEqual({ props: { navTitle: {} }, hasRest: true });
@@ -122,7 +136,7 @@ describe("integration: an AEM project", () => {
   it("reads nothing outside jcr_root, nothing under DAM, and no use of a resource type no component has", () => {
     expect(scan.occurrences.some((o) => o.filePath.startsWith("ui.frontend/"))).toBe(false);
     expect(scan.occurrences.some((o) => o.filePath.includes("/content/dam/"))).toBe(false);
-    expect(scan.occurrences).toHaveLength(9);
+    expect(scan.occurrences).toHaveLength(12);
     expect(scan.occurrences.some((o) => o.filePath.startsWith("core-components/"))).toBe(false);
     expect(scan.occurrences.every((o) => o.resolution.status === "resolved")).toBe(true);
   });

@@ -5,8 +5,8 @@ import { statSync } from "node:fs";
 import { loadConfig, ConfigError } from "../config/loader.js";
 import { createLazyResolver, findPackageRoot } from "../barrels/lazy-resolver.js";
 import { buildLocalIndex } from "../local-index/index.js";
-import { adapterById, adapterFor, createAdapters, isScannable, parseFile } from "../adapters/registry.js";
-import type { FileRef, FrameworkAdapter, PrepareContext, Prepared, ScanServices } from "../adapters/adapter.js";
+import { adapterById, adapterFor, createAdapters, isDeferring, isScannable, parseFile } from "../adapters/registry.js";
+import type { DeferringAdapter, FileRef, LibraryContext, PrepareContext, Prepared, ScanServices } from "../adapters/adapter.js";
 import type { LocalDefinition } from "../local-index/types.js";
 import { syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
 import { createProgress, startPhase } from "../util/progress.js";
@@ -19,8 +19,6 @@ import { printSummary } from "../reporter/stdout.js";
 import { readCheckout, readCliPackage, stampMeta, type StampedMeta } from "../scan/meta.js";
 import { checkGitState, uncommittedRefusal, type TrackedBranch } from "../upload-policy/git-state.js";
 import { installedVersionReader, type PackageVersionReader } from "../scan/stamp-version.js";
-// Re-exported for callers that read it here.
-export { majorVersion } from "../scan/stamp-version.js";
 import { buildCemIndex } from "../scan/cem-index.js";
 import { packageApiReader } from "../scan/package-api.js";
 import { packageFrameworkReader } from "../scan/package-framework.js";
@@ -457,26 +455,16 @@ export async function scanRepository(input: {
   // parse per file.
   const graphBuilder = createGraphBuilder({ moduleResolver: resolveImport, repoRoot: cfg.configDir });
 
-  // Each adapter reads its scan-wide libraries once, before any file: Vue's
-  // reads the GlobalComponents declaration Nuxt and unplugin-vue-components write.
   const adapters = createAdapters();
-  let libraryServices: Partial<ScanServices> = {};
-  for (const adapter of adapters) {
-    if (adapter.indexLibraries === undefined) continue;
-    libraryServices = {
-      ...libraryServices,
-      ...adapter.indexLibraries({
-        scanRoot: cfg.configDir,
-        outputRoot,
-        emitDiagnostic: (d) => collector.emit(d),
-        warn: (d) => log.warn(formatWarning(d)),
-      }),
-    };
-  }
-
-  const scanServices: ScanServices = { ...libraryServices };
-  // Files a deferring adapter (Angular) claimed, in order, for its `prepare`.
-  const deferred = new Map<FrameworkAdapter, FileRef[]>();
+  const libraryContext: LibraryContext = {
+    scanRoot: cfg.configDir,
+    outputRoot,
+    emitDiagnostic: (d) => collector.emit(d),
+    warn: (d) => log.warn(formatWarning(d)),
+  };
+  const scanServices: ScanServices = Object.assign({}, ...adapters.map((adapter) => adapter.indexLibraries?.(libraryContext)));
+  // The files each adapter with a `prepare` claimed, in order.
+  const deferred = new Map<DeferringAdapter, FileRef[]>();
 
   // ── Phase 1: read + parse + emit local definitions ──────────────────────
   let filesScanned = 0;
@@ -521,11 +509,10 @@ export async function scanRepository(input: {
       continue;
     }
     filesScanned++;
-    // relPath is scanRoot-relative POSIX, the form graph keys use; outRel is the form ids use.
     const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, absPath: file, source, parsed };
     for (const a of adapters) a.collect?.(fileRef);
     const adapter = adapterFor(fileRef, adapters);
-    if (adapter?.prepare !== undefined) {
+    if (isDeferring(adapter)) {
       const claimed = deferred.get(adapter);
       if (claimed === undefined) deferred.set(adapter, [fileRef]);
       else claimed.push(fileRef);
@@ -554,9 +541,6 @@ export async function scanRepository(input: {
     onWarning: (msg) => scanWarning(msg),
     onSyntaxErrors: reportSyntaxErrors,
   });
-  // An import written in a file, resolved the way React imports are: relative
-  // paths, tsconfig `paths` and other aliases, then re-exports to the declaring
-  // file. An import that leaves the repo is an installed package's (`null`).
   const resolveReference: PrepareContext["resolveReference"] = (fromGraphKey, specifier, imported) => {
     const target = resolveImport(resolve(cfg.configDir, fromGraphKey), specifier);
     if (target === null || !firstParty(target)) return null;
@@ -567,24 +551,17 @@ export async function scanRepository(input: {
       name: declared?.exportName ?? imported,
     };
   };
-  // Adapters that deferred their files (Angular) define and emit them now that every file is known.
-  const prepared: Prepared[] = [];
-  for (const [adapter, claimed] of deferred) {
-    prepared.push(
-      adapter.prepare!(claimed, {
-        scanRoot: cfg.configDir,
-        graph: graphBuilder,
-        define: (definitions) => localDefs.push(...definitions),
-        resolveReference,
-        emitDiagnostic: (d) => collector.emit(d),
-        warn: (d) => log.warn(formatWarning(d)),
-        scanWarning,
-        config: cfg.aem !== undefined ? { aem: cfg.aem } : {},
-        rebase,
-        onEmitError: (absPath, err) => log.warn(`Couldn't finish reading ${absPath} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err)),
-      }),
-    );
-  }
+  const prepareContext: PrepareContext = {
+    ...libraryContext,
+    config: cfg.aem !== undefined ? { aem: cfg.aem } : {},
+    graph: graphBuilder,
+    define: (definitions) => localDefs.push(...definitions),
+    resolveReference,
+    scanWarning,
+    rebase,
+    onEmitError: (absPath, err) => log.warn(`Couldn't finish reading ${absPath} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err)),
+  };
+  const prepared: Prepared[] = [...deferred].map(([adapter, claimed]) => adapter.prepare(claimed, prepareContext));
 
   parseProgress.done();
   const matching = startPhase({ label: "Matching uses to components…", writer, isTTY, columns, motion });

@@ -1,8 +1,12 @@
-/** A component's kind: a custom element (by tag), or `${framework}-component`
- *  for a component a framework adapter emitted ("react-component",
- *  "vue-component", "angular-component", or another adapter's). */
-export type ComponentKind = "custom-element" | FrameworkComponentKind;
+/** `react-component`, `vue-component`, `angular-component`, or another framework's. */
 export type FrameworkComponentKind = `${string}-component`;
+export type ComponentKind = "custom-element" | FrameworkComponentKind;
+
+const KIND_SUFFIX = "-component";
+
+export function frameworkOfKind(kind: FrameworkComponentKind): string {
+  return kind.slice(0, -KIND_SUFFIX.length);
+}
 
 export type ExternalSource = { type: "external"; package: string; publicEntry?: string };
 type LocalSource = { type: "local"; filePath: string; exportName?: string };
@@ -25,12 +29,7 @@ function sourceSegment(source: ComponentSource): string {
 }
 
 function identityPayload(id: ComponentId): string {
-  switch (id.kind) {
-    case "custom-element":
-      return id.tagName;
-    default:
-      return id.export;
-  }
+  return id.kind === "custom-element" ? id.tagName : id.export;
 }
 
 export function serialiseComponentId(id: ComponentId): string {

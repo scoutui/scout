@@ -27,13 +27,7 @@ export function syntaxErrorWarning(filePath: string, messages: string[]): string
   return `${filePath} has syntax errors (${messages.join("; ")}), so the scan read what it could.`;
 }
 
-const SCRIPT_EXTENSIONS = new Set([".tsx", ".jsx", ".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"]);
-
-/** Whether `parseByExt` reads a file with this path's extension. */
-export function isParsable(filePath: string): boolean {
-  const ext = extname(filePath);
-  return SCRIPT_EXTENSIONS.has(ext) || ext === ".vue";
-}
+export const SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set([".tsx", ".jsx", ".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"]);
 
 export function parseByExt(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile {
   const ext = extname(filePath);

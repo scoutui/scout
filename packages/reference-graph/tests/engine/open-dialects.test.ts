@@ -31,10 +31,24 @@ describe("a dialect registered by an adapter", () => {
     expect(occurrences[0]?.rawComponentId).toMatchObject({ kind: "astro-component", export: "Local", source: { type: "local", filePath: "Card.astro" } });
   });
 
-  it("is judged like React when its profile is the JSX model", () => {
-    const gb = createGraphBuilder({ moduleResolver: () => null, dialects: { solid: { model: "jsx" } } });
-    gb.beginFile("App.tsx", "solid");
-    expect(isTemplateFile(gb.build().files.get("App.tsx")!)).toBe(false);
+  it("is judged exactly like React when its profile is the JSX model", () => {
+    // `Plain` doesn't return JSX, so only being rendered as a tag makes it a component.
+    const scan = (dialect: string) => {
+      const gb = createGraphBuilder({ moduleResolver: () => null, dialects: { solid: { model: "jsx" } } });
+      const fb = gb.beginFile("App.tsx", dialect);
+      fb.addImport({ specifier: "ui-kit", imported: "Button", local: "Button", loc: { line: 1, column: 1 } });
+      fb.addDeclaration({ symbol: "Card", value: { kind: "Function", returns: [{ kind: "JSX" }] }, loc: { line: 2, column: 1 }, isExported: true, exportedAs: "Card" });
+      fb.addDeclaration({ symbol: "Plain", value: { kind: "Function", returns: [{ kind: "Str", value: "text" }] }, loc: { line: 3, column: 1 }, isExported: false });
+      fb.addJsxUsage(usage("Card"));
+      fb.addJsxUsage({ ...usage("Plain"), loc: { line: 4, column: 5 } });
+      fb.addJsxUsage({ ...usage("Button"), loc: { line: 5, column: 5 } });
+      const { occurrences, registry } = resolve(gb.build());
+      return { occurrences, roster: registry.localEntries() };
+    };
+    const solid = scan("solid");
+    expect(solid.roster.map((entry) => [entry.symbol, entry.kind])).toEqual([["Card", "solid-component"], ["Plain", "solid-component"]]);
+    expect(solid.occurrences).toHaveLength(3);
+    expect(JSON.stringify(solid).replaceAll("solid-component", "react-component")).toBe(JSON.stringify(scan("react")));
   });
 
   it("keeps the built-in profiles, and treats an unregistered dialect as a template", () => {

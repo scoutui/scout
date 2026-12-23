@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { Component, TagAttribution } from "@scoutui/scan-format";
+import { componentKey, type Component, type TagAttribution } from "@scoutui/scan-format";
 import type { Tag, GovernanceRecord } from "../src/dto.js";
 import { resolveCohort, projectCohortSnapshot, projectCohortSeries, projectRepoCoverage } from "../src/cohorts.js";
 import { artifact, component, packageExport, received, repoDeclaration, resolvedAt, tag } from "./helpers/builders.js";
@@ -320,5 +320,26 @@ describe("role stamping (derived from governance)", () => {
   it("local and unstamped cohorts stay role-free", () => {
     const [p] = projectCohortSnapshot([a], [webTag], [{ kind: "local" }], "count", [supersededCard]);
     expect(p?.role).toBeUndefined();
+  });
+});
+
+describe("resolveCohort with components based on a package's", () => {
+  const CORE = "com.adobe.cq/core.wcm.components";
+  const teaserV2 = packageExport(CORE, "teaser/v2");
+  const imageV2 = component(packageExport(CORE, "image/v2"), { framework: "htl" });
+  const based = (name: string) =>
+    component(repoDeclaration("wknd", `apps/wknd/components/${name}`, name), { framework: "htl", basedOn: { id: componentKey(teaserV2), identity: teaserV2, version: "2.23.0" } });
+  const wknd = scan("wknd", t1, [[imageV2, 1], [based("Teaser"), 3], [based("Promo"), 2]]);
+
+  it("credits a package with the uses of components based on its own, under the base's id", () => {
+    expect(resolveCohort({ kind: "package", packageName: CORE }, wknd, [])).toEqual({ occurrences: 6, usedKeys: new Set([imageV2.id, componentKey(teaserV2)]) });
+  });
+
+  it("credits a component with the uses of the components based on it", () => {
+    expect(resolveCohort({ kind: "component", componentId: componentKey(teaserV2) }, wknd, [])).toEqual({ occurrences: 5, usedKeys: new Set([componentKey(teaserV2)]) });
+  });
+
+  it("counts only the package's own components as deprecated ones", () => {
+    expect(resolveCohort({ kind: "package", packageName: CORE, deprecatedOnly: true }, wknd, []).occurrences).toBe(0);
   });
 });

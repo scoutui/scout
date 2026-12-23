@@ -25,12 +25,12 @@ import { parseQuery, matchesQuery } from "./query.js";
 import { isUsed, strongerUsage } from "./usage.js";
 import type { DigestScan } from "./digest.js";
 import { shownWrittenName } from "./display-name.js";
-import { disambiguatorOf, governanceKey, presentIdentity, tagClaimants, type GovernanceIdentity, type PresentableComponent } from "./present-identity.js";
+import { creditedThrough, disambiguatorOf, governanceKey, presentBase, presentIdentity, tagClaimants, type GovernanceIdentity, type PresentableComponent, type PresentedBase } from "./present-identity.js";
 import { displayNameCollisionKey } from "./projection-context.js";
 import { representativeUsage } from "./representative.js";
 import { diffForScan, repoDelta } from "./scan-diff.js";
 import { scanOrderTime } from "./scan-order.js";
-import type { BasedOnFact, ComponentFact, FactScan, DetailRow, OccurrenceModelRow, GraphRow } from "./read-models.js";
+import type { ComponentFact, FactScan, DetailRow, OccurrenceModelRow, GraphRow } from "./read-models.js";
 import type { CompositionGraph } from "./composition-graph.js";
 
 /** The fact fields `presentIdentity` reads. */
@@ -216,8 +216,8 @@ export function reduceComponentRows(
       // no cross-repo or cross-scan count to reconcile here (unlike `usage` or
       // `totalOccurrences` elsewhere in this file, which do add up across scans).
       ...(c.apiUsage ? { apiUsage: c.apiUsage } : {}),
-      // A fact projected before `basedOn` existed reads it as null.
-      ...(c.basedOn != null ? { basedOn: { componentId: c.basedOn.componentId, displayName: c.basedOn.displayName, packageName: c.basedOn.packageName } } : {}),
+      // A fact stored before `basedOn` existed reads it as null.
+      ...(c.basedOn != null ? { basedOn: basedOnOf(c.basedOn) } : {}),
     });
   }
   return rows;
@@ -261,7 +261,7 @@ export function reducePackagesAcrossScans(artifacts: FactScan<PackageFact>[], go
         for (const version of versions) entry.versions.add(version);
       }
       // A component based on a package's component credits that package its uses (`throughCredit`).
-      const credit = throughCredit(c);
+      const credit = creditedThrough(c);
       if (credit === null) continue;
       const entry = entryOf(credit.packageName);
       entry.consumers.add(a.meta.repo.id);
@@ -284,14 +284,9 @@ export function reducePackagesAcrossScans(artifacts: FactScan<PackageFact>[], go
     .sort((a, b) => b.totalOccurrences - a.totalOccurrences);
 }
 
-/**
- * The package component a component credits its uses to because it's based on it (an AEM proxy of a Core Component),
- * or null. A component based on one in its own package credits nothing more: its uses are the package's already.
- */
-function throughCredit(c: Pick<ComponentFact, "basedOn" | "identity" | "framework" | "attribution" | "owningPackage">): (BasedOnFact & { packageName: string }) | null {
-  const base = c.basedOn;
-  if (base == null || base.packageName === null || base.packageName === presentIdentity(c).packageName) return null;
-  return { ...base, packageName: base.packageName };
+function basedOnOf(base: NonNullable<ComponentFact["basedOn"]>): NonNullable<ComponentRow["basedOn"]> {
+  const { componentId, displayName, packageName } = presentBase(base);
+  return { componentId, displayName, packageName };
 }
 
 export function reducePackageDetail(
@@ -313,12 +308,12 @@ export function reducePackageDetail(
   let found = false;
 
   // Components based on one of this package's: base id → its name and version, and the uses each credits it.
-  const throughBases = new Map<string, { base: BasedOnFact; kind: string; credits: NonNullable<PackageComponentRow["through"]>; repoIds: Set<string>; fileCount: number; used: boolean }>();
+  const throughBases = new Map<string, { base: PresentedBase; kind: string; credits: NonNullable<PackageComponentRow["through"]>; repoIds: Set<string>; fileCount: number; used: boolean }>();
   for (const a of artifacts) {
     const repoId = a.meta.repo.id;
     const committedAt = a.meta.committedAt;
     for (const c of a.components) {
-      const credit = throughCredit(c);
+      const credit = creditedThrough(c);
       if (credit?.packageName === packageName) {
         found = true;
         consumers.add(repoId);
@@ -330,7 +325,7 @@ export function reducePackageDetail(
         if (cell) cell.occurrenceCount += c.stats.occurrenceCount;
         else cells.set(cKey, { repoId, version: credit.version, occurrenceCount: c.stats.occurrenceCount, committedAt });
         const entry = throughBases.get(credit.componentId) ?? { base: credit, kind: presentIdentity(c).kind, credits: [], repoIds: new Set<string>(), fileCount: 0, used: false };
-        entry.credits.push({ componentId: c.id, displayName: c.displayName, repoId, occurrenceCount: c.stats.occurrenceCount });
+        entry.credits.push({ componentId: c.id, displayName: c.displayName, repoId, version: credit.version, occurrenceCount: c.stats.occurrenceCount });
         entry.repoIds.add(repoId);
         entry.fileCount += c.stats.fileCount;
         entry.used ||= c.usedIdentityKey !== null;
@@ -470,7 +465,7 @@ function addToBucket<C extends Pick<ComponentFact, "id" | "stats" | "usage">>(
   buckets.set(c.id, bucket);
 }
 
-/** `row` with the uses components based on it credit it: in its total, its repos and its own `through` list. */
+/** `row` with the uses components based on it credit it. */
 function withThrough(
   row: PackageComponentRow,
   credits: NonNullable<PackageComponentRow["through"]>,
@@ -479,19 +474,12 @@ function withThrough(
   used: boolean,
 ): PackageComponentRow {
   const throughCount = credits.reduce((n, c) => n + c.occurrenceCount, 0);
-  const repos = new Map(row.repos.map((r) => [r.repoId, { ...r }]));
-  for (const credit of credits) {
-    const r = repos.get(credit.repoId) ?? { repoId: credit.repoId, version: null, occurrenceCount: 0 };
-    r.occurrenceCount += credit.occurrenceCount;
-    repos.set(credit.repoId, r);
-  }
   return {
     ...row,
     directOccurrences: row.totalOccurrences,
     totalOccurrences: row.totalOccurrences + throughCount,
     fileCount: row.fileCount + fileCount,
     consumerCount: new Set([...row.repos.map((r) => r.repoId), ...repoIds]).size,
-    repos: [...repos.values()].sort((a, z) => z.occurrenceCount - a.occurrenceCount),
     through: [...credits].sort((a, z) => z.occurrenceCount - a.occurrenceCount),
     usage: used ? "direct" : row.usage,
   };

@@ -2,4 +2,5 @@
     <h2 class="example-container__heading"
         data-sly-resource="${'heading' @ resourceType='example-site/components/title'}"></h2>
     <div data-sly-list.item="${container.items}">${item.name}</div>
+    <div data-sly-resource='${"closing" @ resourceType="/apps/example-site/components/quote"}'></div>
 </div>

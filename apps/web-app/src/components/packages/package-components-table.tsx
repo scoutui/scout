@@ -44,11 +44,15 @@ const SPREAD = {
   files: { sortKey: "fileCount", label: "Files", noun: "file" },
 } as const;
 
-/** Whether a component is used only through components based on it (an AEM Core Component used through a project's proxies). */
-const onlyThrough = (c: PackageComponentRow) => c.directOccurrences === 0 && (c.through?.length ?? 0) > 0;
+/** Whether a component's row opens: it's used from several places, counting the components it's used through and the repos that don't link a tag to this package. */
+const opens = (c: PackageComponentRow) => c.repos.length + (c.through?.length ?? 0) + (c.unlinkedRepos?.length ?? 0) > 1;
 
-/** Whether a component's row opens on its repos: it's in several, counting those that don't link a tag to this package. */
-const opens = (c: PackageComponentRow) => c.repos.length + (c.unlinkedRepos?.length ?? 0) > 1;
+/** Where a component's only use is: its page in the repo that uses it, or the one component it's used through. */
+function soleUseHref(c: PackageComponentRow): string {
+  const [repo] = c.repos;
+  const [credit] = c.through ?? [];
+  return repo === undefined && credit !== undefined ? componentHref(credit.repoId, credit.componentId) : componentHref(repo?.repoId ?? "", c.componentId);
+}
 
 /**
  * A package's components. One in a single repo links to its page there; one in several opens in place on those repos.
@@ -228,8 +232,7 @@ function ComponentRows({ component: c, spread, versioned, via, change, search, i
   onToggle: () => void;
   toggleRef: (el: HTMLButtonElement | null) => void;
 }) {
-  const [first] = c.repos;
-  const versions = sortByVersion(c.repos, "asc").flatMap(r => r.version ?? []);
+  const versions = sortByVersion([...c.repos, ...(c.through ?? [])], "asc").flatMap(r => r.version ?? []);
   const [oldest] = versions;
   const newest = versions.at(-1);
   const title = c.deprecated ? `${c.displayName} (deprecated)` : c.displayName;
@@ -263,7 +266,7 @@ function ComponentRows({ component: c, spread, versioned, via, change, search, i
               {name}
             </TableRowButton>
           ) : (
-            <Link href={onlyThrough(c) && c.through?.[0] ? componentHref(c.through[0].repoId, c.through[0].componentId) : componentHref(first?.repoId ?? "", c.componentId)} title={title} className={NAME_CELL}>
+            <Link href={soleUseHref(c)} title={title} className={NAME_CELL}>
               {name}
             </Link>
           )}
@@ -294,13 +297,12 @@ function ComponentRows({ component: c, spread, versioned, via, change, search, i
       </TableRow>
       {open && opens(c) ? (
         <>
-          {onlyThrough(c)
-            ? c.through?.map(t => (
-              <RepoRow key={`${t.repoId} ${t.componentId}`} repoId={t.repoId} componentId={t.componentId} uses={t.occurrenceCount} versioned={versioned} via={via} changes={change !== undefined} note={`via ${t.displayName}`} counted />
-            ))
-            : c.repos.map(r => (
-              <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} via={via} version={r.version} changes={change !== undefined} />
-            ))}
+          {c.repos.map(r => (
+            <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} via={via} version={r.version} changes={change !== undefined} />
+          ))}
+          {c.through?.map(t => (
+            <RepoRow key={`${t.repoId} ${t.componentId}`} repoId={t.repoId} componentId={t.componentId} uses={t.occurrenceCount} versioned={versioned} via={via} version={t.version} changes={change !== undefined} note={`via ${t.displayName}`} counted />
+          ))}
           {c.unlinkedRepos?.map(r => (
             <RepoRow key={r.repoId} repoId={r.repoId} componentId={c.componentId} uses={r.occurrenceCount} versioned={versioned} via={via} changes={change !== undefined} note={r.packageName === null ? "not linked, so not counted" : `counted in ${r.packageName}`} />
           ))}
