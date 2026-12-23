@@ -1,22 +1,20 @@
 /**
- * React, and everything else written as script files: the fallthrough for a
- * parsed script that no earlier adapter claimed. Besides React components it
- * indexes web components and Vue `defineComponent` calls declared in plain
- * .ts/.js files, as the local index does for non-SFC files.
+ * Every script file no earlier adapter claimed. Besides React components, it indexes the web components and Vue
+ * `defineComponent` calls a script declares.
  */
 import { emitReact } from "@scoutui/parser-react";
 import { extractReactDeclaredProps } from "../local-index/declared-props.js";
 import { detectVueComponents } from "../local-index/detect-vue.js";
 import { detectWebComponents } from "../local-index/detect-wc.js";
 import { isFrameworkRootPath } from "../scan/framework-root.js";
-import { parseScriptFile } from "../parse-by-ext.js";
+import { parseScriptFile, SCRIPT_EXTENSIONS } from "../parse-by-ext.js";
 import type { FrameworkAdapter } from "./adapter.js";
 
 export const reactAdapter: FrameworkAdapter = {
   manifest: {
     id: "react",
     model: "jsx",
-    extensions: [".tsx", ".jsx", ".ts", ".js", ".mts", ".mjs", ".cts", ".cjs"],
+    extensions: [...SCRIPT_EXTENSIONS],
     packageApi: ["wrapper-tags", "props-option", "prop-types", "wrapper-events"],
   },
   parse: parseScriptFile,

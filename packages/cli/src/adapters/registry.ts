@@ -1,7 +1,4 @@
-/**
- * The built-in framework adapters, in claim order: the first adapter whose
- * `claim` returns true reads the file.
- */
+/** The built-in framework adapters, in the order they're asked to claim a file. */
 import { extname } from "node:path";
 import type { SyntaxErrorReporter, ParsedFile } from "../parse-by-ext.js";
 import type { FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
@@ -10,46 +7,45 @@ import { vueAdapter } from "./vue.js";
 
 export const ADAPTERS: readonly FrameworkAdapter[] = [reactAdapter, vueAdapter];
 
-/** The adapter that reads this file, or `undefined` when none claims it. */
 export function adapterFor(file: FileRef, adapters: readonly FrameworkAdapter[] = ADAPTERS): FrameworkAdapter | undefined {
   return adapters.find((a) => a.claim(file));
 }
 
-/** The adapter whose manifest has this id (a component row's framework), if any. */
+/** The adapter for a component row's framework. */
 export function adapterById(id: string | undefined, adapters: readonly FrameworkAdapter[] = ADAPTERS): FrameworkAdapter | undefined {
   return id === undefined ? undefined : adapters.find((a) => a.manifest.id === id);
 }
 
-/** Every extension some adapter parses, from the manifests alone. */
-export function adapterExtensions(adapters: readonly FrameworkAdapter[] = ADAPTERS): Set<string> {
-  return new Set(adapters.flatMap((a) => a.manifest.extensions));
-}
+type Parse = FrameworkAdapter["parse"];
+const parsersOf = new WeakMap<readonly FrameworkAdapter[], Map<string, Parse>>();
 
-const extensionsOf = new WeakMap<readonly FrameworkAdapter[], Set<string>>();
-
-/** Whether some adapter parses files with this path's extension. */
-export function isScannable(filePath: string, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
-  let extensions = extensionsOf.get(adapters);
-  if (extensions === undefined) {
-    extensions = adapterExtensions(adapters);
-    extensionsOf.set(adapters, extensions);
+/** Each extension's parser: the first adapter's that lists it. */
+function parsersByExtension(adapters: readonly FrameworkAdapter[]): Map<string, Parse> {
+  let parsers = parsersOf.get(adapters);
+  if (parsers === undefined) {
+    parsers = new Map();
+    for (const adapter of adapters) {
+      for (const ext of adapter.manifest.extensions) if (!parsers.has(ext)) parsers.set(ext, adapter.parse);
+    }
+    parsersOf.set(adapters, parsers);
   }
-  return extensions.has(extname(filePath));
+  return parsers;
 }
 
-/** Parse a file with the adapter that owns its extension; `unsupported` when none does. */
+export function isScannable(filePath: string, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
+  return parsersByExtension(adapters).has(extname(filePath));
+}
+
+/** `unsupported` for an extension no adapter parses. */
 export function parseFile(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter, adapters: readonly FrameworkAdapter[] = ADAPTERS): ParsedFile {
-  const ext = extname(filePath);
-  const owner = adapters.find((a) => a.manifest.extensions.includes(ext));
-  return owner === undefined ? { kind: "unsupported" } : owner.parse(filePath, source, onSyntaxErrors);
+  const parse = parsersByExtension(adapters).get(extname(filePath));
+  return parse === undefined ? { kind: "unsupported" } : parse(filePath, source, onSyntaxErrors);
 }
 
-/** Whether a shared package-API reader applies to components of this framework. */
 export function readsPackageApi(framework: string | undefined, reader: PackageApiReader, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
   return adapterById(framework, adapters)?.manifest.packageApi?.includes(reader) === true;
 }
 
-/** Whether some adapter treats this output-root-relative path as a framework entry point. */
 export function isEntryPointPath(filePath: string, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
   return adapters.some((a) => a.isEntryPoint?.(filePath) === true);
 }

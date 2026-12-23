@@ -6,7 +6,7 @@ import { loadConfig, ConfigError } from "../config/loader.js";
 import { createLazyResolver, findPackageRoot } from "../barrels/lazy-resolver.js";
 import { buildLocalIndex } from "../local-index/index.js";
 import { ADAPTERS, adapterFor, isScannable, parseFile } from "../adapters/registry.js";
-import type { FileRef, ScanServices } from "../adapters/adapter.js";
+import type { FileRef, LibraryContext, ScanServices } from "../adapters/adapter.js";
 import type { LocalDefinition } from "../local-index/types.js";
 import { syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
 import {
@@ -476,21 +476,13 @@ export async function scanRepository(input: {
   // parse per file.
   const graphBuilder = createGraphBuilder({ moduleResolver: resolveImport, repoRoot: cfg.configDir });
 
-  // Each adapter reads its scan-wide libraries once, before any file: Vue's
-  // reads the GlobalComponents declaration Nuxt and unplugin-vue-components write.
-  let libraryServices: Partial<ScanServices> = {};
-  for (const adapter of ADAPTERS) {
-    if (adapter.indexLibraries === undefined) continue;
-    libraryServices = {
-      ...libraryServices,
-      ...adapter.indexLibraries({
-        scanRoot: cfg.configDir,
-        outputRoot,
-        emitDiagnostic: (d) => collector.emit(d),
-        warn: (d) => log.warn(formatWarning(d)),
-      }),
-    };
-  }
+  const libraryContext: LibraryContext = {
+    scanRoot: cfg.configDir,
+    outputRoot,
+    emitDiagnostic: (d) => collector.emit(d),
+    warn: (d) => log.warn(formatWarning(d)),
+  };
+  const libraryServices: Partial<ScanServices> = Object.assign({}, ...ADAPTERS.map((adapter) => adapter.indexLibraries?.(libraryContext)));
 
   // Angular files wait until every file's selectors and NgModules are known: a
   // template names its components by selector, and what it can see by scope.
@@ -584,7 +576,6 @@ export async function scanRepository(input: {
         importedModules: importedModulesOf(parsed.ast),
       });
     } else {
-      // relPath is scanRoot-relative POSIX, the form graph keys use; outRel is the form ids use.
       const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, source, parsed };
       const adapter = adapterFor(fileRef);
       if (adapter !== undefined) {

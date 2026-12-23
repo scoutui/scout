@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FrameworkAdapter } from "../../../src/adapters/adapter.js";
-import { ADAPTERS, adapterById, adapterExtensions, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
-import { isParsable, parseByExt } from "../../../src/parse-by-ext.js";
+import { ADAPTERS, adapterById, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
+import { parseByExt } from "../../../src/parse-by-ext.js";
 
 const fileRef = (path: string, source: string) => ({ graphKey: path, definitionPath: path, source, parsed: parseByExt(path, source) });
 
@@ -20,10 +20,6 @@ describe("adapter registry", () => {
   it("gives each id to one adapter only", () => {
     const ids = ADAPTERS.map((a) => a.manifest.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it("reads only extensions the parser can parse", () => {
-    for (const ext of adapterExtensions()) expect(isParsable(`file${ext}`)).toBe(true);
   });
 
   it("has every optional member called by at least one adapter, so no member is speculative", () => {
@@ -48,10 +44,9 @@ describe("adapter registry", () => {
     expect(parseFile("src/A.svelte", "<div/>").kind).toBe("unsupported");
   });
 
-  it("scans the files the parser can parse, and no others", () => {
-    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue", "a.svelte", "a.html", "a.css"]) {
-      expect(isScannable(path), path).toBe(isParsable(path));
-    }
+  it("scans the files some adapter parses, and no others", () => {
+    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue"]) expect(isScannable(path), path).toBe(true);
+    for (const path of ["a.svelte", "a.html", "a.css"]) expect(isScannable(path), path).toBe(false);
   });
 
   it("finds an adapter by a component row's framework", () => {
