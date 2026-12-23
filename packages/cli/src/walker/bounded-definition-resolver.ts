@@ -80,13 +80,11 @@ export function createBoundedDefinitionResolver(opts: {
       return false;
     }
     if (file.kind === "unsupported") return false;
-    // Only the graph matters here: the adapter's local definitions are not indexed,
-    // and no scan-wide services (auto-imports) apply.
-    // Only adapters that emit at once: a deferred adapter's (Angular's) file is read as a script, as before.
     const fileRef = { graphKey: absFile, definitionPath: absFile, absPath: absFile, source, parsed: file };
     const adapter = adapterFor(fileRef, IMMEDIATE_ADAPTERS);
     if (adapter === undefined) return false;
     try {
+      // Only the graph is wanted: no scan services, and the file's definitions are dropped.
       adapter.emit(fileRef, builder, {}, () => {});
     } catch {
       return false;

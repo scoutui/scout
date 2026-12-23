@@ -1,8 +1,6 @@
 /**
- * Vue single-file components: the SFC parse, the component each file defines,
- * its template's uses, and the components Nuxt or unplugin-vue-components make
- * available without an import. `defineComponent` calls in plain script files
- * are the React adapter's (it reads every script file).
+ * Vue single-file components, and the components Nuxt or unplugin-vue-components make available without an import.
+ * A script file's `defineComponent` calls are the React adapter's.
  */
 import { relative } from "node:path";
 import { camelize } from "@scoutui/parser-vue";
@@ -22,9 +20,7 @@ export const vueAdapter: FrameworkAdapter = {
   parse: parseVueFile,
   claim: (file) => file.parsed.kind === "vue",
   indexLibraries({ scanRoot, outputRoot, emitDiagnostic, warn }) {
-    // The generated GlobalComponents declaration (Nuxt and unplugin-vue-components
-    // write one) lists globally available Vue components. Problems with it become
-    // diagnostics, not failures.
+    // The GlobalComponents declaration Nuxt and unplugin-vue-components generate.
     const autoImports = loadGlobalComponents(scanRoot);
     if (autoImports !== null) {
       for (const s of autoImports.stale) {
