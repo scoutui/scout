@@ -6,7 +6,7 @@ import type { ChainBailedCode, Known, PropValueState, UnresolvedReason } from "@
 import { parseCompoundExport } from "@scoutui/scan-format";
 import type { DiagnosticCollector } from "../diagnostics.js";
 import { asTagName, canonicalTagName, isValidCustomElementName } from "../tag-name.js";
-import { serialiseComponentId, type ComponentId, type ExternalSource } from "../types/component-id.js";
+import { frameworkOfKind, serialiseComponentId, type ComponentId, type ExternalSource, type FrameworkComponentKind } from "../types/component-id.js";
 import { projectPropUsages } from "./project-props.js";
 import { MODULE_SCOPE } from "../index.js";
 import { createArgumentMap, type ArgumentMap } from "./argument-map.js";
@@ -481,9 +481,8 @@ type RelabelContext = {
  * (e.g. `@shoelace/dist/components/button` → `publicEntry: "dist/components/button"`)
  * so per-subpath components stay distinct.
  *
- * The component kind is derived from `fileDialect` via `componentKindFor`:
- * `"vue"` dialect files emit `vue-component`, all others emit `react-component`.
- * Tag-usage paths emit `custom-element` directly and don't call this helper.
+ * The component kind is `fileDialect`'s (`componentKindFor`). Tag-usage paths
+ * emit `custom-element` directly and don't call this helper.
  *
  * When `ctx` is supplied, this also applies the external-leaf relabel
  * (`relabelExternalLeaf`). The specifier fed to the relabel hook is the
@@ -879,7 +878,7 @@ function evaluateJsxUsage(
   usage: JsxUsage,
   argMap: ArgumentMap,
 ): TagEvaluation {
-  if ((fileGraph.profile ?? dialectProfile(fileGraph.dialect)).model === "jsx" && isHostElementRoot(usage.ref)) {
+  if (fileGraph.profile.model === "jsx" && isHostElementRoot(usage.ref)) {
     return isValidCustomElementName(canonicalTagName(usage.ref.symbol)) ? { kind: "custom-element" } : { kind: "host-element" };
   }
   const binding = resolveBinding(graph, fileGraph, usage.ref);
@@ -1000,7 +999,7 @@ function taggedDeclarations(
         if (!isCallable(credit.terminal)) continue;
         const { identity } = credit.terminal;
         const id = buildComponentId(identity, credit.fallback, dialect);
-        if (id.kind === "react-component" && id.source.type === "local") {
+        if (id.kind !== "custom-element" && isJsxKind(graph, id.kind) && id.source.type === "local") {
           const declaration = carriedDeclaration(credit);
           if (declaration !== undefined) tagged.push(declaration);
         }
@@ -1211,8 +1210,7 @@ function registryHolds(registry: ComponentRegistry, graph: Graph, id: ComponentI
  *  membership marked the declaration the credit carries (`isTagged`). Any
  *  other identity is not the registry's to judge. */
 function registryTagged(registry: ComponentRegistry, graph: Graph, id: ComponentId, declaration?: BindingDecl): boolean {
-  // The kind names the dialect of the file that wrote the use: only a use written in JSX is judged here.
-  if (id.kind === "custom-element" || !isJsxKind(id.kind) || id.source.type !== "local") return true;
+  if (id.kind === "custom-element" || !isJsxKind(graph, id.kind) || id.source.type !== "local") return true;
   const declaringFile = graph.files.get(id.source.filePath);
   if (declaringFile === undefined || isTemplateFile(declaringFile)) return true;
   if (parseCompoundExport(id.export).isCompound) return true;
@@ -1355,26 +1353,12 @@ function pushTagOccurrence(
   emitOccurrence(occurrences, usageSite(filePath, usage), { rawComponentId: tagComponentId(usage.tagName) }, owners, [via]);
 }
 
-/** JSX-emission ComponentId kinds. Excludes `"custom-element"`, which only
- *  TagUsage paths emit, whatever the dialect. */
-type JsxComponentKind = `${string}-component`;
-
-/**
- * Decide the `kind` for a JSX-emitted ComponentId. A concrete
- * `manifestKindHint` is used verbatim; otherwise the file's dialect decides:
- * `${dialect}-component` ("react-component", "vue-component", and so on for
- * any adapter's dialect). No caller supplies a hint. Tag-usage paths
- * (custom-element) don't call this helper.
- */
-/** Whether a component kind is a JSX-model dialect's (`react-component`): the
- *  kind names the dialect of the file whose use produced it. */
-function isJsxKind(kind: JsxComponentKind): boolean {
-  return dialectProfile(kind.slice(0, -"-component".length)).model === "jsx";
+/** Whether the kind's dialect is a JSX-model one, such as `react-component`. */
+function isJsxKind(graph: Graph, kind: FrameworkComponentKind): boolean {
+  return dialectProfile(frameworkOfKind(kind), graph.dialects).model === "jsx";
 }
 
-function componentKindFor(
-  fileDialect: Dialect,
-  manifestKindHint?: JsxComponentKind,
-): JsxComponentKind {
-  return manifestKindHint ?? `${fileDialect}-component`;
+/** The kind of a component a use in a `fileDialect` file resolves to. Tag usages are `custom-element` instead. */
+function componentKindFor(fileDialect: Dialect): FrameworkComponentKind {
+  return `${fileDialect}-component`;
 }

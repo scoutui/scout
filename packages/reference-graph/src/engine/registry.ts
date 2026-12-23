@@ -1,4 +1,4 @@
-import type { BindingDecl, FileGraph, Graph, InferredType, Reference } from "../index.js";
+import type { BindingDecl, FileGraph, FrameworkComponentKind, Graph, InferredType, Reference } from "../index.js";
 import { isTemplateFile, MODULE_SCOPE } from "../index.js";
 import { parseCompoundExport } from "@scoutui/scan-format";
 import { bindingDeclaration, isDefaultExport, resolveBinding } from "./binding.js";
@@ -27,7 +27,7 @@ import { memberOfObjectPath } from "./member-identity.js";
  *
  * Consumption is the gate that keeps `renderIcon()` helpers, render-less
  * classes and other component-shaped-but-inert declarations out of the
- * roster. Template-dialect files (`isTemplateDialect`, e.g. Vue, Angular)
+ * roster. Template-dialect files (`isTemplateFile`, e.g. Vue, Angular)
  * contribute nothing: their declarations are not typed by this algebra and
  * the engine admits their identities unconditionally.
  *
@@ -42,7 +42,7 @@ export type RegistryEntry = {
   filePath: string;
   symbol: string;
   exportName: string;
-  kind: "react-component" | "vue-component" | "angular-component";
+  kind: FrameworkComponentKind;
   loc: { line: number; column: number };
   isDefault: boolean;
 };
@@ -150,7 +150,7 @@ export function buildComponentRegistry(graph: Graph, tagged: Iterable<BindingDec
         filePath: file,
         symbol: decl.symbol,
         exportName,
-        kind: "react-component",
+        kind: `${fg.dialect}-component`,
         loc: decl.loc,
         isDefault: isDefaultExport(fg, decl.symbol),
       };
@@ -205,7 +205,7 @@ export function buildComponentRegistry(graph: Graph, tagged: Iterable<BindingDec
 
 /** `ComponentRegistry.declarationOf` over any graph's parsed files: where the
  *  identity named by (filePath, symbol-or-exportedAs) is declared, through
- *  `findDeclaration`. None for a template-dialect file (`isTemplateDialect`)
+ *  `findDeclaration`. None for a template-dialect file (`isTemplateFile`)
  *  or a compound export. */
 export function declarationOf(
   graph: Graph,

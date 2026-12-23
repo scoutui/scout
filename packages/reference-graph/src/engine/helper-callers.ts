@@ -1,5 +1,5 @@
 import type { BindingDecl, FileGraph, Graph, InferredType, Reference } from "../index.js";
-import { dialectProfile, MODULE_SCOPE } from "../index.js";
+import { MODULE_SCOPE } from "../index.js";
 import { bindingDeclaration, isDefaultExport, resolveBinding } from "./binding.js";
 import { createCycleGuard } from "./cycle-detection.js";
 import { ownershipOf } from "./owner-resolution.js";
@@ -34,7 +34,7 @@ export type Classification = "component" | "helper" | "unknown";
  */
 export function classifyDeclaration(decl: BindingDecl, registry: ComponentRegistry, fileGraph: FileGraph): Classification {
   if (decl.value.kind !== "Function" && decl.value.kind !== "ReturnTypeOf") return "unknown";
-  const { templateOwner } = fileGraph.profile ?? dialectProfile(fileGraph.dialect);
+  const { templateOwner } = fileGraph.profile;
   if (templateOwner === "default-export" && isDefaultExport(fileGraph, decl.symbol)) return "component";
   if (templateOwner === "every-declaration") return "component";
   return registry.hasLocal(fileGraph.filePath, decl.symbol) ? "component" : "helper";
