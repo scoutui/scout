@@ -260,27 +260,53 @@ describe("DashboardChart legend", () => {
   const rowNames = (table: HTMLElement) => within(within(table).getAllByRole("rowgroup")[1] as HTMLElement).getAllByRole("row").map((r) => within(r).getByRole("button").textContent);
   const tickedNames = (table: HTMLElement) => within(within(table).getAllByRole("rowgroup")[1] as HTMLElement).getAllByRole("row").map((r) => r.querySelector("td")?.textContent);
 
-  it("lists five lines in a table, as one chart, and names none at its end", () => {
+  it("lists five lines in a table, as one chart, and names each at its end", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
     const [config, view] = trendOf(many.slice(0, 5));
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     expect(container.querySelectorAll(".recharts-wrapper")).toHaveLength(1);
     expect(rowNames(screen.getByRole("table"))).toHaveLength(5);
+    expect([...container.querySelectorAll(".recharts-surface [role=button]")].map((b) => b.getAttribute("aria-label"))).toEqual(names.slice(0, 5));
+  });
+
+  const endNames = (container: HTMLElement) => [...container.querySelectorAll(".recharts-surface text:not([text-anchor])")].map((t) => t.textContent).filter((text) => text?.match(/^[a-z]+$/));
+
+  it("names the five ticked lines at their ends beside the tick list, and not as buttons, and follows the ticks", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
+    const [config, view] = trendOf(many);
+    const drawing = (drawn: readonly string[]) => <DashboardChart title="Uses over time" config={config} view={view} lines={drawn.map((name) => `package:${name}`)} />;
+    const { container, rerender } = render(drawing(names.slice(0, 5)));
+    expect(screen.getAllByRole("checkbox")).toHaveLength(6);
+    expect(endNames(container)).toEqual(names.slice(0, 5));
     expect(container.querySelector(".recharts-surface [role=button]")).toBeNull();
+    rerender(drawing(names.slice(1)));
+    expect(endNames(container).sort()).toEqual(names.slice(1));
+  });
+
+  it("shortens a name too long for the column beside the plot, and keeps it in full for hover and screen readers", () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
+    const name = `${"Skeleton".repeat(11)}Fx`;
+    const long = { ...monthly("long", () => 3), cohortKey: "component:long", label: name };
+    const [config, view] = trendOf([long, newUi]);
+    render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const label = screen.getByRole("button", { name });
+    expect(label.querySelector("text")?.textContent).toMatch(/^Skeleton.*….*Fx$/);
+    expect(label.querySelector("title")).toHaveTextContent(name);
   });
 
   it.each([
-    ["at their ends", "SkeletonContainerHeader · @example/ui", false],
-    ["under the chart", `${"Skeleton".repeat(11)}Fx · @example/ui`, true],
-  ] as const)("at 1180px wide, puts names %s while they take a third of the chart's width or less", (_, label, under) => {
+    ["a name that fits", "SkeletonContainerHeader · @example/ui"],
+    ["a name too long for a third of the chart's width", `${"Skeleton".repeat(11)}Fx · @example/ui`],
+  ] as const)("at 1180px wide, puts %s at its line's end", (_, label) => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
     const long = { ...monthly("long", () => 3), cohortKey: "component:long", label };
     const card = { ...monthly("card", () => 1), cohortKey: "component:card", label: "Card · @example/ui-kit" };
     const [config, view] = trendOf([long, card]);
     render(<DashboardChart title="Uses over time" config={config} view={view} />);
-    expect(screen.getAllByRole("button", { name: /^Card/ }).map((b) => b.closest("svg") === null)).toEqual([under]);
+    expect(screen.getAllByRole("button", { name: /^Card/ }).map((b) => b.closest("svg") === null)).toEqual([false]);
   });
 
-  it("names each of up to four lines in full at its end, with its package beside its name", () => {
+  it("names each of up to five lines in full at its end, with its package beside its name", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
     const long = { ...monthly("long", () => 3), cohortKey: "component:long", label: "SkeletonHeader · @example/ui" };
     const card = { ...monthly("card", () => 1), cohortKey: "component:card", label: "Card · @example/ui-kit" };
@@ -354,11 +380,12 @@ describe("DashboardChart legend", () => {
     expect(Number(label?.getAttribute("x")) - plotLeft).toBeGreaterThan(name.length * 5);
   });
 
-  it("names a line at its end while its table row is hovered, when the chart draws more than four", async () => {
+  it("at 375px wide, names no ticked line until its table row is hovered", async () => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 375, 320));
     const [config, view] = trendOf(many);
     const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
     const surface = container.querySelector(".recharts-surface") as HTMLElement;
-    expect(within(surface).queryByText("charlie")).toBeNull();
+    expect(surface.textContent).not.toMatch(new RegExp(names.join("|")));
     fireEvent.mouseEnter(tableRow("charlie"));
     await waitFor(() => expect(within(surface).getByText("charlie")).toBeInTheDocument());
   });
@@ -391,13 +418,13 @@ describe("DashboardChart legend", () => {
   });
 
   it.each([
-    ["a migration's old component going down green", true, "deprecated", "count", -8, "↓ 8", "text-status-ok"],
-    ["a migration's old component going up red", true, "deprecated", "count", 3, "↑ 3", "text-status-err"],
-    ["a migration's replacement going up green", true, "successor", "count", 9, "↑ 9", "text-status-ok"],
-    ["a migration's replacement going down red", true, "successor", "count", -2, "↓ 2", "text-status-err"],
+    ["a migration's old component going down green", true, "deprecated", "count", -8, "−8", "text-status-ok"],
+    ["a migration's old component going up red", true, "deprecated", "count", 3, "+3", "text-status-err"],
+    ["a migration's replacement going up green", true, "successor", "count", 9, "+9", "text-status-ok"],
+    ["a migration's replacement going down red", true, "successor", "count", -2, "−2", "text-status-err"],
     ["no change muted", true, "deprecated", "count", 0, "0", "text-muted-foreground"],
     ["a share change too small to show muted", true, "deprecated", "share", -0.0002, "0", "text-muted-foreground"],
-    ["a migration's line with no role muted", true, undefined, "count", 5, "↑ 5", "text-muted-foreground"],
+    ["a migration's line with no role muted", true, undefined, "count", 5, "+5", "text-muted-foreground"],
     ["a saved chart's deprecated line going down muted", false, "deprecated", "count", -8, "−8", "text-muted-foreground"],
     ["a saved chart's deprecated line going up muted", false, "deprecated", "count", 3, "+3", "text-muted-foreground"],
   ] as const)("shows %s in the Change column", (_, migration, role, metric, delta, text, tone) => {
@@ -848,16 +875,17 @@ describe("DashboardChart five lines", () => {
     await waitFor(() => expect(curve(container, "package:kit-00")?.getAttribute("stroke-opacity")).toBe("1"));
   });
 
-  it("names no line at its end and keeps the plot as wide whatever the number of lines ticked", () => {
+  it("names each ticked line at its end, and keeps the plot as wide whatever the number of lines ticked", () => {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 1180, 320));
     const [config, view] = trendOf(kits(6));
-    const { container } = render(<DashboardChart title="Uses over time" config={config} view={view} />);
+    const { container } = render(<LinkedDashboardChart title="Uses over time" pickMetric={false} config={config} view={view} range="all" />);
     const surface = container.querySelector(".recharts-surface") as HTMLElement;
     const plotWidth = () => container.querySelector(".recharts-cartesian-grid-horizontal line")?.getAttribute("x2");
     const wide = plotWidth();
     for (const kit of ["kit-04", "kit-03", "kit-02"]) {
       fireEvent.click(tickOf(kit));
-      expect(surface.textContent).not.toContain("kit-");
+      expect(surface.textContent).not.toContain(kit);
+      expect(surface.textContent).toContain("kit-00");
       expect(plotWidth()).toBe(wide);
     }
   });
