@@ -410,6 +410,7 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
               </div>
             </div>
           ) : null}
+          {r.basedOn ? <BasedOn base={r.basedOn} /> : null}
         </div>
         {/* Stacked rows' summary tiers. */}
         {r.packageName ? (
@@ -511,5 +512,28 @@ function OccurrenceDelta({ delta, deprecated }: { delta: number; deprecated: boo
       <span className={`font-medium tabular-nums ${deltaTone(delta, deprecated)}`}>{signedCount(delta)}</span>
       {")"}
     </>
+  );
+}
+
+/** AEM Core Components, whose components read "Core Teaser v2" when a project's component is based on one. */
+const CORE_COMPONENTS = "com.adobe.cq/core.wcm.components";
+
+/**
+ * What a component is based on (an AEM component's super type), under its name: a package's component links to the
+ * package's page, where it's credited with this component's uses; a repo's own base reads as its name.
+ */
+function BasedOn({ base }: { base: NonNullable<ComponentRow["basedOn"]> }) {
+  const name = base.packageName === CORE_COMPONENTS ? `Core ${base.displayName}` : base.displayName;
+  return (
+    <div className="relative z-1 min-w-0 text-xs text-muted-foreground">
+      Based on{" "}
+      {base.packageName === null ? (
+        <span className="text-foreground">{name}</span>
+      ) : (
+        <Link href={`/packages/${encodeURIComponent(base.packageName)}`} prefetch={false} title={base.packageName} className="font-medium text-foreground underline underline-offset-3">
+          {name}
+        </Link>
+      )}
+    </div>
   );
 }

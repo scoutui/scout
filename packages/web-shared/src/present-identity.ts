@@ -1,4 +1,5 @@
-import type { Component, EvidenceRecord } from "@scoutui/scan-format";
+import { displayNameOf, type Component, type EvidenceRecord } from "@scoutui/scan-format";
+import { baseTitle } from "./display-name.js";
 import type { KnownComponentKind } from "./dto.js";
 
 /** The component fields identity presentation reads; a full `Component` and a stored `ComponentDigest` both satisfy it. */
@@ -66,6 +67,31 @@ export function presentIdentity(component: PresentableComponent): Presented {
 }
 
 /** Each package or repository file that claims a tag the scan found more than one definition for; empty otherwise. */
+export type PresentedBase = { componentId: string; displayName: string; packageName: string | null; version: string | null };
+
+/** The component another is based on, as pages name it: by its own title where the scan carries one. */
+export function presentBase(base: NonNullable<Component["basedOn"]>): PresentedBase {
+  const { identity } = base;
+  const exportName = identity.kind === "tag" ? null : identity.exportName;
+  return {
+    componentId: base.id,
+    displayName: base.title !== undefined ? baseTitle(base.title, exportName) : displayNameOf({ identity }),
+    packageName: identity.kind === "package-export" ? identity.packageName : null,
+    version: base.version,
+  };
+}
+
+/**
+ * The component of another package that a component is based on, which its uses are also credited to (an AEM proxy's
+ * Core Component). Null when it's based on none, or on one of its own package. A fact stored before `basedOn` existed
+ * reads it as null.
+ */
+export function creditedThrough(component: PresentableComponent & { basedOn?: Component["basedOn"] | null }): (PresentedBase & { packageName: string }) | null {
+  if (component.basedOn == null) return null;
+  const base = presentBase(component.basedOn);
+  return base.packageName === null || base.packageName === presentIdentity(component).packageName ? null : { ...base, packageName: base.packageName };
+}
+
 export function tagClaimants(component: Pick<Component, "attribution">): string[] {
   const { attribution } = component;
   if (attribution?.status !== "conflict") return [];

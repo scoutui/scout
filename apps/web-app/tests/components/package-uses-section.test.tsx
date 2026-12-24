@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { deriveFactScan, type DigestScan } from "@scoutui/web-shared";
 import { PackageUsesSection } from "@/components/packages/package-uses-section";
 import { packageUses } from "@/lib/package-uses";
-import { artifact, component, packageExport, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
+import { componentKey } from "@scoutui/scan-format";
+import { artifact, component, packageExport, repoDeclaration, resolvedAt } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 
 const ui = component(packageExport("@example/ui", "Button"));
 const icon = component(packageExport("@example/icons", "Icon"));
@@ -25,6 +26,18 @@ describe("a package's uses over time", () => {
     render(<PackageUsesSection packageName="@example/ui" uses={uses} canChart />);
     expect(screen.getByRole("region", { name: "Uses" })).toHaveTextContent(/^UsesOpen as chart44↑\s?44 more since 1 Jun.*1 repo added/);
     expect(screen.getByRole("link", { name: "Open as chart" })).toHaveAttribute("href", "/charts/new?package=@example/ui");
+  });
+
+  it("counts the uses of components based on the package's, for the package and for the component they're based on", () => {
+    const CORE = "com.adobe.cq/core.wcm.components";
+    const teaserV2 = packageExport(CORE, "teaser/v2");
+    const wknd = (day: string, uses: number): DigestScan => {
+      const at = `2026-06-${day}T00:00:00.000Z`;
+      const proxy = component(repoDeclaration("wknd", "apps/wknd/components/teaser", "Teaser"), { framework: "htl", basedOn: { id: componentKey(teaserV2), identity: teaserV2, version: "2.32.4" } });
+      const built = artifact({ repoId: "wknd", scanId: `wknd-${day}`, scannedAt: at, components: [proxy], occurrences: Array.from({ length: uses }, (_, i) => resolvedAt(proxy, "content/page/.content.xml", i + 1)) });
+      return { ...deriveFactScan(built), meta: { scanId: built.meta.scanId, committedAt: at, arrivedAt: at, repo: { id: "wknd" } } };
+    };
+    expect(packageUses(CORE, [wknd("01", 3), wknd("05", 5)], [])).toMatchObject({ now: 5, change: 2, changeById: { [componentKey(teaserV2)]: 2 } });
   });
 
   it("says so when nothing changed, and offers no chart to someone who can't make one", () => {

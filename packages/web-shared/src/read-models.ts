@@ -3,7 +3,7 @@ import type { ComponentApiUsage, ComponentDetailHead, ComponentSummaryBand, Comp
 import { type ComponentDigest, toComponentDigest } from "./digest.js";
 import type { CompositionGraphEdge, CompositionGraphNode } from "./composition-graph.js";
 import { shownWrittenName } from "./display-name.js";
-import { disambiguatorOf, governanceIdentity, presentIdentity, type GovernanceIdentity } from "./present-identity.js";
+import { creditedThrough, disambiguatorOf, governanceIdentity, presentIdentity, type GovernanceIdentity } from "./present-identity.js";
 import { deriveScanFindings } from "./scan-findings.js";
 import { propGroup } from "./prop-group.js";
 import { createProjectionContext, displayNameCollisionKey, packageExportKey, type ComponentProjectionContext, type OccurrenceStatistics, type ProjectionContext } from "./projection-context.js";
@@ -13,11 +13,11 @@ import { usedComponentKey, isUsed } from "./usage.js";
 // PROJECTION_VERSION alone, bumped for an additive change (a new optional field
 // a reader can treat as absent), reprojects every scan without making its
 // current rows unreadable in the meantime.
-export const PROJECTION_VERSION: number = 13;
+export const PROJECTION_VERSION: number = 14;
 export const READ_MODEL_FORMAT_VERSION: number = 6;
 
 export type ImmutableDetailHead = Omit<ComponentDetailHead, "claimedBy" | "deprecated" | "migrationStatus" | "governedByRecordId">;
-export type ComponentFact = Pick<Component, "id" | "identity" | "framework" | "attribution" | "owningPackage" | "stats" | "usage" | "version"> & {
+export type ComponentFact = Pick<Component, "id" | "identity" | "framework" | "attribution" | "owningPackage" | "stats" | "usage" | "version" | "basedOn"> & {
   displayName: string;
   /** The other names files render this component under, most used first. */
   writtenNames: string[];
@@ -47,6 +47,8 @@ export type PackageContributionRow = RowKey & {
   usedIdentityKey: string | null;
   occurrenceCount: number;
   governanceTarget: GovernanceIdentity;
+  /** The component is based on one of this package's and credits it its uses (`creditedThrough`). */
+  through?: true;
 };
 export type DetailRow = RowKey & { kind: "detail"; selector: string; head: ImmutableDetailHead; governanceTarget: GovernanceIdentity };
 export type OccurrenceModelRow = RowKey & { kind: "occurrence"; componentId: string; occurrence: OccurrenceRow };
@@ -163,6 +165,7 @@ function deriveComponentFact(context: ComponentProjectionContext, component: Com
       ? { usedIn: Object.fromEntries([...stats.byPackage].map(([name, inPackage]) => [name, { occurrenceCount: inPackage.count, fileCount: inPackage.files.size }])) }
       : {}),
     ...(apiUsage ? { apiUsage: { declaredCount: apiUsage.declaredCount, neverUsedCount: apiUsage.neverUsedCount, ...verdictCounts } } : {}),
+    ...(component.basedOn !== undefined ? { basedOn: component.basedOn } : {}),
   };
 }
 
@@ -205,6 +208,15 @@ export function* deriveReadModelRows(artifact: ScanArtifact, context: Projection
     yield { kind: "component", scanId, ordinal, componentId: component.id, fact };
     for (const contribution of fact.packages) {
       yield { kind: "package", scanId, ordinal, componentId: component.id, ...contribution, usedIdentityKey: fact.usedIdentityKey, occurrenceCount: component.stats.occurrenceCount, governanceTarget: governanceIdentity(component) };
+    }
+    // So the page of a package this component credits its uses to finds it.
+    const base = creditedThrough(component);
+    if (base !== null) {
+      yield {
+        kind: "package", scanId, ordinal, componentId: component.id, packageName: base.packageName,
+        versions: base.version !== null ? [base.version] : [], usedIdentityKey: fact.usedIdentityKey,
+        occurrenceCount: component.stats.occurrenceCount, governanceTarget: governanceIdentity(component), through: true,
+      };
     }
   }
   for (const [ordinal, component] of artifact.components.entries()) {

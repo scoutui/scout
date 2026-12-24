@@ -27,6 +27,18 @@
         "items": { "type": "string", "minLength": 1 }
       }
     },
+    "aem": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Settings for AEM projects.",
+      "properties": {
+        "coreComponents": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A checkout of AEM Core Components (adobe/aem-core-wcm-components), relative to this file, at the version the project uses. Scout reads its dialogs, so components based on Core Components list the props they inherit."
+        }
+      }
+    },
     "install": {
       "type": "string",
       "minLength": 1,
