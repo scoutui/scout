@@ -13,7 +13,7 @@ export function LinkSwitcherItem({ label, count, className, ...props }: Omit<Com
     <Link
       {...props}
       className={cn(
-        "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-sm border border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground transition-colors focus-inset not-supports-[anchor-scope:all]:not-aria-[current]:hover:border-current-page/55 hover:text-foreground aria-[current]:border-current-page aria-[current]:bg-current-page-tint aria-[current]:font-medium aria-[current]:text-foreground max-sm:h-8 max-sm:grow lg:px-2.5",
+        "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-sm border border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground transition-colors focus-inset not-supports-[anchor-scope:all]:not-aria-[current]:hover:border-current-page/55 hover:text-foreground aria-[current]:border-current-page aria-[current]:bg-current-page-tint aria-[current]:font-medium aria-[current]:text-foreground max-sm:h-8 max-sm:grow max-sm:px-0.5 lg:px-2.5",
         className,
       )}
     >

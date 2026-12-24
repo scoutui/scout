@@ -315,8 +315,11 @@ html.theme-switching * {
 }
 
 /* One marker, drawn by the parent's ::after, that slides from the current item to the hovered one and back.
-   Browsers without anchor positioning get the items' own hover style instead. */
+   Browsers without anchor positioning get the items' own hover style instead, and touch screens get neither. */
 @utility hover-runner {
+  &::after {
+    display: none;
+  }
   /* biome-ignore lint/correctness/noUnknownProperty: anchor positioning is newer than the linter */
   @supports (anchor-scope: all) {
     @media (hover: hover) {
@@ -324,6 +327,7 @@ html.theme-switching * {
       /* biome-ignore lint/correctness/noUnknownProperty: anchor positioning is newer than the linter */
       anchor-scope: --runner;
       &::after {
+        display: block;
         content: "";
         position: absolute;
         /* biome-ignore lint/correctness/noUnknownProperty: anchor positioning is newer than the linter */
