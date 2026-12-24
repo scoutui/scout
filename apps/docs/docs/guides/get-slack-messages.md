@@ -29,7 +29,7 @@ Each message names the repo and lists the migrations and retirements the scan fi
 
 Both messages end with two links:
 
-- **View changes** opens the repo's page on that scan, with the **deprecated** and **since previous scan** chips on.
+- **View changes** opens the repo's page on that scan, filtered to deprecated components that changed since the previous scan.
 - **View commits** opens the repo's git host, comparing the commit of the scan before with the scan's commit.
 
 When the scan recorded no git remote, or one the dashboard can't read, the file names in **New deprecated uses** are plain text, and neither message has **View commits**.

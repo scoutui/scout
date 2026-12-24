@@ -13,8 +13,8 @@ This page assumes the dashboard already has scans uploaded. If it has none, star
 
 Search finds components, packages, repos, [lifecycle records](/docs/reference/glossary#lifecycle-record), and charts by name, across every repo.
 
-1. Select **Search** in the top bar, which is a magnifying glass icon on a phone. From the keyboard, press **⌘K** on a Mac or **Ctrl+K** elsewhere. Those keys work even while you're typing in a field.
-2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, **Repos**, **Migrations**, and **Charts**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`.
+1. Select the magnifying glass icon in the top bar. From the keyboard, press **⌘K** on a Mac or **Ctrl+K** elsewhere. Those keys work even while you're typing in a field.
+2. Type a name, such as `button`. Search lists up to five matches under each of **Components**, **Packages**, **Repos**, **Migrations**, and **Charts**, with the total beside the heading. Type more to narrow the lists, such as `ui button` for `Button` from `@acme/ui`. When there are more components or packages than fit, **See all** opens them on a page of their own, which you can filter and share.
 3. Select a result, or move to it with **↑** and **↓** and press **Enter**. Press **⌘Enter** or **Ctrl+Enter** to open it in a new tab. A component used in one repo opens on its [page for that repo](#open-a-component-in-one-repo), and one used in several opens on its package's page, with [its repos listed](#see-which-repos-use-a-component). A lifecycle record opens on [its chart](/docs/guides/dashboard/charts#migration-and-retirement-charts), or on the **Migrations** page if it has none.
 
 **Components** also finds a component by a name files write for it, so `Menu.Item` finds a component named `Item` that files write as `<Menu.Item>`. The result then reads `written as Menu.Item`.
@@ -34,7 +34,7 @@ Search loads components, packages, and repos the first time you open it, and kee
 ## See which repos use a component
 
 1. Select **Packages** in the top navigation.
-2. Type `@acme/ui` into the search box and open the package's row.
+2. Type `@acme/ui` into the filter box and open the package's row.
 3. In the package page's **Components** table, search for `Button` and select it.
 
 If one repo has the component, its page for that repo opens. If several do, the row opens to list them, most [uses](/docs/reference/glossary#use) first, with the [version](/docs/reference/glossary#version) installed in each. Select a repo to open the component's page there.
