@@ -107,22 +107,22 @@ The scan reads an AEM project from git: the FileVault XML and HTL its content pa
 
 **Uses:**
 
-- A node in exported content (under `jcr_root/content` or `jcr_root/conf`) whose `sling:resourceType` names a component. The node's own properties are its prop values: AEM's typed values such as `{Boolean}true` and `{Long}2` read as booleans and numbers, a list such as `[a,b]` as a list, and rich text or text over 80 characters as a value the use sets without listing it. Names AEM reserves, starting `jcr:`, `sling:` or `cq:`, aren't props.
+- A node in exported content (under `jcr_root/content` or `jcr_root/conf`) whose `sling:resourceType` names a component. The node's own properties are its prop values: typed values such as `{Boolean}true` and `{Long}2` read as booleans and numbers, a list such as `[a,b]` as a list, and rich text or text over 80 characters as a value the use sets without listing it. Names AEM reserves, starting `jcr:`, `sling:` or `cq:`, aren't props.
 - A `data-sly-resource` include in an HTL template that names a `resourceType`, as in `${'heading' @ resourceType='wknd/components/title'}`.
 
 **Renders and rendered by:** a node's use counts for the nearest component node that holds it, passing over nodes such as a layout grid that name no component. An HTL include counts for the component whose template it's in.
 
 **Based on:** a component whose `sling:resourceSuperType` names another, such as a proxy of a Core Component, records it as [`basedOn`](/docs/reference/artifact#components). The dashboard shows "Based on Core Teaser v2" under the component's name, and credits the Core Component with the uses of every component based on it. A page's use still counts once in the repo's total.
 
-**Declared props:** a component's dialog fields (`name="./text"`), merged with its super types' dialogs the way AEM merges them: a field at the same place replaces the super type's, and `sling:hideResource` and `sling:hideChildren` remove fields. A checkbox's default is its `checked` state; a default written as an expression (`${…}`) is a default the scan doesn't list. To read Core Components' dialogs, set [`aem.coreComponents`](/docs/reference/config#aem-fields) to a checkout at the version you use. Without one, a component based on a Core Component says it may take props its own dialog doesn't list.
+**Declared props:** a component's dialog fields (`name="./text"`), merged with its super types' dialogs the way AEM merges them: a field at the same place replaces the super type's, and `sling:hideResource` and `sling:hideChildren` remove fields. The default of a checkbox is its `checked` state; a default written as an expression (`${…}`) is a default the scan doesn't list. To read Core Components' dialogs, set [`aem.coreComponents`](/docs/reference/config#aem-fields) to a checkout at the version you use. Without one, a component based on a Core Component says it may take props its own dialog doesn't list.
 
 **Known gaps:**
 
 - A component nothing uses is left out, as in every framework.
 - `data-sly-include`, `data-sly-use`, and an include whose `resourceType` isn't written literally aren't counted.
-- A node whose `sling:resourceType` names no component in the project and no Core Component, such as AEM's own `wcm/foundation` or a DAM type, isn't counted, and the scan doesn't report it.
+- A node whose `sling:resourceType` names no component in the project and no Core Component, such as the built-in `wcm/foundation` or a DAM type, isn't counted, and the scan doesn't report it.
 - Content that lives only in a running instance, and isn't exported to the repo, isn't read.
-- A dialog field included from elsewhere with `granite/ui/components/coral/foundation/include` isn't read, apart from AEM's style tab, whose only field is the reserved `cq:styleIds`.
+- A dialog field included from elsewhere with `granite/ui/components/coral/foundation/include` isn't read, apart from the AEM style tab, whose only field is the reserved `cq:styleIds`.
 
 ## Web components
 
