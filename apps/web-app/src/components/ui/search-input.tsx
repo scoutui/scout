@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { type LucideIcon, Search, X } from "lucide-react";
 import type * as React from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -14,16 +14,18 @@ type SearchInputProps = Omit<React.ComponentProps<"input">, "value" | "onChange"
   inputClassName?: string | undefined;
   /** The key that focuses the field, shown at its end from `sm` while it's empty. */
   shortcut?: string | undefined;
+  /** The glyph at the start: a magnifier unless the field filters what's on the page. */
+  icon?: LucideIcon | undefined;
 };
 
 /**
- * A text field with a search glyph at the start and, once it has a value, a
+ * A text field with a glyph at the start and, once it has a value, a
  * clear button at the end, which leaves focus in the field.
  */
-export function SearchInput({ value, onValueChange, className, inputClassName, shortcut, ...props }: SearchInputProps) {
+export function SearchInput({ value, onValueChange, className, inputClassName, shortcut, icon: Icon = Search, ...props }: SearchInputProps) {
   return (
     <div className={cn("relative min-w-0", className)}>
-      <Search aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+      <Icon aria-hidden className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         {...props}
         value={value}

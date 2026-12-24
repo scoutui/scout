@@ -6,12 +6,13 @@ import type { ComponentRow, GovernanceTracking, ScanDiff } from "@scoutui/web-sh
 import { plural, scanDiffRowCount } from "@scoutui/web-shared/client";
 import { changeText, ghostRow } from "@/lib/scan-diff-view";
 import { distinctPaths } from "@/lib/dashboard-format";
-import { ComponentsTable, longestPackageName, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
+import { ComponentsTable, componentSortOptions, longestPackageName, mostUses, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ComponentDetailsPanel, type PanelFactsResult, type PanelFactsState, type PanelMode } from "@/components/repos/component-details-panel";
 import { FilterBar } from "@/components/repos/filter-bar";
 import { useMedia } from "@/components/component-detail/usage/usage-layout-hooks";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Toggle } from "@/components/ui/toggle";
+import { SortSelect } from "@/components/ui/sort-select";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
 import type { SourceRef } from "@/lib/source-link";
 import { cn } from "@/lib/utils";
@@ -210,6 +211,8 @@ export function ComponentsExplorer({
   const everyRow = useMemo(() => [...rows, ...(diff?.removedRows.map(ghostRow) ?? [])], [rows, diff]);
   const packageChars = useMemo(() => longestPackageName(everyRow), [everyRow]);
   const nameChars = useMemo(() => typicalNameLength(everyRow), [everyRow]);
+  // Over every row of the scan, so filtering never rescales the usage bars.
+  const maxUses = useMemo(() => mostUses(rows), [rows]);
   // The part of its path that tells each row from the others sharing its package and name, over the same rows.
   const shortPaths = useMemo(
     () =>
@@ -231,6 +234,16 @@ export function ComponentsExplorer({
     }
     return counts;
   }, [filtered, changedActive, diff]);
+  // The changed view's rows under the other filters, by kind, for its toggle.
+  const moves = useMemo(() => {
+    const counts = { added: 0, removed: 0, changed: 0 };
+    if (changedRows === null || diff === null) return counts;
+    for (const r of filterRows(changedRows, facets)) {
+      const kind = diff.marks[r.componentId]?.kind;
+      if (kind !== undefined) counts[kind]++;
+    }
+    return counts;
+  }, [changedRows, diff, facets]);
   // Each row's change since the previous scan, which the details and the
   // announcement say in both views: none on a first scan or under a Used in
   // package. The table gets it, for its Change column and ghost rows, only in
@@ -331,16 +344,18 @@ export function ComponentsExplorer({
       pressed={open}
       onPressedChange={setOpen}
       title="Show or hide details"
-      className="shrink-0 font-normal max-sm:hidden"
+      aria-label="Details"
+      className="w-8 shrink-0 border-transparent bg-transparent px-0 text-muted-foreground max-sm:hidden"
     >
       <PanelRight aria-hidden />
-      Details
     </Toggle>
   );
 
   return (
     <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(24rem,32vw+1.5rem,29rem)] lg:gap-6")}>
     <div className="min-w-0 space-y-2">
+      {/* The table's headings hide by its own width, so the sort control does too. A flush table is 1.5rem wider than this. */}
+      <div className="@container">
       <FilterBar
         facets={facets}
         onChange={setFacets}
@@ -351,10 +366,14 @@ export function ComponentsExplorer({
         total={scoped.length}
         deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
         diffShown={diffShown}
+        moves={moves}
+        since={diff?.baselineCommittedAt}
         filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
         canEdit={canEdit}
+        sort={<SortSelect options={componentSortOptions(changedActive)} sortKey={sort.sortKey} sortDir={sort.sortDir} onToggle={sort.toggleSort} className="@min-[41.5rem]:hidden" />}
         actions={detailsToggle}
       />
+      </div>
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>
           No components match these filters.
@@ -375,6 +394,8 @@ export function ComponentsExplorer({
           packageChars={packageChars}
           nameChars={nameChars}
           shortPaths={shortPaths}
+          maxUses={maxUses}
+          since={diff?.baselineCommittedAt}
         />
       )}
     </div>

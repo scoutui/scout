@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { formatShortDay } from "@/lib/dashboard-format";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { FilterBar } from "@/components/repos/filter-bar";
 import { PackageFilterBar } from "@/components/packages/package-filter-bar";
@@ -17,7 +19,6 @@ const options: FacetOptions = {
   deprecatedCount: 2,
   changedCount: null,
   deprecatedMax: 2,
-  changedMax: 0,
   hasUnusedPropsCount: 0,
   hasUnusedPropsMax: 0,
 };
@@ -49,6 +50,11 @@ function renderBar(
   );
   return onChange;
 }
+
+/** The deprecated toggle: "2 deprecated" while off, "Deprecated" while on. */
+const deprecatedToggle = /^Deprecated$|^[\d,]+( of [\d,]+)? deprecated$/;
+/** The since-previous-scan toggle, in a bar given no scan date or breakdown. */
+const changesToggle = /^Changed since previous scan$|^[\d,]+ changes? since previous scan$/;
 
 /** Matches the count line: its <span> holds the whole sentence, and child spans
  *  hold the numbers. */
@@ -208,47 +214,47 @@ describe.each(PAGES)("the filter bar on the $page", ({ renderTags, oneValueFacet
 describe("FilterBar status chips", () => {
   it("a pressed status chip the other filters leave at 0 stays, so it can be unpressed", () => {
     const onChange = renderBar({ ...options, deprecatedCount: 0, changedCount: 0 }, { ...emptyFacets(), deprecated: true, changed: true });
-    const deprecated = screen.getByRole("button", { name: /^deprecated/ });
-    expect(deprecated.textContent).toBe("deprecated0");
+    const deprecated = screen.getByRole("button", { name: deprecatedToggle });
+    expect(deprecated.textContent).toBe("Deprecated");
     expect(deprecated).toHaveAttribute("aria-pressed", "true");
-    const since = screen.getByRole("button", { name: /^since previous scan/ });
-    expect(since.textContent).toBe("since previous scan0");
+    const since = screen.getByRole("button", { name: changesToggle });
+    expect(since.textContent).toBe("Changed since previous scan");
     fireEvent.click(since);
     expect(onChange).toHaveBeenCalledWith({ ...emptyFacets(), deprecated: true, changed: false });
   });
 
   it("the deprecated chip is absent when the table has no deprecated components at all", () => {
     renderBar({ ...options, deprecatedMax: 0, deprecatedCount: 0 });
-    expect(screen.queryByRole("button", { name: /^deprecated/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: deprecatedToggle })).toBeNull();
   });
 
   it("the deprecated chip renders pressed and enabled under a pasted ?deprecated=true, even with no deprecated components, so it can be unpressed", () => {
     renderBar({ ...options, deprecatedMax: 0, deprecatedCount: 0 }, { ...emptyFacets(), deprecated: true });
-    const chip = screen.getByRole("button", { name: /^deprecated/ });
+    const chip = screen.getByRole("button", { name: deprecatedToggle });
     expect(chip).toHaveAttribute("aria-pressed", "true");
     expect(chip).not.toBeDisabled();
   });
 
   it("the deprecated chip stays in place, disabled, when the other filters leave it no rows", () => {
     renderBar({ ...options, deprecatedMax: 2, deprecatedCount: 0 }, { ...emptyFacets(), tags: ["icons"] });
-    const chip = screen.getByRole("button", { name: /^deprecated/ });
-    expect(chip.textContent).toBe("deprecated0 of 2");
+    const chip = screen.getByRole("button", { name: deprecatedToggle });
+    expect(chip.textContent).toBe("0 of 2 deprecated");
     expect(chip).toBeDisabled();
   });
 
   // `deprecatedTotal` is 2 in every row. A null `changedCount` means there is no changed view, so `changed:true` changes nothing.
   it.each([
-    { when: "no other filter is on", facets: {}, changedCount: null, count: 2, text: "deprecated2" },
-    { when: "a tag narrows the table", facets: { tags: ["icons"] }, changedCount: null, count: 1, text: "deprecated1 of 2" },
-    { when: "search text narrows the table", facets: { text: "but" }, changedCount: null, count: 1, text: "deprecated1 of 2" },
-    { when: "only a pasted deprecated:false is on", facets: { deprecated: false }, changedCount: null, count: 2, text: "deprecated2" },
-    { when: "only its own deprecated:true is on", facets: { deprecated: true }, changedCount: null, count: 2, text: "deprecated2" },
-    { when: "a tag is on and changed:true is inert", facets: { changed: true, tags: ["icons"] }, changedCount: null, count: 1, text: "deprecated1 of 2" },
+    { when: "no other filter is on", facets: {}, changedCount: null, count: 2, text: "2 deprecated" },
+    { when: "a tag narrows the table", facets: { tags: ["icons"] }, changedCount: null, count: 1, text: "1 of 2 deprecated" },
+    { when: "search text narrows the table", facets: { text: "but" }, changedCount: null, count: 1, text: "1 of 2 deprecated" },
+    { when: "only a pasted deprecated:false is on", facets: { deprecated: false }, changedCount: null, count: 2, text: "2 deprecated" },
+    { when: "only its own deprecated:true is on", facets: { deprecated: true }, changedCount: null, count: 2, text: "Deprecated" },
+    { when: "a tag is on and changed:true is inert", facets: { changed: true, tags: ["icons"] }, changedCount: null, count: 1, text: "1 of 2 deprecated" },
   ] satisfies { when: string; facets: Partial<FacetState>; changedCount: number | null; count: number; text: string }[])(
     "when $when, the deprecated chip reads $text",
     ({ facets, changedCount, count, text }) => {
       renderBar({ ...options, deprecatedCount: count, changedCount }, { ...emptyFacets(), ...facets }, 2);
-      expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe(text);
+      expect(screen.getByRole("button", { name: deprecatedToggle }).textContent).toBe(text);
     },
   );
 });
@@ -288,19 +294,19 @@ describe("FilterBar Props facet", () => {
 describe("PackageFilterBar deprecated chip and count line", () => {
   it("has no deprecated chip when no package has deprecated components in use", () => {
     renderPackageBar({ deprecatedMax: 0, deprecatedCount: 0 }, {});
-    expect(screen.queryByRole("button", { name: /^deprecated/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: deprecatedToggle })).toBeNull();
   });
 
   // `deprecatedMax` is 3 in every row.
   it.each([
-    { when: "no filter is on", facets: {}, count: 3, text: "deprecated3" },
-    { when: "a tag narrows the list", facets: { tags: ["icons"] }, count: 1, text: "deprecated1 of 3" },
-    { when: "only a pasted deprecated:false is on", facets: { deprecated: false }, count: 3, text: "deprecated3" },
+    { when: "no filter is on", facets: {}, count: 3, text: "3 deprecated" },
+    { when: "a tag narrows the list", facets: { tags: ["icons"] }, count: 1, text: "1 of 3 deprecated" },
+    { when: "only a pasted deprecated:false is on", facets: { deprecated: false }, count: 3, text: "3 deprecated" },
   ] satisfies { when: string; facets: Partial<React.ComponentProps<typeof PackageFilterBar>["facets"]>; count: number; text: string }[])(
     "when $when, the deprecated chip reads $text",
     ({ facets, count, text }) => {
       renderPackageBar({ deprecatedMax: 3, deprecatedCount: count }, facets);
-      expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe(text);
+      expect(screen.getByRole("button", { name: deprecatedToggle }).textContent).toBe(text);
     },
   );
 
@@ -396,7 +402,7 @@ describe("FilterBar uses vocabulary", () => {
 describe("FilterBar since-previous-scan chip", () => {
   const withChanged: FacetOptions = { ...options, changedCount: 29 };
 
-  it("follows the deprecated chip with icon, word and count, and toggles changed:true", () => {
+  it("comes before the deprecated toggle as words alone, and toggles changed:true", () => {
     const onChange = vi.fn();
     render(
       <FilterBar
@@ -413,20 +419,22 @@ describe("FilterBar since-previous-scan chip", () => {
         canEdit
       />,
     );
-    const chip = screen.getByRole("button", { name: /^since previous scan/ });
+    const chip = screen.getByRole("button", { name: changesToggle });
     expect(chip).toHaveAttribute("aria-pressed", "false");
-    expect(chip.textContent).toBe("since previous scan29");
-    expect(chip.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
-    const deprecated = screen.getByRole("button", { name: /deprecated/i });
-    expect(deprecated.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chip.textContent).toBe("29 changes since previous scan");
+    expect(chip.querySelector("svg")).toBeNull();
+    const deprecated = screen.getByRole("button", { name: deprecatedToggle });
+    expect(chip.compareDocumentPosition(deprecated) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(deprecated.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     fireEvent.click(chip);
     expect(onChange).toHaveBeenCalledWith({ ...emptyFacets(), changed: true });
   });
 
   it("pressed, it takes the neutral selected state and adds no pill", () => {
     renderBar(withChanged, { ...emptyFacets(), changed: true });
-    const chip = screen.getByRole("button", { name: /^since previous scan/ });
+    const chip = screen.getByRole("button", { name: changesToggle });
     expect(chip).toHaveAttribute("aria-pressed", "true");
+    expect(chip.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
     expect(chip.className).toMatch(/(^|\s)selected(\s|$)/);
     expect(chip.className).not.toMatch(/accent-soft/);
     // Pressed keeps the idle weight, so toggling never widens the chip.
@@ -443,8 +451,8 @@ describe("FilterBar since-previous-scan chip", () => {
 
   it("stays in place at 0, disabled and unpressed, when the other filters leave it no rows", () => {
     renderBar({ ...options, changedCount: 0 });
-    const chip = screen.getByRole("button", { name: /^since previous scan/ });
-    expect(chip.textContent).toBe("since previous scan0");
+    const chip = screen.getByRole("button", { name: changesToggle });
+    expect(chip.textContent).toBe("0 changes since previous scan");
     expect(chip).toBeDisabled();
     expect(chip).toHaveAttribute("aria-pressed", "false");
   });
@@ -491,7 +499,7 @@ describe("FilterBar result count in the changed view", () => {
   it("outside the changed view the count is N of M components", () => {
     renderCount(null, { filtering: true, resultCount: 21 });
     expect(screen.getByText(sentence("21 of 1,879 components"))).toBeInTheDocument();
-    expect(screen.queryByText(/changes/)).toBeNull();
+    expect(screen.queryByText(sentence("21 changes"))).toBeNull();
   });
 
   it("is not hidden below sm: phones get the breakdown, on its own line in the wrapping row", () => {
@@ -505,8 +513,34 @@ describe("FilterBar result count in the changed view", () => {
 
   it("from sm up the search is capped and the count is pushed to the end of its row", () => {
     renderCount(filtered, { filtering: true, resultCount: 12 });
-    const search = screen.getByRole("textbox", { name: "Search components by name" }).parentElement as HTMLElement;
-    expect(search.className).toBe("relative min-w-0 grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-70 xl:max-w-70");
+    const search = screen.getByRole("textbox", { name: "Filter components by name" }).parentElement as HTMLElement;
+    expect(search.className).toBe("relative min-w-28 grow basis-0 sm:min-w-48 sm:max-w-80");
     expect(screen.getByText(sentence("12 of 29 changes · 2 removed · 10 changed")).className).toMatch(/(^|\s)sm:ms-auto(\s|$)/);
+  });
+});
+
+describe("FilterBar status toggles", () => {
+  const since = "2026-09-01T00:00:00.000Z";
+  function Bar() {
+    const [facets, setFacets] = useState(emptyFacets());
+    return (
+      <FilterBar facets={facets} onChange={setFacets} options={{ ...options, changedCount: 21 }} usedIn={[]} packageFolders={new Map()}
+        resultCount={4} total={4} deprecatedTotal={2} diffShown={null} moves={{ added: 13, removed: 0, changed: 8 }} since={since} filtering={false} canEdit />
+    );
+  }
+
+  it("reads as words while off and becomes a removable chip beside Filters, keeping focus", () => {
+    render(<Bar />);
+    const day = formatShortDay(since);
+    const filters = screen.getByRole("button", { name: /^filters/i });
+    const off = screen.getByRole("button", { name: `13 added, 8 changed since ${day}` });
+    fireEvent.click(off);
+    const on = screen.getByRole("button", { name: `Changed since ${day}` });
+    expect(on).toHaveAttribute("aria-pressed", "true");
+    expect(on.previousElementSibling).toBe(filters);
+    expect(on).toHaveFocus();
+    expect(screen.queryByRole("button", { name: `13 added, 8 changed since ${day}` })).toBeNull();
+    fireEvent.click(on);
+    expect(screen.getByRole("button", { name: `13 added, 8 changed since ${day}` })).toHaveFocus();
   });
 });

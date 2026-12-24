@@ -63,7 +63,7 @@ describe("ComponentsExplorer ?selected=", () => {
 
   describe("scrolling the page", () => {
     const many = Array.from({ length: 200 }, (_, i) => ({ ...base, componentId: `n${i}`, displayName: `Name${i}`, occurrenceCount: 1000 - i }));
-    const search = () => screen.getByRole("textbox", { name: "Search components by name" });
+    const search = () => screen.getByRole("textbox", { name: "Filter components by name" });
     function scrolls() {
       vi.spyOn(document.documentElement, "scrollHeight", "get").mockReturnValue(10_000);
       const page = vi.spyOn(window, "scrollTo");

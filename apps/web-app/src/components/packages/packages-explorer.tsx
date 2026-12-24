@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import type { PackageSummary } from "@scoutui/web-shared";
 import { PackageFilterBar } from "@/components/packages/package-filter-bar";
-import { PackagesTable } from "@/components/packages/packages-table";
+import { PACKAGE_SORT_OPTIONS, PackagesTable, usePackageSort } from "@/components/packages/packages-table";
+import { SortSelect } from "@/components/ui/sort-select";
 import { useQueryParamsState } from "@/lib/use-query-synced-state";
 import { NoMatches } from "@/components/ui/no-matches";
 import {
@@ -30,19 +31,23 @@ export function PackagesExplorer({
 }) {
   const [facets, setFacets] = useQueryParamsState<PackageFacetState>(PACKAGE_FACET_PARAMS, paramsToPackageFacets, packageFacetsToParams);
 
+  const sort = usePackageSort();
+
   // Counted under every other active filter, as on the repo page.
   const options = useMemo(() => packageFacetOptions(rows, facets), [rows, facets]);
   const filtered = useMemo(() => filterPackageRows(rows, facets), [rows, facets]);
 
   return (
     <div className="space-y-2">
-      <PackageFilterBar facets={facets} onChange={setFacets} options={options} resultCount={filtered.length} canEdit={canEdit} />
+      <PackageFilterBar facets={facets} onChange={setFacets} options={options} resultCount={filtered.length} canEdit={canEdit}
+        sort={<SortSelect options={PACKAGE_SORT_OPTIONS} sortKey={sort.sortKey} sortDir={sort.sortDir} onToggle={sort.toggleSort} className="md:hidden" />}
+      />
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyPackageFacets())}>
           No packages match these filters.
         </NoMatches>
       ) : (
-        <PackagesTable rows={filtered} deprecatedOnly={facets.deprecated === true} />
+        <PackagesTable rows={filtered} sort={sort} deprecatedOnly={facets.deprecated === true} />
       )}
     </div>
   );

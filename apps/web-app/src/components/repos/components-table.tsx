@@ -12,11 +12,14 @@ import { DeprecatedMark } from "@/components/deprecated-mark";
 import { PackageName } from "@/components/package-name";
 import { WrittenName } from "@/components/written-name";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
+import type { SortOption } from "@/components/ui/sort-select";
+import { formatShortDay } from "@/lib/dashboard-format";
 import { hasUnusedProps, NO_PACKAGE_TITLE, unusedPropsText } from "@/lib/component-facets";
 import { componentHref } from "@/lib/component-href";
 import { packageArea } from "@/lib/usage-url";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { SeparatorDot } from "@/components/ui/separator-dot";
+import { cn } from "@/lib/utils";
 
 /** The outline badge for `added` and `removed` rows. Its border clears the 3:1
  *  non-text minimum on the panel (3.3:1 light, 3.8:1 dark); the default
@@ -33,6 +36,9 @@ const NAME_ROW = "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5";
 /** Column widths in rem. Files, Uses and Change fit their headers and
  *  `123,456` or `−12,345`. */
 const WIDTH = { files: 5, uses: 5, change: 6 };
+/** The Uses column, which holds the usage bar once the table is 52rem wide; without the bar it stays `WIDTH.uses`. */
+const USES_WIDTH = "[--uses-width:5rem]";
+const USES_WIDTH_WITH_BAR = "@min-[52rem]:[--uses-width:clamp(11rem,100cqw_-_45rem,34rem)]";
 /** The width Component needs, in rem: room for a typical name, at least `COMPONENT_MIN` and at most `COMPONENT_MAX`. */
 const COMPONENT_MIN = 14;
 const COMPONENT_MAX = 22;
@@ -57,14 +63,30 @@ const observePageOffset: typeof observeWindowOffset = (instance, report) => {
  * first, down to `PACKAGE_MIN`, and Component takes what's left. `100cqw` is
  * the table's width.
  */
-function packageWidth(packageChars: number, nameChars: number, change: boolean): string {
-  const fixed = WIDTH.files + WIDTH.uses + (change ? WIDTH.change : 0);
+function packageWidth(packageChars: number, nameChars: number, change: number): string {
+  const fixed = WIDTH.files + change;
   const component = Math.min(Math.max(nameChars * NAME_CHAR + CELL_PADDING, COMPONENT_MIN), COMPONENT_MAX);
   const content = Math.max(packageChars * PACKAGE_CHAR + CELL_PADDING, PACKAGE_WIDTH);
-  return `max(${PACKAGE_MIN}rem, min(${content}rem, calc(100cqw - ${fixed + component}rem)))`;
+  return `max(${PACKAGE_MIN}rem, min(${content}rem, calc(100cqw - ${fixed + component}rem - var(--uses-width))))`;
+}
+
+/** The Change column's width, which a dated heading widens to fit. */
+function changeWidth(heading: string): number {
+  return Math.max(WIDTH.change, Math.ceil(heading.length * 0.45 + 2));
 }
 
 type SortKey = "displayName" | "packageName" | "fileCount" | "occurrenceCount" | "delta";
+
+/** The ways to sort the table without its headings; the changed view adds its change. */
+export function componentSortOptions(changedView: boolean): SortOption<SortKey>[] {
+  return [
+    { key: "occurrenceCount", dir: "desc", label: "Most used" },
+    { key: "displayName", dir: "asc", label: "Name" },
+    { key: "packageName", dir: "asc", label: "Package" },
+    { key: "fileCount", dir: "desc", label: "Most files" },
+    ...(changedView ? [{ key: "delta" as const, dir: "asc" as const, label: "Biggest drop" }] : []),
+  ];
+}
 // `delta` is not here: the Change header opens ascending (biggest drop first)
 // every time, including on coming back to it from another column.
 const DESC_KEYS: ReadonlySet<SortKey> = new Set(["fileCount", "occurrenceCount"]);
@@ -123,6 +145,8 @@ export function ComponentsTable({
   packageChars = longestPackageName(sort.sorted),
   nameChars = typicalNameLength(sort.sorted),
   shortPaths,
+  maxUses = mostUses(sort.sorted),
+  since,
 }: {
   repoId: string;
   /** The rows in sort order and the sort state, from `useSortedRows`. */
@@ -150,9 +174,15 @@ export function ComponentsTable({
   nameChars?: number | undefined;
   /** componentId → the part of the row's path that tells it from rows sharing its package and name. A row with a path and no entry shows its full path. */
   shortPaths?: ReadonlyMap<string, string> | undefined;
+  /** The largest uses count the usage bars scale to; the shown rows' largest when not given. */
+  maxUses?: number | undefined;
+  /** When the previous scan's commit was made, for the Change heading. */
+  since?: string | undefined;
 }) {
   const { sorted, sortKey, sortDir, toggleSort } = sort;
   const columnCount = marks ? 5 : 4;
+  const changeHeading = since === undefined ? "Change" : `Change since ${formatShortDay(since)}`;
+  const changeColumn = changeWidth(changeHeading);
   const selectable = (row: ComponentRow) => marks?.[row.componentId]?.kind !== "removed";
   const nameRef = useTruncatedClass();
 
@@ -246,25 +276,25 @@ export function ComponentsTable({
   // in stacked rows the single visible cell must take the full width under
   // auto layout.
   return (
-    <Table flush containerClassName="@container [overflow-anchor:none]" className="@min-[43rem]:table-fixed">
+    <Table flush containerClassName="@container [overflow-anchor:none]" className={cn("@min-[43rem]:table-fixed", USES_WIDTH, !marks && USES_WIDTH_WITH_BAR)}>
       {/* In a table narrower than 43rem the rows stack, so there are no headers and no sorting. */}
       <TableHeader className="pin-under-top-bar z-20 hidden @min-[43rem]:table-header-group">
         <TableRow>
           <TableHead aria-sort={ariaSort("displayName", sortKey, sortDir)}>
             <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
-          <TableHead style={{ width: packageWidth(packageChars, nameChars, marks !== undefined) }} aria-sort={ariaSort("packageName", sortKey, sortDir)}>
+          <TableHead style={{ width: packageWidth(packageChars, nameChars, marks ? changeColumn : 0) }} aria-sort={ariaSort("packageName", sortKey, sortDir)}>
             <SortButton label="Package" sortKey="packageName" current={sortKey} dir={sortDir} onClick={toggleSort} />
           </TableHead>
           <TableHead className="text-end" style={{ width: `${WIDTH.files}rem` }} aria-sort={ariaSort("fileCount", sortKey, sortDir)}>
             <SortButton label="Files" sortKey="fileCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
-          <TableHead className="text-end" style={{ width: `${WIDTH.uses}rem` }} aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
+          <TableHead className="text-end" style={{ width: "var(--uses-width)" }} aria-sort={ariaSort("occurrenceCount", sortKey, sortDir)}>
             <SortButton label="Uses" sortKey="occurrenceCount" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
           </TableHead>
           {marks ? (
-            <TableHead className="text-end" style={{ width: `${WIDTH.change}rem` }} aria-sort={ariaSort("delta", sortKey, sortDir)}>
-              <SortButton label="Change" title="Change since previous scan" sortKey="delta" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
+            <TableHead className="text-end" style={{ width: `${changeColumn}rem` }} aria-sort={ariaSort("delta", sortKey, sortDir)}>
+              <SortButton label={changeHeading} title={since === undefined ? "Change since previous scan" : undefined} sortKey="delta" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
             </TableHead>
           ) : null}
         </TableRow>
@@ -306,6 +336,7 @@ export function ComponentsTable({
                 showChange={marks !== undefined}
                 search={search}
                 showUnusedProps={showUnusedProps}
+                maxUses={maxUses}
               />
             </TableRow>
           );
@@ -329,6 +360,23 @@ export function longestPackageName(rows: readonly ComponentRow[]): number {
 export function typicalNameLength(rows: readonly ComponentRow[]): number {
   const lengths = rows.map((r) => r.displayName.length).sort((a, b) => a - b);
   return lengths[Math.ceil(lengths.length * 0.95) - 1] ?? 0;
+}
+
+/** The largest uses count among `rows`: 0 for no rows. */
+export function mostUses(rows: readonly ComponentRow[]): number {
+  return rows.reduce((most, r) => Math.max(most, r.occurrenceCount), 0);
+}
+
+/** A row's share of the repo's largest uses count. The number beside it says the same, so it's hidden from screen readers. */
+function UsageBar({ uses, max, deprecated }: { uses: number; max: number; deprecated: boolean }) {
+  return (
+    <span aria-hidden data-usage-bar className="hidden h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-muted @min-[52rem]:block">
+      <span
+        className={cn("block h-full rounded-full", deprecated ? "bg-status-warn" : "bg-viz-primary")}
+        style={{ width: `${max > 0 ? Math.min(100, (uses / max) * 100) : 0}%` }}
+      />
+    </span>
+  );
 }
 
 /** How far down the page the table's rows start, in px, kept current as what's above them changes height. */
@@ -358,7 +406,7 @@ function useTruncatedClass(): RefCallback<HTMLElement> {
 }
 
 /** The cells of one component: its button, name and detail link, package, files, uses and, given, its change. */
-function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, onLinkClick, mark, showChange, search, showUnusedProps }: { r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; onLinkClick: (e: MouseEvent<HTMLAnchorElement>) => void; mark?: DiffMark | undefined; showChange: boolean; search?: string | undefined; showUnusedProps: boolean }) {
+function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClick, onLinkClick, mark, showChange, search, showUnusedProps, maxUses }: { maxUses: number; r: ComponentRow; nameRef: RefCallback<HTMLElement>; shortPath: string | undefined; href: string | undefined; selected: boolean; tabStop: boolean; onButtonClick: (e: MouseEvent<HTMLButtonElement>) => void; onLinkClick: (e: MouseEvent<HTMLAnchorElement>) => void; mark?: DiffMark | undefined; showChange: boolean; search?: string | undefined; showUnusedProps: boolean }) {
   const deprecated = r.deprecated;
   const delta = deltaOf(mark, r.occurrenceCount);
   const title = deprecated ? `${r.displayName} (deprecated)` : r.displayName;
@@ -438,7 +486,14 @@ function RowCells({ r, nameRef, shortPath, href, selected, tabStop, onButtonClic
         {r.fileCount.toLocaleString()}
       </TableCell>
       <TableCell className="hidden text-end font-medium tabular-nums @min-[43rem]:table-cell">
-        {r.occurrenceCount.toLocaleString()}
+        {showChange ? (
+          r.occurrenceCount.toLocaleString()
+        ) : (
+          <span className="flex items-center justify-end gap-4">
+            <UsageBar uses={r.occurrenceCount} max={maxUses} deprecated={deprecated} />
+            <span className="min-w-[5ch] shrink-0">{r.occurrenceCount.toLocaleString()}</span>
+          </span>
+        )}
       </TableCell>
       {showChange ? <ChangeCell mark={mark} occurrenceCount={r.occurrenceCount} deprecated={deprecated} /> : null}
     </>

@@ -5,6 +5,7 @@ import { deriveGovernanceTracking, type ComponentRow, type DigestScan, type Gove
 import { component, packageExport } from "../../../../packages/web-shared/tests/helpers/builders.ts";
 import { ComponentsExplorer } from "@/components/repos/components-explorer";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
+import { formatShortDay } from "@/lib/dashboard-format";
 import { packageFilterHref } from "@/lib/component-facets";
 import type { SourceRef } from "@/lib/source-link";
 
@@ -37,8 +38,11 @@ const cellOf = (name: string, index: number) =>
 // A row's desktop Uses cell, and its Change cell when the table has one.
 const occurrencesOf = (name: string) => cellOf(name, 3);
 const changeOf = (name: string) => cellOf(name, 4);
-// Anchored: the Change header's name also ends in "since previous scan".
-const sinceChip = () => screen.getByRole("button", { name: /^since previous scan/ });
+const BASELINE_DAY = formatShortDay("2026-09-01T00:00:00.000Z");
+// "3 changes since …" while off, "Changed since …" while on. The Change header starts "Change since".
+const SINCE_CHIP = new RegExp(`^(Changed|\\d[\\d,]* (added|removed|changed)\\b.*) since ${BASELINE_DAY}$`);
+const sinceChip = () => screen.getByRole("button", { name: SINCE_CHIP });
+const deprecatedChip = () => screen.getByRole("button", { name: /^Deprecated$|^[\d,]+( of [\d,]+)? deprecated$/ });
 
 describe("ComponentsExplorer ?changed=true", () => {
   beforeEach(() => window.history.replaceState(null, "", "http://localhost:3000/repos/r1"));
@@ -65,10 +69,9 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect([occurrencesOf("Gone"), changeOf("Gone")]).toEqual(["0", "−6"]);
     expect(screen.getAllByRole("columnheader")).toHaveLength(5);
     expect(screen.getByRole("columnheader", { name: /^Change/ })).toHaveAttribute("aria-sort", "ascending");
-    // The chip counts every row the view shows: 1 added + 1 changed + 1 removed.
     const chip = sinceChip();
     expect(chip).toHaveAttribute("aria-pressed", "true");
-    expect(chip.textContent).toBe("since previous scan3");
+    expect(chip.textContent).toBe(`Changed since ${BASELINE_DAY}`);
     expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull(); // no pill
     // Unfiltered, the toolbar reads the view's size; the breakdown is the masthead's.
     expect(screen.getByText(sentence("3 changes"))).toBeInTheDocument();
@@ -82,7 +85,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?changed=true");
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={rows} deprecatedTotal={0} diff={null} packages={[]} canEdit />);
     expect(screen.getByText("Same")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: SINCE_CHIP })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
     expect(screen.getAllByRole("columnheader")).toHaveLength(4);
     // Inert, so the toolbar does not read as filtering.
@@ -94,7 +97,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?changed=true");
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={rows} deprecatedTotal={0} diff={deprecatedOnly} packages={[]} canEdit />);
     for (const name of ["Same", "Grew", "Fresh"]) expect(screen.getByText(name)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: SINCE_CHIP })).toBeNull();
     expect(occurrencesOf("Grew")).toBe("9");
     expect(screen.getByRole("columnheader", { name: "Uses" })).toHaveAttribute("aria-sort", "descending");
     expect(screen.queryByText(sentence("3 of 3 components"))).toBeNull();
@@ -133,7 +136,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     expect(screen.queryByText("OtherGhost")).toBeNull();
     expect(screen.queryByText("OtherNew")).toBeNull();
     // The chip counts under the tag too, agreeing with the toolbar's 2; the toolbar keeps the view's 5 as its anchor.
-    expect(sinceChip().textContent).toBe("since previous scan2");
+    expect(sinceChip().textContent).toBe(`Changed since ${BASELINE_DAY}`);
     expect(screen.getByText(sentence("2 of 5 changes · 1 added · 1 removed"))).toBeInTheDocument();
   });
 
@@ -144,7 +147,7 @@ describe("ComponentsExplorer ?changed=true", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?changed=true&origin=external");
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={withDeprecated} deprecatedTotal={1} diff={deprecatedGhost} packages={[]} canEdit />);
     // Grew and the removed Gone.
-    expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe("deprecated2");
+    expect(deprecatedChip().textContent).toBe("2 deprecated");
   });
 });
 
@@ -177,9 +180,10 @@ describe("ComponentsExplorer facet counts follow the other filters", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?origin=external&deprecated=true");
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={faceted} deprecatedTotal={2} diff={facetedDiff} packages={[]} canEdit />);
     // Deprecated ignores its own filter but keeps external: Alpha (Beta is local), of the repo's 2.
-    expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe("deprecated1 of 2");
+    expect(deprecatedChip().textContent).toBe("Deprecated");
+    expect(screen.getByText(sentence("1 of 3 components"))).toBeInTheDocument();
     // Moved rows under both filters: Alpha; the ghost Omega is not deprecated.
-    expect(screen.getByRole("button", { name: /^since previous scan/ }).textContent).toBe("since previous scan1");
+    expect(sinceChip().textContent).toBe(`1 changed since ${BASELINE_DAY}`);
     await openPackages();
     expect(menuRow(/^@x\/lib/)?.textContent).toBe("@x/lib1");
     expect(menuRow(/^@y\/ui/)).toBeNull(); // Gamma is not deprecated: 0, hidden
@@ -190,7 +194,7 @@ describe("ComponentsExplorer facet counts follow the other filters", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?changed=true");
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={faceted} deprecatedTotal={2} diff={facetedDiff} packages={[]} canEdit />);
     // Deprecated counts the view's rows: Alpha.
-    expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe("deprecated1");
+    expect(deprecatedChip().textContent).toBe("1 deprecated");
     await openPackages();
     expect(menuRow(/^@x\/old/)?.textContent).toBe("@x/old1");
     expect(menuRow(/^@x\/lib/)?.textContent).toBe("@x/lib1");
@@ -201,8 +205,8 @@ describe("ComponentsExplorer facet counts follow the other filters", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos/r1?package=@y/ui&deprecated=true");
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={faceted} deprecatedTotal={2} diff={facetedDiff} packages={[]} canEdit />);
     expect(screen.getByText("No components match these filters.")).toBeInTheDocument();
-    const deprecated = screen.getByRole("button", { name: /^deprecated/ });
-    expect(deprecated.textContent).toBe("deprecated0 of 2");
+    const deprecated = deprecatedChip();
+    expect(deprecated.textContent).toBe("Deprecated");
     expect(deprecated).toHaveAttribute("aria-pressed", "true");
     await openPackages();
     const picked = menuRow(/^@y\/ui/) as HTMLElement;
@@ -294,7 +298,7 @@ describe("ComponentsExplorer ?used-in", () => {
     expect(occurrencesOf("Button")).toBe("1");
     expect(screen.queryByText("Demo")).toBeNull();
     expect(screen.getByText(sentence("2 components"))).toBeInTheDocument();
-    fireEvent.change(screen.getByRole("textbox", { name: "Search components by name" }), { target: { value: "shared" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter components by name" }), { target: { value: "shared" } });
     expect(screen.getByText(sentence("1 of 2 components"))).toBeInTheDocument();
   });
 
@@ -308,14 +312,14 @@ describe("ComponentsExplorer ?used-in", () => {
 
   // Every row is deprecated: the repo has 3, @example/web has 2, and `q=shared` leaves 1.
   it.each([
-    { when: "Used in and a search", query: "used-in=@example/web&q=shared", text: "deprecated1 of 2" },
-    { when: "only Used in", query: "used-in=@example/web", text: "deprecated2" },
-    { when: "only a search", query: "q=shared", text: "deprecated1 of 3" },
+    { when: "Used in and a search", query: "used-in=@example/web&q=shared", text: "1 of 2 deprecated" },
+    { when: "only Used in", query: "used-in=@example/web", text: "2 deprecated" },
+    { when: "only a search", query: "q=shared", text: "1 of 3 deprecated" },
   ])("with $when, the deprecated chip reads $text", ({ query, text }) => {
     window.history.replaceState(null, "", `http://localhost:3000/repos/r1?${query}`);
     const deprecatedRows = usedInRows.map((r) => ({ ...r, deprecated: true }));
     render(<ComponentsExplorer repoId="r1" scanId="S2" source={null} rows={deprecatedRows} deprecatedTotal={3} diff={usedInDiff} packages={packages} canEdit />);
-    expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe(text);
+    expect(deprecatedChip().textContent).toBe(text);
   });
 
   it("keeps the pill of a package the scan doesn't have and says no components match", () => {
@@ -332,7 +336,7 @@ describe("ComponentsExplorer ?used-in", () => {
     expect(occurrencesOf("SharedButton")).toBe("2");
     expect(occurrencesOf("Button")).toBe("1");
     expect(screen.queryByText("Gone")).toBeNull();
-    expect(screen.queryByRole("button", { name: /since previous scan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: SINCE_CHIP })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: /^Change/ })).toBeNull();
   });
 });

@@ -346,3 +346,15 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
     expect(window.location.search).toBe("?q=moved-b&changed=true");
   });
 });
+
+describe("ReposTable sort control", () => {
+  it("sorts the same state the headings do, and shows only where they're hidden", async () => {
+    render(<ReposTable rows={[]} now={new Date()} />);
+    const control = screen.getByRole("button", { name: "Sort: Newest commit" });
+    expect(control.parentElement?.className).toContain("lg:hidden");
+    fireEvent.click(control);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Name" }));
+    expect(screen.getByRole("button", { name: "Sort: Name" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Repo" })).toHaveAttribute("aria-sort", "ascending");
+  });
+});

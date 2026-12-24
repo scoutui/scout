@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
+import { ChevronLeft, ChevronDown, ChevronRight, ListFilter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
+import { StatusFilterChip } from "@/components/status-filter-chip";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { paletteToken } from "@/lib/chart-palette";
 import { cn } from "@/lib/utils";
@@ -47,33 +48,40 @@ export type FilterPill = {
   onRemove: () => void;
 };
 
+/** A status the bar toggles outside the Filters menu. */
+export type StatusToggle = Omit<React.ComponentProps<typeof StatusFilterChip>, "quiet" | "name" | "className"> & { key: string };
+
 const isList = (f: Facet): f is ListFacet => "values" in f;
 const activeCount = (f: Facet): number => (isList(f) ? f.selected.length : f.active);
 
 /**
- * The faceted filter bar the repo page and the Packages page share: name
- * search, the page's status chips, the Filter menu, the page's count line, and
- * a pill for every active filter. Each page supplies its facets and pills; the
- * search's own pill is added here.
+ * The faceted filter bar the repo page and the Packages page share, on one
+ * row: name filter, the Filters menu, the statuses that are on, then at the
+ * row's end the count line, the statuses that are off and the view's controls.
+ * Every other active filter gets a pill below. Each page supplies its facets
+ * and pills; the name filter's own pill is added here.
  */
 export function FacetedFilterBar({
   search,
-  chips,
+  statuses,
   facets,
   count,
   pills,
   onClearAll,
+  sort,
   actions,
   flush = false,
 }: {
   search: { value: string; onChange: (text: string) => void; label: string; placeholder: string };
-  chips: React.ReactNode;
+  statuses: StatusToggle[];
   facets: Facet[];
   /** Nothing leaves the line out. */
   count?: React.ReactNode;
   pills: FilterPill[];
   onClearAll: () => void;
-  /** Controls after the Filter menu that act on the view rather than filter it. */
+  /** The sort control for when the table's headings are hidden; it sits beside Filters. */
+  sort?: React.ReactNode;
+  /** Controls at the row's end that act on the view rather than filter it. */
   actions?: React.ReactNode;
   /** For a bar that sits straight on the page, above a `flush` table. */
   flush?: boolean;
@@ -82,37 +90,64 @@ export function FacetedFilterBar({
     ? [{ key: "text", field: "name", value: search.value.trim(), mono: true, onRemove: () => search.onChange("") }, ...pills]
     : pills;
 
-  // Below sm the count takes its own line; from sm up it sits at the end of its
-  // row, so its width only changes the free gap. It ends the pills row while
-  // pills show, and the controls row otherwise.
+  // Pressing a status moves its button between the two ends of the row, so
+  // focus is put back on it.
+  const row = useRef<HTMLDivElement>(null);
+  const moved = useRef<{ key: string; active: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const from = moved.current;
+    if (from === null) return;
+    const status = statuses.find((s) => s.key === from.key);
+    if (status?.active === from.active) return;
+    moved.current = null;
+    row.current?.querySelector<HTMLElement>(`[data-status="${from.key}"]`)?.focus({ preventScroll: true });
+  });
+  const statusButton = ({ key, onToggle, ...status }: StatusToggle) => (
+    <StatusFilterChip
+      key={key}
+      {...status}
+      quiet
+      name={key}
+      onToggle={() => {
+        moved.current = { key, active: status.active };
+        onToggle();
+      }}
+    />
+  );
+  const off = statuses.filter((s) => !s.active);
+
+  // Below sm the count takes its own line. It ends the pills row while pills
+  // show, and the controls row otherwise.
   const countLine = count ? (
     <span className="shrink-0 basis-full text-xs text-muted-foreground tabular-nums sm:ms-auto sm:basis-auto">{count}</span>
   ) : null;
 
   return (
     <div className={cn("flex flex-col gap-2", !flush && "border-b px-3 py-2.5")}>
-      {/* Wraps below sm: search, both status chips and Filter don't fit a
-          390px line, so search takes its own line. From sm up the search is
-          capped, so a change in the count's width goes to the count's
-          `ms-auto` gap instead of sliding the chips sideways. The cap is
-          max-w-xs below xl because at 1024 only ~328px is left beside the
-          controls and the changed view's count. */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Wraps on a phone: the statuses that are off take their own line. */}
+      <div ref={row} className="flex flex-wrap items-center gap-2">
         <SearchInput
           aria-label={search.label}
+          icon={ListFilter}
           value={search.value}
           onValueChange={search.onChange}
           placeholder={search.placeholder}
-          className={cn("grow basis-full sm:min-w-48 sm:basis-0 sm:max-w-xs xl:max-w-md", flush && "sm:max-w-70 xl:max-w-70")}
+          className={cn("min-w-28 grow basis-0 sm:min-w-48", flush ? "sm:max-w-80" : "sm:max-w-xs xl:max-w-md")}
         />
 
-        {chips}
+        {sort}
 
         <FilterMenu facets={facets} />
 
-        {actions}
+        {statuses.filter((s) => s.active).map(statusButton)}
 
-        {allPills.length === 0 ? countLine : null}
+        {(allPills.length === 0 && countLine) || off.length > 0 || actions ? (
+          <div className={cn("ms-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1 max-sm:-mx-2.5 max-sm:justify-between", ((allPills.length === 0 && countLine) || off.length > 0) && "max-sm:w-full max-sm:grow")}>
+            {allPills.length === 0 ? countLine : null}
+            {off.map(statusButton)}
+            {actions}
+          </div>
+        ) : null}
       </div>
 
       {allPills.length > 0 ? (
@@ -200,13 +235,13 @@ function FilterMenu({ facets }: { facets: Facet[] }) {
       <PopoverTrigger
         render={
           <Button variant="outline" className="shrink-0 font-normal">
-            <ListFilter aria-hidden />
-            Filter
+            Filters
             {count > 0 ? (
               <span className="ms-0.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-xs font-semibold tabular-nums text-foreground">
                 {count.toLocaleString()}
               </span>
             ) : null}
+            <ChevronDown aria-hidden className="text-muted-foreground" />
           </Button>
         }
       />

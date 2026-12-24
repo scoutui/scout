@@ -13,6 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
+import { SortSelect, type SortOption } from "@/components/ui/sort-select";
 import { cn } from "@/lib/utils";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { relativeTime } from "@/lib/relative-time";
@@ -32,6 +33,15 @@ const DESC_KEYS: ReadonlySet<SortKey> = new Set([
   "delta",
 ]);
 
+const SORT_OPTIONS: readonly SortOption<SortKey>[] = [
+  { key: "committedAt", dir: "desc", label: "Newest commit" },
+  { key: "arrivedAt", dir: "desc", label: "Latest scan" },
+  { key: "repoId", dir: "asc", label: "Name" },
+  { key: "componentCount", dir: "desc", label: "Most components" },
+  { key: "deprecatedCount", dir: "desc", label: "Most deprecated" },
+  { key: "delta", dir: "desc", label: "Most changes" },
+];
+
 /** Movement magnitude for the Changes sort; null (first scan) sorts last. */
 function movement(r: RepoSummary): number | null {
   return r.delta === null ? null : r.delta.added + r.delta.removed + r.delta.changed + Math.abs(r.delta.deprecated);
@@ -49,6 +59,10 @@ export function ReposTable({ rows, now }: { rows: RepoSummary[]; now: Date }) {
   );
 
   return (
+    <>
+    <div className="flex justify-end lg:hidden">
+      <SortSelect options={SORT_OPTIONS} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
+    </div>
     <Table flush>
       {/* Below lg the rows stack, so there are no headers and no sorting. */}
       <TableHeader className="pin-under-top-bar z-20 hidden lg:table-header-group">
@@ -87,6 +101,7 @@ export function ReposTable({ rows, now }: { rows: RepoSummary[]; now: Date }) {
         ))}
       </TableBody>
     </Table>
+    </>
   );
 }
 
