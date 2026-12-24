@@ -8,7 +8,8 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { GlobalSearch } from "@/components/nav/global-search";
 import { TopTabs } from "@/components/nav/top-tabs";
-import { AccountMenu } from "@/components/auth/account-menu";
+import { AccountButtons, AccountItems } from "@/components/auth/account-menu";
+import { ThemeButton } from "@/components/theme/theme-button";
 import { ThemeProvider } from "@/components/theme/theme-provider";
 import { can } from "@/lib/access";
 import { identify } from "@/lib/identity";
@@ -49,9 +50,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             rightSlot={
               <div className="flex items-center gap-1 sm:gap-2">
                 <GlobalSearch key={person} person={person} canEdit={can(identity, "edit")} />
-                <AccountMenu identity={identity} />
+                <ThemeButton />
+                <AccountButtons identity={identity} />
               </div>
             }
+            menuSlot={<AccountItems key="account" identity={identity} />}
           />
           <main className="mx-auto max-w-[1600px] px-4 py-4 sm:px-8 sm:py-6 lg:px-10">
             {/* Lets the page wait for its code inside a boundary while it hydrates, so React 19.2

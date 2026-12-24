@@ -8,6 +8,7 @@ import { typing } from "@/components/component-detail/usage/usage-layout-hooks";
 import { DeprecatedBadge } from "@/components/deprecated-mark";
 import { ANNOUNCE_AFTER_MS, count, localLabel, marked, WrittenAs } from "@/components/grouped-search";
 import { PackageName } from "@/components/package-name";
+import { HoverLabel } from "@/components/ui/hover-label";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { componentHref } from "@/lib/component-href";
@@ -160,10 +161,11 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={(e) => show(e.currentTarget)}
-        className="px-2 text-muted-foreground"
+        className="group/label relative cursor-pointer px-2 text-muted-foreground hover:text-current-page focus-visible:text-current-page"
       >
-        <Search aria-hidden strokeWidth={1.75} />
+        <Search aria-hidden strokeWidth={1.75} className="look-around" />
         {commandKey ? <Key className="max-md:hidden">{commandKey}K</Key> : null}
+        <HoverLabel align="end">Search</HoverLabel>
       </Button>
       <Dialog
         open={open}

@@ -4,7 +4,7 @@ How the dashboard looks, and which shared component to use. [`globals.css`](src/
 
 ## Colour
 
-The interface is black, white, and grey, so any other colour on screen carries data or a status. The one exception is where you are: the current page in the top bar and the current section in a `LinkSwitcher` are teal (`current-page`, `current-page-tint`), and hovering another one previews that in a paler teal (`hover-runner`). The logo's name turns teal on hover too. Use the role classes below and never a colour value: each role has a light and a dark value.
+The interface is black, white, and grey, so any other colour on screen carries data or a status. The one exception is where you are: the current page in the top bar and the current section in a `LinkSwitcher` are teal (`current-page`, `current-page-tint`), and hovering another one previews that in a paler teal (`hover-runner`). The logo's name, search, the light and dark button, and Settings turn teal on hover too; teal words use `current-page-text`, which is deep enough to read. An avatar is violet, blue, berry, or orchid, picked by `avatarColor` from the person's email. Use the role classes below and never a colour value: each role has a light and a dark value.
 
 | For | Use |
 | --- | --- |
@@ -50,7 +50,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 ## Motion
 
 - Motion is small and shows what changed. There are no page transitions, staggered rows, or counting numbers.
-- A bare `transition-*` class has the shared speed and curve: 150ms, ease-out. Don't add `duration-*` or `ease-*`. `hover-runner`, which slides between items, takes 220ms, and the logo's `swap-corner` takes 360ms.
+- A bare `transition-*` class has the shared speed and curve: 150ms, ease-out. Don't add `duration-*` or `ease-*`. `hover-runner`, which slides between items, takes 220ms, and the top bar's icons (`swap-corner`, `look-around`, `sun-and-moon`, `gear-turn`, `avatar-to-exit`) take 280 to 480ms.
 - A chart's lines take 200ms to move to their new shape when the range or metric changes. They change at once when a tick draws or hides one.
 - `globals.css` turns every transition and animation off under reduced motion. Motion that a script starts has to check the setting itself.
 

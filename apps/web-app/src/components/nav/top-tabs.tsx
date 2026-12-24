@@ -35,8 +35,8 @@ function tabOf(pathname: string): Tab | undefined {
 export const CURRENT_PAGE =
   "font-medium before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-foreground";
 
-/** The top bar: logo, pages, then the right slot. Below `sm` the pages move into a menu at its end. */
-export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean; rightSlot?: React.ReactNode }) {
+/** The top bar: logo, pages, then the right slot. Below `sm` the pages move into a menu at its end, followed by `menuSlot`. */
+export function TopTabs({ showMigrations, rightSlot, menuSlot }: { showMigrations: boolean; rightSlot?: React.ReactNode; menuSlot?: React.ReactNode }) {
   const pathname = usePathname();
   // Every other route needs sign-in, so on /login the tabs would only lead
   // back to /login.
@@ -49,7 +49,7 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
       <div className="mx-auto flex h-full max-w-[1600px] items-center px-4 sm:px-8 lg:px-10">
         <Link
           href="/repos"
-          className="group/label relative mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-current-page focus-visible:text-current-page sm:mr-3.5"
+          className="group/label relative mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-current-page-text focus-visible:text-current-page-text sm:mr-3.5"
         >
           <BrandMark />
           Scout <HoverLabel>All repos</HoverLabel>
@@ -75,14 +75,16 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-1 pl-4">
           {rightSlot}
-          <PagesMenu tabs={tabs} current={current} />
+          <PagesMenu tabs={tabs} current={current}>
+            {menuSlot}
+          </PagesMenu>
         </div>
       </div>
     </header>
   );
 }
 
-function PagesMenu({ tabs, current }: { tabs: readonly Tab[]; current: Tab | undefined }) {
+function PagesMenu({ tabs, current, children }: { tabs: readonly Tab[]; current: Tab | undefined; children?: React.ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger aria-label="Pages" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground sm:hidden")}>
@@ -100,6 +102,7 @@ function PagesMenu({ tabs, current }: { tabs: readonly Tab[]; current: Tab | und
             {t.label}
           </DropdownMenuLinkItem>
         ))}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   );

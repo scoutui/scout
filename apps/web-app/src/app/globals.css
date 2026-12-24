@@ -9,6 +9,7 @@
   --color-background: var(--background);
   --color-current-page: var(--current-page);
   --color-current-page-tint: var(--current-page-tint);
+  --color-current-page-text: var(--current-page-text);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-mona-sans), system-ui, sans-serif;
   --font-mono: "Monaspace Neon", ui-monospace, monospace;
@@ -94,6 +95,7 @@
   --selected-edge: var(--pal-neutral-edge);
   --current-page: var(--pal-teal-graphic); /* where you are, in the top bar and in a repo's sections: line, icon and edge */
   --current-page-tint: color-mix(in oklab, var(--current-page) 10%, var(--background));
+  --current-page-text: color-mix(in oklab, var(--current-page) var(--current-page-text-mix, 68%), var(--foreground)); /* the same teal, deep enough to read as text */
   --scrollbar-thumb: var(--pal-neutral-edge);
 
   /* Status: ok, warn, error. Always shown with a glyph and a word. */
@@ -146,6 +148,7 @@
     scrollbar-color: var(--scrollbar-thumb) transparent;
   }
   html.dark {
+  --current-page-text-mix: 100%;
     color-scheme: dark;
   }
   /* Programming ligatures (==>, !=, <=) stay off in the mono face, which shows
@@ -373,6 +376,137 @@ html.theme-switching * {
   }
 }
 
+/* The search icon makes one small loop when its `group/label` button is hovered or focused. */
+@utility look-around {
+  @media (hover: hover) {
+    .group\/label:hover & {
+      animation: look-around 480ms ease-in-out;
+    }
+  }
+  .group\/label:focus-visible & {
+    animation: look-around 480ms ease-in-out;
+  }
+}
+
+@keyframes look-around {
+  25% {
+    translate: 2px -2px;
+  }
+  50% {
+    translate: 0 -3px;
+  }
+  75% {
+    translate: -2px -1px;
+  }
+}
+
+/* Sun, then moon, in one slot. The theme's own shows, and hovering or focusing the button sets it and raises the other. */
+@utility sun-and-moon {
+  --night: 0;
+  display: grid;
+  overflow: clip;
+  .dark & {
+    --night: 1;
+  }
+  @media (hover: hover) {
+    .group\/label:hover & {
+      --night: 1;
+    }
+    .dark .group\/label:hover & {
+      --night: 0;
+    }
+  }
+  .group\/label:focus-visible & {
+    --night: 1;
+  }
+  .dark .group\/label:focus-visible & {
+    --night: 0;
+  }
+  & > * {
+    --set: var(--night);
+    grid-area: 1 / 1;
+    opacity: calc(1 - var(--set));
+    translate: calc(var(--set) * 60%) calc(var(--set) * 110%);
+    transition:
+      opacity 320ms ease-out,
+      translate 320ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  & > :last-child {
+    --set: calc(1 - var(--night));
+    translate: calc(var(--set) * -60%) calc(var(--set) * 110%);
+  }
+}
+
+/* Initials, then a sign-out icon, in one slot. Hovering, focusing or arming the avatar slides one out and the other in. */
+@utility avatar-to-exit {
+  --out: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: clip;
+  border-radius: inherit;
+  @media (hover: hover) {
+    .group\/label:hover & {
+      --out: 1;
+    }
+  }
+  .group\/label:is(:focus-visible, [data-armed]) & {
+    --out: 1;
+  }
+  & > * {
+    grid-area: 1 / 1;
+    opacity: calc(1 - var(--out));
+    translate: calc(var(--out) * 22px) 0;
+    transition:
+      opacity 280ms ease-out,
+      translate 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  & > :last-child {
+    opacity: var(--out);
+    translate: calc((var(--out) - 1) * 22px) 0;
+  }
+}
+
+@utility gear-turn {
+  transition: rotate 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @media (hover: hover) {
+    .group\/label:hover & {
+      rotate: 60deg;
+    }
+  }
+}
+
+/* A person's initials on one of the chart colours that mean nothing by themselves. */
+@utility avatar {
+  background-color: var(--avatar);
+  color: var(--avatar-letters, var(--primary-foreground));
+  .dark & {
+    background-color: color-mix(in oklab, var(--avatar) 85%, white);
+  }
+  @media (hover: hover) {
+    &:hover {
+      box-shadow: 0 0 0 3px color-mix(in oklab, var(--avatar) 30%, transparent);
+    }
+  }
+}
+@utility avatar-violet {
+  --avatar: var(--viz-cat-2);
+}
+@utility avatar-blue {
+  --avatar: var(--viz-cat-3);
+}
+@utility avatar-berry {
+  --avatar: var(--viz-cat-4);
+}
+@utility avatar-orchid {
+  --avatar: var(--viz-cat-5);
+  --avatar-letters: var(--foreground);
+  .dark & {
+    --avatar-letters: var(--primary-foreground);
+  }
+}
+
 @utility hover-label {
   opacity: 0;
   translate: 0 -5px;
@@ -385,9 +519,13 @@ html.theme-switching * {
       translate: none;
     }
   }
-  .group\/label:focus-visible & {
+  .group\/label:is(:focus-visible, [data-armed]) & {
     opacity: 1;
     translate: none;
+  }
+  /* Out of the way of the menu or window it opened. */
+  .group\/label[aria-expanded="true"] & {
+    opacity: 0;
   }
 }
 
