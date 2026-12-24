@@ -26,6 +26,13 @@ vi.mock("@/db/client", () => ({ getPool: () => database }));
 const editor: Person = { kind: "person", userId: "reader", email: "ana@example.com", name: null, role: "editor", roleSource: "people" };
 let reader: Identity = editor;
 vi.mock("@/lib/identity", () => ({ identify: async () => reader }));
+// Outside a running app there is no URL to read, so the search params are empty.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: () => {} }),
+  usePathname: () => "/",
+}));
 
 const scope = new AsyncLocalStorage<{ usage: boolean }>();
 
@@ -299,10 +306,10 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       const open = (packageName: string) => pkg({ params: Promise.resolve({ packageName: encodeURIComponent(packageName) }) });
       const once = await open("@acme/elements");
       expect(propsFor(once, "PackageUsesSection")).toBeUndefined();
-      expect(propsFor(once, "PackageDetailHeader")).toMatchObject({ showUses: true });
+      expect(propsFor(once, "PackageDetailHeader")).toMatchObject({ uses: null, detail: { totalOccurrences: expect.any(Number) } });
       const drawn = await open("@sample/core");
       expect(propsFor(drawn, "PackageUsesSection")).toMatchObject({ canChart: true });
-      expect(propsFor(drawn, "PackageDetailHeader")).toMatchObject({ showUses: false });
+      expect(propsFor(drawn, "PackageDetailHeader")).toMatchObject({ uses: { now: expect.any(Number), change: expect.any(Number) } });
       reader = { ...editor, role: "viewer" };
       expect(propsFor(await open("@sample/core"), "PackageUsesSection")).toMatchObject({ canChart: false });
     });
@@ -320,7 +327,7 @@ describe.skipIf(!databaseUrl)("page read boundaries", () => {
       await pool.query("UPDATE scan_read_models SET format_version = format_version + 1 WHERE scan_id = 'scan-oldest'");
       const { default: pkg } = await import("@/app/packages/[packageName]/page");
       const tree = await pkg(packageParams);
-      expect(propsFor(tree, "PackageDetailHeader")).toMatchObject({ showUses: true });
+      expect(propsFor(tree, "PackageDetailHeader")).toMatchObject({ uses: null, detail: { totalOccurrences: expect.any(Number) } });
       expect(propsFor(tree, "ReadModelState")).toMatchObject({ state: "preparing", embedded: true });
     });
   });

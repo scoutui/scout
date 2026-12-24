@@ -8,7 +8,7 @@ import { readModelPage } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
 import { RememberPage } from "@/components/nav/remember-page";
 import { RepoDetailHeader } from "@/components/repos/repo-detail-header";
-import { RepoTabs } from "@/components/repos/repo-tabs";
+import { RepoSectionPanel, RepoSections } from "@/components/repos/repo-tabs";
 import { RepoMigrationsPanel } from "@/components/repos/repo-migrations-panel";
 import { ComponentsExplorer } from "@/components/repos/components-explorer";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -60,7 +60,7 @@ export default async function RepoDetailPage({
     const tracking = await snapshot.getStoredTracking({ kind: "repo", repoId });
     return { detail, recentScans, rows, notInLatest, governance, tracking };
   });
-  if (page.state !== "ready") return <ReadModelState {...page} heading={{ title: repoId, crumbs: [{ href: "/repos", label: "Repos" }] }} />;
+  if (page.state !== "ready") return <ReadModelState {...page} subject={{ kind: "repo", name: repoId, children: <RepoSections repoId={repoId} /> }} />;
   if (!page.value) notFound();
   const { detail, recentScans, rows, notInLatest, governance, tracking } = page.value;
   if (!detail) notFound();
@@ -73,21 +73,17 @@ export default async function RepoDetailPage({
   return (
     <div className="space-y-4">
       <RememberPage type="repo" id={repoId} name={repoId} />
-      <RepoDetailHeader detail={detail} recentScans={recentScans} olderScan={olderScan} canOpenSettings={can(identity, "upload", { repoId })} />
+      <RepoDetailHeader detail={detail} recentScans={recentScans} olderScan={olderScan} canOpenSettings={can(identity, "upload", { repoId })} migrationCount={tracking?.length ?? null} />
       <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
-      <RepoTabs
-        componentCount={rows.length}
-        migrationCount={tracking?.length ?? null}
+      <RepoSectionPanel
         components={
-          <div className="pt-4">
-            {rows.length === 0 ? (
+          rows.length === 0 ? (
               <EmptyState
                 icon={<Layers className="size-6" />}
                 title="No components found."
                 description={'This scan found no components. Check "include" and "exclude" in scout.config.json, then scan again.'}
               />
-            ) : <ComponentsExplorer repoId={repoId} scanId={detail.scanId} rows={rows} notInLatest={notInLatest} deprecatedTotal={detail.deprecatedCount} diff={detail.diff} packages={detail.scope?.packages ?? []} source={{ remote: parseGitRemote(detail.gitRemote), commit: detail.commit }} canEdit={canEdit} tracking={tracking} olderScanAt={olderScan ? scanOrderTime(detail) : null} />}
-          </div>
+            ) : <ComponentsExplorer repoId={repoId} scanId={detail.scanId} rows={rows} notInLatest={notInLatest} deprecatedTotal={detail.deprecatedCount} diff={detail.diff} packages={detail.scope?.packages ?? []} source={{ remote: parseGitRemote(detail.gitRemote), commit: detail.commit }} canEdit={canEdit} tracking={tracking} olderScanAt={olderScan ? scanOrderTime(detail) : null} />
         }
         migrations={
           <RepoMigrationsPanel repoId={repoId} records={governance} tracking={tracking} canEdit={canEdit}
