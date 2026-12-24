@@ -314,6 +314,48 @@ html.theme-switching * {
   }
 }
 
+/* One marker, drawn by the parent's ::after, that slides from the current item to the hovered one and back.
+   Browsers without anchor positioning get the items' own hover style instead. */
+@utility hover-runner {
+  /* biome-ignore lint/correctness/noUnknownProperty: anchor positioning is newer than the linter */
+  @supports (anchor-scope: all) {
+    @media (hover: hover) {
+      position: relative;
+      /* biome-ignore lint/correctness/noUnknownProperty: anchor positioning is newer than the linter */
+      anchor-scope: --runner;
+      &::after {
+        content: "";
+        position: absolute;
+        /* biome-ignore lint/correctness/noUnknownProperty: anchor positioning is newer than the linter */
+        position-anchor: --runner;
+        left: anchor(left);
+        width: anchor-size(width);
+        opacity: 0;
+        pointer-events: none;
+        border-radius: 9999px 9999px 0 0;
+        transition:
+          left 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+          width 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+          opacity 150ms ease-out;
+      }
+      & > :is([aria-current], [data-active]) {
+        anchor-name: --runner;
+      }
+      &:has(> :not([aria-current], [data-active]):hover) {
+        &::after {
+          opacity: 1;
+        }
+        & > :is([aria-current], [data-active]) {
+          anchor-name: none;
+        }
+        & > :hover {
+          anchor-name: --runner;
+        }
+      }
+    }
+  }
+}
+
 /* Scrolls without showing a bar. */
 @utility scrollbar-none {
   -ms-overflow-style: none;

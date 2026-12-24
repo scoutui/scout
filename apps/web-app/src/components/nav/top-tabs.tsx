@@ -53,17 +53,17 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
           <BrandMark />
           Scout
         </Link>
-        <nav aria-label="Pages" className="flex h-full min-w-0 items-center max-sm:hidden">
+        <nav aria-label="Pages" className="hover-runner flex h-full min-w-0 items-center after:-bottom-px after:h-0.75 after:bg-current-page/45 max-sm:hidden">
           {tabs.map((t) => (
             <Link
               key={t.href}
               href={t.href}
               aria-current={t === current ? "page" : undefined}
               className={cn(
-                "relative inline-flex h-full shrink-0 items-center gap-2 px-2.5 text-sm lg:px-3.5 transition-colors focus-inset",
+                "relative inline-flex h-full shrink-0 items-center gap-2 px-2.5 text-sm transition-colors focus-inset after:absolute after:inset-x-0 after:-bottom-px after:h-0.75 after:rounded-t-full after:transition-colors lg:px-3.5",
                 t === current
-                  ? "bg-current-page-tint font-semibold text-foreground [&_svg]:text-current-page after:absolute after:inset-x-0 after:-bottom-px after:h-0.75 after:rounded-t-full after:bg-current-page"
-                  : "text-faint hover:bg-current-page/5 hover:text-foreground",
+                  ? "bg-current-page-tint font-semibold text-foreground [&_svg]:text-current-page after:bg-current-page"
+                  : "text-faint hover:text-foreground not-supports-[anchor-scope:all]:hover:after:bg-current-page/45 hover:[&_svg]:text-current-page",
               )}
             >
               <t.icon aria-hidden className="size-4 max-md:hidden" />

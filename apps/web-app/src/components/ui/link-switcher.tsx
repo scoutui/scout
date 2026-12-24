@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 /** `Switcher`'s look for a choice of pages: a filled track of links, the current one in the top bar's teal. */
 export function LinkSwitcher({ className, ...props }: ComponentProps<"nav"> & { "aria-label": string }) {
-  return <nav {...props} className={cn("flex w-fit max-w-full gap-0.5 rounded-md bg-secondary p-0.5 max-sm:w-full", className)} />;
+  return <nav {...props} className={cn("hover-runner flex w-fit max-w-full gap-0.5 rounded-md bg-secondary p-0.5 after:inset-y-0.5 after:rounded-sm after:border after:border-current-page/55 max-sm:w-full", className)} />;
 }
 
 /** One page in a `LinkSwitcher`. Its count hides on a phone, where the names need the room. */
@@ -13,7 +13,7 @@ export function LinkSwitcherItem({ label, count, className, ...props }: Omit<Com
     <Link
       {...props}
       className={cn(
-        "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-sm border border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground transition-colors focus-inset not-aria-[current]:hover:bg-current-page/5 hover:text-foreground aria-[current]:border-current-page aria-[current]:bg-current-page-tint aria-[current]:font-medium aria-[current]:text-foreground max-sm:h-8 max-sm:grow lg:px-2.5",
+        "inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-sm border border-transparent px-2 text-sm whitespace-nowrap text-muted-foreground transition-colors focus-inset not-supports-[anchor-scope:all]:not-aria-[current]:hover:border-current-page/55 hover:text-foreground aria-[current]:border-current-page aria-[current]:bg-current-page-tint aria-[current]:font-medium aria-[current]:text-foreground max-sm:h-8 max-sm:grow lg:px-2.5",
         className,
       )}
     >
