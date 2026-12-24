@@ -29,7 +29,7 @@ export function DeprecatedFilterChip({
     <StatusFilterChip
       icon={AlertTriangle}
       tone="warn"
-      label="deprecated"
+      label="Deprecated"
       count={count}
       total={total}
       maxCount={maxCount}

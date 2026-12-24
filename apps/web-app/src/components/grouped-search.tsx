@@ -1,7 +1,8 @@
 "use client";
 import { type ReactNode, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ChevronRight, Package } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { PAGE_ICONS } from "@/components/nav/page-icons";
 import { PackageName } from "@/components/package-name";
 import { SearchInput } from "@/components/ui/search-input";
 import { type ComponentRow, FIRST_COMPONENTS, type GroupedResult, type SearchGroup } from "@/lib/identity-search";
@@ -61,7 +62,7 @@ export function CheckRow({ checked, onToggle, icon, children, className }: {
   );
 }
 
-const packageIcon = <Package className="size-3.5 text-muted-foreground" strokeWidth={1.75} />;
+const packageIcon = <PAGE_ICONS.package className="size-3.5 text-muted-foreground" strokeWidth={1.75} />;
 
 // A component under its open package starts where the package row's icon does.
 const UNDER_PACKAGE = "ps-8.5";

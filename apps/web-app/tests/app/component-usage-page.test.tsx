@@ -14,6 +14,7 @@ let pool: Pool;
 let driver: PostgresDriver;
 vi.mock("@/lib/storage", () => ({ getStorage: () => driver }));
 vi.mock("@/db/client", () => ({ getPool: () => pool }));
+vi.mock("@/lib/identity", () => ({ identify: async () => ({ kind: "guest" }) }));
 vi.mock("next/navigation", async () => ({
   ...(await vi.importActual<typeof import("next/navigation")>("next/navigation")),
   ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),

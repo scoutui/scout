@@ -47,8 +47,7 @@ export default async function PackageDetailPage({
       packageUses(decodedName, await snapshot.listScanDigests(undefined, { packageName: decodedName }), await snapshot.listGovernance())),
   ]);
   if (page.state !== "ready") return (
-    <ReadModelState {...page}
-      heading={{ title: decodedName, crumbs: [{ href: "/packages", label: "Packages" }] }} />
+    <ReadModelState {...page} subject={{ kind: "package", name: decodedName }} />
   );
   const { pkg, tags, governance, registry } = page.value;
   const detail = pkg ? { ...pkg, tags: resolveTags(pkg.packageName, tags) } : pkg;
@@ -67,25 +66,23 @@ export default async function PackageDetailPage({
         canEdit={canEdit}
         migrationStatus={resolveGovernance({ packageName: decodedName, name: null }, governance)}
         records={packageRecordsLine(decodedName, governance, registry)}
-        showUses={uses === null}
+        uses={uses}
       />
       <SkippedScansNotice fallbacks={page.fallbacks} gaps={uses && history.state === "ready" ? history.gaps : []} />
-      {uses || severalRepos || history.state !== "ready" ? (
-        <div className={cn("grid gap-6", severalRepos && "lg:grid-cols-[minmax(0,1fr)_29rem]")}>
-          {uses ? <PackageUsesSection packageName={decodedName} uses={uses} canChart={canEdit} /> : null}
-          {history.state === "ready" ? null : <Section title="Uses"><ReadModelState {...history} embedded /></Section>}
-          {severalRepos ? (
-            <Section title="Used in" className={uses || history.state !== "ready" ? "lg:border-l lg:pl-6" : "lg:col-span-full"}>
-              <PackageConsumersTable cells={detail.cells} of={{ packageName: decodedName }} />
-            </Section>
-          ) : null}
-        </div>
-      ) : null}
-      <Section title="Components">
-        {/* No key needed: the table reads its filters from the live URL through
-            useQueryParamsState. */}
-        <PackageComponentsTable components={detail.components} severalRepos={severalRepos} change={uses ? { since: uses.since, byId: uses.changeById } : undefined} />
-      </Section>
+      {uses ? <PackageUsesSection packageName={decodedName} uses={uses} canChart={canEdit} /> : null}
+      {history.state === "ready" ? null : <Section title="Uses"><ReadModelState {...history} embedded /></Section>}
+      <div className={cn("grid gap-6", severalRepos && "2xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]")}>
+        <Section title="Components">
+          {/* No key needed: the table reads its filters from the live URL through
+              useQueryParamsState. */}
+          <PackageComponentsTable components={detail.components} severalRepos={severalRepos} change={uses ? { since: uses.since, byId: uses.changeById } : undefined} />
+        </Section>
+        {severalRepos ? (
+          <Section title="Used in">
+            <PackageConsumersTable cells={detail.cells} of={{ packageName: decodedName }} change={uses ? { since: uses.since, byRepo: uses.changeByRepo } : undefined} />
+          </Section>
+        ) : null}
+      </div>
     </div>
   );
 }

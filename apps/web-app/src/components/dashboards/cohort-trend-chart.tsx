@@ -1,12 +1,12 @@
 "use client";
-import { type ReactNode, type SVGProps, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, type KeyboardEvent, type MouseEvent, type ReactNode, type SVGProps, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, DefaultZIndexes, type InverseScaleFunction, type MouseHandlerDataParam, type ScaleFunction, type TooltipContentProps, ZIndexLayer, usePlotArea, useXAxisScale, useYAxisInverseScale, useYAxisScale } from "recharts";
 import type { CohortRole, CohortSeries, RepoCoverage } from "@scoutui/web-shared";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { labelMoved, spread } from "@/lib/chart-figure";
-import { NO_KEYS, cohortChartConfig, lineJoins, scanDetail, seriesToRows, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
-import { DEPRECATED_ONLY, endLabelLines, formatAxisCount, formatMetric, formatScanStamp, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
+import { LINE_LIMIT, NO_KEYS, cohortChartConfig, lineJoins, scanDetail, seriesToRows, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
+import { DEPRECATED_ONLY, endLabelLines, fitEndLabel, formatAxisCount, formatMetric, formatScanStamp, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CohortLabelText, TooltipSeriesName } from "@/components/dashboards/cohort-label";
@@ -17,9 +17,11 @@ import { useLineMotion } from "@/components/dashboards/use-line-motion";
 import { usePinnedTooltip } from "@/components/dashboards/use-pinned-tooltip";
 
 // Up to this many lines drawn, each line's name sits at its end beside the plot.
-const END_LABELS_UP_TO = 4;
+const END_LABELS_UP_TO = LINE_LIMIT;
+// Where the names don't fit beside the plot, up to this many lines are named inside it at rest.
+const INSIDE_NAMES_UP_TO = 4;
 // From this many series the legend is a sortable table, unless the chart has each series' change.
-const TABLE_LEGEND_FROM = END_LABELS_UP_TO + 1;
+const TABLE_LEGEND_FROM = 5;
 // End labels: the name's text and the text after it, then in px, the line height, the widest a name and its package
 // share one line, the gap from the plot to a label, and the room the warning triangle takes before a deprecated name.
 const NAME_TEXT = { fontSize: 14, fontWeight: 500 };
@@ -43,18 +45,17 @@ const LINE_REACH = 10;
 /**
  * Cohort occurrences (or share) over time: a 2px line per cohort, coloured by `colors`, with a gradient wash under a
  * lone one. The lines move to their new shape when the range or metric changes, as `useLineMotion` describes. Up to
- * END_LABELS_UP_TO lines drawn, each line's full name sits beside the plot at its end, while the names take LABEL_SHARE
- * of the chart's width or less and the plot keeps PLOT_FLOOR px; each name is a button that lights its line on hover or
- * focus and, without `lines`, shows it on its own when pressed. Where the names don't fit beside the plot, each sits inside it at its
- * line's end, and past END_LABELS_UP_TO lines only a lit line's does. Hovering a line on the plot, or its legend entry,
+ * END_LABELS_UP_TO lines drawn, each line's name sits beside the plot at its end, shortened to take LABEL_SHARE of the
+ * chart's width or less, while the plot keeps PLOT_FLOOR px. Without `lines`, each name is a button that lights its line
+ * on hover or focus and shows it on its own when pressed. Where the names don't fit beside the plot, each sits inside it
+ * at its line's end; with `lines`, or past INSIDE_NAMES_UP_TO lines, only a lit line's does. Hovering a line on the plot, or its legend entry,
  * lights it and dims the rest. A crosshair tooltip lists the series
  * at that scan, and a click or tap on the plot pins it there, as `usePinnedTooltip` describes. A small ring marks each
  * scan where a repo joins a line. From TABLE_LEGEND_FROM series the legend is a table of each
  * series' latest value; with `change`, it is that table from two series, with each series' change since
  * `change.since`. `paths` tells same-named components apart there and at the lines' ends. With no table, a row of names
  * under the chart names the lines when the names can't sit beside it. With `onShownChange`, the line shown on its own is
- * `shown`. With `lines`, the chart draws only `lines.drawn`, the table ticks which, no line shows on its own, only a lit
- * line is named on the plot whatever the number drawn, and the tooltip says how many more the chart has. A search in the table finds rows and leaves the lines drawn as they are.
+ * `shown`. With `lines`, the chart draws only `lines.drawn`, the table ticks which, no line shows on its own, and the tooltip says how many more the chart has. A search in the table finds rows and leaves the lines drawn as they are.
  * With `from`, the x-axis starts there and points before it fall outside the plot. `title` names the chart for
  * assistive tech. With `used`, the legend is that table whatever the number of series, with the components one repo
  * still uses behind each; it also shows while there are too few scans to draw a line. `compact` draws a short chart
@@ -149,7 +150,7 @@ export function CohortTrendChart({
   const markRoom = (key: string) => (series.find((x) => x.cohortKey === key)?.role === "deprecated" ? MARK_ROOM : 0);
   // Up to END_LABELS_UP_TO lines drawn, each line's name sits beside the plot at its end, once the chart has measured
   // its width and while the names take LABEL_SHARE of it or less and the plot keeps PLOT_FLOOR px.
-  const labelled = !lines && series.length <= END_LABELS_UP_TO;
+  const labelled = series.length <= END_LABELS_UP_TO;
   const labelRoom = width === null ? 0 : width * LABEL_SHARE;
   const named =
     !compact && width !== null && labelled
@@ -162,18 +163,23 @@ export function CohortTrendChart({
           beside: markRoom,
         })
       : [];
-  const column = width === null ? 0 : Math.ceil(Math.max(0, ...named.flatMap(({ cohortKey, lines }) => lines.map((line, n) => lineWidth(line, n) + (n === 0 ? markRoom(cohortKey) : 0)))));
+  const widest = labelRoom - LABEL_START;
+  const fitted = named.map(({ cohortKey, lines: full }) => {
+    const mark = markRoom(cohortKey);
+    return { cohortKey, full, lines: fitEndLabel(full, widest, (parts, n) => lineWidth(parts, n) + (n === 0 ? mark : 0)) };
+  });
+  const column = width === null ? 0 : Math.ceil(Math.max(0, ...fitted.flatMap(({ cohortKey, lines }) => lines.map((line, n) => lineWidth(line, n) + (n === 0 ? markRoom(cohortKey) : 0)))));
   const labelSpace = LABEL_START + column;
   const beside = width !== null && named.length > 0 && labelSpace <= labelRoom && width - VALUE_AXIS - labelSpace >= PLOT_FLOOR;
   const table = showLegend && (used !== undefined || allSeries.length >= (change ? 2 : TABLE_LEGEND_FROM));
   const chips = showLegend && !table && allSeries.length > 1 && width !== null && !beside;
-  const ends = named.map(({ cohortKey, lines }) => {
+  const ends = fitted.map(({ cohortKey, full, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
     const end = s?.points.at(-1);
-    return { cohortKey, role: s?.role, color: colors.get(cohortKey) ?? "", ts: Date.parse(end?.t ?? ""), value: end?.value ?? 0, lines };
+    return { cohortKey, role: s?.role, color: colors.get(cohortKey) ?? "", ts: Date.parse(end?.t ?? ""), value: end?.value ?? 0, lines, full };
   });
   const lit = series.find((s) => s.cohortKey === highlighted);
-  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(labelled ? series.filter((s) => s !== lit) : [])];
+  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(!lines && series.length <= INSIDE_NAMES_UP_TO ? series.filter((s) => s !== lit) : [])];
   const names = endLabelLines(inside, { shared, mark, paths: {}, column: Number.POSITIVE_INFINITY, width: () => 0, beside: () => 0 }).map(({ cohortKey, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
     const points = s?.points ?? [];
@@ -272,7 +278,7 @@ export function CohortTrendChart({
               />
             );
           })}
-          {beside ? <EndLabels labels={ends} shown={shown} dimmed={(key) => highlighted !== null && highlighted !== key} onHover={setHovered} onToggle={toggleShown} /> : null}
+          {beside ? <EndLabels labels={ends} shown={shown} dimmed={(key) => highlighted !== null && highlighted !== key} onHover={setHovered} onToggle={lines ? undefined : toggleShown} /> : null}
           {names.length > 0 ? <InsideNames names={names} lit={lit !== undefined} dimmed={(key) => highlighted !== null && highlighted !== key} /> : null}
         </AreaChart>
       </ChartContainer>
@@ -362,7 +368,7 @@ function JoinMarker({ cx, cy, color, dimmed }: { cx: number; cy: number; color: 
   return <circle cx={cx} cy={cy} r={3} fill="var(--background)" stroke={color} strokeWidth={1.5} opacity={dimmed ? 0.25 : 1} className="transition-opacity" />;
 }
 
-type EndLabel = { cohortKey: string; role: CohortRole | undefined; color: string; ts: number; value: number; lines: string[][] };
+type EndLabel = { cohortKey: string; role: CohortRole | undefined; color: string; ts: number; value: number; lines: string[][]; full: string[][] };
 
 /** The chart's x and y scales and its plot area, or null until the chart has them. */
 function usePlotScales() {
@@ -374,8 +380,9 @@ function usePlotScales() {
 
 /**
  * Each label beside the plot at its line's end, moved down or up just clear of the others. A label that moved is joined
- * to its line's end by a leader in the line's colour. Each label is a button: hovering or focusing it lights its line,
- * and clicking it, Enter or Space shows that line on its own.
+ * to its line's end by a leader in the line's colour, and a shortened one shows in full on hover. Hovering a label
+ * lights its line. With `onToggle`, each label is a button: focusing it lights its line too, and clicking it, Enter or
+ * Space shows that line on its own.
  */
 function EndLabels({
   labels,
@@ -388,7 +395,7 @@ function EndLabels({
   shown: string | null;
   dimmed: (cohortKey: string) => boolean;
   onHover: (cohortKey: string | null) => void;
-  onToggle: (cohortKey: string) => void;
+  onToggle: ((cohortKey: string) => void) | undefined;
 }) {
   const scales = usePlotScales();
   if (!scales) return null;
@@ -405,45 +412,50 @@ function EndLabels({
     <g>
       {ends.map((end, i) => {
         const top = placed[i] ?? end.cy;
-        const parts = end.lines.flat();
+        const parts = end.full.flat();
+        const shortened = parts.join(" ") !== end.lines.flat().join(" ");
+        // A label inside the chart's SVG can't be a button element, so it takes the role.
+        const button = onToggle && {
+          role: "button",
+          tabIndex: 0,
+          "aria-pressed": shown === end.cohortKey,
+          "aria-label": [...parts, ...(end.role === "deprecated" && !parts.includes(DEPRECATED_ONLY) ? ["deprecated"] : [])].join(" "),
+          onClick: (event: MouseEvent) => {
+            event.stopPropagation();
+            onToggle(end.cohortKey);
+          },
+          onKeyDown: (event: KeyboardEvent) => {
+            event.stopPropagation();
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onToggle(end.cohortKey);
+            }
+          },
+          onFocus: (event: FocusEvent) => {
+            event.stopPropagation();
+            onHover(end.cohortKey);
+          },
+          onBlur: (event: FocusEvent) => {
+            event.stopPropagation();
+            onHover(null);
+          },
+        };
         return (
           <g
             key={end.cohortKey}
-            // biome-ignore lint/a11y/useSemanticElements: a label inside the chart's SVG can't be a <button> element
-            role="button"
-            tabIndex={0}
-            aria-pressed={shown === end.cohortKey}
-            aria-label={[...parts, ...(end.role === "deprecated" && !parts.includes(DEPRECATED_ONLY) ? ["deprecated"] : [])].join(" ")}
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggle(end.cohortKey);
-            }}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onToggle(end.cohortKey);
-              }
-            }}
+            {...button}
             onMouseEnter={() => onHover(end.cohortKey)}
             onMouseLeave={() => onHover(null)}
-            onFocus={(event) => {
-              event.stopPropagation();
-              onHover(end.cohortKey);
-            }}
-            onBlur={(event) => {
-              event.stopPropagation();
-              onHover(null);
-            }}
             opacity={dimmed(end.cohortKey) ? 0.25 : 1}
-            className="cursor-pointer transition-opacity"
+            className={cn("transition-opacity", button && "cursor-pointer")}
           >
+            {shortened ? <title>{parts.join(" ")}</title> : null}
             {labelMoved(end.cy, top) ? (
               <polyline points={`${end.cx + 6},${end.cy} ${end.cx + 10},${end.cy} ${left - 4},${top}`} fill="none" stroke={end.color} strokeWidth={1} />
             ) : null}
             {end.role === "deprecated" ? <AlertTriangle aria-hidden x={left} y={top - MARK / 2} size={MARK} color={end.color} /> : null}
             {end.lines.map((line, n) => (
-              <NameText key={line.join(" ")} parts={line} line={n} x={left + (n === 0 && end.role === "deprecated" ? MARK_ROOM : 0)} y={top + n * LABEL_LINE} dy={5} />
+              <NameText key={`${n}:${line.join(" ")}`} parts={line} line={n} x={left + (n === 0 && end.role === "deprecated" ? MARK_ROOM : 0)} y={top + n * LABEL_LINE} dy={5} />
             ))}
           </g>
         );

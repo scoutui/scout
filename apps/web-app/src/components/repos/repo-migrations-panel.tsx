@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Milestone, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
+import { PAGE_ICONS } from "@/components/nav/page-icons";
 import type { GovernanceRecord, GovernanceTracking } from "@scoutui/web-shared";
 import { ReadModelState } from "@/components/read-model-state";
 import type { ReadModelUnavailable } from "@/lib/read-model-state";
@@ -18,10 +19,10 @@ export function RepoMigrationsPanel({ repoId, records, tracking, notice, canEdit
   const unused = entries.length > 0 && entries.every((t) => t.coverage.total === 0);
 
   return (
-    <div className="space-y-8 pt-4">
+    <div className="space-y-8">
       {notice === null && entries.length === 0 ? (
         <EmptyState
-          icon={<Milestone className="size-6" />}
+          icon={<PAGE_ICONS.migration className="size-6" />}
           title="No migrations or retirements tracked yet."
           description={canEdit ? "Mark a component as replaced or retired on the Migrations page to track its progress here." : undefined}
           action={

@@ -20,8 +20,7 @@ function Claimants({ names }: { names: string[] }) {
 export function ComponentDetailHeader({ detail }: { detail: ComponentDetail }) {
   return (
     <PageHeader
-      // The repo crumb goes back to the repo's components table with this component's row selected.
-      crumbs={[{ href: "/repos", label: "Repos" }, { href: selectedRowHref(detail.repoId, detail.componentId), label: detail.repoId }]}
+      crumbs={[{ href: selectedRowHref(detail.repoId, detail.componentId), label: "Components" }]}
       title={detail.displayName}
       chips={detail.deprecated ? <DeprecatedBadge /> : null}
       meta={

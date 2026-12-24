@@ -1,12 +1,11 @@
 "use client";
 
 import { type ReactNode, useState } from "react";
-import { GitCompareArrows } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { movementParts } from "@/lib/scan-diff-view";
-import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
-import { FacetedFilterBar, tagFacet, tagPills, type Facet, type FilterPill } from "@/components/faceted-filter-bar";
-import { StatusFilterChip } from "@/components/status-filter-chip";
+import { FacetedFilterBar, tagFacet, tagPills, type Facet, type FilterPill, type StatusToggle } from "@/components/faceted-filter-bar";
+import { formatShortDay } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import {
   emptyFacets,
@@ -31,8 +30,11 @@ export function FilterBar({
   total,
   deprecatedTotal,
   diffShown,
+  moves,
+  since,
   filtering,
   canEdit,
+  sort,
   actions,
 }: {
   facets: FacetState;
@@ -51,21 +53,60 @@ export function FilterBar({
    *  10 changed`, zero parts omitted. It replaces `N of M components` because
    *  removed rows come from the previous scan. */
   diffShown: { total: number; added: number; removed: number; changed: number } | null;
+  /** The changed view's rows under the other filters, by kind; names the
+   *  since-previous-scan toggle. */
+  moves?: { added: number; removed: number; changed: number } | undefined;
+  /** When the previous scan's commit was made. */
+  since?: string | undefined;
   /** Whether anything besides `changed` and `usedIn` narrows the rows, i.e.
    *  whether the count reads `N of M`. `facets`, and every write through
    *  `onChange`, keep the real state. */
   filtering: boolean;
   canEdit: boolean;
-  /** Controls after the Filter menu, such as the Details toggle. */
+  /** The sort control for when the table's headings are hidden. */
+  sort?: ReactNode;
+  /** Controls at the row's end, such as the Details toggle. */
   actions?: ReactNode;
 }) {
   const diffParts = diffShown === null ? [] : movementParts(diffShown);
   const inkCount = (n: number) => <span className="font-medium text-foreground">{n.toLocaleString()}</span>;
   const setTags = (tags: string[]) => onChange({ ...facets, tags });
   const othersOn = diffShown === null && isFiltering({ ...facets, deprecated: null, changed: false, usedIn: null });
+  const sinceDay = since === undefined ? "previous scan" : formatShortDay(since);
+  const movesText = moves ? movementParts(moves).map((p) => `${p.n.toLocaleString()} ${p.word}`).join(", ") : "";
 
-  // Deprecation and "since previous scan" are statuses, not facets: each is a
-  // StatusFilterChip beside the Filter menu.
+  const statuses: StatusToggle[] = [];
+  // Counts every row the changed view shows: added, removed and changed.
+  if (options.changedCount !== null) {
+    statuses.push({
+      key: "changed",
+      tone: "neutral",
+      label: "Changed",
+      count: options.changedCount,
+      idleText: `${movesText || changesLabel(options.changedCount)} since ${sinceDay}`,
+      ...(movesText ? { shortText: changesLabel(options.changedCount) } : {}),
+      activeText: `Changed since ${sinceDay}`,
+      active: facets.changed,
+      onToggle: () => onChange({ ...facets, changed: !facets.changed }),
+    });
+  }
+  if (options.deprecatedMax > 0 || facets.deprecated === true) {
+    const count = options.deprecatedCount.toLocaleString();
+    statuses.push({
+      key: "deprecated",
+      icon: AlertTriangle,
+      tone: "warn",
+      label: "Deprecated",
+      count: options.deprecatedCount,
+      idleText: othersOn ? `${count} of ${deprecatedTotal.toLocaleString()} deprecated` : `${count} deprecated`,
+      activeText: "Deprecated",
+      active: facets.deprecated === true,
+      onToggle: () => onChange({ ...facets, deprecated: facets.deprecated === true ? null : true }),
+    });
+  }
+
+  // Deprecation and "changed since previous scan" are statuses, not facets: each is a
+  // toggle of its own outside the Filters menu.
   const facetList: Facet[] = [
     {
       key: "origin",
@@ -178,40 +219,14 @@ export function FilterBar({
 
   return (
     <FacetedFilterBar
-      flush
+      inBar
       search={{
         value: facets.text,
         onChange: (text) => onChange({ ...facets, text }),
-        label: "Search components by name",
-        placeholder: "Search components…",
+        label: "Filter components by name",
+        placeholder: "Filter…",
       }}
-      chips={
-        <>
-          {options.deprecatedMax > 0 || facets.deprecated === true ? (
-            <DeprecatedFilterChip
-              count={options.deprecatedCount}
-              maxCount={options.deprecatedMax}
-              total={othersOn ? deprecatedTotal : undefined}
-              active={facets.deprecated === true}
-              onToggle={() => onChange({ ...facets, deprecated: facets.deprecated === true ? null : true })}
-            />
-          ) : null}
-          {/* Labelled "since previous scan", not "changed": its count is every
-              row the changed view shows, while the masthead's "N changed" counts
-              only occurrence moves. */}
-          {options.changedCount !== null ? (
-            <StatusFilterChip
-              icon={GitCompareArrows}
-              tone="neutral"
-              label="since previous scan"
-              count={options.changedCount}
-              maxCount={options.changedMax}
-              active={facets.changed}
-              onToggle={() => onChange({ ...facets, changed: !facets.changed })}
-            />
-          ) : null}
-        </>
-      }
+      statuses={statuses}
       facets={facetList}
       count={
         diffShown !== null && filtering ? (
@@ -236,6 +251,7 @@ export function FilterBar({
       }
       pills={pills}
       onClearAll={() => onChange(emptyFacets())}
+      sort={sort}
       actions={actions}
     />
   );

@@ -42,7 +42,7 @@ createServer(async (request, response) => {
 
 ## Add the webhook in Scout
 
-1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
+1. Select **Settings**, the gear at the right of the top bar. On a phone, it's in the menu at the end of the bar.
 2. On the **Notifications** tab, press **Add** and select **Webhook**.
 3. Enter a **Name**, such as `Release tracker`, and your receiver's **URL**.
 4. Press **Copy** next to **Signing secret**, give the secret to your receiver, and start it. `receiver.mjs` reads the secret from `SCOUT_WEBHOOK_SECRET`.

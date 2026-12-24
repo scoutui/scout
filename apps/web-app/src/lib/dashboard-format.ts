@@ -9,6 +9,9 @@ export const METRIC_LABEL = { count: "Uses", share: "% of uses" } as const;
 
 export const DEPRECATED_ONLY = "deprecated only";
 
+/** The fewest of its own characters a shortened name keeps. */
+const SHORTEST_PART = 6;
+
 /**
  * A fraction (0..1) as a one-decimal percentage. A tiny non-zero share reads
  * "<0.1%" rather than "0.0%", so a cohort that is present never looks absent.
@@ -125,6 +128,28 @@ export function endLabelLines(
   });
 }
 
+/**
+ * `lines` cut to `column` as `width` measures line `n`'s parts: while a line is too wide, its longest part loses
+ * characters from the middle, so names that differ only at one end stay apart. The "deprecated only" mark stays whole.
+ */
+export function fitEndLabel(lines: string[][], column: number, width: (parts: string[], line: number) => number): string[][] {
+  return lines.map((parts, n) => {
+    const kept = [...parts];
+    const cut = parts.map((part) => ({ chars: [...part], left: [...part].length }));
+    while (width(kept, n) > column) {
+      let longest = -1;
+      for (const [i, { left }] of cut.entries()) {
+        if (parts[i] !== DEPRECATED_ONLY && left > SHORTEST_PART && left > (cut[longest]?.left ?? 0)) longest = i;
+      }
+      const part = cut[longest];
+      if (!part) break;
+      part.left -= 1;
+      kept[longest] = `${part.chars.slice(0, Math.ceil(part.left / 2)).join("")}…${part.chars.slice(part.chars.length - Math.floor(part.left / 2)).join("")}`;
+    }
+    return kept;
+  });
+}
+
 /** The package two or more cohort labels all name, or null when there's one label, one names none or two differ. */
 export function sharedPackage(labels: readonly string[]): string | null {
   const packages = new Set(labels.map((label) => splitCohortLabel(label).packageName));
@@ -180,12 +205,6 @@ export function formatChange(delta: number | null): string {
   if (delta === null) return "—";
   if (delta === 0) return "no change";
   return `${Math.abs(delta).toLocaleString()} ${delta < 0 ? "fewer" : "more"}`;
-}
-
-/** A change in uses left as an arrow, a narrow no-break space and a number: "↑ 9" for more, "↓ 3" for fewer, "–" for none. */
-export function formatChangeArrow(delta: number): string {
-  if (delta === 0) return "–";
-  return `${delta < 0 ? "↓" : "↑"}\u202F${Math.abs(delta).toLocaleString()}`;
 }
 
 /** A change in uses left in words: "9 more uses left", "1 fewer use left" or "No change in uses left". */

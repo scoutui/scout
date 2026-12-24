@@ -20,6 +20,11 @@ vi.mock("@/db/client", () => ({ getPool: () => database }));
 vi.mock("@/lib/storage", () => ({ getStorage: () => driver }));
 vi.mock("@/auth", () => ({ auth: async () => null }));
 vi.mock("@/lib/identity", () => ({ identify: async () => null }));
+// Outside a running app there is no URL to read, so the search params are empty.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useSearchParams: () => new URLSearchParams(),
+}));
 
 const v1Artifact = {
   meta: { scanId: "scan-a", scannerVersion: "0", scannedAt: "2026-09-19T00:00:00Z", repo: { id: "repo-a", commit: "abc", branch: null, gitRemote: null, initialCommit: null } },

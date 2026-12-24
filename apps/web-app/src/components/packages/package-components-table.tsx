@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { SearchInput } from "@/components/ui/search-input";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
+import { SortSelect, type SortOption } from "@/components/ui/sort-select";
 import { DeprecatedFilterChip } from "@/components/deprecated-filter-chip";
 import { DeprecatedMark } from "@/components/deprecated-mark";
 import { StatusFilterChip } from "@/components/status-filter-chip";
@@ -29,7 +30,7 @@ import {
   paramsToPackageComponentFilters,
   type PackageComponentFilters,
 } from "@/lib/package-facets";
-import { formatChange, formatChangeArrow, formatShortDay } from "@/lib/dashboard-format";
+import { formatChange, formatDelta, formatShortDay } from "@/lib/dashboard-format";
 import { deltaTone } from "@/lib/scan-diff-view";
 import { shortenPath } from "@/lib/shorten-path";
 import { sortByVersion, versionRangeLabel } from "@/lib/version-order";
@@ -67,6 +68,13 @@ export function PackageComponentsTable({
   // Default: most-used first (matches the projection's own ordering).
   const { sortKey, sortDir, toggleSort } = useSort<SortKey>("totalOccurrences", "desc", DESC_KEYS);
   const spread = severalRepos ? SPREAD.repos : SPREAD.files;
+  const sortOptions: SortOption<SortKey>[] = [
+    { key: "totalOccurrences", dir: "desc", label: "Most used" },
+    { key: "displayName", dir: "asc", label: "Name" },
+    { key: spread.sortKey, dir: "desc", label: `Most ${spread.noun}s` },
+    ...(change ? [{ key: "change" as const, dir: "asc" as const, label: "Biggest drop" }] : []),
+  ];
+  const changeLabel = change ? `Change since ${formatShortDay(change.since)}` : "";
 
   const deprecatedCount = useMemo(() => components.filter(c => c.deprecated && isUsed(c)).length, [components]);
   const unusedCount = useMemo(() => components.filter(c => !isUsed(c)).length, [components]);
@@ -131,12 +139,13 @@ export function PackageComponentsTable({
           <StatusFilterChip
             icon={CircleDashed}
             tone="neutral"
-            label="no uses"
+            label="No uses"
             count={unusedCount}
             active={filters.unused}
             onToggle={() => setFilters({ ...filters, unused: !filters.unused, deprecated: false })}
           />
         ) : null}
+        <SortSelect options={sortOptions} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} className="sm:hidden" />
         {filtering ? (
           <span className="ms-auto hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">
             <span className="font-medium text-foreground">{visible.length.toLocaleString()}</span> of {components.length.toLocaleString()}
@@ -155,15 +164,15 @@ export function PackageComponentsTable({
                 <SortButton label="Component" sortKey="displayName" current={sortKey} dir={sortDir} onClick={toggleSort} />
               </TableHead>
               {versioned ? <TableHead>Version</TableHead> : null}
-              <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort(spread.sortKey, sortKey, sortDir)}>
+              <TableHead className="text-right lg:min-w-24" aria-sort={ariaSort(spread.sortKey, sortKey, sortDir)}>
                 <SortButton label={spread.label} sortKey={spread.sortKey} current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
-              <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
+              <TableHead className="text-right lg:min-w-24" aria-sort={ariaSort("totalOccurrences", sortKey, sortDir)}>
                 <SortButton label="Uses" sortKey="totalOccurrences" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
               </TableHead>
               {change ? (
-                <TableHead className="text-right sm:min-w-24" aria-sort={ariaSort("change", sortKey, sortDir)}>
-                  <SortButton label="Change" title={`Change since ${formatShortDay(change.since)}`} sortKey="change" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
+                <TableHead className="text-right whitespace-nowrap lg:min-w-36" aria-sort={ariaSort("change", sortKey, sortDir)}>
+                  <SortButton label={`Since ${formatShortDay(change.since)}`} title={changeLabel} sortKey="change" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
                 </TableHead>
               ) : null}
             </TableRow>
@@ -191,7 +200,7 @@ export function PackageComponentsTable({
       )}
       {change && gone.length > 0 && !filtering ? (
         <p className="pt-1 text-sm text-muted-foreground tabular-nums">
-          {gone.length.toLocaleString()} {gone.length === 1 ? "component" : "components"} gone since {formatShortDay(change.since)} · {formatChangeArrow(gone.reduce((sum, delta) => sum + delta, 0))}
+          {gone.length.toLocaleString()} {gone.length === 1 ? "component" : "components"} gone since {formatShortDay(change.since)} · {formatDelta(gone.reduce((sum, delta) => sum + delta, 0), "count")}
         </p>
       ) : null}
     </div>
@@ -257,7 +266,7 @@ function ComponentRows({ component: c, spread, versioned, change, search, indent
         <TableCell className="text-right font-medium tabular-nums max-sm:pe-0"><Uses n={c.totalOccurrences} /></TableCell>
         {change !== undefined ? (
           <TableCell className={cn("text-right tabular-nums max-sm:hidden", change ? deltaTone(change, c.deprecated) : "text-faint")}>
-            <span aria-hidden>{change === null ? "—" : formatChangeArrow(change)}</span>
+            <span aria-hidden>{formatDelta(change, "count")}</span>
             <span className="sr-only">{change === null ? "unknown" : formatChange(change)}</span>
           </TableCell>
         ) : null}

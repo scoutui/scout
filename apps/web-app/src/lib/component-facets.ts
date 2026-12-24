@@ -167,7 +167,6 @@ export type FacetOptions = {
    *  row with uses, ghosts included; every changed-view row), so a chip can reserve that
    *  width and a count narrowing from 14 to 7 never slides the controls after it. */
   deprecatedMax: number;
-  changedMax: number;
   /** Local rows with a declared prop never passed, under the other filters. */
   hasUnusedPropsCount: number;
   /** The most the chip above can read under any filters, ghosts included. */
@@ -250,7 +249,6 @@ export function facetOptions(
     deprecatedCount,
     changedCount,
     deprecatedMax: known.filter(deprecatedInUse).length,
-    changedMax: changed?.length ?? 0,
     hasUnusedPropsCount,
     hasUnusedPropsMax: known.filter(hasUnusedProps).length,
   };

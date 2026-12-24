@@ -71,7 +71,7 @@ The worker doesn't read `.env.local`, so pass `DATABASE_URL` on the command line
 
 Open `http://localhost:3000`, enter any email address and your dev password, pick a **Role**, and press **Dev sign-in**. You land on the repos list, which is empty until the first upload.
 
-**Admin**, the default role, can do everything. Pick **Viewer** or **Editor** to try the dashboard as someone with that role. [Manage people and roles](/docs/guides/manage-people-and-roles) lists what each can do. To switch, sign out from the account menu and sign in again. You don't need `SCOUTUI_ADMINS` or `SCOUTUI_ADMIN_GROUP` locally, but a deployed dashboard does.
+**Admin**, the default role, can do everything. Pick **Viewer** or **Editor** to try the dashboard as someone with that role. [Manage people and roles](/docs/guides/manage-people-and-roles) lists what each can do. To switch, select your initials at the right of the top bar to sign out, and sign in again. You don't need `SCOUTUI_ADMINS` or `SCOUTUI_ADMIN_GROUP` locally, but a deployed dashboard does.
 
 To try the [guest view](/docs/guides/deploy-the-dashboard#let-people-view-the-dashboard-without-signing-in), add `SCOUTUI_GUEST_VIEW=true` to `.env.local`, restart `yarn dev`, and open `http://localhost:3000` in a private window, where you aren't signed in.
 

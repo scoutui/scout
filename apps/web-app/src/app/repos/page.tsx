@@ -14,19 +14,10 @@ export default async function ReposPage() {
   const page = await readModelPage(getStorage(), snapshot => snapshot.listRepos());
   if (page.state !== "ready") return <ReadModelState {...page} heading={{ title: "Repos" }} />;
   const rows = page.value;
-  const totalScans = rows.reduce((n, r) => n + r.scanCount, 0);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Repos"
-        meta={
-          <>
-            <span>{rows.length.toLocaleString()} {rows.length === 1 ? "repo" : "repos"}</span>
-            <span>{totalScans.toLocaleString()} {totalScans === 1 ? "scan" : "scans"}</span>
-          </>
-        }
-      />
+    <div className="space-y-2">
+      <PageHeader title="Repos" titleHidden />
       <SkippedScansNotice fallbacks={page.fallbacks} />
       {rows.length === 0 ? (
         <EmptyState

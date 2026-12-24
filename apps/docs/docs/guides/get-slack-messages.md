@@ -29,7 +29,7 @@ Each message names the repo and lists the migrations and retirements the scan fi
 
 Both messages end with two links:
 
-- **View changes** opens the repo's page on that scan, with the **deprecated** and **since previous scan** chips on.
+- **View changes** opens the repo's page on that scan, filtered to deprecated components that changed since the previous scan.
 - **View commits** opens the repo's git host, comparing the commit of the scan before with the scan's commit.
 
 When the scan recorded no git remote, or one the dashboard can't read, the file names in **New deprecated uses** are plain text, and neither message has **View commits**.
@@ -72,7 +72,7 @@ Messages through a webhook always show the app's name and icon. To use Scout's i
 
 ## Add the channel in Scout
 
-1. Open the account menu, your initials at the right of the top bar, and select **Settings**.
+1. Select **Settings**, the gear at the right of the top bar. On a phone, it's in the menu at the end of the bar.
 2. On the **Notifications** tab, press **Add** and select **Slack channel**.
 3. Enter a **Name**, such as `Design system team`, and paste the URL into **Webhook URL**. The name is only how Scout lists the channel. The webhook decides where messages go.
 4. Under **Messages**, tick the messages the channel gets. Both start ticked.
