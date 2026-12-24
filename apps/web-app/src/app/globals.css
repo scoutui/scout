@@ -356,6 +356,37 @@ html.theme-switching * {
   }
 }
 
+/* A shape in the brand mark. It crosses behind the S to the opposite corner, and back. */
+@utility swap-corner {
+  transition: translate 360ms cubic-bezier(0.4, 0, 0.2, 1);
+  @media (hover: hover) {
+    .group\/label:hover & {
+      translate: var(--opposite);
+    }
+  }
+  .group\/label:focus-visible & {
+    translate: var(--opposite);
+  }
+}
+
+@utility hover-label {
+  opacity: 0;
+  translate: 0 -5px;
+  transition:
+    opacity 150ms ease-out,
+    translate 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  @media (hover: hover) {
+    .group\/label:hover & {
+      opacity: 1;
+      translate: none;
+    }
+  }
+  .group\/label:focus-visible & {
+    opacity: 1;
+    translate: none;
+  }
+}
+
 /* Scrolls without showing a bar. */
 @utility scrollbar-none {
   -ms-overflow-style: none;

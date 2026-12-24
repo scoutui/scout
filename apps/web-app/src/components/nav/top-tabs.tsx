@@ -5,6 +5,7 @@ import { Menu } from "lucide-react";
 import { isDerivedId } from "@/lib/derived-dashboards";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand-mark";
+import { HoverLabel } from "@/components/ui/hover-label";
 import { PAGE_ICONS } from "@/components/nav/page-icons";
 import { SkipLink } from "@/components/nav/skip-link";
 import { buttonVariants } from "@/components/ui/button";
@@ -48,10 +49,10 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
       <div className="mx-auto flex h-full max-w-[1600px] items-center px-4 sm:px-8 lg:px-10">
         <Link
           href="/repos"
-          className="mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-foreground/80 sm:mr-3.5"
+          className="group/label relative mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-current-page focus-visible:text-current-page sm:mr-3.5"
         >
           <BrandMark />
-          Scout
+          Scout <HoverLabel>All repos</HoverLabel>
         </Link>
         <nav aria-label="Pages" className="hover-runner flex h-full min-w-0 items-center after:-bottom-px after:h-0.75 after:bg-current-page/45 max-sm:hidden">
           {tabs.map((t) => (
