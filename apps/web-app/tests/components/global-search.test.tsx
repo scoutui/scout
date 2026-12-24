@@ -193,6 +193,7 @@ describe("GlobalSearch", () => {
         "ButtonLocalLocal · acme/admin14 uses · 1 repo > /repos/acme%2Fadmin/components/acme%2Fadmin%3Asrc%2FButtonLocal.tsx",
         "ButtonGroup@example/ui12 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonGroup",
         "ButtonBar@example/ui11 uses · 2 repos > /packages/%40example%2Fui?open=@example/ui:ButtonBar",
+        "See all 6 components > /search?q=butt&type=components",
       ],
       [
         "Packages 2",
@@ -215,6 +216,17 @@ describe("GlobalSearch", () => {
       "@example/button-legacyRetired > /migrations#record-r3",
       "ButtonLegacy · @example/uiReplaced by Button · @example/next > /charts/migration%3Ar1",
     ]);
+  });
+
+  it("offers all of a package group's matches only when it shows fewer than it has", async () => {
+    answers["/api/packages"] = Array.from({ length: 7 }, (_, i) => ({ ...packages[0], packageName: `@example/kit-${i}` }));
+    render(<GlobalSearch person="ana" canEdit />);
+    await search("kit");
+    await screen.findByRole("group", { name: "Packages 7" });
+    expect(shown()[0]?.at(-1)).toBe("See all 7 packages > /search?q=kit&type=packages");
+    fireEvent.change(await field(), { target: { value: "kit-1" } });
+    expect(rowTexts()).not.toContain("See all 1 packages");
+    expect(rowTexts().join()).not.toMatch(/See all/);
   });
 
   it("says which written name it found a component by", async () => {
