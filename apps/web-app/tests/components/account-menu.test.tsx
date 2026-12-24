@@ -75,14 +75,16 @@ describe("AccountMenu", () => {
     expect(screen.queryByRole("menuitem", { name: "Settings" })).toBeNull();
   });
 
-  it("shows a guest a Guest chip whose menu holds only the theme choice", async () => {
+  it("gives a guest a button that flips the theme, and goes back to following the system on its own theme", () => {
     renderAccount({ kind: "guest" });
-    const trigger = screen.getByRole("button", { name: "Account" });
-    expect(trigger.textContent).toBe("Guest");
-    fireEvent.click(trigger);
-    expect((await screen.findAllByRole("menuitemradio")).map(t => t.textContent)).toEqual(["System", "Light", "Dark"]);
-    expect(screen.getByRole("menu").textContent).toBe("ThemeSystemLightDark");
-    expect(screen.queryAllByRole("menuitem")).toEqual([]);
+    const flip = screen.getByRole("button", { name: "Switch between light and dark" });
+    fireEvent.click(flip);
+    expect(document.documentElement).toHaveClass("dark");
+    expect(window.localStorage.getItem("theme")).toBe("dark");
+    fireEvent.click(flip);
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(window.localStorage.getItem("theme")).toBe("system");
+    expect(screen.queryByRole("button", { name: "Account" })).toBeNull();
   });
 
   it("ticks only the theme you picked, and picks another", async () => {
@@ -117,16 +119,14 @@ describe("TopTabs", () => {
   it.each([
     { role: "a Viewer", showMigrations: false, pages: ["Repos", "Packages", "Charts"] },
     { role: "an Admin", showMigrations: true, pages: ["Repos", "Packages", "Migrations", "Charts"] },
-  ])("lists every page $role can see in both tab rails, marking the current one", ({ showMigrations, pages }) => {
+  ])("lists every page $role can see in the bar and in the phone menu, marking the current one", async ({ showMigrations, pages }) => {
     nav.pathname = "/packages";
     render(<TopTabs showMigrations={showMigrations} />);
-    const rails = pageNavs();
-    expect(rails).toHaveLength(2);
-    for (const rail of rails) {
-      expect(within(rail).getAllByRole("link").map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual(
-        pages.map(page => [page, `/${page.toLowerCase()}`, page === "Packages" ? "page" : null]),
-      );
-    }
+    const expected = pages.map(page => [page, `/${page.toLowerCase()}`, page === "Packages" ? "page" : null]);
+    const shown = (links: HTMLElement[]) => links.map(link => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
+    expect(shown(within(pageNav()).getAllByRole("link"))).toEqual(expected);
+    fireEvent.click(screen.getByRole("button", { name: "Pages" }));
+    expect(shown(within(await screen.findByRole("menu")).getAllByRole("menuitem"))).toEqual(expected);
   });
 
   it("has a place for every page that shows the header", () => {
@@ -140,7 +140,7 @@ describe("TopTabs", () => {
   it.each([...PLACES, { route: "/no-such-page", tab: null }].map(place => ({ ...place, marked: place.tab ?? "no page" })))("marks $marked as the current page on $route", ({ route, tab }) => {
     nav.pathname = route.replace(/\[\w+\]/g, "example");
     render(<TopTabs showMigrations />);
-    expect(pageNavs().map(currentLinks)).toEqual([tab ? [tab] : [], tab ? [tab] : []]);
+    expect(currentLinks(pageNav())).toEqual(tab ? [tab] : []);
   });
 
   it.each([
@@ -150,7 +150,7 @@ describe("TopTabs", () => {
   ])("marks $tab as the current page on $pathname", ({ pathname, tab }) => {
     nav.pathname = pathname;
     render(<TopTabs showMigrations />);
-    expect(pageNavs().map(currentLinks)).toEqual([[tab], [tab]]);
+    expect(currentLinks(pageNav())).toEqual([tab]);
   });
 
   it("puts Skip to content first in the tab order, pointing at the page's heading", () => {
@@ -185,10 +185,11 @@ const PLACES = [
   { route: "/repos/[repoId]/components/[componentId]", tab: "Repos" },
   { route: "/repos/[repoId]/scans", tab: "Repos" },
   { route: "/repos/[repoId]/settings", tab: "Repos" },
+  { route: "/search", tab: null },
   { route: "/settings", tab: null },
 ];
 
-const pageNavs = () => screen.getAllByRole("navigation", { name: "Pages" });
+const pageNav = () => screen.getByRole("navigation", { name: "Pages" });
 const currentLinks = (container: HTMLElement) =>
   within(container)
     .queryAllByRole("link")

@@ -1,16 +1,19 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ChartLine, FolderGit2, Menu, Milestone, Package } from "lucide-react";
 import { isDerivedId } from "@/lib/derived-dashboards";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { SkipLink } from "@/components/nav/skip-link";
+import { buttonVariants } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuLinkItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const TABS = [
-  { href: "/repos", label: "Repos" },
-  { href: "/packages", label: "Packages" },
-  { href: "/migrations", label: "Migrations" },
-  { href: "/charts", label: "Charts" },
+  { href: "/repos", label: "Repos", icon: FolderGit2 },
+  { href: "/packages", label: "Packages", icon: Package },
+  { href: "/migrations", label: "Migrations", icon: Milestone },
+  { href: "/charts", label: "Charts", icon: ChartLine },
 ] as const;
 
 type Tab = (typeof TABS)[number];
@@ -30,11 +33,7 @@ function tabOf(pathname: string): Tab | undefined {
 export const CURRENT_PAGE =
   "font-medium before:absolute before:inset-y-2 before:start-0 before:w-0.5 before:rounded-full before:bg-foreground";
 
-/**
- * The top bar. From `sm` up, one sticky row: logo, tabs, then the right slot. Below `sm`, the sticky row holds the
- * logo and the right slot, and the tabs sit in a second row that scrolls away with the page, leaving its bottom line
- * under the sticky row.
- */
+/** The top bar: logo, pages, then the right slot. Below `sm` the pages move into a menu at its end. */
 export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean; rightSlot?: React.ReactNode }) {
   const pathname = usePathname();
   // Every other route needs sign-in, so on /login the tabs would only lead
@@ -43,59 +42,62 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
   const tabs = TABS.filter((t) => showMigrations || t.href !== "/migrations");
   const current = tabOf(pathname);
   return (
-    <>
-      <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-top-bar max-sm:border-transparent">
-        <SkipLink />
-        <div className="mx-auto flex h-full max-w-[1600px] items-stretch px-4 sm:px-8 lg:px-10">
-          <Link
-            href="/repos"
-            className="mr-5 sm:mr-9 inline-flex shrink-0 items-center gap-2 sm:gap-2.5 font-wordmark text-sm font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-foreground/80 focus-visible:rounded-sm focus-inset"
-          >
-            <BrandMark />
-            Scout
-          </Link>
-          <TabRail tabs={tabs} current={current} className="hidden min-w-0 sm:flex" />
-          {rightSlot ? <div className="ml-auto flex shrink-0 items-center pl-4">{rightSlot}</div> : null}
+    <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-top-bar">
+      <SkipLink />
+      <div className="mx-auto flex h-full max-w-[1600px] items-center px-4 sm:px-8 lg:px-10">
+        <Link
+          href="/repos"
+          className="mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-foreground/80 sm:mr-7"
+        >
+          <BrandMark />
+          Scout
+        </Link>
+        <nav aria-label="Pages" className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none max-sm:hidden">
+          {tabs.map((t) => (
+            <Link
+              key={t.href}
+              href={t.href}
+              aria-current={t === current ? "page" : undefined}
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm transition-colors focus-inset",
+                t === current
+                  ? "border-border bg-background font-medium text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              <t.icon aria-hidden className="size-4 max-md:hidden" />
+              {t.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="ml-auto flex shrink-0 items-center gap-1 pl-4">
+          {rightSlot}
+          <PagesMenu tabs={tabs} current={current} />
         </div>
-      </header>
-      <TabRail tabs={tabs} current={current} className="flex h-10.75 bg-top-bar px-1 sm:hidden" />
-      <div aria-hidden className="sticky top-[calc(var(--top-bar-height)-1px)] z-30 h-px bg-border/70 sm:hidden" />
-    </>
+      </div>
+    </header>
   );
 }
 
-/**
- * The tabs. The active tab's 2px underline sits on the rail's bottom edge. The rail scrolls sideways if the tabs
- * outgrow it, so nothing beside it clips.
- */
-function TabRail({ tabs, current, className }: { tabs: readonly Tab[]; current: Tab | undefined; className: string }) {
+function PagesMenu({ tabs, current }: { tabs: readonly Tab[]; current: Tab | undefined }) {
   return (
-    <nav
-      aria-label="Pages"
-      className={cn(
-        "items-stretch overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        className,
-      )}
-    >
-      {tabs.map((t) => {
-        const active = t === current;
-        return (
-          <Link
+    <DropdownMenu>
+      <DropdownMenuTrigger aria-label="Pages" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), "text-muted-foreground sm:hidden")}>
+        <Menu aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-48">
+        {tabs.map((t) => (
+          <DropdownMenuLinkItem
             key={t.href}
-            href={t.href}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "relative -mb-px inline-flex h-full shrink-0 items-center border-b-2 px-3 text-sm transition-colors sm:px-3.5",
-              "focus-visible:rounded-sm focus-inset",
-              active
-                ? "border-foreground font-medium text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
+            closeOnClick
+            render={<Link href={t.href} aria-current={t === current ? "page" : undefined} />}
+            className={cn(t === current && CURRENT_PAGE)}
           >
+            <t.icon aria-hidden className="size-4 text-muted-foreground" />
             {t.label}
-          </Link>
-        );
-      })}
-    </nav>
+          </DropdownMenuLinkItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

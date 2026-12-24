@@ -311,3 +311,17 @@ html.theme-switching * {
     animation: none !important;
   }
 }
+
+/* Scrolls without showing a bar. */
+@utility scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Paints an element's box across the window without widening the page. */
+@utility full-bleed-line {
+  border-image: conic-gradient(var(--border) 0 0) fill 0 / 0 / 0 100vw;
+}

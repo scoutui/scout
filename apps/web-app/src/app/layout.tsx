@@ -47,7 +47,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <TopTabs
             showMigrations={can(identity, "view")}
             rightSlot={
-              <div className="flex items-center gap-2 sm:gap-4">
+              <div className="flex items-center gap-1 sm:gap-2">
                 <GlobalSearch key={person} person={person} canEdit={can(identity, "edit")} />
                 <AccountMenu identity={identity} />
               </div>
