@@ -158,8 +158,8 @@ describe("ReposExplorer", () => {
   beforeEach(() => window.history.replaceState(null, "", "http://localhost:3000/repos"));
 
   it.each([
-    [rows.slice(0, 1), "Search 1 repo…"],
-    [rows, "Search 3 repos…"],
+    [rows.slice(0, 1), "Filter 1 repo…"],
+    [rows, "Filter 3 repos…"],
   ])("counts the repos in the search box's placeholder", (given, placeholder) => {
     render(<ReposExplorer now={now} rows={given} />);
     expect(screen.getByPlaceholderText(placeholder)).toBeInTheDocument();
@@ -167,7 +167,7 @@ describe("ReposExplorer", () => {
 
   it("filters rows by repo id (substring, case-insensitive)", () => {
     render(<ReposExplorer now={now} rows={rows} />);
-    fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "ACME" } });
+    fireEvent.change(screen.getByPlaceholderText(/filter .* repos/i), { target: { value: "ACME" } });
     expect(screen.getByText("acme-web")).toBeInTheDocument();
     expect(screen.queryByText("beta-app")).toBeNull();
     expect(screen.queryByText("gamma-tool")).toBeNull();
@@ -175,7 +175,7 @@ describe("ReposExplorer", () => {
 
   it("filters rows by branch", () => {
     render(<ReposExplorer now={now} rows={rows} />);
-    fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "develop" } });
+    fireEvent.change(screen.getByPlaceholderText(/filter .* repos/i), { target: { value: "develop" } });
     expect(screen.getByText("beta-app")).toBeInTheDocument();
     expect(screen.queryByText("acme-web")).toBeNull();
   });
@@ -189,7 +189,7 @@ describe("ReposExplorer", () => {
 
   it("renders a no-results state with a clear affordance", () => {
     render(<ReposExplorer now={now} rows={rows} />);
-    fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "zzzzz" } });
+    fireEvent.change(screen.getByPlaceholderText(/filter .* repos/i), { target: { value: "zzzzz" } });
     expect(screen.getByText(/No repos match/i)).toBeInTheDocument();
     // Two controls share the "Clear search" name (input X + empty-state button);
     // both clear, click the empty-state one.
@@ -302,7 +302,7 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
     repo({ repoId: "quiet", delta: { added: 0, removed: 0, changed: 0, deprecated: 0 } }),
     repo({ repoId: "changed-only", delta: { added: 0, removed: 0, changed: 18, deprecated: 0 } }),
   ];
-  const chip = () => screen.getByRole("button", { name: /^Changed since previous scan/ });
+  const chip = () => screen.getByRole("button", { name: /changed since previous scan$/i });
   // The narrowed-count <span> holds "N of M"; its child span holds N.
   const count = (t: string) => (_: string, el: Element | null) => el?.tagName === "SPAN" && el.textContent === t;
   beforeEach(() => window.history.replaceState(null, "", "http://localhost:3000/repos"));
@@ -310,7 +310,7 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
   it("counts the repos that moved, a changed-only repo included; pressing narrows to them, pressing again restores", () => {
     render(<ReposExplorer now={now} rows={mixed} />);
     expect(chip()).toHaveAttribute("aria-pressed", "false");
-    expect(chip().textContent).toBe("Changed since previous scan3");
+    expect(chip().textContent).toBe("3 changed since previous scan");
     expect(screen.getByText("quiet")).toBeInTheDocument();
     fireEvent.click(chip());
     expect(chip()).toHaveAttribute("aria-pressed", "true");
@@ -331,7 +331,7 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
   it("renders no chip when no repo moved, and a pasted ?changed=true narrows nothing", () => {
     window.history.replaceState(null, "", "http://localhost:3000/repos?changed=true");
     render(<ReposExplorer now={now} rows={[mixed[2] as RepoSummary]} />); // quiet
-    expect(screen.queryByRole("button", { name: /^Changed since previous scan/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /changed since previous scan$/i })).toBeNull();
     expect(screen.getByText("quiet")).toBeInTheDocument();
   });
 
@@ -340,7 +340,7 @@ describe("ReposExplorer: Changed since previous scan chip", () => {
     render(<ReposExplorer now={now} rows={mixed} />);
     expect(chip()).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByText("quiet")).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText(/search .* repos/i), { target: { value: "moved-b" } });
+    fireEvent.change(screen.getByPlaceholderText(/filter .* repos/i), { target: { value: "moved-b" } });
     expect(screen.queryByText("moved-a")).toBeNull();
     expect(screen.getByText("moved-b")).toBeInTheDocument();
     expect(window.location.search).toBe("?q=moved-b&changed=true");

@@ -61,7 +61,7 @@ export default async function RepoScansPage({
   const canManage = can(identity, "manage-repos", { repoId });
 
   return (
-    <div className="space-y-6">
+    <div>
       <ContextBar kind="repo" name={repoId} actions={<RemoteLink gitRemote={detail.gitRemote} />}>
         <RepoSections
           repoId={repoId}
@@ -71,7 +71,9 @@ export default async function RepoScansPage({
         />
       </ContextBar>
       <h2 className="sr-only">Scan history</h2>
-      <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
+      <div className="pb-2 empty:hidden">
+        <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
+      </div>
 
       {scans.length === 0 ? (
         <p className="text-sm text-muted-foreground">No scans found for this repo.</p>

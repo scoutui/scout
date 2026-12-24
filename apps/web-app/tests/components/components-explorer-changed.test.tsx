@@ -183,7 +183,7 @@ describe("ComponentsExplorer facet counts follow the other filters", () => {
     expect(deprecatedChip().textContent).toBe("Deprecated");
     expect(screen.getByText(sentence("1 of 3 components"))).toBeInTheDocument();
     // Moved rows under both filters: Alpha; the ghost Omega is not deprecated.
-    expect(sinceChip().textContent).toBe(`1 changed since ${BASELINE_DAY}`);
+    expect(sinceChip()).toHaveAccessibleName(`1 changed since ${BASELINE_DAY}`);
     await openPackages();
     expect(menuRow(/^@x\/lib/)?.textContent).toBe("@x/lib1");
     expect(menuRow(/^@y\/ui/)).toBeNull(); // Gamma is not deprecated: 0, hidden

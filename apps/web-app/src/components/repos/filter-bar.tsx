@@ -84,6 +84,7 @@ export function FilterBar({
       label: "Changed",
       count: options.changedCount,
       idleText: `${movesText || changesLabel(options.changedCount)} since ${sinceDay}`,
+      ...(movesText ? { shortText: changesLabel(options.changedCount) } : {}),
       activeText: `Changed since ${sinceDay}`,
       active: facets.changed,
       onToggle: () => onChange({ ...facets, changed: !facets.changed }),
@@ -218,12 +219,12 @@ export function FilterBar({
 
   return (
     <FacetedFilterBar
-      flush
+      inBar
       search={{
         value: facets.text,
         onChange: (text) => onChange({ ...facets, text }),
         label: "Filter components by name",
-        placeholder: "Filter components…",
+        placeholder: "Filter…",
       }}
       statuses={statuses}
       facets={facetList}

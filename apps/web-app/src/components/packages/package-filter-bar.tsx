@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle } from "lucide-react";
+import { plural } from "@scoutui/web-shared/client";
 import { FacetedFilterBar, tagFacet, tagPills, type Facet, type FilterPill } from "@/components/faceted-filter-bar";
 import {
   emptyPackageFacets,
@@ -65,7 +66,7 @@ export function PackageFilterBar({
         value: facets.text,
         onChange: (text) => onChange({ ...facets, text }),
         label: "Filter packages by name",
-        placeholder: "Filter packages…",
+        placeholder: `Filter ${plural(options.total, "package")}…`,
       }}
       statuses={
         options.deprecatedMax > 0 || facets.deprecated === true

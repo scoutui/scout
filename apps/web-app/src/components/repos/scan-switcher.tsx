@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Check, CheckCircle2 } from "lucide-react";
 import type { RepoDetail, ScanSummary } from "@scoutui/web-shared";
 import { friendlyKind } from "@scoutui/web-shared/client";
+import { parseGitRemote } from "@scoutui/scan-format/git-remote";
 import { commitUrl } from "@/lib/git-remote";
 import { kindLabel } from "@/lib/component-facets";
 import {
@@ -46,6 +47,7 @@ export function ScanSwitcher({
   const latestScanId = recentScans[0]?.scanId;
   const sliced = recentScanWindow(recentScans, currentScanId, RECENT_LIMIT);
   const { older, newer } = adjacentScans(recentScans, currentScanId);
+  const remote = parseGitRemote(gitRemote);
   const canStep = older !== undefined || newer !== undefined;
   const frameworks = [...detail.frameworkCounts].sort((a, b) => b.count - a.count);
   const labels = commitDayLabels(detail, recentScans);
@@ -60,7 +62,7 @@ export function ScanSwitcher({
         ) : null}
         <PopoverTrigger
           title={scanTimes(detail)}
-          className={cn(buttonVariants({ variant: "outline" }), "group font-normal max-sm:rounded-md! max-sm:border!")}
+          className={cn(buttonVariants({ variant: "outline" }), "group font-normal max-sm:rounded-md! max-sm:border! xl:max-2xl:rounded-md! xl:max-2xl:border!")}
         >
           <span><span className="sr-only">Committed </span>{labels.get(currentScanId)}</span>
           <ChevronDown
@@ -133,6 +135,14 @@ export function ScanSwitcher({
           </li>
         </ul>
         <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1 border-t border-border px-3 py-2.5 text-xs">
+          {remote ? (
+            <Fact term="Repo">
+              <a href={remote.href} className="underline-offset-4 hover:underline">
+                {remote.display}
+                <span className="sr-only"> (external link)</span>
+              </a>
+            </Fact>
+          ) : null}
           <Fact term="Commit">
             <CommitLink gitRemote={gitRemote} commit={detail.commit} />
             {detail.branch ? <> on <span className="font-mono">{detail.branch}</span></> : null}
@@ -214,6 +224,9 @@ function Fact({ term, children }: { term: string; children: ReactNode }) {
   );
 }
 
+/** Steps hide where the row has no room for them: on a phone, and while the bar's one row is narrow. The scan list still has both. */
+const STEP_WIDTHS = "max-sm:hidden xl:max-2xl:hidden";
+
 /** A step to the ready scan before or after the shown one, off at that end of the history. */
 function Step({ label, scan, day, repoId, latestScanId, children }: {
   label: string;
@@ -224,13 +237,13 @@ function Step({ label, scan, day, repoId, latestScanId, children }: {
   latestScanId: string | undefined;
   children: ReactNode;
 }) {
-  if (!scan) return <Button variant="outline" size="icon" aria-label={label} disabled className="max-sm:hidden">{children}</Button>;
+  if (!scan) return <Button variant="outline" size="icon" aria-label={label} disabled className={STEP_WIDTHS}>{children}</Button>;
   return (
     <Link
       href={scanHref(repoId, scan.scanId, latestScanId)}
       aria-label={label}
       title={`${label}, committed ${day}`}
-      className={cn(buttonVariants({ variant: "outline", size: "icon" }), "text-muted-foreground max-sm:hidden")}
+      className={cn(buttonVariants({ variant: "outline", size: "icon" }), "text-muted-foreground", STEP_WIDTHS)}
     >
       {children}
     </Link>

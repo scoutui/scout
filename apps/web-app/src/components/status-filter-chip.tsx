@@ -29,6 +29,7 @@ export function StatusFilterChip({
   quiet = false,
   idleText,
   activeText,
+  shortText,
   name,
 }: {
   icon?: LucideIcon | undefined;
@@ -46,6 +47,8 @@ export function StatusFilterChip({
   idleText?: string | undefined;
   /** A quiet toggle's words while on, such as "Deprecated". */
   activeText?: string | undefined;
+  /** Shorter words while off, for where a filter bar shares its row. */
+  shortText?: string | undefined;
   /** Finds the button again after it moves. */
   name?: string | undefined;
 }) {
@@ -55,7 +58,7 @@ export function StatusFilterChip({
       type="button"
       aria-pressed={active}
       data-status={name}
-      title={quiet && active ? "Remove filter" : undefined}
+      title={quiet && active ? "Remove filter" : quiet && shortText ? idleText : undefined}
       disabled={count <= 0 && !active}
       onClick={onToggle}
       className={cn(
@@ -76,7 +79,14 @@ export function StatusFilterChip({
         <>
           {Icon ? <Icon aria-hidden className="size-3.5" /> : null}
           {quiet ? (
-            <span className="tabular-nums">{idleText ?? `${shown} ${label}`}</span>
+            <span className="tabular-nums">
+              {shortText ? (
+                <>
+                  <span className="xl:sr-only">{idleText}</span>
+                  <span aria-hidden className="max-xl:hidden">{shortText}</span>
+                </>
+              ) : (idleText ?? `${shown} ${label}`)}
+            </span>
           ) : (
             <>
               {label}

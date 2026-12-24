@@ -77,8 +77,6 @@ const BASE_UI_IMPORTS: Record<string, number> = {
 const CORNERS: Record<string, number> = {
   "app/charts/loading.tsx": 2,
   "app/migrations/loading.tsx": 2,
-  "app/packages/loading.tsx": 2,
-  "app/repos/loading.tsx": 2,
   "components/collapsible-notice.tsx": 2,
   "components/component-detail/usage/file-table.tsx": 4,
   "components/component-detail/usage/usage-column.tsx": 2,
@@ -99,7 +97,7 @@ const CORNERS: Record<string, number> = {
   "components/repos/repo-settings.tsx": 1,
   "components/repos/scan-findings.tsx": 1,
   "components/repos/scan-gaps.tsx": 1,
-  "components/repos/scan-switcher.tsx": 4,
+  "components/repos/scan-switcher.tsx": 5,
   "components/settings/connection-fields.tsx": 1,
   "components/settings/history-dialog.tsx": 1,
   "components/status-filter-chip.tsx": 1,

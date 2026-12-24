@@ -7,7 +7,8 @@
 
 @theme inline {
   --color-background: var(--background);
-  --color-top-bar: var(--top-bar);
+  --color-current-page: var(--current-page);
+  --color-current-page-tint: var(--current-page-tint);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-mona-sans), system-ui, sans-serif;
   --font-mono: "Monaspace Neon", ui-monospace, monospace;
@@ -71,7 +72,6 @@
 :root {
   /* Chrome: neutral, with no brand hue, so every chromatic colour on screen means something. */
   --background: var(--pal-neutral-panel);
-  --top-bar: light-dark(var(--pal-neutral-band), var(--pal-neutral-canvas));
   --foreground: var(--pal-neutral-ink);
   --card: var(--pal-neutral-panel);
   --card-foreground: var(--pal-neutral-ink);
@@ -92,6 +92,8 @@
   --ring: var(--pal-neutral-ink); /* the focus ring */
   --selected: var(--pal-neutral-hover);
   --selected-edge: var(--pal-neutral-edge);
+  --current-page: var(--pal-teal-graphic); /* where you are, in the top bar and in a repo's sections: line, icon and edge */
+  --current-page-tint: color-mix(in oklab, var(--current-page) 10%, var(--background));
   --scrollbar-thumb: var(--pal-neutral-edge);
 
   /* Status: ok, warn, error. Always shown with a glyph and a word. */
@@ -115,7 +117,7 @@
 
   --radius: 0.375rem;
   --radius-inner: 0.25rem;
-  --top-bar-height: calc(3.5rem + 1px);
+  --top-bar-height: calc(3.25rem + 1px);
 }
 
 @layer base {
@@ -321,7 +323,3 @@ html.theme-switching * {
   }
 }
 
-/* Paints an element's box across the window without widening the page. */
-@utility full-bleed-line {
-  border-image: conic-gradient(var(--border) 0 0) fill 0 / 0 / 0 100vw;
-}

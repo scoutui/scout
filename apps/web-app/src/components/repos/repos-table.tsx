@@ -113,15 +113,15 @@ function RepoRow({ row: r, now }: { row: RepoSummary; now: Date }) {
     // the pointer target and keyboard users get one stop per row.
     <TableRow className="relative cursor-pointer">
       <TableCell className="w-full min-w-48 max-w-0 align-top">
-        <div className="flex flex-col gap-0.5">
+        <div className="flex flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-2.5">
           <Link
             href={href}
             title={[r.repoId, provenance(r)].filter(Boolean).join("\n")}
-            className="block max-w-full scroll-mt-26 text-sm font-medium text-foreground focus-row after:absolute after:inset-0 after:content-['']"
+            className="block max-w-full min-w-0 scroll-mt-26 text-sm font-medium text-foreground focus-row after:absolute after:inset-0 after:content-['']"
           >
             <span className="block truncate">{r.repoId}</span>
           </Link>
-          <ScanMeta row={r} now={now} className="hidden lg:flex" />
+          <ScanMeta row={r} now={now} className="hidden shrink-0 lg:flex" />
           {/* Stacked tiers below lg. */}
           <div className="flex flex-col gap-1 whitespace-normal pt-1 lg:hidden">
             <ScanMeta row={r} now={now} lead />
@@ -233,7 +233,7 @@ function provenance(r: RepoSummary): string {
   return [r.branch, r.commit.slice(0, 7)].filter(Boolean).join(" · ");
 }
 
-/** The line under a repo's name: branch · short sha, on one line where a branch
+/** The line under a repo's name, or beside it from `lg`: branch · short sha, on one line where a branch
  *  past its cap truncates and the sha never does. With
  *  `lead`, the commit time opens it (the mobile tier has no Committed column). */
 function ScanMeta({ row: r, now, lead, className }: { row: RepoSummary; now: Date; lead?: boolean; className?: string }) {

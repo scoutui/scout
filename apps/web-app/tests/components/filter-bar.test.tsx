@@ -514,7 +514,7 @@ describe("FilterBar result count in the changed view", () => {
   it("from sm up the search is capped and the count is pushed to the end of its row", () => {
     renderCount(filtered, { filtering: true, resultCount: 12 });
     const search = screen.getByRole("textbox", { name: "Filter components by name" }).parentElement as HTMLElement;
-    expect(search.className).toBe("relative min-w-28 grow basis-0 sm:min-w-48 sm:max-w-80");
+    expect(search.className).toBe("relative min-w-28 grow basis-0 sm:min-w-48 sm:max-w-80 xl:min-w-28 xl:max-w-60");
     expect(screen.getByText(sentence("12 of 29 changes · 2 removed · 10 changed")).className).toMatch(/(^|\s)sm:ms-auto(\s|$)/);
   });
 });

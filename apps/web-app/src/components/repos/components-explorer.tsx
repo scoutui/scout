@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelRight } from "lucide-react";
 import type { ComponentRow, GovernanceTracking, ScanDiff } from "@scoutui/web-shared";
 import { plural, scanDiffRowCount } from "@scoutui/web-shared/client";
@@ -9,6 +9,8 @@ import { distinctPaths } from "@/lib/dashboard-format";
 import { ComponentsTable, componentSortOptions, longestPackageName, mostUses, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ComponentDetailsPanel, type PanelFactsResult, type PanelFactsState, type PanelMode } from "@/components/repos/component-details-panel";
 import { FilterBar } from "@/components/repos/filter-bar";
+import { RepoSectionPanel, useRepoTab } from "@/components/repos/repo-tabs";
+import { BarToolsSlot, WithBarTools } from "@/components/nav/bar-tools";
 import { useMedia } from "@/components/component-detail/usage/usage-layout-hooks";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Toggle } from "@/components/ui/toggle";
@@ -150,7 +152,8 @@ function announcement(row: ComponentRow, change: string | null): string {
  * ships every row once and filtering runs here. Facet state lives in the URL
  * (via useQueryParamsState) and writes back with history.replaceState, so a
  * URL stays shareable; so does the selected row, in `?selected=`. The selected row's details sit beside the table from
- * 64rem, open on every visit; below that they open in a bottom sheet.
+ * 64rem, open on every visit; below that they open in a bottom sheet. The filters show in the page's bar, so the bar is
+ * rendered here, above whichever section `?tab=` names.
  */
 export function ComponentsExplorer({
   repoId,
@@ -164,6 +167,8 @@ export function ComponentsExplorer({
   canEdit,
   tracking = null,
   olderScanAt = null,
+  migrations = null,
+  children = <BarToolsSlot />,
 }: {
   repoId: string;
   /** The shown scan. */
@@ -183,7 +188,12 @@ export function ComponentsExplorer({
   tracking?: GovernanceTracking[] | null | undefined;
   /** Where the shown scan sits in the repo's history when it isn't the latest; null on the latest. */
   olderScanAt?: string | null | undefined;
+  /** The Migrations section, shown in place of the components when it's the one open. */
+  migrations?: ReactNode;
+  /** The page's bar, which shows the filters, and any notice under it. */
+  children?: ReactNode;
 }) {
+  const [section] = useRepoTab();
   const notInLatestIds = useMemo(() => new Set(notInLatest), [notInLatest]);
   const [facets, setFacets] = useQueryParamsState<FacetState>(FACET_PARAMS, paramsToFacets, facetsToParams);
 
@@ -280,7 +290,7 @@ export function ComponentsExplorer({
   const mode: PanelMode = wide ? "column" : "sheet";
   const open = mode === "column" ? inlineOpen : sheetOpen;
   const setShown = mode === "column" ? setInlineOpen : setSheetOpen;
-  const facts = usePanelFacts(repoId, scanId, selected?.componentId ?? null, open);
+  const facts = usePanelFacts(repoId, scanId, selected?.componentId ?? null, open && section === "components");
   const otherRepoCounts = useOtherRepoCounts(repoId, scanId);
   /** The stored tracking entry that charts a row's governing record in this repo, if any. */
   const entryOf = (row: ComponentRow | null) => {
@@ -351,29 +361,30 @@ export function ComponentsExplorer({
     </Toggle>
   );
 
-  return (
+  const filters = (
+    <FilterBar
+      facets={facets}
+      onChange={setFacets}
+      options={options}
+      usedIn={usedIn}
+      packageFolders={packageFolders}
+      resultCount={filtered.length}
+      total={scoped.length}
+      deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
+      diffShown={diffShown}
+      moves={moves}
+      since={diff?.baselineCommittedAt}
+      filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
+      canEdit={canEdit}
+      // The table hides its headings by its own width, which is the bar's less the details beside it.
+      sort={<SortSelect options={componentSortOptions(changedActive)} sortKey={sort.sortKey} sortDir={sort.sortDir} onToggle={sort.toggleSort} className={column ? "@min-[68rem]:hidden" : "@min-[41.5rem]:hidden"} />}
+      actions={detailsToggle}
+    />
+  );
+
+  const table = (
     <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(24rem,32vw+1.5rem,29rem)] lg:gap-6")}>
-    <div className="min-w-0 space-y-2">
-      {/* The table's headings hide by its own width, so the sort control does too. A flush table is 1.5rem wider than this. */}
-      <div className="@container">
-      <FilterBar
-        facets={facets}
-        onChange={setFacets}
-        options={options}
-        usedIn={usedIn}
-        packageFolders={packageFolders}
-        resultCount={filtered.length}
-        total={scoped.length}
-        deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
-        diffShown={diffShown}
-        moves={moves}
-        since={diff?.baselineCommittedAt}
-        filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
-        canEdit={canEdit}
-        sort={<SortSelect options={componentSortOptions(changedActive)} sortKey={sort.sortKey} sortDir={sort.sortDir} onToggle={sort.toggleSort} className="@min-[41.5rem]:hidden" />}
-        actions={detailsToggle}
-      />
-      </div>
+    <div className="min-w-0">
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>
           No components match these filters.
@@ -417,6 +428,13 @@ export function ComponentsExplorer({
         </Drawer>
       ) : null}
       <p aria-live="polite" className="sr-only">{spoken}</p>
+    </div>
+  );
+
+  return (
+    <div>
+      <WithBarTools tools={section === "components" ? filters : null}>{children}</WithBarTools>
+      <RepoSectionPanel components={table} migrations={migrations} />
     </div>
   );
 }

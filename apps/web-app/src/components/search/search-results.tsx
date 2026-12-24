@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChevronDown, Search } from "lucide-react";
 import type { ComponentSummary } from "@scoutui/web-shared";
@@ -15,6 +14,7 @@ import { CellLink } from "@/components/ui/cell-link";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState } from "@/components/ui/empty-state";
 import { NoMatches } from "@/components/ui/no-matches";
+import { LinkSwitcher, LinkSwitcherItem } from "@/components/ui/link-switcher";
 import { SearchInput } from "@/components/ui/search-input";
 import { type SortOption, SortSelect } from "@/components/ui/sort-select";
 import { TableSkeleton } from "@/components/ui/table-skeleton";
@@ -98,30 +98,22 @@ export function SearchResults({ components, packages, holdings, loadedQuery }: {
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2">
       <div className="-mt-4 sm:-mt-6">
-        <header className="relative flex min-h-13 flex-wrap items-center gap-x-4 after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-px after:full-bleed-line md:flex-nowrap">
+        <header className="flex min-h-14 flex-wrap items-center gap-x-4 md:flex-nowrap">
           <h1
             {...MAIN_HEADING}
             title={query || undefined}
-            className="flex min-h-13 min-w-0 scroll-mt-(--top-bar-height) items-center text-base font-semibold max-md:basis-full md:w-64 md:flex-none md:border-e md:border-border/70 xl:w-83"
+            className="flex min-h-14 min-w-0 scroll-mt-(--top-bar-height) items-center text-base font-semibold max-md:basis-full md:w-64 md:flex-none min-[90rem]:w-78"
           >
             <span className="truncate pe-3">{title}</span>
           </h1>
           {query && loadedQuery ? (
-            <nav aria-label="Result types" className="flex items-stretch gap-4 self-stretch sm:gap-5">
+            <LinkSwitcher aria-label="Result types" className="max-md:mb-2">
               {tabs.map((tab) => (
-                <Link
-                  key={tab.label}
-                  href={typeHref(tab.type)}
-                  aria-current={shownType === tab.type ? "page" : undefined}
-                  className="inline-flex items-center gap-1.5 border-b-2 border-transparent py-3 text-sm text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:font-medium aria-[current=page]:text-foreground"
-                >
-                  {tab.label}
-                  <span className="text-xs text-muted-foreground tabular-nums">{tab.count.toLocaleString()}</span>
-                </Link>
+                <LinkSwitcherItem key={tab.label} label={tab.label} count={tab.count} href={typeHref(tab.type)} aria-current={shownType === tab.type ? "page" : undefined} />
               ))}
-            </nav>
+            </LinkSwitcher>
           ) : null}
         </header>
       </div>

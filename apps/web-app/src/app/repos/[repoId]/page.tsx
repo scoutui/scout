@@ -70,26 +70,40 @@ export default async function RepoDetailPage({
   // listScans puts the latest scan first.
   const olderScan = isOlderScan(scanId, recentScans[0]?.scanId, detail.scanId);
 
-  return (
-    <div className="space-y-4">
+  const bar = (
+    <>
       <RememberPage type="repo" id={repoId} name={repoId} />
       <RepoDetailHeader detail={detail} recentScans={recentScans} olderScan={olderScan} canOpenSettings={can(identity, "upload", { repoId })} migrationCount={tracking?.length ?? null} />
-      <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
-      <RepoSectionPanel
-        components={
-          rows.length === 0 ? (
-              <EmptyState
-                icon={<Layers className="size-6" />}
-                title="No components found."
-                description={'This scan found no components. Check "include" and "exclude" in scout.config.json, then scan again.'}
-              />
-            ) : <ComponentsExplorer repoId={repoId} scanId={detail.scanId} rows={rows} notInLatest={notInLatest} deprecatedTotal={detail.deprecatedCount} diff={detail.diff} packages={detail.scope?.packages ?? []} source={{ remote: parseGitRemote(detail.gitRemote), commit: detail.commit }} canEdit={canEdit} tracking={tracking} olderScanAt={olderScan ? scanOrderTime(detail) : null} />
-        }
-        migrations={
-          <RepoMigrationsPanel repoId={repoId} records={governance} tracking={tracking} canEdit={canEdit}
-            notice={governance.length > 0 ? (await chartResultsNotice(getPool(), tracking !== null))?.unavailable ?? null : null} />
-        }
-      />
-    </div>
+      <div className="pb-2 empty:hidden">
+        <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
+      </div>
+    </>
+  );
+  const migrations = (
+    <RepoMigrationsPanel repoId={repoId} records={governance} tracking={tracking} canEdit={canEdit}
+      notice={governance.length > 0 ? (await chartResultsNotice(getPool(), tracking !== null))?.unavailable ?? null : null} />
+  );
+
+  if (rows.length === 0) {
+    return (
+      <div>
+        {bar}
+        <RepoSectionPanel
+          components={
+            <EmptyState
+              icon={<Layers className="size-6" />}
+              title="No components found."
+              description={'This scan found no components. Check "include" and "exclude" in scout.config.json, then scan again.'}
+            />
+          }
+          migrations={migrations}
+        />
+      </div>
+    );
+  }
+  return (
+    <ComponentsExplorer repoId={repoId} scanId={detail.scanId} rows={rows} notInLatest={notInLatest} deprecatedTotal={detail.deprecatedCount} diff={detail.diff} packages={detail.scope?.packages ?? []} source={{ remote: parseGitRemote(detail.gitRemote), commit: detail.commit }} canEdit={canEdit} tracking={tracking} olderScanAt={olderScan ? scanOrderTime(detail) : null} migrations={migrations}>
+      {bar}
+    </ComponentsExplorer>
   );
 }

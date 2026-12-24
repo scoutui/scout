@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { FolderGit2, Package } from "lucide-react";
+import { PAGE_ICONS } from "@/components/nav/page-icons";
 import type { PackageSummary, RepoSummary } from "@scoutui/web-shared";
 import { plural } from "@scoutui/web-shared/client";
 import { type PickerList, SearchPicker } from "@/components/ui/search-picker";
@@ -12,13 +12,13 @@ type Subject = { name: string; componentCount: number };
 
 const KINDS = {
   repo: {
-    Icon: FolderGit2,
+    Icon: PAGE_ICONS.repo,
     noun: "repo",
     url: "/api/repos",
     subjects: (rows: unknown[]) => (rows as RepoSummary[]).map((r) => ({ name: r.repoId, componentCount: r.componentCount })),
   },
   package: {
-    Icon: Package,
+    Icon: PAGE_ICONS.package,
     noun: "package",
     url: "/api/packages",
     subjects: (rows: unknown[]) => (rows as PackageSummary[]).map((p) => ({ name: p.packageName, componentCount: p.componentCount })),
@@ -90,7 +90,6 @@ export function SubjectPicker({ kind, name }: { kind: SubjectKind; name: string 
   return (
     <span title={name} className="flex min-w-0 items-center pe-3">
       <SearchPicker label={name} findLabel={`Find a ${noun}`} noun={noun} list={list} onOpen={load} className="py-1">
-        <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <Name name={name} />
       </SearchPicker>
     </span>

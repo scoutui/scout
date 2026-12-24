@@ -1,19 +1,20 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChartLine, FolderGit2, Menu, Milestone, Package } from "lucide-react";
+import { Menu } from "lucide-react";
 import { isDerivedId } from "@/lib/derived-dashboards";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "@/components/ui/brand-mark";
+import { PAGE_ICONS } from "@/components/nav/page-icons";
 import { SkipLink } from "@/components/nav/skip-link";
 import { buttonVariants } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuLinkItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 const TABS = [
-  { href: "/repos", label: "Repos", icon: FolderGit2 },
-  { href: "/packages", label: "Packages", icon: Package },
-  { href: "/migrations", label: "Migrations", icon: Milestone },
-  { href: "/charts", label: "Charts", icon: ChartLine },
+  { href: "/repos", label: "Repos", icon: PAGE_ICONS.repo },
+  { href: "/packages", label: "Packages", icon: PAGE_ICONS.package },
+  { href: "/migrations", label: "Migrations", icon: PAGE_ICONS.migration },
+  { href: "/charts", label: "Charts", icon: PAGE_ICONS.chart },
 ] as const;
 
 type Tab = (typeof TABS)[number];
@@ -42,31 +43,32 @@ export function TopTabs({ showMigrations, rightSlot }: { showMigrations: boolean
   const tabs = TABS.filter((t) => showMigrations || t.href !== "/migrations");
   const current = tabOf(pathname);
   return (
-    <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-top-bar">
+    <header className="sticky top-0 z-30 h-(--top-bar-height) border-b border-border/70 bg-background">
       <SkipLink />
       <div className="mx-auto flex h-full max-w-[1600px] items-center px-4 sm:px-8 lg:px-10">
         <Link
           href="/repos"
-          className="mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-foreground/80 sm:mr-7"
+          className="mr-5 inline-flex shrink-0 items-center gap-2.5 rounded-sm font-wordmark text-base leading-6 font-semibold tracking-[0.02em] text-foreground transition-colors hover:text-foreground/80 sm:mr-3.5"
         >
           <BrandMark />
           Scout
         </Link>
-        <nav aria-label="Pages" className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none max-sm:hidden">
+        <nav aria-label="Pages" className="flex h-full min-w-0 items-center max-sm:hidden">
           {tabs.map((t) => (
             <Link
               key={t.href}
               href={t.href}
               aria-current={t === current ? "page" : undefined}
               className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5 text-sm transition-colors focus-inset",
+                "relative inline-flex h-full shrink-0 items-center gap-2 px-2.5 text-sm lg:px-3.5 transition-colors focus-inset",
                 t === current
-                  ? "border-border bg-background font-medium text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  ? "bg-current-page-tint font-semibold text-foreground [&_svg]:text-current-page after:absolute after:inset-x-0 after:-bottom-px after:h-0.75 after:rounded-t-full after:bg-current-page"
+                  : "text-faint hover:bg-current-page/5 hover:text-foreground",
               )}
             >
               <t.icon aria-hidden className="size-4 max-md:hidden" />
-              {t.label}
+              {/* The hidden bold copy holds the width, so the pages after it don't move when it becomes the current one. */}
+              <span data-label={t.label} className="inline-grid before:invisible before:h-0 before:overflow-hidden before:font-semibold before:content-[attr(data-label)]">{t.label}</span>
             </Link>
           ))}
         </nav>

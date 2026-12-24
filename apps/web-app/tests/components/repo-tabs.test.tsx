@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { ContextBar } from "@/components/nav/context-bar";
+import { ComponentsExplorer } from "@/components/repos/components-explorer";
 import { RepoSectionPanel, RepoSections } from "@/components/repos/repo-tabs";
 
 const replace = vi.hoisted(() => vi.fn());
@@ -87,5 +89,25 @@ describe("RepoSections", () => {
   it("marks the section of a page about one thing inside it as current, but not as the page", () => {
     render(<RepoSections repoId="r" within="components" isInside />);
     expect(screen.getByRole("link", { name: "Components" })).toHaveAttribute("aria-current", "true");
+  });
+});
+
+describe("the repo page's bar", () => {
+  it("holds the components' filter, drops it on Migrations, and keeps focus on the section pressed", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}")));
+    window.history.replaceState(null, "", "/repos/r");
+    render(
+      <ComponentsExplorer repoId="r" scanId="S1" source={null} rows={[]} deprecatedTotal={0} diff={null} packages={[]} canEdit migrations={<p>Migration rows</p>}>
+        <ContextBar kind="repo" name="r"><RepoSections repoId="r" /></ContextBar>
+      </ComponentsExplorer>,
+    );
+    expect(screen.getByRole("banner")).toContainElement(screen.getByRole("textbox", { name: "Filter components by name" }));
+    const migrations = screen.getByRole("link", { name: "Migrations" });
+    migrations.focus();
+    fireEvent.click(migrations);
+    expect(screen.getByText("Migration rows")).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Filter components by name" })).toBeNull();
+    expect(migrations).toHaveFocus();
+    vi.unstubAllGlobals();
   });
 });

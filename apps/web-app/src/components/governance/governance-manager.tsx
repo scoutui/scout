@@ -312,9 +312,10 @@ export function GovernanceManager({ canEdit, records, sources, stats, tracking, 
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-3">
       <PageHeader
         title="Migrations"
+        titleHidden
         meta={records.length > 0 ? (summary.length > 0 ? summary : [recordCountLabel(records.length)]).map((label) => <span key={label}>{label}</span>) : null}
         actions={canEdit ? (
           <Button ref={addRecordRef} onClick={() => openDialog()}>

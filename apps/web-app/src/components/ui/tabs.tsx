@@ -22,12 +22,16 @@ function Tabs({
   )
 }
 
-function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
+/** `isSwitch` gives the tabs `LinkSwitcher`'s look, for a row they share with other controls. */
+function TabsList({ className, isSwitch = false, ...props }: TabsPrimitive.List.Props & { isSwitch?: boolean }) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        "inline-flex w-full items-center justify-start gap-4 border-b text-muted-foreground sm:gap-5",
+        "inline-flex items-center text-muted-foreground",
+        isSwitch
+          ? "gap-0.5 rounded-md bg-secondary p-0.5 *:m-0 *:h-7 *:flex-1 *:rounded-sm *:border *:px-2.5 *:py-0 *:not-data-active:hover:border-transparent *:not-data-active:hover:bg-current-page/5 *:data-active:border-current-page *:data-active:bg-current-page-tint"
+          : "w-full justify-start gap-4 border-b sm:gap-5",
         className
       )}
       {...props}

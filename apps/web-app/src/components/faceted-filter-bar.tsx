@@ -71,6 +71,7 @@ export function FacetedFilterBar({
   sort,
   actions,
   flush = false,
+  inBar = false,
 }: {
   search: { value: string; onChange: (text: string) => void; label: string; placeholder: string };
   statuses: StatusToggle[];
@@ -85,6 +86,8 @@ export function FacetedFilterBar({
   actions?: React.ReactNode;
   /** For a bar that sits straight on the page, above a `flush` table. */
   flush?: boolean;
+  /** For a bar shown in a `ContextBar`: from `xl` its controls share that row, and its pills take one of their own. */
+  inBar?: boolean;
 }) {
   const allPills: FilterPill[] = search.value.trim()
     ? [{ key: "text", field: "name", value: search.value.trim(), mono: true, onRemove: () => search.onChange("") }, ...pills]
@@ -123,16 +126,16 @@ export function FacetedFilterBar({
   ) : null;
 
   return (
-    <div className={cn("flex flex-col gap-2", !flush && "border-b px-3 py-2.5")}>
+    <div className={inBar ? "contents" : cn("flex flex-col gap-2", !flush && "border-b px-3 py-2.5")}>
       {/* Wraps on a phone: the statuses that are off take their own line. */}
-      <div ref={row} className="flex flex-wrap items-center gap-2">
+      <div ref={row} className={cn("flex flex-wrap items-center gap-2", inBar && "min-w-0 grow basis-full max-xl:order-2 max-xl:pb-2 xl:basis-121")}>
         <SearchInput
           aria-label={search.label}
           icon={ListFilter}
           value={search.value}
           onValueChange={search.onChange}
           placeholder={search.placeholder}
-          className={cn("min-w-28 grow basis-0 sm:min-w-48", flush ? "sm:max-w-80" : "sm:max-w-xs xl:max-w-md")}
+          className={cn("min-w-28 grow basis-0 sm:min-w-48", inBar ? "sm:max-w-80 xl:min-w-28 xl:max-w-60" : flush ? "sm:max-w-80" : "sm:max-w-xs xl:max-w-md")}
         />
 
         {sort}
@@ -151,7 +154,7 @@ export function FacetedFilterBar({
       </div>
 
       {allPills.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className={cn("flex flex-wrap items-center gap-1.5", inBar && "order-3 basis-full pb-2")}>
           {allPills.map((p) => (
             <Pill key={p.key} label={`Remove ${p.field} ${p.value}`} onRemove={p.onRemove}>
               {p.color ? <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: paletteToken(p.color) }} /> : null}

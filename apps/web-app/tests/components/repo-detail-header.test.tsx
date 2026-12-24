@@ -43,6 +43,11 @@ describe("RepoDetailHeader forge links", () => {
     for (const link of [remote, commit]) expect(link).not.toHaveAttribute("target");
   });
 
+  it("links the remote from the scan menu too, for the widths where the bar has no room for it", async () => {
+    render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git" })} recentScans={[]} />);
+    expect(within(await openScanMenu()).getByRole("link", { name: "github.com/elk-zone/elk (external link)" })).toHaveAttribute("href", "https://github.com/elk-zone/elk");
+  });
+
   it("links the remote but leaves the commit as plain mono text on an unknown host", async () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "https://code.example.com/elk-zone/elk.git" })} recentScans={[]} />);
     expect(screen.getByRole("link", { name: "code.example.com/elk-zone/elk (external link)" })).toHaveAttribute("href", "https://code.example.com/elk-zone/elk");

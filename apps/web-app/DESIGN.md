@@ -4,7 +4,7 @@ How the dashboard looks, and which shared component to use. [`globals.css`](src/
 
 ## Colour
 
-The interface is black, white, and grey, so any other colour on screen carries data or a status. Use the role classes below and never a colour value: each role has a light and a dark value.
+The interface is black, white, and grey, so any other colour on screen carries data or a status. The one exception is where you are: the current page in the top bar and the current section in a `LinkSwitcher` are teal (`current-page`, `current-page-tint`). Use the role classes below and never a colour value: each role has a light and a dark value.
 
 | For | Use |
 | --- | --- |
@@ -57,7 +57,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 ## Icons
 
 - Icons come from `lucide-react`. They're 16px in buttons and fields, 14px beside 13px text, 12px in 24px buttons, and 24px in an `EmptyState`.
-- Use one where it's quicker to spot than a word, such as a status, the lock on a private chart, or a button's action. The top navigation gives each page one from `md` up, always with its word. Column headings have only the sort arrow.
+- Use one where it's quicker to spot than a word, such as a status, the lock on a private chart, or a button's action. The top navigation gives each page one from `md` up, always with its word, and `PAGE_ICONS` holds them, so a repo, package, migration, or chart looks the same everywhere. Column headings have only the sort arrow.
 - `AlertTriangle` marks anything deprecated, and other warnings, such as a message that didn't send. `CircleX` marks a page, scan, sign-in, or copy that failed.
 - An icon beside its word takes `aria-hidden`. A button with only an icon needs an `aria-label`.
 
@@ -66,9 +66,9 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | To | Use |
 | --- | --- |
 | Start a page | `PageHeader`, with `crumbs`, `actions`, and the facts in `meta` |
-| Start a repo's or a package's page | [`ContextBar`](src/components/nav/context-bar.tsx): the name, then its sections or its uses, then actions. What needs attention goes in `notes` |
+| Start a repo's or a package's page | [`ContextBar`](src/components/nav/context-bar.tsx): the name, then its sections or its uses, then the page's filter where `WithBarTools` gives it one, then actions. What needs attention goes in `notes` |
 | Offer an action | `Button`: `default` for the main one, `outline` or `ghost` for the rest, `destructive` to delete. Give a link `buttonVariants` |
-| Pick one of a few options that all stay visible | `Switcher` |
+| Pick one of a few options that all stay visible | `Switcher`, or `LinkSwitcher` when each is a page. `TabsList isSwitch` gives tabs the same look |
 | Pick one from a longer list in a form | `Select` |
 | Pick several from a list | `Checkbox` |
 | Offer a menu of actions | `DropdownMenu` |

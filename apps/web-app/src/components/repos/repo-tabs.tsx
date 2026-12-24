@@ -1,7 +1,6 @@
 "use client";
 import type { MouseEvent, ReactNode } from "react";
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { LinkSwitcher, LinkSwitcherItem } from "@/components/ui/link-switcher";
 import { hrefWithQuery, type QueryParams } from "@/lib/query-string";
 import { useQuerySyncedState } from "@/lib/use-query-synced-state";
 
@@ -12,7 +11,7 @@ export type RepoSection = RepoTab | "scans" | "settings";
 const parseTab = (q: string): RepoTab => (q === "migrations" || q === "adoption" ? "migrations" : "components");
 const serializeTab = (tab: RepoTab) => (tab === "components" ? "" : tab);
 
-const useRepoTab = () => useQuerySyncedState(parseTab, serializeTab, "tab");
+export const useRepoTab = () => useQuerySyncedState(parseTab, serializeTab, "tab");
 
 const opensElsewhere = (e: MouseEvent) => e.metaKey || e.ctrlKey || e.shiftKey || e.altKey;
 
@@ -43,13 +42,14 @@ export function RepoSections({ repoId, within, isInside = false, counts = {}, co
     ...(canOpenSettings ? [{ id: "settings" as const, label: "Settings", href: `${base}/settings` }] : []),
   ];
   return (
-    <nav aria-label="Repo sections" className="flex min-w-0 items-stretch gap-5 overflow-x-auto scrollbar-none">
+    <LinkSwitcher aria-label="Repo sections" className="max-lg:mb-2">
       {sections.map(({ id, label, href }) => {
         const onThisPage = within === undefined && (id === "components" || id === "migrations");
-        const count = counts[id];
         return (
-          <Link
+          <LinkSwitcherItem
             key={id}
+            label={label}
+            count={counts[id]}
             href={href}
             aria-current={id === current ? (isInside ? "true" : "page") : undefined}
             onClick={(e) => {
@@ -57,17 +57,10 @@ export function RepoSections({ repoId, within, isInside = false, counts = {}, co
               e.preventDefault();
               setTab(id);
             }}
-            className={cn(
-              "inline-flex h-11 shrink-0 items-center gap-1.5 border-y-2 border-transparent text-sm transition-colors focus-inset lg:h-13",
-              id === current ? "border-b-foreground font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {label}
-            {count === null || count === undefined ? null : <span className="text-xs font-normal tabular-nums text-muted-foreground">{count.toLocaleString()}</span>}
-          </Link>
+          />
         );
       })}
-    </nav>
+    </LinkSwitcher>
   );
 }
 
