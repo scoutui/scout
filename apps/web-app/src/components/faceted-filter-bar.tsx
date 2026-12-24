@@ -128,7 +128,7 @@ export function FacetedFilterBar({
   return (
     <div className={inBar ? "contents" : cn("flex flex-col gap-2", !flush && "border-b px-3 py-2.5")}>
       {/* Wraps on a phone: the statuses that are off take their own line. */}
-      <div ref={row} className={cn("flex flex-wrap items-center gap-2", inBar && "min-w-0 grow basis-full max-xl:order-2 max-xl:pb-2 xl:basis-121")}>
+      <div ref={row} className={cn("flex flex-wrap items-center gap-2", inBar && "min-w-0 grow basis-full max-xl:order-2 max-xl:pb-2 xl:basis-121 xl:max-[90rem]:group-has-[nav>:nth-child(4)]/bar:order-2 xl:max-[90rem]:group-has-[nav>:nth-child(4)]/bar:basis-full xl:max-[90rem]:group-has-[nav>:nth-child(4)]/bar:pb-2")}>
         <SearchInput
           aria-label={search.label}
           icon={ListFilter}

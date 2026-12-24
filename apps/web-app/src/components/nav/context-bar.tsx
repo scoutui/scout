@@ -19,13 +19,14 @@ export type ContextBarProps = {
 
 /**
  * The second bar on a repo's or package's pages. The name has a fixed width, so what follows starts at the same place
- * whatever its length. Below `lg`, the sections take a row of their own, and below `xl` so does a page's filter.
+ * whatever its length. Below `lg`, the sections take a row of their own, and below `xl` so does a page's
+ * filter, or below 90rem beside four sections.
  */
 export function ContextBar({ kind, name, isHeading = true, children, actions, notes }: ContextBarProps) {
   const Name = isHeading ? "h1" : "div";
   return (
     <div className="@container -mt-4 sm:-mt-6">
-      <header className="flex min-h-14 flex-wrap items-center gap-x-3 lg:gap-x-4">
+      <header className="group/bar flex min-h-14 flex-wrap items-center gap-x-3 lg:gap-x-4">
         <Name
           {...(isHeading ? MAIN_HEADING : {})}
           className="flex min-h-14 min-w-0 flex-1 scroll-mt-(--top-bar-height) items-center text-base lg:w-60 lg:flex-none min-[90rem]:w-78"
