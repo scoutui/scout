@@ -19,6 +19,7 @@ export type {
   ImportRecord,
   JsxUsage,
   TagUsage,
+  KeyedUsage,
   UsageKind,
 } from "./types/file-graph.js";
 export { BUILT_IN_DIALECTS, dialectProfile, isTemplateFile } from "./types/file-graph.js";

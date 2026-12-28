@@ -20,6 +20,7 @@ export function scanConfig(scan: ScanSpec): Record<string, unknown> {
     // app dir, so tsconfigPath/aliases are interpreted relative to it.
     ...(scan.tsconfigPath !== undefined ? { tsconfigPath: scan.tsconfigPath } : {}),
     ...(scan.aliases !== undefined ? { aliases: scan.aliases } : {}),
+    ...(scan.aem !== undefined ? { aem: scan.aem } : {}),
   };
 }
 

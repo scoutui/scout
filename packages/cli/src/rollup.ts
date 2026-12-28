@@ -22,7 +22,7 @@ import { isEntryPointPath } from "./adapters/registry.js";
 /** One component's descriptive fields, before its occurrences are rolled up. */
 export type ComponentRow = Pick<
   Component,
-  "id" | "identity" | "framework" | "attribution" | "declared" | "definition" | "owningPackage"
+  "id" | "identity" | "framework" | "attribution" | "declared" | "definition" | "owningPackage" | "basedOn"
 > & {
   /** True when the local definition is `export default` (root eligibility). */
   isDefaultExport?: boolean;
@@ -160,6 +160,7 @@ export function rollupOccurrencesToComponents(
       ...(row.definition !== undefined ? { definition: row.definition } : {}),
       ...(row.owningPackage !== undefined ? { owningPackage: row.owningPackage } : {}),
       version: null,
+      ...(row.basedOn !== undefined ? { basedOn: row.basedOn } : {}),
     };
   });
 }

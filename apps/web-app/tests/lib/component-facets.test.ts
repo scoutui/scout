@@ -9,6 +9,7 @@ import {
   rowsUsedIn,
   usedInOptions,
   writtenNameMatch,
+  kindLabel,
   type FacetState,
 } from "@/lib/component-facets";
 
@@ -251,5 +252,12 @@ describe("URL params", () => {
 
   it("reads a repeated value once", () => {
     expect(paramsToFacets(new URLSearchParams("tag=icons&tag=icons")).tags).toEqual(["icons"]);
+  });
+});
+
+describe("kindLabel", () => {
+  it("names AEM's framework, and capitalises one it doesn't know", () => {
+    expect(kindLabel("htl")).toBe("AEM");
+    expect(kindLabel("svelte")).toBe("Svelte");
   });
 });

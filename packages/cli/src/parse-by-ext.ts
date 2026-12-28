@@ -10,10 +10,13 @@ import { extname } from "node:path";
 import { parse as parseVueSfc, type SFCDescriptor } from "@vue/compiler-sfc";
 import { parseSync as oxcParseSync } from "oxc-parser";
 import type { Program } from "@oxc-project/types";
+import type { XmlElement } from "./adapters/aem/xml.js";
 
 export type ParsedFile =
   | { kind: "babel"; ast: Program; source: string }
   | { kind: "vue"; descriptor: SFCDescriptor; scriptAst?: Program; plainScriptAst?: Program; source: string }
+  | { kind: "aem-xml"; root: XmlElement; source: string }
+  | { kind: "htl"; source: string }
   | { kind: "unsupported" };
 
 /** Called with the syntax errors oxc-parser recovered from. */

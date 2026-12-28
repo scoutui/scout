@@ -43,9 +43,9 @@ function toDashboard(r: DashboardDbRow): Dashboard {
 
 const identityFields = ["identity", "framework", "attribution", "owningPackage"] as const;
 const repoFields = ["id", ...identityFields, "stats", "usage"] as const;
-const rowFields = [...repoFields, "displayName", "writtenNames", "disambiguator", "version", "usedIn", "apiUsage"] as const;
+const rowFields = [...repoFields, "displayName", "writtenNames", "disambiguator", "version", "usedIn", "apiUsage", "basedOn"] as const;
 const summaryFields = [...repoFields, "displayName", "writtenNames"] as const;
-const packageFields = [...summaryFields, "version", "usedIdentityKey"] as const;
+const packageFields = [...summaryFields, "version", "usedIdentityKey", "basedOn"] as const;
 
 export class PostgresDriver implements StorageDriver {
   private readonly db: NodePgDatabase;
@@ -223,7 +223,7 @@ export class PostgresDriver implements StorageDriver {
   async listPackages(repoId?: string) {
     return this.read(async (reader, snapshot) => {
       const scans = await reader.select(repoId, { latestOnly: true });
-      const facts = await reader.facts(scans, ["id", "packages", "usedIdentityKey", "stats", ...identityFields]);
+      const facts = await reader.facts(scans, ["id", "packages", "usedIdentityKey", "stats", "basedOn", ...identityFields]);
       return reducePackagesAcrossScans(facts, await snapshot.listGovernance());
     });
   }

@@ -7,6 +7,7 @@ import type { EmitVueTemplateOpts } from "@scoutui/parser-vue";
 import type { ComponentId, GraphBuilder } from "@scoutui/reference-graph";
 import type { DeclaredPropApi } from "@scoutui/scan-format";
 import type { Diagnostic } from "../diagnostic.js";
+import type { ResolvedConfig } from "../types.js";
 import type { LocalDefinition } from "../local-index/types.js";
 import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 import type { GlobalComponentsRegistry } from "../scan/global-components.js";
@@ -81,6 +82,7 @@ export interface PrepareContext extends LibraryContext {
   readonly resolveReference: (fromGraphKey: string, specifier: string, imported: string) => { graphKey: string; name: string } | null;
   /** Prints a one-line warning, once, with no diagnostic. */
   readonly scanWarning: (message: string) => void;
+  readonly config: Readonly<Pick<ResolvedConfig, "aem">>;
   /** A scan-root-relative path as an output-root-relative one. */
   readonly rebase: (scanRelative: string) => string;
   /** Reports a file the adapter couldn't finish emitting. */
@@ -90,6 +92,9 @@ export interface PrepareContext extends LibraryContext {
 export interface Prepared {
   /** The declared props of an installed library's component, when the adapter read them. */
   declaredFor?(componentId: ComponentId): DeclaredPropApi | undefined;
+  /** A package's version the adapter read from the project (AEM's Maven pom), when it isn't installed in
+   *  `node_modules`; `undefined` for a package it knows nothing about. */
+  packageVersion?(packageName: string): string | null | undefined;
 }
 
 /** An adapter that emits its files in `prepare`. */
@@ -97,6 +102,8 @@ export type DeferringAdapter = FrameworkAdapter & { prepare: NonNullable<Framewo
 
 export interface FrameworkAdapter {
   readonly manifest: AdapterManifest;
+  /** Whether to read a file with one of its extensions at all. Every one, without it. */
+  reads?(filePath: string): boolean;
   /** Throws on a syntax error it can't recover from. */
   parse?(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile;
   /** The first adapter to claim a file reads it. */

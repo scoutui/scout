@@ -3,6 +3,7 @@ import type { ResolveImport } from "./resolve-import.js";
 import type { InferredType } from "./inferred-type.js";
 import type { OccurrenceVia } from "./occurrence-via.js";
 import type { Reference, ScopeId } from "./reference.js";
+import type { ComponentId } from "./component-id.js";
 
 /** A binding declared in a file (variable, function, class, import alias). */
 export type BindingDecl = {
@@ -61,6 +62,17 @@ export type TagUsage = {
   events?: string[];
 };
 
+/** A use the adapter found by a key and resolved itself: an AEM content node or HTL include, by its resource type. */
+export type KeyedUsage = {
+  /** As written, such as `wknd/components/teaser`. */
+  key: string;
+  componentId: ComponentId;
+  loc: { line: number; column: number };
+  props: PropUsage[];
+  /** The enclosing use's component. */
+  owner: ComponentId | null;
+};
+
 /** The framework a file is written in: "react", "vue", "angular", or another adapter's id. */
 export type Dialect = string;
 
@@ -91,7 +103,7 @@ export function isTemplateFile(fileGraph: Pick<FileGraph, "profile">): boolean {
 /** Discriminator for shared `ownership[i]` entries: whether the entry
  *  references a `jsxUsages[i]` (symbol-resolved) or `tagUsages[i]`
  *  (tag-name-resolved) emission. */
-export type UsageKind = "jsx" | "tag";
+export type UsageKind = "jsx" | "tag" | "keyed";
 
 export type FileGraph = {
   /** Repo-relative POSIX path. */
@@ -117,6 +129,9 @@ export type FileGraph = {
    *  by ownership entries whose `kind === "tag"`. Empty for files whose
    *  parser doesn't emit tag-shaped references (e.g. parser-react). */
   tagUsages: TagUsage[];
+  /** Keyed usages (see `KeyedUsage`). They carry their owner, so they take no
+   *  `ownership` entry. Absent on a graph built by hand (tests). */
+  keyedUsages?: KeyedUsage[];
   /** Per-usage owner attribution. `usageIdx` aligns with either
    *  `jsxUsages[i]` or `tagUsages[i]` depending on `kind`. Both usage
    *  arrays share this single ownership stream so the engine can iterate

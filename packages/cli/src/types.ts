@@ -10,4 +10,6 @@ export type ResolvedConfig = {
   tsconfigPath?: string;
   aliases?: Record<string, string[]>;
   install?: string;
+  /** AEM settings; `coreComponents` is an absolute path. */
+  aem?: { coreComponents?: string };
 };

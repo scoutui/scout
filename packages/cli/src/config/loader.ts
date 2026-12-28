@@ -83,6 +83,7 @@ export async function loadConfig(configPath: string): Promise<ResolvedConfig> {
   if (parsed.tsconfigPath !== undefined) resolved.tsconfigPath = parsed.tsconfigPath;
   if (parsed.aliases !== undefined) resolved.aliases = parsed.aliases;
   if (parsed.install !== undefined) resolved.install = parsed.install;
+  if (parsed.aem?.coreComponents !== undefined) resolved.aem = { coreComponents: resolve(resolved.configDir, parsed.aem.coreComponents) };
   return resolved;
 }
 

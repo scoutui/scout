@@ -4,6 +4,9 @@
  */
 export type OccurrenceVia =
   | { kind: "html-tag" }
+  // A use found by a key an adapter resolved (`KeyedUsage`): an AEM content
+  // node or HTL include, keyed by its resource type.
+  | { kind: "keyed"; key: string }
   | { kind: "react-wrapper"; specifier: string; import: string }
   | { kind: "direct-import"; specifier: string; import: string }
   // A use written in a framework's template ("vue-template", "angular-template",

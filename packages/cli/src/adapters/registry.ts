@@ -2,13 +2,14 @@
 import { extname } from "node:path";
 import type { SyntaxErrorReporter, ParsedFile } from "../parse-by-ext.js";
 import type { DeferringAdapter, FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
+import { aemAdapter } from "./aem.js";
 import { createAngularAdapter } from "./angular.js";
 import { reactAdapter } from "./react.js";
 import { vueAdapter } from "./vue.js";
 
-/** One scan's adapters: Angular's holds scan state. It claims the scripts that declare Angular components before React claims the rest. */
+/** One scan's adapters: Angular's holds scan state. It claims the scripts that declare Angular components before React claims the rest. AEM claims only what it parsed. */
 export function createAdapters(): readonly FrameworkAdapter[] {
-  return [createAngularAdapter(), reactAdapter, vueAdapter];
+  return [createAngularAdapter(), reactAdapter, vueAdapter, aemAdapter];
 }
 
 /** For lookups that read no scan state. */
@@ -30,31 +31,31 @@ export function adapterById(id: string | undefined, adapters: readonly Framework
   return id === undefined ? undefined : adapters.find((a) => a.manifest.id === id);
 }
 
-type Parse = NonNullable<FrameworkAdapter["parse"]>;
-const parsersOf = new WeakMap<readonly FrameworkAdapter[], Map<string, Parse>>();
+type ParsingAdapter = FrameworkAdapter & { parse: NonNullable<FrameworkAdapter["parse"]> };
+const parsersOf = new WeakMap<readonly FrameworkAdapter[], Map<string, ParsingAdapter>>();
 
-/** Each extension's parser: the first adapter's that lists it. */
-function parsersByExtension(adapters: readonly FrameworkAdapter[]): Map<string, Parse> {
+/** Each extension's parser: the first adapter that lists it. */
+function parserFor(filePath: string, adapters: readonly FrameworkAdapter[]): ParsingAdapter | undefined {
   let parsers = parsersOf.get(adapters);
   if (parsers === undefined) {
     parsers = new Map();
-    for (const { manifest, parse } of adapters) {
-      if (parse === undefined) continue;
-      for (const ext of manifest.extensions) if (!parsers.has(ext)) parsers.set(ext, parse);
+    for (const adapter of adapters) {
+      if (adapter.parse === undefined) continue;
+      for (const ext of adapter.manifest.extensions) if (!parsers.has(ext)) parsers.set(ext, adapter as ParsingAdapter);
     }
     parsersOf.set(adapters, parsers);
   }
-  return parsers;
+  return parsers.get(extname(filePath));
 }
 
 export function isScannable(filePath: string, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {
-  return parsersByExtension(adapters).has(extname(filePath));
+  const parser = parserFor(filePath, adapters);
+  return parser !== undefined && (parser.reads?.(filePath) ?? true);
 }
 
-/** `unsupported` for an extension no adapter parses. */
+/** `unsupported` for a file no adapter parses. */
 export function parseFile(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter, adapters: readonly FrameworkAdapter[] = ADAPTERS): ParsedFile {
-  const parse = parsersByExtension(adapters).get(extname(filePath));
-  return parse === undefined ? { kind: "unsupported" } : parse(filePath, source, onSyntaxErrors);
+  return parserFor(filePath, adapters)?.parse(filePath, source, onSyntaxErrors) ?? { kind: "unsupported" };
 }
 
 export function readsPackageApi(framework: string | undefined, reader: PackageApiReader, adapters: readonly FrameworkAdapter[] = ADAPTERS): boolean {

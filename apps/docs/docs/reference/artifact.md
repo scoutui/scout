@@ -53,6 +53,7 @@ These fields are less often needed:
 | `writtenNames` | `string[]` \| absent | The other names files render the component under: every distinct [`writtenName`](#occurrences) of its uses, most used first. Absent when none has one. |
 | `declared` | object \| absent | The props the component declares: read from its own code for a component defined in the repo, or from what an installed package ships for a component from a package. See [`declared`](#declared). |
 | `definition` | `{ line, column }` \| absent | React components defined in the repo only: where the declaration starts in `identity.filePath`. `line` and `column` count from 1. |
+| `basedOn` | object \| absent | AEM components only: the component this one is based on, its `sling:resourceSuperType`. `{ id, identity, version, title? }`: the base's [`id`](#component-identity) and identity, the version of its package (`null` for one defined in the repo), and its own title when the scan could read it, such as a Core Component's `"Content Fragment (v1)"`. The base needn't be in `components[]`: a Core Component used only through components based on it isn't. Absent when the super type names nothing the scan knows. |
 | `owningPackage` | `string` \| absent | Components defined in the repo only: the name of the package the file belongs to. That's the deepest workspace package whose folder holds the file, else the [root package](#root-package). Absent when the file is outside the root package's folder. |
 
 ```json title="A components[] entry"

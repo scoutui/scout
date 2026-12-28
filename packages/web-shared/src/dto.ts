@@ -331,6 +331,8 @@ export const ComponentRowSchema = z.object({
   migration: z.object({ status: MigrationStatusSchema, recordId: z.string().nullable() }).optional(),
   tags: z.array(TagRefSchema).optional(),
   apiUsage: ComponentApiUsageSchema.optional(), // absent when the component has no declared API
+  // The component this one is based on (an AEM component's super type); absent when none.
+  basedOn: z.object({ componentId: z.string(), displayName: z.string(), packageName: z.string().nullable() }).optional(),
 });
 export type ComponentRow = z.infer<typeof ComponentRowSchema>;
 
@@ -379,6 +381,9 @@ export const PackageComponentRowSchema = z.object({
   repos: z.array(z.object({ repoId: z.string(), version: z.string().nullable(), occurrenceCount: z.number().int().nonnegative() })),
   /** A tag's repos that don't link it to this package, with the package they do link it to, most uses first. No other field counts them. Absent when there are none. */
   unlinkedRepos: z.array(z.object({ repoId: z.string(), packageName: z.string().nullable(), occurrenceCount: z.number().int().nonnegative() })).optional(),
+  /** Present when components based on this one credit it their uses, which `totalOccurrences` includes: its own uses, and each component it's used through, most uses first. `repos` holds only the repos that use it directly. */
+  directOccurrences: z.number().int().nonnegative().optional(),
+  through: z.array(z.object({ componentId: z.string(), displayName: z.string(), repoId: z.string(), version: z.string().nullable(), occurrenceCount: z.number().int().nonnegative() })).optional(),
 });
 export type PackageComponentRow = z.infer<typeof PackageComponentRowSchema>;
 

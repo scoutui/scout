@@ -35,6 +35,8 @@ export const KIND_LABEL: Partial<Record<KindValue, string>> = {
   react: "React",
   vue: "Vue",
   wc: "Web component",
+  // AEM components are written in HTL, the framework the scan records.
+  htl: "AEM",
   "undefined-element": "Undefined element",
 };
 

@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [pie-aperture, cal.diy, elk, vue-vben-admin, payload, ng-matero, spartan, ng-alain, slash-admin, ionic-conference-app]
+        target: [pie-aperture, cal.diy, elk, vue-vben-admin, payload, ng-matero, spartan, ng-alain, slash-admin, ionic-conference-app, aem-guides-wknd]
     env:
       TARGET: ${{ matrix.target }}
     steps:
@@ -59,6 +59,7 @@ jobs:
           SCOUTUI_TOKEN_NG_ALAIN: ${{ matrix.target == 'ng-alain' && secrets.SCOUTUI_TOKEN_NG_ALAIN || '' }}
           SCOUTUI_TOKEN_SLASH_ADMIN: ${{ matrix.target == 'slash-admin' && secrets.SCOUTUI_TOKEN_SLASH_ADMIN || '' }}
           SCOUTUI_TOKEN_IONIC_CONFERENCE_APP: ${{ matrix.target == 'ionic-conference-app' && secrets.SCOUTUI_TOKEN_IONIC_CONFERENCE_APP || '' }}
+          SCOUTUI_TOKEN_ADOBE_AEM_GUIDES_WKND: ${{ matrix.target == 'aem-guides-wknd' && secrets.SCOUTUI_TOKEN_ADOBE_AEM_GUIDES_WKND || '' }}
           RESCAN: ${{ inputs.rescan }}
         run: |
           args=(--target "$TARGET" --step scan --work-dir "$RUNNER_TEMP/consumer-ci")

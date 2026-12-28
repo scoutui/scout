@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { resolveGovernance, resolveTags } from "@scoutui/web-shared";
+import { resolveGovernance, resolveTags, type PackageComponentRow } from "@scoutui/web-shared";
+import { plural } from "@scoutui/web-shared/client";
 import { getStorage } from "@/lib/storage";
 import { readModelPage } from "@/lib/read-model-page";
 import { ReadModelState, SkippedScansNotice } from "@/components/read-model-state";
@@ -82,11 +83,29 @@ export default async function PackageDetailPage({
         </div>
       ) : null}
       <Section title="Components">
+        <ThroughSummary components={detail.components} />
         {/* No key needed: the table reads its filters from the live URL through
             useQueryParamsState. */}
         <PackageComponentsTable components={detail.components} severalRepos={severalRepos} change={uses ? { since: uses.since, byId: uses.changeById } : undefined} />
       </Section>
     </div>
+  );
+}
+
+/**
+ * For a package whose components are credited with uses through components based on them (AEM Core Components used
+ * through a project's proxies): how many of its uses are direct and how many come through which components.
+ */
+function ThroughSummary({ components }: { components: readonly PackageComponentRow[] }) {
+  const credits = components.flatMap(c => c.through ?? []);
+  if (credits.length === 0) return null;
+  const through = credits.reduce((n, t) => n + t.occurrenceCount, 0);
+  const direct = components.reduce((n, c) => n + (c.directOccurrences ?? c.totalOccurrences), 0);
+  const proxies = new Set(credits.map(t => `${t.repoId} ${t.componentId}`)).size;
+  return (
+    <p className="pb-2 text-sm text-muted-foreground tabular-nums">
+      {direct.toLocaleString()} direct · {through.toLocaleString()} through {plural(proxies, "component")} based on these
+    </p>
   );
 }
 

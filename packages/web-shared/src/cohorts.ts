@@ -3,7 +3,7 @@ import type { ComponentDigest, DigestScan } from "./digest.js";
 import { displayNameOf } from "@scoutui/scan-format";
 import { resolveTags } from "./tags.js";
 import { componentDeprecated, deprecatedPackageNames } from "./governance.js";
-import { disambiguatorOf, presentIdentity } from "./present-identity.js";
+import { creditedThrough, disambiguatorOf, presentIdentity } from "./present-identity.js";
 import { representativeUsage } from "./representative.js";
 import { latestScanPerRepo, newestScanFirst, scanOrderTime } from "./scan-order.js";
 import { isUsed, usedComponentKey } from "./usage.js";
@@ -18,10 +18,10 @@ export function resolveCohort(selector: CohortSelector, artifact: DigestScan, ta
   let occurrences = 0;
   const usedKeys = new Set<string>();
   for (const c of artifact.components) {
-    if (matches(selector, c, tags, governance)) {
-      occurrences += c.stats.occurrenceCount;
-      if (isUsed(c)) usedKeys.add(usedComponentKey(c));
-    }
+    const member = memberOf(selector, c, tags, governance);
+    if (member === null) continue;
+    occurrences += c.stats.occurrenceCount;
+    if (isUsed(c)) usedKeys.add(member);
   }
   return { occurrences, usedKeys };
 }
@@ -340,21 +340,26 @@ export function projectSeries(
   });
 }
 
-function matches(selector: CohortSelector, c: ComponentDigest, tags: Tag[], governance: GovernanceRecord[]): boolean {
+/**
+ * The component a digest counts as in the cohort, by id: itself, or the component it's based on when that is the
+ * cohort's or in the cohort's package. Null when it isn't in the cohort.
+ */
+function memberOf(selector: CohortSelector, c: ComponentDigest, tags: Tag[], governance: GovernanceRecord[]): string | null {
+  const own = usedComponentKey(c);
   switch (selector.kind) {
     case "local":
-      return presentIdentity(c).scope === "local";
+      return presentIdentity(c).scope === "local" ? own : null;
     case "package": {
       // A package's exports, tags this scan resolves to it, and the repository declarations of its workspace package.
-      if (presentIdentity(c).packageName !== selector.packageName) return false;
-      return selector.deprecatedOnly ? componentDeprecated(c, governance) : true;
+      if (presentIdentity(c).packageName === selector.packageName) return !selector.deprecatedOnly || componentDeprecated(c, governance) ? own : null;
+      const base = creditedThrough(c);
+      return !selector.deprecatedOnly && base?.packageName === selector.packageName ? base.componentId : null;
     }
     case "component":
-      return c.id === selector.componentId;
+      return c.id === selector.componentId || creditedThrough(c)?.componentId === selector.componentId ? selector.componentId : null;
     case "tag": {
       const tagged = resolveTags(presentIdentity(c).packageName, tags).some((t) => t.id === selector.tagId);
-      if (!tagged) return false;
-      return selector.deprecatedOnly ? componentDeprecated(c, governance) : true;
+      return tagged && (!selector.deprecatedOnly || componentDeprecated(c, governance)) ? own : null;
     }
     default: {
       const _exhaustive: never = selector;

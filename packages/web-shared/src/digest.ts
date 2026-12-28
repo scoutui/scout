@@ -4,7 +4,7 @@ import type { Component } from "@scoutui/scan-format";
  * The component fields the cohort projections read. A full scan-file `Component`
  * satisfies it, so artifact-shaped callers can pass one.
  */
-export type ComponentDigest = Pick<Component, "id" | "identity" | "framework" | "attribution" | "owningPackage" | "usage"> & {
+export type ComponentDigest = Pick<Component, "id" | "identity" | "framework" | "attribution" | "owningPackage" | "usage" | "basedOn"> & {
   stats: Pick<Component["stats"], "occurrenceCount">;
 };
 
@@ -23,6 +23,7 @@ export function toComponentDigest(c: Component): ComponentDigest {
     ...(c.owningPackage !== undefined ? { owningPackage: c.owningPackage } : {}),
     stats: { occurrenceCount: c.stats.occurrenceCount },
     usage: c.usage,
+    ...(c.basedOn !== undefined ? { basedOn: c.basedOn } : {}),
   };
 }
 

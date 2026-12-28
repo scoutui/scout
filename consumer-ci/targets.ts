@@ -168,4 +168,27 @@ export const TARGETS: Target[] = [
       },
     ],
   },
+  {
+    // An AEM project (Adobe's WKND reference site): components and dialogs
+    // under ui.apps, exported pages under ui.content, read from FileVault XML
+    // and HTL. Its components are proxies of Core Components, whose dialogs
+    // and titles the scan reads from a checkout at the version the pom names.
+    name: "aem-guides-wknd",
+    repo: "adobe/aem-guides-wknd",
+    // No npm install: the scan reads XML and HTL. The Core Components checkout
+    // goes beside the clone, outside the scan's include.
+    install:
+      "v=$(sed -n 's:.*<core.wcm.components.version>\\(.*\\)</core.wcm.components.version>.*:\\1:p' pom.xml) && " +
+      "git clone --quiet --depth 1 --branch \"core.wcm.components.reactor-$v\" https://github.com/adobe/aem-core-wcm-components.git ../aem-core-wcm-components",
+    scans: [
+      {
+        cwd: ".",
+        repoId: "adobe/aem-guides-wknd",
+        // .content.xml is named: the scan skips dot-files a pattern doesn't name.
+        include: ["**/jcr_root/**/.content.xml", "**/jcr_root/**/*.{xml,html}"],
+        aem: { coreComponents: "../aem-core-wcm-components" },
+        tokenSecret: "SCOUTUI_TOKEN_ADOBE_AEM_GUIDES_WKND",
+      },
+    ],
+  },
 ];

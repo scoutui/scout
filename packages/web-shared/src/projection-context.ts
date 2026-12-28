@@ -1,5 +1,5 @@
 import { displayNameOf, resolvedOccurrences, type Component, type ResolvedOccurrence, type ScanArtifact } from "@scoutui/scan-format";
-import { presentIdentity } from "./present-identity.js";
+import { presentBase, presentIdentity } from "./present-identity.js";
 import { unseenBy } from "./use-visibility.js";
 
 export type OccurrenceStatistics = {
@@ -54,6 +54,10 @@ export function createComponentProjectionContext(artifact: ScanArtifact): Compon
       const exportKey = packageExportKey(identity.packageName, identity.exportName);
       if (!packageExports.has(exportKey)) packageExports.set(exportKey, component.id);
     }
+  }
+  // A base named by its own title (AEM Core's jcr:title) takes that name on its own row too.
+  for (const { basedOn } of artifact.components) {
+    if (basedOn?.title !== undefined && names.has(basedOn.id)) names.set(basedOn.id, presentBase(basedOn).displayName);
   }
   return { artifact, components, names, collisions, packageExports };
 }
