@@ -29,7 +29,7 @@ import {
 } from "@scoutui/reference-graph";
 import type { Graph, ResolveImport } from "@scoutui/reference-graph";
 import { isTemplateDialect } from "@scoutui/reference-graph";
-import { emitReact } from "@scoutui/parser-react";
+import { adapterFor } from "../adapters/registry.js";
 import { parseByExt, type ParsedFile, type SyntaxErrorReporter } from "../parse-by-ext.js";
 import { emitVueFile } from "../emit-vue-file.js";
 
@@ -85,8 +85,10 @@ export function createBoundedDefinitionResolver(opts: {
       if (file.kind === "vue") {
         emitVueFile({ graphBuilder: builder, graphKey: absFile, definitionPath: absFile, parsed: file });
       } else {
-        const fb = builder.beginFile(absFile);
-        emitReact({ file: absFile, source, ast: file.ast, fileBuilder: fb });
+        const fileRef = { graphKey: absFile, definitionPath: absFile, source, parsed: file };
+        const adapter = adapterFor(fileRef);
+        if (adapter === undefined) return false;
+        adapter.emit(fileRef, builder, {});
       }
     } catch {
       return false;
