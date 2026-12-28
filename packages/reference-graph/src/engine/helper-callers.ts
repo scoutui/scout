@@ -34,8 +34,9 @@ export type Classification = "component" | "helper" | "unknown";
  */
 export function classifyDeclaration(decl: BindingDecl, registry: ComponentRegistry, fileGraph: FileGraph): Classification {
   if (decl.value.kind !== "Function" && decl.value.kind !== "ReturnTypeOf") return "unknown";
-  if (fileGraph.dialect === "vue" && isDefaultExport(fileGraph, decl.symbol)) return "component";
-  if (fileGraph.dialect === "angular") return "component";
+  const { templateOwner } = fileGraph.profile;
+  if (templateOwner === "default-export" && isDefaultExport(fileGraph, decl.symbol)) return "component";
+  if (templateOwner === "every-declaration") return "component";
   return registry.hasLocal(fileGraph.filePath, decl.symbol) ? "component" : "helper";
 }
 

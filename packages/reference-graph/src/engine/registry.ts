@@ -1,5 +1,5 @@
-import type { BindingDecl, FileGraph, Graph, InferredType, Reference } from "../index.js";
-import { isTemplateDialect, MODULE_SCOPE } from "../index.js";
+import type { BindingDecl, FileGraph, FrameworkComponentKind, Graph, InferredType, Reference } from "../index.js";
+import { isTemplateFile, MODULE_SCOPE } from "../index.js";
 import { parseCompoundExport } from "@scoutui/scan-format";
 import { bindingDeclaration, isDefaultExport, resolveBinding } from "./binding.js";
 import { createCycleGuard } from "./cycle-detection.js";
@@ -27,7 +27,7 @@ import { memberOfObjectPath } from "./member-identity.js";
  *
  * Consumption is the gate that keeps `renderIcon()` helpers, render-less
  * classes and other component-shaped-but-inert declarations out of the
- * roster. Template-dialect files (`isTemplateDialect`, e.g. Vue, Angular)
+ * roster. Template-dialect files (`isTemplateFile`, e.g. Vue, Angular)
  * contribute nothing: their declarations are not typed by this algebra and
  * the engine admits their identities unconditionally.
  *
@@ -42,7 +42,7 @@ export type RegistryEntry = {
   filePath: string;
   symbol: string;
   exportName: string;
-  kind: "react-component" | "vue-component" | "angular-component";
+  kind: FrameworkComponentKind;
   loc: { line: number; column: number };
   isDefault: boolean;
 };
@@ -141,7 +141,7 @@ export function buildComponentRegistry(graph: Graph, tagged: Iterable<BindingDec
   const entries: RegistryEntry[] = [];
   const taggedEntries = new Set<string>();
   for (const [file, fg] of graph.files) {
-    if (isTemplateDialect(fg.dialect)) continue;
+    if (isTemplateFile(fg)) continue;
     for (const decl of fg.declarations.values()) {
       const symbolKey = entryKey(file, decl.symbol);
       if (!renderedAsTag.has(decl) && !(consumed.has(symbolKey) && isAdmittedShape(decl.value, graph, fg))) continue;
@@ -150,7 +150,7 @@ export function buildComponentRegistry(graph: Graph, tagged: Iterable<BindingDec
         filePath: file,
         symbol: decl.symbol,
         exportName,
-        kind: "react-component",
+        kind: `${fg.dialect}-component`,
         loc: decl.loc,
         isDefault: isDefaultExport(fg, decl.symbol),
       };
@@ -183,7 +183,7 @@ export function buildComponentRegistry(graph: Graph, tagged: Iterable<BindingDec
   const judgedByName = new Map<string, boolean>();
   const isComponent = (filePath: string, name: string, declaration?: BindingDecl): boolean => {
     const fg = graph.files.get(filePath);
-    if (fg === undefined || isTemplateDialect(fg.dialect)) return false;
+    if (fg === undefined || isTemplateFile(fg)) return false;
     if (declaration !== undefined) return judge(fg, name, declaration);
     const cacheKey = entryKey(filePath, name);
     const cached = judgedByName.get(cacheKey);
@@ -205,7 +205,7 @@ export function buildComponentRegistry(graph: Graph, tagged: Iterable<BindingDec
 
 /** `ComponentRegistry.declarationOf` over any graph's parsed files: where the
  *  identity named by (filePath, symbol-or-exportedAs) is declared, through
- *  `findDeclaration`. None for a template-dialect file (`isTemplateDialect`)
+ *  `findDeclaration`. None for a template-dialect file (`isTemplateFile`)
  *  or a compound export. */
 export function declarationOf(
   graph: Graph,
@@ -213,7 +213,7 @@ export function declarationOf(
   exportName: string,
 ): { symbol: string; loc: { line: number; column: number } } | undefined {
   const fg = graph.files.get(filePath);
-  if (fg === undefined || isTemplateDialect(fg.dialect)) return undefined;
+  if (fg === undefined || isTemplateFile(fg)) return undefined;
   const { root, isCompound } = parseCompoundExport(exportName);
   if (isCompound) return undefined;
   const decl = findDeclaration(fg, root);
