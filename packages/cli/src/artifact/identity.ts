@@ -1,4 +1,4 @@
-import { canonicalTagName, type ComponentId, type ComponentKind } from "@scoutui/reference-graph";
+import { canonicalTagName, frameworkOfKind, type ComponentId, type ComponentKind } from "@scoutui/reference-graph";
 import { componentKey, type Framework, type Identity } from "@scoutui/scan-format";
 
 /**
@@ -27,8 +27,5 @@ export function scanIdOf(componentId: ComponentId, repoId: string): string {
 
 /** The framework a component is written for; tags carry none. */
 export function frameworkOf(kind: ComponentKind): Framework | undefined {
-  if (kind === "react-component") return "react";
-  if (kind === "vue-component") return "vue";
-  if (kind === "angular-component") return "angular";
-  return undefined;
+  return kind === "custom-element" ? undefined : frameworkOfKind(kind);
 }

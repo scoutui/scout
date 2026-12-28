@@ -4,7 +4,7 @@
  * its uses into the reference graph.
  */
 import type { EmitVueTemplateOpts } from "@scoutui/parser-vue";
-import type { GraphBuilder } from "@scoutui/reference-graph";
+import type { ComponentId, GraphBuilder } from "@scoutui/reference-graph";
 import type { DeclaredPropApi } from "@scoutui/scan-format";
 import type { Diagnostic } from "../diagnostic.js";
 import type { LocalDefinition } from "../local-index/types.js";
@@ -27,17 +27,18 @@ export interface AdapterManifest {
   /** The framework its components are recorded under. */
   readonly id: string;
   readonly model: "jsx" | "template";
-  /** The extensions it parses, with the leading dot. */
+  /** The extensions it parses, with the leading dot. None for an adapter that claims files another parses. */
   readonly extensions: readonly string[];
   readonly packageApi?: readonly PackageApiReader[];
 }
 
-/** A parsed file. Both paths are absolute in the bounded definition resolver. */
+/** A parsed file. Both relative paths are absolute in the bounded definition resolver. */
 export interface FileRef {
   /** Scan-root-relative POSIX path, as graph keys are. */
   readonly graphKey: string;
   /** Output-root-relative POSIX path, as ids and occurrences are. */
   readonly definitionPath: string;
+  readonly absPath: string;
   readonly source: string;
   readonly parsed: ParsedFile;
 }
@@ -52,6 +53,8 @@ export interface LocalIndexResult {
 export interface ScanServices {
   /** React's installed major version for a file's folder; `null` when unknown. */
   readonly reactMajorFor?: (definitionPath: string) => Promise<number | null>;
+  /** The same, as a package's file sees it; from the output root for `undefined`. */
+  readonly packageReactMajor?: (fromFile: string | undefined) => Promise<number | null>;
   /** Components available without an import (Nuxt, unplugin-vue-components). */
   readonly resolveAutoImport?: EmitVueTemplateOpts["resolveAutoImport"];
   /** The generated declaration those auto-imports were read from. */
@@ -68,12 +71,43 @@ export interface LibraryContext {
   readonly warn: (diagnostic: Extract<Diagnostic, { severity: "warning" }>) => void;
 }
 
+export interface PrepareContext extends LibraryContext {
+  readonly graph: GraphBuilder;
+  readonly define: (definitions: readonly LocalDefinition[]) => void;
+  /**
+   * Where an import lands inside the repo, through aliases and re-exports: the declaring file's graph key and the
+   * name it has there. `null` for an installed package's.
+   */
+  readonly resolveReference: (fromGraphKey: string, specifier: string, imported: string) => { graphKey: string; name: string } | null;
+  /** Prints a one-line warning, once, with no diagnostic. */
+  readonly scanWarning: (message: string) => void;
+  /** A scan-root-relative path as an output-root-relative one. */
+  readonly rebase: (scanRelative: string) => string;
+  /** Reports a file the adapter couldn't finish emitting. */
+  readonly onEmitError: (absPath: string, error: unknown) => void;
+}
+
+export interface Prepared {
+  /** The declared props of an installed library's component, when the adapter read them. */
+  declaredFor?(componentId: ComponentId): DeclaredPropApi | undefined;
+}
+
+/** An adapter that emits its files in `prepare`. */
+export type DeferringAdapter = FrameworkAdapter & { prepare: NonNullable<FrameworkAdapter["prepare"]> };
+
 export interface FrameworkAdapter {
   readonly manifest: AdapterManifest;
   /** Throws on a syntax error it can't recover from. */
-  parse(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile;
+  parse?(filePath: string, source: string, onSyntaxErrors?: SyntaxErrorReporter): ParsedFile;
   /** The first adapter to claim a file reads it. */
   claim(file: FileRef): boolean;
+  /** Sees every parsed file, whoever claims it. */
+  collect?(file: FileRef): void;
+  /**
+   * Runs once every file is read, with the files this adapter claimed, in order. An adapter with `prepare` defines
+   * and emits those files here: the scan calls neither `indexLocal` nor `emit` for them.
+   */
+  prepare?(claimed: readonly FileRef[], context: PrepareContext): Prepared;
   /** Runs once, before any file. Every adapter gets the services it returns. */
   indexLibraries?(context: LibraryContext): Partial<ScanServices>;
   indexLocal?(file: FileRef, services: ScanServices): Promise<LocalIndexResult>;

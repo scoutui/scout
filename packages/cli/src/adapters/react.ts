@@ -2,12 +2,14 @@
  * Every script file no earlier adapter claimed. Besides React components, it indexes the web components and Vue
  * `defineComponent` calls a script declares.
  */
+import { dirname } from "node:path";
 import { emitReact } from "@scoutui/parser-react";
 import { extractReactDeclaredProps } from "../local-index/declared-props.js";
 import { detectVueComponents } from "../local-index/detect-vue.js";
 import { detectWebComponents } from "../local-index/detect-wc.js";
-import { isFrameworkRootPath } from "../scan/framework-root.js";
 import { parseScriptFile, SCRIPT_EXTENSIONS } from "../parse-by-ext.js";
+import { isFrameworkRootPath } from "../scan/framework-root.js";
+import { installedVersionReader, majorVersion } from "../scan/stamp-version.js";
 import type { FrameworkAdapter } from "./adapter.js";
 
 export const reactAdapter: FrameworkAdapter = {
@@ -19,6 +21,22 @@ export const reactAdapter: FrameworkAdapter = {
   },
   parse: parseScriptFile,
   claim: (file) => file.parsed.kind === "babel",
+  indexLibraries({ outputRoot }) {
+    // React 19 ignores a function component's `defaultProps`, so declared props depend on the installed major.
+    const readVersion = installedVersionReader(outputRoot);
+    const reactMajor = (fromFile: string | undefined) => readVersion("react", fromFile).then(majorVersion);
+    const majorByFolder = new Map<string, Promise<number | null>>();
+    const reactMajorFor = (definitionPath: string) => {
+      const folder = dirname(definitionPath);
+      let major = majorByFolder.get(folder);
+      if (major === undefined) {
+        major = reactMajor(definitionPath);
+        majorByFolder.set(folder, major);
+      }
+      return major;
+    };
+    return { reactMajorFor, packageReactMajor: reactMajor };
+  },
   async indexLocal(file, services) {
     if (file.parsed.kind !== "babel") return { definitions: [] };
     const { ast } = file.parsed;

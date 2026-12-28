@@ -29,7 +29,7 @@ import {
 } from "@scoutui/reference-graph";
 import type { Graph, ResolveImport } from "@scoutui/reference-graph";
 import { isTemplateFile } from "@scoutui/reference-graph";
-import { adapterFor, parseFile } from "../adapters/registry.js";
+import { adapterFor, IMMEDIATE_ADAPTERS, parseFile } from "../adapters/registry.js";
 import type { ParsedFile, SyntaxErrorReporter } from "../parse-by-ext.js";
 
 export type BoundedDefinitionResolver = {
@@ -80,8 +80,8 @@ export function createBoundedDefinitionResolver(opts: {
       return false;
     }
     if (file.kind === "unsupported") return false;
-    const fileRef = { graphKey: absFile, definitionPath: absFile, source, parsed: file };
-    const adapter = adapterFor(fileRef);
+    const fileRef = { graphKey: absFile, definitionPath: absFile, absPath: absFile, source, parsed: file };
+    const adapter = adapterFor(fileRef, IMMEDIATE_ADAPTERS);
     if (adapter === undefined) return false;
     try {
       // Only the graph is wanted: no scan services, and the file's definitions are dropped.

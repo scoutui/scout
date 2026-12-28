@@ -1,11 +1,25 @@
 /** The built-in framework adapters, in the order they're asked to claim a file. */
 import { extname } from "node:path";
 import type { SyntaxErrorReporter, ParsedFile } from "../parse-by-ext.js";
-import type { FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
+import type { DeferringAdapter, FileRef, FrameworkAdapter, PackageApiReader } from "./adapter.js";
+import { createAngularAdapter } from "./angular.js";
 import { reactAdapter } from "./react.js";
 import { vueAdapter } from "./vue.js";
 
-export const ADAPTERS: readonly FrameworkAdapter[] = [reactAdapter, vueAdapter];
+/** One scan's adapters: Angular's holds scan state. It claims the scripts that declare Angular components before React claims the rest. */
+export function createAdapters(): readonly FrameworkAdapter[] {
+  return [createAngularAdapter(), reactAdapter, vueAdapter];
+}
+
+/** For lookups that read no scan state. */
+export const ADAPTERS: readonly FrameworkAdapter[] = createAdapters();
+
+export function isDeferring(adapter: FrameworkAdapter | undefined): adapter is DeferringAdapter {
+  return adapter?.prepare !== undefined;
+}
+
+/** The adapters that emit each file as it is read, which is all the bounded definition resolver can use. */
+export const IMMEDIATE_ADAPTERS: readonly FrameworkAdapter[] = ADAPTERS.filter((a) => !isDeferring(a));
 
 export function adapterFor(file: FileRef, adapters: readonly FrameworkAdapter[] = ADAPTERS): FrameworkAdapter | undefined {
   return adapters.find((a) => a.claim(file));
@@ -16,7 +30,7 @@ export function adapterById(id: string | undefined, adapters: readonly Framework
   return id === undefined ? undefined : adapters.find((a) => a.manifest.id === id);
 }
 
-type Parse = FrameworkAdapter["parse"];
+type Parse = NonNullable<FrameworkAdapter["parse"]>;
 const parsersOf = new WeakMap<readonly FrameworkAdapter[], Map<string, Parse>>();
 
 /** Each extension's parser: the first adapter's that lists it. */
@@ -24,8 +38,9 @@ function parsersByExtension(adapters: readonly FrameworkAdapter[]): Map<string, 
   let parsers = parsersOf.get(adapters);
   if (parsers === undefined) {
     parsers = new Map();
-    for (const adapter of adapters) {
-      for (const ext of adapter.manifest.extensions) if (!parsers.has(ext)) parsers.set(ext, adapter.parse);
+    for (const { manifest, parse } of adapters) {
+      if (parse === undefined) continue;
+      for (const ext of manifest.extensions) if (!parsers.has(ext)) parsers.set(ext, parse);
     }
     parsersOf.set(adapters, parsers);
   }

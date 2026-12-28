@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpa
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { majorVersion, runScan, scanExitCode } from "../../../src/commands/scan.js";
+import { runScan, scanExitCode } from "../../../src/commands/scan.js";
+import { majorVersion } from "../../../src/scan/stamp-version.js";
 import * as parserReact from "@scoutui/parser-react";
 import { Logger } from "../../../src/util/log.js";
 import { createColor } from "../../../src/util/style.js";
