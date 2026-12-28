@@ -17,7 +17,7 @@ import {
   type ResolvedOccurrence,
 } from "@scoutui/scan-format";
 import { isHandlerName } from "@scoutui/reference-graph";
-import { isFrameworkRootPath } from "./scan/framework-root.js";
+import { isEntryPointPath } from "./adapters/registry.js";
 
 /** One component's descriptive fields, before its occurrences are rolled up. */
 export type ComponentRow = Pick<
@@ -142,7 +142,7 @@ export function rollupOccurrencesToComponents(
     const isLocalRoot =
       row.identity.kind === "repository-declaration" &&
       (row.isBootstrapped === true ||
-        (row.isDefaultExport === true && isFrameworkRootPath(row.identity.filePath)));
+        (row.isDefaultExport === true && isEntryPointPath(row.identity.filePath)));
 
     const usage: Component["usage"] = occs.length > 0 ? "direct" : isLocalRoot ? "root" : "none";
 

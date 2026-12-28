@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.7
 # The builder runs once, on the build machine's own architecture, and every
 # target image copies from it, so nothing is built under emulation.
-FROM --platform=$BUILDPLATFORM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS builder
+FROM --platform=$BUILDPLATFORM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 WORKDIR /app
 RUN corepack enable
 # Copy the whole repo: copying only some workspace package.json files trips
@@ -23,7 +23,7 @@ RUN cd apps/web-app/.next/standalone \
         -exec sh -c 'mkdir -p "$1/$(dirname "$2")" && mv "$2" "$1/$2"' _ "/native/${pair#*:}" {} \; ; \
     done
 
-FROM node:24.23.0-alpine@sha256:c20202e30389495313c0525dea9595a486ff2b09dda6bdf40bf95706e2498a54 AS runner
+FROM node:24.24.0-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 ARG TARGETARCH
 WORKDIR /app
 ENV NODE_ENV=production

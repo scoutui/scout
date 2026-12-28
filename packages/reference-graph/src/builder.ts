@@ -16,7 +16,8 @@ import type {
   ScopeId,
 } from "./index.js";
 import { MODULE_SCOPE } from "./index.js";
-import type { Dialect, GraphHostHooks, TagUsage } from "./types/file-graph.js";
+import type { Dialect, DialectProfiles, GraphHostHooks, TagUsage } from "./types/file-graph.js";
+import { dialectProfile } from "./types/file-graph.js";
 import type { OccurrenceVia } from "./types/occurrence-via.js";
 
 export interface FileBuilder {
@@ -114,6 +115,8 @@ export type CreateGraphBuilderOptions = {
    * `moduleResolver` into repo-relative POSIX keys matching `Graph.files`.
    */
   repoRoot?: string;
+  /** Profiles for dialects beyond the built-in ones. */
+  dialects?: DialectProfiles;
   /** See `Graph.lazyReExportResolution`. Only the bounded definition resolver
    *  sets this; every whole-graph caller leaves it false. */
   lazyReExportResolution?: boolean;
@@ -148,7 +151,8 @@ export function createGraphBuilder(opts: CreateGraphBuilderOptions): GraphBuilde
       // later entries reuse the id.
       const keyedScopes = new Map<string, ScopeId>();
 
-      const fg: FileGraph = { filePath, dialect, scopes, declarations, imports, importsByLocal, importedModules, exports, jsxUsages, tagUsages, ownership, bodyCalls, heldRefs, memberAssignments, unrecordedMemberWrites };
+      const profile = dialectProfile(dialect, opts.dialects);
+      const fg: FileGraph = { filePath, dialect, profile, scopes, declarations, imports, importsByLocal, importedModules, exports, jsxUsages, tagUsages, ownership, bodyCalls, heldRefs, memberAssignments, unrecordedMemberWrites };
       files.set(filePath, fg);
 
       return {
@@ -283,6 +287,7 @@ export function createGraphBuilder(opts: CreateGraphBuilderOptions): GraphBuilde
         ...(hooks?.isDeclaredDependency !== undefined ? { isDeclaredDependency: hooks.isDeclaredDependency } : {}),
         ...(hooks?.isInstalledPackage !== undefined ? { isInstalledPackage: hooks.isInstalledPackage } : {}),
         ...(hooks?.inInstalledPackage !== undefined ? { inInstalledPackage: hooks.inInstalledPackage } : {}),
+        ...(opts.dialects !== undefined ? { dialects: opts.dialects } : {}),
       };
 
       if (opts.repoRoot) {

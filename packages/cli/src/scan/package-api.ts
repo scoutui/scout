@@ -19,6 +19,7 @@ import { readShippedClass, shippedDefaultOf, type ShippedClass } from "./shipped
 import { isClassNode, shippedModules, wrapperTag, type ShippedModules, type ShippedValue } from "./shipped-module.js";
 import { readShippedPropsOption } from "./shipped-props-option.js";
 import { packageOf } from "./stamp-version.js";
+import { readsPackageApi } from "../adapters/registry.js";
 
 /** A package component's declared API, and for a tag each attribute whose name differs from the prop it sets, attribute → prop. */
 export type PackageApi = { declared: DeclaredPropApi; attributeOf?: ReadonlyMap<string, string> };
@@ -117,7 +118,7 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
   };
 
   const wrapperApi = async (row: ComponentRow, fromDir: string): Promise<PackageApi | null> => {
-    if (row.identity.kind !== "package-export" || (row.framework !== "react" && row.framework !== "vue")) return null;
+    if (row.identity.kind !== "package-export" || !readsPackageApi(row.framework, "wrapper-tags")) return null;
     const { packageName, publicEntry, exportName } = row.identity;
     if (cemIndex.byTag.size === 0 || parseCompoundExport(exportName).isCompound) return null;
     const pkgDir = installedPackageDir(fromDir, packageName);
@@ -133,11 +134,11 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
     const api = await elementApi(dir, wrapper.tagName, elementClass);
     if (api === null) return null;
     const declared: DeclaredPropApi = { ...api.declared, source: "manifest" };
-    return { declared: row.framework === "react" ? withEvents(declared, wrapper.options) : declared };
+    return { declared: readsPackageApi(row.framework, "wrapper-events") ? withEvents(declared, wrapper.options) : declared };
   };
 
   const propsOptionApi = (row: ComponentRow, fromDir: string): PackageApi | null => {
-    if (row.identity.kind !== "package-export" || (row.framework !== "react" && row.framework !== "vue")) return null;
+    if (row.identity.kind !== "package-export" || !readsPackageApi(row.framework, "props-option")) return null;
     const { packageName, publicEntry, exportName } = row.identity;
     if (parseCompoundExport(exportName).isCompound) return null;
     const pkgDir = installedPackageDir(fromDir, packageName);
@@ -148,7 +149,7 @@ export function packageApiReader(input: { cemIndex: CemIndex; root: string; reac
   };
 
   const propTypesApi = async (row: ComponentRow, fromDir: string, fromFile: string | undefined): Promise<PackageApi | null> => {
-    if (row.identity.kind !== "package-export" || row.framework !== "react") return null;
+    if (row.identity.kind !== "package-export" || !readsPackageApi(row.framework, "prop-types")) return null;
     const { packageName, publicEntry, exportName } = row.identity;
     if (parseCompoundExport(exportName).isCompound) return null;
     const pkgDir = installedPackageDir(fromDir, packageName);
