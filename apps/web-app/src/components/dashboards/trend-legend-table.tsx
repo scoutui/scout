@@ -1,13 +1,14 @@
 "use client";
-import { Fragment, type ReactNode, useRef, useState } from "react";
+import { Fragment, type ReactNode, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, ChevronDown } from "lucide-react";
 import type { CohortSeries } from "@scoutui/web-shared";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowButton } from "@/components/ui/table";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
-import { searchedSeries } from "@/lib/dashboard-chart-data";
+import { LINE_LIMIT, searchedSeries } from "@/lib/dashboard-chart-data";
 import { METRIC_LABEL, dayTickFormatter, distinctPaths, formatChangeArrow, formatDelta, formatMetric, seriesChangeDirection, splitCohortLabel } from "@/lib/dashboard-format";
 import type { UsedComponent } from "@/lib/derived-dashboards";
 import { componentHref } from "@/lib/component-href";
@@ -31,6 +32,12 @@ export type SeriesChange = { since: number; byKey: Readonly<Record<string, numbe
 
 /** The components `repoId` still uses behind each series, by `cohortKey`. */
 export type SeriesComponents = { repoId: string; byKey: Readonly<Record<string, UsedComponent[]>> };
+
+/**
+ * The lines a chart of more than five series draws, by `cohortKey`, and how a tick draws or hides one. With
+ * `drawable`, only those series can be drawn or counted; the rest are listed with a held tick.
+ */
+export type LineTicks = { drawn: readonly string[]; onTick: (cohortKey: string) => void; drawable?: readonly string[] | undefined };
 
 /**
  * The chart builder's part of each row, by `cohortKey`: whether its name reads muted, a `note` under its name and the
@@ -57,6 +64,10 @@ export const ADDED_SCROLL = "max-h-104 overflow-y-auto scroll-pt-9";
  * each row ends with the actions `added` gives it, and the table scrolls on its own as ADDED_SCROLL says.
  * With `used`, a Files column counts the files a series' component is used in, and its row ends with Open usage. A
  * series of several components, or of one its name doesn't say, lists each in a row under its own, in the same sort.
+ * With `lines`, each row starts with a tick that draws or hides its line, and a line above the table says how many are
+ * drawn. While LINE_LIMIT are drawn the other ticks are held, and so is the tick of the last line drawn. A ticked row
+ * stays among the first FIRST_ROWS rows, and so does a row unticked there until a search, a sort or Show all; an
+ * unticked row has no colour.
  */
 export function TrendLegendTable({
   series,
@@ -72,6 +83,7 @@ export function TrendLegendTable({
   onHover,
   added,
   used,
+  lines,
 }: {
   series: CohortSeries[];
   colors: ReadonlyMap<string, string>;
@@ -86,10 +98,17 @@ export function TrendLegendTable({
   onHover?: ((cohortKey: string | null) => void) | undefined;
   added?: AddedRows | undefined;
   used?: SeriesComponents | undefined;
+  lines?: LineTicks | undefined;
 }) {
   const { sortKey, sortDir, toggleSort } = useSort<SortKey, SortKey | null>(added ? null : "value", "desc", NUMERIC);
   const [expanded, setExpanded] = useState(false);
+  const [kept, setKept] = useState<readonly string[]>([]);
+  const sortBy = (key: SortKey) => {
+    setKept([]);
+    toggleSort(key);
+  };
   const pressedAt = useRef({ x: 0, y: 0 });
+  const tickId = useId();
   const latest = series.map((s) => ({ ...s, value: s.points[s.points.length - 1]?.value ?? null, delta: change?.byKey[s.cohortKey] ?? null }));
   const sorted = sortKey === null ? latest : sortRows(latest, sortKey, sortDir, (s, k) => (k === "label" ? s.label : k === "delta" ? s.delta : s.value));
   const hasDelta = latest.some((s) => s.delta !== null);
@@ -100,29 +119,38 @@ export function TrendLegendTable({
   const searching = query.trim() !== "";
   const matched = new Set(searchedSeries(series, query)?.map((s) => s.cohortKey));
   const rows = sorted.filter((s, i) =>
-    s.cohortKey === shown || (searching ? matched.has(s.cohortKey) : !capped || expanded || i < FIRST_ROWS),
+    s.cohortKey === shown || (searching ? matched.has(s.cohortKey) : !capped || expanded || i < FIRST_ROWS || lines?.drawn.includes(s.cohortKey) || kept.includes(s.cohortKey)),
   );
+  const drawnCount = lines ? series.filter((s) => lines.drawn.includes(s.cohortKey)).length : 0;
 
   return (
     <div className="@container mt-4 sm:mt-8">
-      {capped ? (
-        <SearchInput
-          type="search"
-          aria-label="Search series by component or package name"
-          value={query}
-          onValueChange={(value) => onQueryChange?.(value)}
-          placeholder={`Search ${series.length.toLocaleString()} series…`}
-          className="mb-2 max-w-sm"
-        />
+      {capped || lines ? (
+        <div className="mb-2 flex items-center gap-4">
+          {capped ? (
+            <SearchInput
+              type="search"
+              aria-label="Search series by component or package name"
+              value={query}
+              onValueChange={(value) => {
+                setKept([]);
+                onQueryChange?.(value);
+              }}
+              placeholder={`Search ${series.length.toLocaleString()} series…`}
+              className="max-w-sm flex-1"
+            />
+          ) : null}
+          {lines ? <p className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{`${drawnCount} of ${(lines.drawable?.length ?? series.length).toLocaleString()} lines`}</p> : null}
+        </div>
       ) : null}
       <Table flush containerClassName={added && ADDED_SCROLL}>
         <TableHeader className={cn(added ? "sticky top-0" : "pin-under-top-bar", "z-20")}>
           <TableRow>
             <TableHead aria-sort={ariaSort("label", sortKey, sortDir)}>
-              <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={toggleSort} />
+              <SortButton label="Name" sortKey="label" current={sortKey} dir={sortDir} onClick={sortBy} />
             </TableHead>
             <TableHead className="text-right @2xl:min-w-36" aria-sort={ariaSort("value", sortKey, sortDir)}>
-              <SortButton label={METRIC_LABEL[metric]} sortKey="value" current={sortKey} dir={sortDir} onClick={toggleSort} align="right" />
+              <SortButton label={METRIC_LABEL[metric]} sortKey="value" current={sortKey} dir={sortDir} onClick={sortBy} align="right" />
             </TableHead>
             {hasDelta ? (
               <TableHead className="text-right @2xl:min-w-56" aria-sort={ariaSort("delta", sortKey, sortDir)}>
@@ -132,7 +160,7 @@ export function TrendLegendTable({
                   sortKey="delta"
                   current={sortKey}
                   dir={sortDir}
-                  onClick={toggleSort}
+                  onClick={sortBy}
                   align="right"
                 />
               </TableHead>
@@ -161,9 +189,11 @@ export function TrendLegendTable({
             const components = used?.byKey[s.cohortKey] ?? [];
             const named = components.length === 1 && components[0]?.displayName === splitCohortLabel(s.label).name ? components[0] : null;
             const toggle = onToggle && !(added && s.points.length === 0) ? onToggle : undefined;
+            const ticked = lines?.drawn.includes(s.cohortKey) ?? false;
+            const held = lines?.drawable?.includes(s.cohortKey) === false || (ticked ? lines?.drawn.length === 1 : (lines?.drawn.length ?? 0) >= LINE_LIMIT);
             const name = (
               <>
-                <CohortSwatch color={colors.get(s.cohortKey) ?? ""} role={s.role} />
+                <CohortSwatch color={colors.get(s.cohortKey) ?? (s.role === "deprecated" ? "currentColor" : "transparent")} role={s.role} />
                 <span className="flex min-w-0 flex-col">
                   <CohortLabelText
                     label={s.label}
@@ -201,7 +231,21 @@ export function TrendLegendTable({
                   )}
                 >
                   <TableCell className="max-w-0 w-full">
-                    {toggle ? (
+                    {lines ? (
+                      <label htmlFor={`${tickId}${s.cohortKey}`} className={cn("flex w-full min-w-0 items-center gap-2", held ? "cursor-not-allowed" : "cursor-pointer")}>
+                        <Checkbox
+                          id={`${tickId}${s.cohortKey}`}
+                          checked={ticked}
+                          disabled={held}
+                          onCheckedChange={() => {
+                            if (ticked) setKept([...kept, s.cohortKey]);
+                            lines.onTick(s.cohortKey);
+                          }}
+                          className="me-1"
+                        />
+                        {name}
+                      </label>
+                    ) : toggle ? (
                       <TableRowButton aria-pressed={shown === s.cohortKey}>{name}</TableRowButton>
                     ) : (
                       <span className="flex w-full min-w-0 items-center gap-2">{name}</span>
@@ -240,7 +284,16 @@ export function TrendLegendTable({
         </TableBody>
       </Table>
       {capped && !searching ? (
-        <Button variant="ghost" size="xs" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className="-ms-2.25 mt-2 text-muted-foreground">
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-expanded={expanded}
+          onClick={() => {
+            setKept([]);
+            setExpanded(!expanded);
+          }}
+          className="-ms-2.25 mt-2 text-muted-foreground"
+        >
           <ChevronDown aria-hidden className={cn("transition-transform", expanded && "rotate-180")} />
           {expanded ? "Show fewer" : `Show all ${series.length.toLocaleString()}`}
         </Button>

@@ -5,14 +5,14 @@ import { Area, AreaChart, CartesianGrid, DefaultZIndexes, type InverseScaleFunct
 import type { CohortRole, CohortSeries, RepoCoverage } from "@scoutui/web-shared";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { labelMoved, spread } from "@/lib/chart-figure";
-import { NO_KEYS, cohortChartConfig, lineJoins, scanDetail, seriesToRows, shownSeries, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
+import { NO_KEYS, cohortChartConfig, lineJoins, scanDetail, seriesToRows, tooltipListScroll, tooltipRowTimestamp, tooltipRows } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, endLabelLines, formatAxisCount, formatMetric, formatScanStamp, sharedPackage, splitCohortLabel } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CohortLabelText, TooltipSeriesName } from "@/components/dashboards/cohort-label";
 import { CohortSwatch } from "@/components/dashboards/cohort-swatch";
 import { CHART_HEIGHT, DayAxis, VALUE_AXIS, ValueAxis } from "@/components/dashboards/day-axis";
-import { type SeriesChange, type SeriesComponents, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
+import { type LineTicks, type SeriesChange, type SeriesComponents, TrendLegendTable } from "@/components/dashboards/trend-legend-table";
 import { useLineMotion } from "@/components/dashboards/use-line-motion";
 import { usePinnedTooltip } from "@/components/dashboards/use-pinned-tooltip";
 
@@ -45,15 +45,16 @@ const LINE_REACH = 10;
  * lone one. The lines move to their new shape when the range or metric changes, as `useLineMotion` describes. Up to
  * END_LABELS_UP_TO lines drawn, each line's full name sits beside the plot at its end, while the names take LABEL_SHARE
  * of the chart's width or less and the plot keeps PLOT_FLOOR px; each name is a button that lights its line on hover or
- * focus and shows it on its own when pressed. Where the names don't fit beside the plot, each sits inside it at its
+ * focus and, without `lines`, shows it on its own when pressed. Where the names don't fit beside the plot, each sits inside it at its
  * line's end, and past END_LABELS_UP_TO lines only a lit line's does. Hovering a line on the plot, or its legend entry,
  * lights it and dims the rest. A crosshair tooltip lists the series
  * at that scan, and a click or tap on the plot pins it there, as `usePinnedTooltip` describes. A small ring marks each
  * scan where a repo joins a line. From TABLE_LEGEND_FROM series the legend is a table of each
  * series' latest value; with `change`, it is that table from two series, with each series' change since
  * `change.since`. `paths` tells same-named components apart there and at the lines' ends. With no table, a row of names
- * under the chart names the lines when the names can't sit beside it. A search in the table draws only the series it
- * matches; with `onQueryChange`, the search is `query`, and with `onShownChange`, the line shown on its own is `shown`.
+ * under the chart names the lines when the names can't sit beside it. With `onShownChange`, the line shown on its own is
+ * `shown`. With `lines`, the chart draws only `lines.drawn`, the table ticks which, no line shows on its own, only a lit
+ * line is named on the plot whatever the number drawn, and the tooltip says how many more the chart has. A search in the table finds rows and leaves the lines drawn as they are.
  * With `from`, the x-axis starts there and points before it fall outside the plot. `title` names the chart for
  * assistive tech. With `used`, the legend is that table whatever the number of series, with the components one repo
  * still uses behind each; it also shows while there are too few scans to draw a line. `compact` draws a short chart
@@ -70,12 +71,11 @@ export function CohortTrendChart({
   from = null,
   change,
   paths,
-  query: shownQuery,
-  onQueryChange,
   shown: shownProp,
   onShownChange,
   used,
   compact = false,
+  lines,
 }: {
   title: string;
   series: CohortSeries[];
@@ -87,23 +87,20 @@ export function CohortTrendChart({
   from?: number | null;
   change?: SeriesChange | undefined;
   paths?: Readonly<Record<string, string>> | undefined;
-  query?: string | undefined;
-  onQueryChange?: ((query: string) => void) | undefined;
   shown?: string | null | undefined;
   onShownChange?: ((cohortKey: string | null) => void) | undefined;
   used?: SeriesComponents | undefined;
   compact?: boolean;
+  lines?: LineTicks | undefined;
 }) {
   const motion = useLineMotion(`${metric} ${from}`);
   const [hovered, setHovered] = useState<string | null>(null);
   const [ownShown, setOwnShown] = useState<string | null>(null);
-  const shown = shownProp === undefined ? ownShown : shownProp;
+  const shown = lines ? null : shownProp === undefined ? ownShown : shownProp;
   const setShown = onShownChange ?? setOwnShown;
   const [lineHovered, setLineHovered] = useState<string | null>(null);
   const yScale = useRef<YScales | undefined>(undefined);
-  const [ownQuery, setOwnQuery] = useState("");
-  const query = shownQuery ?? ownQuery;
-  const setQuery = onQueryChange ?? setOwnQuery;
+  const [query, setQuery] = useState("");
   const gradientId = useId();
   const pin = usePinnedTooltip();
 
@@ -136,7 +133,8 @@ export function CohortTrendChart({
       </>
     );
   }
-  const series = shownSeries(allSeries, query, shown);
+  const series = allSeries.filter((s) => (lines ? lines.drawn.includes(s.cohortKey) : shown === null || s.cohortKey === shown));
+  const drawnOrder = series.map((s) => s.cohortKey).join();
   const toggleShown = (key: string) => setShown(shown === key ? null : key);
   const pointed = hovered ?? lineHovered;
   const highlighted = shown === null && series.some((s) => s.cohortKey === pointed) ? pointed : null;
@@ -151,9 +149,10 @@ export function CohortTrendChart({
   const markRoom = (key: string) => (series.find((x) => x.cohortKey === key)?.role === "deprecated" ? MARK_ROOM : 0);
   // Up to END_LABELS_UP_TO lines drawn, each line's name sits beside the plot at its end, once the chart has measured
   // its width and while the names take LABEL_SHARE of it or less and the plot keeps PLOT_FLOOR px.
+  const labelled = !lines && series.length <= END_LABELS_UP_TO;
   const labelRoom = width === null ? 0 : width * LABEL_SHARE;
   const named =
-    !compact && width !== null && series.length <= END_LABELS_UP_TO
+    !compact && width !== null && labelled
       ? endLabelLines(series, {
           shared,
           mark,
@@ -174,7 +173,7 @@ export function CohortTrendChart({
     return { cohortKey, role: s?.role, color: colors.get(cohortKey) ?? "", ts: Date.parse(end?.t ?? ""), value: end?.value ?? 0, lines };
   });
   const lit = series.find((s) => s.cohortKey === highlighted);
-  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(series.length <= END_LABELS_UP_TO ? series.filter((s) => s !== lit) : [])];
+  const inside = compact || width === null || beside ? [] : [...(lit ? [lit] : []), ...(labelled ? series.filter((s) => s !== lit) : [])];
   const names = endLabelLines(inside, { shared, mark, paths: {}, column: Number.POSITIVE_INFINITY, width: () => 0, beside: () => 0 }).map(({ cohortKey, lines }) => {
     const s = series.find((x) => x.cohortKey === cohortKey);
     const points = s?.points ?? [];
@@ -228,6 +227,7 @@ export function CohortTrendChart({
                 deprecatedOnly={deprecatedOnly}
                 pinned={pin.pinned}
                 format={(value) => formatMetric(value, metric)}
+                more={lines ? allSeries.length - series.length : 0}
               />
             )}
           />
@@ -236,7 +236,7 @@ export function CohortTrendChart({
             const dimmed = highlighted !== null && highlighted !== s.cohortKey;
             return (
               <Area
-                key={s.cohortKey}
+                key={`${drawnOrder}:${s.cohortKey}`}
                 type="linear"
                 name={s.cohortKey}
                 dataKey={s.cohortKey}
@@ -291,8 +291,9 @@ export function CohortTrendChart({
           query={query}
           onQueryChange={setQuery}
           shown={shown}
-          onToggle={allSeries.length > 1 ? toggleShown : undefined}
+          onToggle={!lines && allSeries.length > 1 ? toggleShown : undefined}
           onHover={setHovered}
+          lines={lines}
         />
       ) : chips ? (
         <div className="-mx-2.25 mt-2 flex flex-wrap items-center">
@@ -532,7 +533,7 @@ function lineWidth(parts: string[], line: number): number {
  * eleven rows the list scrolls and fades at an edge with rows beyond it, and the row under the pointer, as `tooltipRows`
  * finds it among the series in `series`' order, is bold and kept in view. `pinned`, the list stays where it is scrolled
  * once it shows that row, and the tooltip's edge darkens. With `stack`, the series are bands stacked in that order.
- * `format` sets each value.
+ * `format` sets each value. With `more`, a muted line after the rows says how many lines the chart doesn't draw.
  */
 export function ScanTooltip({
   active,
@@ -548,6 +549,7 @@ export function ScanTooltip({
   format,
   stack,
   pinned = false,
+  more = 0,
 }: Pick<TooltipContentProps, "active" | "payload" | "label" | "coordinate"> & {
   from: number | null;
   coverage: RepoCoverage;
@@ -558,6 +560,7 @@ export function ScanTooltip({
   format: (value: number) => string;
   stack?: readonly string[];
   pinned?: boolean;
+  more?: number;
 }) {
   const toValue = useYAxisInverseScale();
   const at = coordinate === undefined || toValue === undefined ? undefined : Number(toValue(coordinate.y));
@@ -606,6 +609,7 @@ export function ScanTooltip({
             <TooltipSeriesName name={seriesName(config[String(name)]?.label ?? name, shared)} deprecatedOnly={deprecatedOnly.has(String(name))} marked={item === under} />
             <span className={cn("overflow-clip tabular-nums text-foreground", item === under ? "font-semibold" : "font-medium")}>{format(Number(value))}</span>
           </div>
+          {more > 0 && item === rows.filter((row) => row.value !== undefined).at(-1) ? <div className="basis-full text-muted-foreground">{`${more.toLocaleString()} more ${more === 1 ? "line" : "lines"}`}</div> : null}
         </>
       )}
     />

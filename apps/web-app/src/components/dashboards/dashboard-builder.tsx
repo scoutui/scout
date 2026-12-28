@@ -8,7 +8,7 @@ import { actionErrorMessage } from "@/lib/action-error";
 import { type LibraryTag, type PickableComponent, deprecatedShare, deprecatedShareText, offersDeprecatedOnly, tagsInUse } from "@/lib/chart-builder-series";
 import { searchSeries } from "@/lib/identity-search";
 import type { ReadModelUnavailable, SkippedNotices } from "@/lib/read-model-state";
-import { type ChartCohort, barColors, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, isEmptyView, lineColors } from "@/lib/dashboard-chart-data";
+import { type ChartCohort, type LineSlots, barColors, chartLines, chartMetric, deprecatedOnlyKeys, drawnChartCohorts, drawnKeys, isEmptyView, lineColors, lineSlots, tickLine } from "@/lib/dashboard-chart-data";
 import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { cn } from "@/lib/utils";
 import { type LegendSeries, MissingFrom, SeriesActions, legendNames } from "@/components/dashboards/series-legend";
@@ -40,7 +40,7 @@ const CHART_TYPES: ChartType[] = ["trend", "bars", "stacked-share", "table"];
  * to the right of the rest, as tall as it, and the search's list scrolls. The table lists the series in the order
  * added, each with its remove button and, for a package or tag
  * series that offers it, a menu that narrows it to its deprecated components; for a Table chart that table is the
- * preview. Controls build a DashboardConfig, and the preview re-projects it through previewDashboard, keeping
+ * preview. Past five series, a Trend or Stacked chart's table ticks the lines the preview draws, and saves them. Controls build a DashboardConfig, and the preview re-projects it through previewDashboard, keeping
  * only the latest request's result.
  */
 
@@ -75,6 +75,11 @@ function previewCohort(view: DashboardView, key: string, nth: number): (ChartCoh
     seen += 1;
   }
   return undefined;
+}
+
+/** A tag series' colour, or none for any other series. */
+function tagColor(sel: CohortSelector, libraryTags: ReadonlyArray<{ id: string; color: string }>): string {
+  return sel.kind === "tag" ? (libraryTags.find((t) => t.id === sel.tagId)?.color ?? "") : "";
 }
 
 /** Identity used to drop duplicate adds of the exact same selector. Also used as a stable React key. */
@@ -127,6 +132,8 @@ export function DashboardBuilder({
   const [seriesError, setSeriesError] = useState(false);
   // The line a Trend preview shows on its own, and the last series added or removed, for screen readers.
   const [shown, setShown] = useState<string | null>(null);
+  // The lines a Trend or Stacked chart draws.
+  const [lines, setLines] = useState<LineSlots | undefined>(saved?.config.lines);
   const [announcement, setAnnouncement] = useState({ text: "", count: 0 });
   // The series just added, whose row the series table scrolls into view.
   const justAdded = useRef<string | null>(null);
@@ -196,6 +203,7 @@ export function DashboardBuilder({
       removeSeries(i);
     } else {
       setCohorts((prev) => [...prev, sel]);
+      if (lines) setLines(tickLine([...lineCohorts, { cohortKey: selectorKey(sel), color: tagColor(sel, libraryTags) }], lineSlots(lineCohorts, lines), selectorKey(sel)));
       justAdded.current = selectorKey(sel);
       announce(`Added ${cohortLabel(sel, components, libraryTags) ?? ""}`);
     }
@@ -204,6 +212,8 @@ export function DashboardBuilder({
     const removed = legend[i];
     setCohorts((prev) => prev.filter((_, idx) => idx !== i));
     if (!removed) return;
+    const removedKey = selectorKey(removed.selector);
+    if (lines || lined.ticks) setLines(lineSlots(lineCohorts, lines).map((key) => (key === removedKey ? null : key)));
     announce(`Removed ${legendNames(removed).spoken}`);
     setShown((key) => (key === selectorKey(removed.selector) ? null : key));
   }
@@ -243,9 +253,9 @@ export function DashboardBuilder({
   // the role `selectorRole` gives it from the picker lists. They take colours as the chart gives them:
   // `lineColors` for a chart over time, `barColors` for any other. An unknown series reads by
   // any name the lists or the saved chart hold, and shows no colour.
-  const legend = useMemo<LegendSeries[]>(() => {
+  const rows = useMemo(() => {
     const seen = new Map<string, number>();
-    const rows = cohorts.map((sel) => {
+    return cohorts.map((sel) => {
       const key = selectorKey(sel);
       const nth = seen.get(key) ?? 0;
       seen.set(key, nth + 1);
@@ -259,14 +269,17 @@ export function DashboardBuilder({
               isPackageDeprecated: (packageName) => pickerDeprecatedPackages.includes(packageName),
               isComponentDeprecated: (componentId) => pickable.some((c) => c.componentId === componentId && c.deprecated),
             });
-      const cohort: ChartCohort = drawn ?? {
-        cohortKey: key,
-        color: sel.kind === "tag" ? (libraryTags.find((t) => t.id === sel.tagId)?.color ?? "") : "",
-        role,
-      };
+      const cohort: ChartCohort = drawn ?? { cohortKey: key, color: tagColor(sel, libraryTags), role };
       return { sel, key, drawn, cohort, role, unknown };
     });
-    const colors = (chartType === "trend" || chartType === "stacked-share" ? lineColors : barColors)(rows.map((r) => r.cohort));
+  }, [cohorts, libraryTags, landed, pickable, pickerDeprecatedPackages]);
+  const chartCohorts = useMemo(() => rows.map((r) => r.cohort), [rows]);
+  const lined = useMemo(() => chartLines(chartCohorts, rows.filter((r) => !r.unknown).map((r) => r.cohort)), [rows, chartCohorts]);
+  const lineCohorts = lined.cohorts;
+  const overTime = chartType === "trend" || chartType === "stacked-share";
+
+  const legend = useMemo<LegendSeries[]>(() => {
+    const colors = overTime ? lineColors(lineCohorts, lines) : barColors(chartCohorts);
     return rows.map(({ sel, key, drawn, role, unknown }) => {
       const saved = unknown && sel.kind === "component" ? sel.label : undefined;
       const label = drawn?.label ?? cohortLabel(sel, components, libraryTags) ?? saved ?? "";
@@ -281,14 +294,14 @@ export function DashboardBuilder({
       return {
         selector: sel,
         label,
-        color: unknown ? "" : (colors.get(key) ?? ""),
+        color: unknown ? "" : (colors.get(key) ?? (role === "deprecated" ? "" : "transparent")),
         role,
         unknown,
         missingFrom: unknown && elsewhere ? (landed?.repoId ?? null) : null,
         deprecatedOnly,
       };
     });
-  }, [cohorts, components, libraryTags, landed, pickable, pickerDeprecatedPackages, savedNarrowed, chartType]);
+  }, [rows, chartCohorts, lineCohorts, components, libraryTags, landed, pickable, savedNarrowed, overTime, lines]);
 
   useEffect(() => {
     const request = { config, retry: previewRetry };
@@ -348,8 +361,11 @@ export function DashboardBuilder({
   // screen gives them.
   const previewType = preview?.config.chartType ?? chartType;
   const lineChart = previewType === "trend" || previewType === "stacked-share";
-  const lines = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
-  const shownLine = lines?.some((s) => s.cohortKey === shown) ? shown : null;
+  const trendSeries = previewType === "trend" && preview?.view.kind === "series" ? preview.view.series : null;
+  const ticks = lineChart && lined.ticks
+    ? { drawn: drawnKeys(lineCohorts, lines), onTick: (key: string) => setLines(tickLine(lineCohorts, lines, key)), drawable: lineCohorts.map((c) => c.cohortKey) }
+    : undefined;
+  const shownLine = !ticks && trendSeries?.some((s) => s.cohortKey === shown) ? shown : null;
   const legendColors = useMemo(() => new Map(legend.map((s) => [selectorKey(s.selector), s.color])), [legend]);
   const narrowedKeys = useMemo(() => deprecatedOnlyKeys(cohorts), [cohorts]);
   const legendIndex = new Map(legend.map((s, i) => [selectorKey(s.selector), i]));
@@ -379,8 +395,9 @@ export function DashboardBuilder({
           deprecatedOnly={narrowedKeys}
           metric={metric}
           shown={shownLine}
-          onToggle={lines ? (key) => setShown(shownLine === key ? null : key) : undefined}
+          onToggle={trendSeries && !ticks ? (key) => setShown(shownLine === key ? null : key) : undefined}
           added={addedRows}
+          lines={ticks}
         />
       );
     }
@@ -414,7 +431,11 @@ export function DashboardBuilder({
       ...(saved && !duplicate ? { id: saved.id } : {}),
       name: name.trim(),
       description: description.trim() || null,
-      config: range !== "all" && (chartType === "trend" || chartType === "stacked-share") ? { ...config, range } : config,
+      config: {
+        ...config,
+        ...(overTime && range !== "all" ? { range } : {}),
+        ...(overTime && lines ? { lines: lineSlots(lineCohorts, lines) } : {}),
+      },
       visibility,
     });
     setSaving(false);
@@ -577,7 +598,7 @@ export function DashboardBuilder({
             <div className={cn("space-y-4 transition-opacity", loadingPreview && "opacity-50")}>
               <SkippedScansNotice {...preview.skipped} refresh={() => setPreviewRetry(n => n + 1)} />
               {lineChart || emptyPreview ? (
-                <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} shown={shownLine} onShownChange={setShown} />
+                <DashboardChart title={name.trim() || "Chart preview"} config={preview.config} view={preview.view} showLegend={false} range={range} shown={shownLine} onShownChange={setShown} lines={lines} />
               ) : null}
             </div>
           ) : lineChart ? (

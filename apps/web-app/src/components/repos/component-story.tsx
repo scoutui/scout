@@ -8,7 +8,7 @@ import { TrackingReadout } from "@/components/dashboards/tracking-rows";
 import type { PanelFactsState } from "@/components/repos/component-details-panel";
 import { InfoNote } from "@/components/info-note";
 import { componentStory, type ComponentStory as Story } from "@/lib/component-story";
-import { lineColors } from "@/lib/dashboard-chart-data";
+import { drawnKeys, lineColors } from "@/lib/dashboard-chart-data";
 import { dayTickFormatter, formatDayTick } from "@/lib/dashboard-format";
 import { deltaOf, deltaTone, signedCount } from "@/lib/scan-diff-view";
 import { cn } from "@/lib/utils";
@@ -81,9 +81,12 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
   if (!story) return facts.state === "loading" ? <StoryPlaceholder slow={facts.slow} /> : null;
   const change = !previous && showChange && story.empty === null ? deltaOf(mark, row.occurrenceCount) : 0;
   const usesName = previous ? "Uses" : `Uses of ${row.displayName}`;
-  const names = story.series.map((s) => (s.role === "deprecated" && story.entry?.fromCount ? countLabel(story.entry.fromCount) : s.label));
+  const cohorts = story.series.map((s) => ({ cohortKey: s.cohortKey, color: s.color, role: s.role }));
+  const drawn = drawnKeys(cohorts, undefined);
+  const lines = story.series.filter((s) => drawn.includes(s.cohortKey));
+  const names = lines.map((s) => (s.role === "deprecated" && story.entry?.fromCount ? countLabel(story.entry.fromCount) : s.label));
   const days = storyDays(story.series);
-  const colors = lineColors(story.series.map((s) => ({ cohortKey: s.cohortKey, color: s.color, role: s.role })));
+  const colors = lineColors(cohorts);
   const section = (
     <section aria-labelledby="details-story" className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -124,19 +127,20 @@ export function ComponentStory({ repoId, row, mark, showChange, entry, facts, pr
       )}
       {story.entry ? (
         <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          {story.series.map((s, i) => (
+          {lines.map((s, i) => (
             <li key={s.cohortKey} className="inline-flex min-w-0 max-w-full items-baseline gap-1.5">
               <span aria-hidden className="h-0.75 w-3 shrink-0 self-center rounded-full" style={{ background: colors.get(s.cohortKey) }} />
               <CohortLabelText label={names[i] ?? s.label} className="text-foreground" />
               <span className="font-medium tabular-nums text-foreground">{(s.points.at(-1)?.value ?? 0).toLocaleString()}</span>
             </li>
           ))}
+          {lines.length < story.series.length ? <li>{plural(story.series.length - lines.length, "more line")}</li> : null}
         </ul>
       ) : null}
       {story.empty === null ? (
-        <StoryChart series={story.series} colors={colors} names={story.entry ? names : [usesName]} />
+        <StoryChart series={lines} colors={colors} names={story.entry ? names : [usesName]} />
       ) : (
-        <FirstPointChart series={story.series} colors={colors} names={story.entry ? names : [usesName]} note={previous ? null : FIRST_POINT[story.empty]} />
+        <FirstPointChart series={lines} colors={colors} names={story.entry ? names : [usesName]} note={previous ? null : FIRST_POINT[story.empty]} />
       )}
     </section>
   );

@@ -88,7 +88,7 @@ The replacement side counts only the component or package the record names. Unti
 
 A retirement has no replacement, so there's nothing to divide. It reads **N left**, the uses still in the code.
 
-Records that name the same replacement, such as one record for each part of a compound component, are one migration, with one chart that draws a line for each component, and one percentage worked out from all their uses together. The **Migrations** page still lists each record with its own uses left, and each one with uses left reads the whole migration's percentage.
+Records that name the same replacement, such as one record for each part of a compound component, are one migration, with one chart that has a line for each component, and one percentage worked out from all their uses together. The **Migrations** page still lists each record with its own uses left, and each one with uses left reads the whole migration's percentage.
 
 A package's row on that page puts its migrations together: the uses of all their replacements, out of those uses plus every use left on their deprecated sides. A replacement that several records share counts once, and retirements are left out.
 
