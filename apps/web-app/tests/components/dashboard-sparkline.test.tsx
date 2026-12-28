@@ -56,6 +56,32 @@ describe("DashboardSparkline over time", () => {
   });
 });
 
+describe("DashboardSparkline of more than five series", () => {
+  const many: CohortSeries[] = Array.from({ length: 12 }, (_, i) => ({ cohortKey: `package:@x/p${i}`, label: `@x/p${i}`, color: "", points: points([i + 1, i + 2]) }));
+  const manyConfig = (chartType: DashboardConfig["chartType"], lines?: Array<string | null>): DashboardConfig => ({
+    ...trend,
+    chartType,
+    cohorts: many.map((s) => ({ kind: "package", packageName: s.label })),
+    ...(lines ? { lines } : {}),
+  });
+  const strokes = (container: HTMLElement) => [...container.querySelectorAll('path[fill="none"]')].map((p) => p.getAttribute("stroke"));
+
+  it("draws a trend's first five lines, each in its own colour", () => {
+    const { container } = render(<DashboardSparkline uid="m" config={manyConfig("trend")} view={{ kind: "series", series: many, coverage }} />);
+    expect(strokes(container)).toEqual(["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-cat-5)"]);
+  });
+
+  it("draws the lines its config saves", () => {
+    const { container } = render(<DashboardSparkline uid="m" config={manyConfig("trend", [null, "package:@x/p9", null, null, null])} view={{ kind: "series", series: many, coverage }} />);
+    expect(strokes(container)).toEqual(["var(--viz-cat-2)"]);
+  });
+
+  it("stacks five bands under an Everything else band", () => {
+    const { container } = render(<DashboardSparkline uid="m" config={manyConfig("stacked-share")} view={{ kind: "series", series: many, coverage }} />);
+    expect([...container.querySelectorAll("svg path")].map((p) => p.getAttribute("fill"))).toEqual(["var(--viz-primary)", "var(--viz-cat-2)", "var(--viz-cat-3)", "var(--viz-cat-4)", "var(--viz-cat-5)", "var(--viz-other)"]);
+  });
+});
+
 describe("DashboardSparkline without a stored preview", () => {
   it("renders the empty mini", () => {
     const { container } = render(<DashboardSparkline uid="none" config={trend} view={null} />);
