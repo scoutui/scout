@@ -202,6 +202,14 @@ describe.each(["light", "dark"] as const)("palette (%s)", (theme) => {
     }
   });
 
+  it("keeps the Everything else band apart from the Local line, quieter on the panel than each line colour and no fainter than a hairline", () => {
+    const panel = rgb(theme, "neutral-panel");
+    const other = contrast(rgb(theme, "grey-faint"), panel);
+    expect(deltaE(rgb(theme, "grey-faint"), rgb(theme, "grey-soft"))).toBeGreaterThanOrEqual(15);
+    for (const name of TAG_COLOURS) expect(other, name).toBeLessThan(contrast(rgb(theme, name), panel));
+    expect(other).toBeGreaterThanOrEqual(contrast(rgb(theme, "neutral-hairline"), panel));
+  });
+
   it("steps the selected fill clear of the hover band and the panel", () => {
     const [selected] = token(theme, "neutral-hover");
     const [band] = token(theme, "neutral-band");

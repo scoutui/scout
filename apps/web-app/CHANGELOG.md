@@ -1,5 +1,19 @@
 # @scoutui/web-app
 
+## 0.16.0
+
+### Minor Changes
+
+- [#347](https://github.com/scoutui/scout/pull/347) [`b008517`](https://github.com/scoutui/scout/commit/b0085176238a22e49954b303a5f70c81b4293525) Thanks [@siggerzz](https://github.com/siggerzz)! - A chart over time now draws at most five lines, each in a colour it keeps. With more than five series, tick rows in the table under the chart to choose which five it draws.
+
+- [#340](https://github.com/scoutui/scout/pull/340) [`afd7789`](https://github.com/scoutui/scout/commit/afd7789cf18daffd60f72dbb99f5ee16fa3ba37a) Thanks [@siggerzz](https://github.com/siggerzz)! - A package's page now opens on its uses over time: the number now, how it changed, and a chart you can open in **Charts**. The line under its name names the repo when only one uses the package. Below it, a link shows what its lifecycle records have left.
+
+  Select a component there to go straight to the files that use it. One that several repos have opens in place to list them, so the separate page for a component across repos is gone. Old links to it still work. **no uses** shows the components nothing uses.
+
+  **Change** shows how much each component's uses changed since the chart's first day, and a line under the table counts the components gone since then. When several repos use the package, **Version** shows the versions each component is on.
+
+  The chart builder counts a package's components in use, not every one ever scanned. The search on **Migrations** stays in the page's address, and a package's whole name in quotes finds only its own records.
+
 ## 0.15.0
 
 ### Minor Changes

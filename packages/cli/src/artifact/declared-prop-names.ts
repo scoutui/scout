@@ -1,6 +1,7 @@
 import type { Occurrence } from "@scoutui/scan-format";
 import { camelize, eventOfListenerProp, listenerPropOf } from "@scoutui/parser-vue";
 import type { ComponentRow } from "../rollup.js";
+import { adapterById } from "../adapters/registry.js";
 
 /**
  * The declared name a row's component receives a written prop under, and, for a Vue component, a listener. A Vue
@@ -38,13 +39,16 @@ type DeclaredNames = {
 export function withDeclaredPropNames(occurrences: readonly Occurrence[], rows: readonly ComponentRow[]): Occurrence[] {
   const declaredNamesOf = new Map<string, DeclaredNames>();
   for (const row of rows) {
-    if (row.declared !== undefined && (row.framework === "vue" || row.declared.source === "propsOption")) {
+    // A framework whose adapter normalises written names (Vue's `foo-bar` is the prop `fooBar`), or a shipped
+    // `props` option, which the same rules read.
+    const normalise = adapterById(row.framework)?.normalisePropName ?? (row.declared?.source === "propsOption" ? camelize : undefined);
+    if (row.declared !== undefined && normalise !== undefined) {
       const declared = new Set(Object.keys(row.declared.props));
       const ifDeclared = (name: string) => (declared.has(name) ? name : undefined);
       declaredNamesOf.set(row.id, {
-        prop: (name) => ifDeclared(camelize(name)),
+        prop: (name) => ifDeclared(normalise(name)),
         listener: (event) => ifDeclared(listenerPropOf(event)),
-        undeclaredEvent: (name) => (declared.has(camelize(name)) ? undefined : eventOfListenerProp(name)),
+        undeclaredEvent: (name) => (declared.has(normalise(name)) ? undefined : eventOfListenerProp(name)),
       });
     } else if (row.attributeOf !== undefined && row.attributeOf.size > 0) {
       const { attributeOf } = row;
