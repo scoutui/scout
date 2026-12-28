@@ -1,0 +1,5 @@
+{
+  "repoId": "react-native-app",
+  "include": ["src/**/*.{ts,tsx}"],
+  "moduleSuffixes": [".web", ""]
+}

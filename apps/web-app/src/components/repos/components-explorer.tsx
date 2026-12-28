@@ -19,6 +19,8 @@ import { useQueryParamsState, useQuerySyncedState } from "@/lib/use-query-synced
 import { componentHref } from "@/lib/component-href";
 import { packageArea } from "@/lib/usage-url";
 import { NoMatches } from "@/components/ui/no-matches";
+import { PlatformSwitch } from "@/components/platform-switch";
+import { platformSummary, usePlatformShown, withoutPlatform } from "@/lib/platform-components";
 import {
   deprecatedInUse,
   emptyFacets,
@@ -154,7 +156,7 @@ function announcement(row: ComponentRow, change: string | null): string {
 export function ComponentsExplorer({
   repoId,
   scanId,
-  rows,
+  rows: allRows,
   notInLatest,
   deprecatedTotal,
   diff,
@@ -185,6 +187,11 @@ export function ComponentsExplorer({
 }) {
   const notInLatestIds = useMemo(() => new Set(notInLatest), [notInLatest]);
   const [facets, setFacets] = useQueryParamsState<FacetState>(FACET_PARAMS, paramsToFacets, facetsToParams);
+  // Platform components leave the rows, and the previous scan's removed ones, before every facet, count and sort.
+  const [platformShown, setPlatformShown] = usePlatformShown();
+  const platform = useMemo(() => platformSummary(allRows, (r) => r.occurrenceCount), [allRows]);
+  const rows = useMemo(() => withoutPlatform(allRows, platformShown), [allRows, platformShown]);
+  const removedRows = useMemo(() => withoutPlatform(diff?.removedRows.map(ghostRow) ?? [], platformShown), [diff, platformShown]);
 
   // `usedIn` narrows the rows to one package's, with that package's uses and
   // files, before every other facet, count and sort.
@@ -197,8 +204,8 @@ export function ComponentsExplorer({
     () =>
       facets.usedIn || diff === null || scanDiffRowCount(diff) === 0
         ? null
-        : [...rows.filter((r) => diff.marks[r.componentId] !== undefined), ...diff.removedRows.map(ghostRow)],
-    [rows, diff, facets.usedIn],
+        : [...rows.filter((r) => diff.marks[r.componentId] !== undefined), ...removedRows],
+    [rows, removedRows, diff, facets.usedIn],
   );
   const changedActive = facets.changed && changedRows !== null;
   const candidates = facets.changed && changedRows !== null ? changedRows : scoped;
@@ -207,7 +214,7 @@ export function ComponentsExplorer({
   const usedIn = useMemo(() => usedInOptions(rows, facets), [rows, facets]);
   const filtered = useMemo(() => filterRows(candidates, facets), [candidates, facets]);
   // The longest package name and the typical name length over every row the table can show, whatever the filters.
-  const everyRow = useMemo(() => [...rows, ...(diff?.removedRows.map(ghostRow) ?? [])], [rows, diff]);
+  const everyRow = useMemo(() => [...rows, ...removedRows], [rows, removedRows]);
   const packageChars = useMemo(() => longestPackageName(everyRow), [everyRow]);
   const nameChars = useMemo(() => typicalNameLength(everyRow), [everyRow]);
   // The part of its path that tells each row from the others sharing its package and name, over the same rows.
@@ -223,14 +230,14 @@ export function ComponentsExplorer({
   // The changed view's toolbar breakdown, `12 of 29 changes · 2 removed ·
   // 10 changed`, counted from the shown rows' marks.
   const diffShown = useMemo(() => {
-    if (!changedActive || diff === null) return null;
-    const counts = { total: scanDiffRowCount(diff), added: 0, removed: 0, changed: 0 };
+    if (!changedActive || diff === null || changedRows === null) return null;
+    const counts = { total: changedRows.length, added: 0, removed: 0, changed: 0 };
     for (const r of filtered) {
       const kind = diff.marks[r.componentId]?.kind;
       if (kind !== undefined) counts[kind]++;
     }
     return counts;
-  }, [filtered, changedActive, diff]);
+  }, [filtered, changedActive, changedRows, diff]);
   // Each row's change since the previous scan, which the details and the
   // announcement say in both views: none on a first scan or under a Used in
   // package. The table gets it, for its Change column and ghost rows, only in
@@ -326,6 +333,8 @@ export function ComponentsExplorer({
       />
     ) : null;
 
+  const platformSwitch =
+    platform.count > 0 ? <PlatformSwitch shown={platformShown} onChange={setPlatformShown} count={platform.count} uses={platform.uses} /> : null;
   const detailsToggle = (
     <Toggle
       pressed={open}
@@ -349,11 +358,11 @@ export function ComponentsExplorer({
         packageFolders={packageFolders}
         resultCount={filtered.length}
         total={scoped.length}
-        deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
+        deprecatedTotal={facets.usedIn || rows !== allRows ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
         diffShown={diffShown}
         filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
         canEdit={canEdit}
-        actions={detailsToggle}
+        actions={<>{platformSwitch}{detailsToggle}</>}
       />
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>

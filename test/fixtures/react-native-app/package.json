@@ -1,0 +1,9 @@
+{
+  "name": "react-native-app",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "react": "19.2.5",
+    "react-native": "0.0.0-test"
+  }
+}

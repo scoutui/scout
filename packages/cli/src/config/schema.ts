@@ -18,6 +18,7 @@ export interface ConfigFile {
   gitignore?: boolean;
   $schema?: string;
   tsconfigPath?: string;
+  moduleSuffixes?: string[];
   aliases?: Record<string, string[]>;
   install?: string;
 }

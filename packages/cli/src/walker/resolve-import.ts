@@ -22,6 +22,9 @@ export type { ResolveImport } from "@scoutui/reference-graph";
  *   5. `package.json#exports` from each workspace package (when `workspaceGraph` provided).
  *   6. Node module resolution via `require.resolve`.
  *
+ * `moduleSuffixes` (React Native's `.ios`, `.android`, `.native`) are tried before each extension, in order, as `tsc`
+ * tries them: the scan's own, else the owning workspace member's tsconfig's, else the tsconfig's at `tsconfigPath`.
+ *
  * Returns the absolute path of the resolved file, or `null` if no layer
  * matches.
  *
@@ -34,6 +37,8 @@ export type { ResolveImport } from "@scoutui/reference-graph";
  */
 
 const FILE_EXTENSIONS = [".tsx", ".ts", ".jsx", ".js", ".vue"] as const;
+
+const NO_SUFFIXES: readonly string[] = [""];
 
 /** `.`, `..`, `./x`, `../x`: relative specifiers, which `baseUrl` never applies to. */
 const RELATIVE_SPECIFIER = /^\.\.?(?:$|[\\/])/;
@@ -68,6 +73,8 @@ export type CreateImportResolverOptions = {
   aliases?: Record<string, string[]>;
   /** Absolute path to a tsconfig.json whose `compilerOptions.paths` and `baseUrl` should layer in. */
   tsconfigPath?: string;
+  /** Overrides every tsconfig's `moduleSuffixes`. */
+  moduleSuffixes?: string[];
   /**
    * Workspace graph. When provided, each package's `package.json#exports` map
    * contributes a resolver layer between tsconfig paths and Node `require.resolve`.
@@ -87,6 +94,8 @@ export type CreateImportResolverOptions = {
 export function createImportResolver(opts: CreateImportResolverOptions): ResolveImport {
   const configEntries = compileAliasMap(opts.aliases, opts.repoRoot);
   const tsconfigLayer = loadTsconfigLayer(opts.tsconfigPath, opts.repoRoot, opts.onWarning);
+  const suffixesFor = (owner: PackageAliasLayer | undefined): readonly string[] =>
+    opts.moduleSuffixes ?? owner?.moduleSuffixes ?? tsconfigLayer.moduleSuffixes ?? NO_SUFFIXES;
   const workspaceExportEntries: AliasEntry[] = opts.workspaceGraph
     ? buildWorkspaceExportEntries(opts.workspaceGraph)
     : [];
@@ -134,19 +143,26 @@ export function createImportResolver(opts: CreateImportResolverOptions): Resolve
 
   function resolveUncached(fromDir: string, spec: string): string | null {
     const owner = ownerLayerFor(fromDir);
-    const aliased = resolveAliasEntries([configEntries, owner?.entries ?? [], tsconfigLayer.entries], spec);
+    const suffixes = suffixesFor(owner);
+    const aliased = resolveAliasEntries([configEntries, owner?.entries ?? [], tsconfigLayer.entries], spec, suffixes);
     if (aliased) return aliased;
 
     if (!RELATIVE_SPECIFIER.test(spec) && !isAbsolute(spec)) {
       // A Set: the root tsconfig's baseUrl is not probed twice when it is the member's own.
       for (const baseUrlDir of new Set([owner?.baseUrlDir, tsconfigLayer.baseUrlDir])) {
-        const hit = baseUrlDir ? tryFileWithExtensions(pathResolve(baseUrlDir, spec)) : null;
+        const hit = baseUrlDir ? tryFileWithExtensions(pathResolve(baseUrlDir, spec), suffixes) : null;
         if (hit) return hit;
       }
     }
 
-    const exported = resolveAliasEntries([workspaceExportEntries], spec);
+    const exported = resolveAliasEntries([workspaceExportEntries], spec, suffixes);
     if (exported) return exported;
+
+    // Node resolves `./Button` to `Button.js` before a platform file is looked for, so look first.
+    if (suffixes.some((suffix) => suffix !== "") && (RELATIVE_SPECIFIER.test(spec) || isAbsolute(spec))) {
+      const platformFile = tryFileWithExtensions(pathResolve(fromDir, spec), suffixes);
+      if (platformFile) return platformFile;
+    }
 
     // Plain relative or bare resolution via Node. require.resolve doesn't try
     // TS/JSX/Vue extensions, so probe them after it fails, as
@@ -163,7 +179,7 @@ export function createImportResolver(opts: CreateImportResolverOptions): Resolve
           // continue
         }
       }
-      for (const ext of FILE_EXTENSIONS) {
+      for (const ext of withSuffixes(suffixes)) {
         try {
           return requireFromRepo.resolve(`${spec}${ext}`, { paths: [fromDir, opts.repoRoot] });
         } catch {
@@ -172,7 +188,7 @@ export function createImportResolver(opts: CreateImportResolverOptions): Resolve
       }
       // Node only resolves a directory to `index.js`/`.json`/`.node`, so probe
       // the other extensions too (`import "./modal"` → `modal/index.jsx`).
-      for (const ext of FILE_EXTENSIONS) {
+      for (const ext of withSuffixes(suffixes)) {
         try {
           return requireFromRepo.resolve(`${spec}/index${ext}`, { paths: [fromDir, opts.repoRoot] });
         } catch {
@@ -186,7 +202,7 @@ export function createImportResolver(opts: CreateImportResolverOptions): Resolve
         const segments = spec.split("/");
         const basename = segments[segments.length - 1];
         if (basename) {
-          for (const ext of FILE_EXTENSIONS) {
+          for (const ext of withSuffixes(suffixes)) {
             try {
               return requireFromRepo.resolve(`${spec}/${basename}${ext}`, {
                 paths: [fromDir, opts.repoRoot],
@@ -218,22 +234,33 @@ function loadTsconfigLayer(
   tsconfigPath: string | undefined,
   repoRoot: string,
   onWarning?: (message: string) => void,
-): { entries: AliasEntry[]; baseUrlDir: string | undefined } {
-  if (!tsconfigPath) return { entries: [], baseUrlDir: undefined };
-  const { entries, baseUrlDir, warnings } = loadTsconfigChain(tsconfigPath, repoRoot);
+): { entries: AliasEntry[]; baseUrlDir: string | undefined; moduleSuffixes: string[] | undefined } {
+  if (!tsconfigPath) return { entries: [], baseUrlDir: undefined, moduleSuffixes: undefined };
+  const { entries, baseUrlDir, moduleSuffixes, warnings } = loadTsconfigChain(tsconfigPath, repoRoot);
   if (onWarning) for (const w of warnings) onWarning(w);
-  return { entries, baseUrlDir };
+  return { entries, baseUrlDir, moduleSuffixes };
+}
+
+/** Each extension with each module suffix before it: `.ios.tsx`, `.native.tsx`, `.tsx`, `.ios.ts`, … */
+function withSuffixes(suffixes: readonly string[]): string[] {
+  return FILE_EXTENSIONS.flatMap((ext) => suffixes.map((suffix) => `${suffix}${ext}`));
+}
+
+/** A path that spells a source extension, with each suffix before it (`Button.ios.js`, `Button.js`); any other path as it is. */
+function suffixedSpellings(absPath: string, suffixes: readonly string[]): string[] {
+  const ext = FILE_EXTENSIONS.find((e) => absPath.endsWith(e));
+  return ext === undefined ? [absPath] : suffixes.map((suffix) => `${absPath.slice(0, -ext.length)}${suffix}${ext}`);
 }
 
 /** The first existing file named by a matching alias entry, layers in order. */
-function resolveAliasEntries(layers: AliasEntry[][], spec: string): string | null {
+function resolveAliasEntries(layers: AliasEntry[][], spec: string, suffixes: readonly string[]): string | null {
   for (const entries of layers) {
     for (const entry of entries) {
       const m = entry.pattern.exec(spec);
       if (!m) continue;
       const wildcard = m[1] ?? "";
       for (const target of entry.targets) {
-        const hit = tryFileWithExtensions(pathResolve(entry.base, target.replace(/\*/g, wildcard)));
+        const hit = tryFileWithExtensions(pathResolve(entry.base, target.replace(/\*/g, wildcard)), suffixes);
         if (hit) return hit;
       }
     }
@@ -248,17 +275,20 @@ function resolveAliasEntries(layers: AliasEntry[][], spec: string): string | nul
  * convention also used by some React Native projects: `./avatar` resolves to
  * `./avatar/avatar.tsx`). Returns null when none of them is a file.
  */
-function tryFileWithExtensions(absPath: string): string | null {
+function tryFileWithExtensions(absPath: string, suffixes: readonly string[]): string | null {
   if (!isAbsolute(absPath)) return null;
-  if (isFile(absPath)) return absPath;
-  for (const twin of tsSourceSpellings(absPath)) {
-    if (isFile(twin)) return twin;
+  for (const spelled of suffixedSpellings(absPath, suffixes)) {
+    if (isFile(spelled)) return spelled;
+    for (const twin of tsSourceSpellings(spelled)) {
+      if (isFile(twin)) return twin;
+    }
   }
-  for (const ext of FILE_EXTENSIONS) {
+  const extensions = withSuffixes(suffixes);
+  for (const ext of extensions) {
     const withExt = absPath + ext;
     if (isFile(withExt)) return withExt;
   }
-  for (const ext of FILE_EXTENSIONS) {
+  for (const ext of extensions) {
     const indexPath = pathResolve(absPath, `index${ext}`);
     if (isFile(indexPath)) return indexPath;
   }
@@ -267,7 +297,7 @@ function tryFileWithExtensions(absPath: string): string | null {
   const segments = absPath.split(/[\\/]/);
   const basename = segments[segments.length - 1];
   if (basename) {
-    for (const ext of FILE_EXTENSIONS) {
+    for (const ext of extensions) {
       const basenamePath = pathResolve(absPath, `${basename}${ext}`);
       if (isFile(basenamePath)) return basenamePath;
     }

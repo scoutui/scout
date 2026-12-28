@@ -168,4 +168,25 @@ export const TARGETS: Target[] = [
       },
     ],
   },
+  {
+    // A React Native app (Expo) with 155 platform files: `.ios`, `.android`,
+    // `.native` and `.web` siblings of the plain module. The iOS scan reads
+    // `moduleSuffixes` from the repo's own iOS tsconfig, so `./Button` resolves
+    // as the iOS build does; react-native's primitives (View, Text…) are
+    // recorded as that package's components.
+    name: "bluesky-social-app",
+    repo: "bluesky-social/social-app",
+    // `--ignore-scripts` skips native module and patch-package setup; the scan needs no codegen.
+    install: "pnpm install --frozen-lockfile --ignore-scripts",
+    scans: [
+      {
+        cwd: ".",
+        repoId: "bluesky-social/social-app-ios",
+        include: ["src/**/*.{ts,tsx}"],
+        // Extends tsconfig.json (the `#/*` alias) with moduleSuffixes [".ios", ".native", ""].
+        tsconfigPath: "tsconfig.check.ios.json",
+        tokenSecret: "SCOUTUI_TOKEN_BLUESKY_SOCIAL_APP_IOS",
+      },
+    ],
+  },
 ];
