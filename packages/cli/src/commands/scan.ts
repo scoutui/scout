@@ -5,11 +5,10 @@ import { statSync } from "node:fs";
 import { loadConfig, ConfigError } from "../config/loader.js";
 import { createLazyResolver, findPackageRoot } from "../barrels/lazy-resolver.js";
 import { buildLocalIndex } from "../local-index/index.js";
-import { adapterFor } from "../adapters/registry.js";
-import type { FileRef, ScanServices } from "../adapters/adapter.js";
+import { ADAPTERS, adapterFor, isScannable, parseFile } from "../adapters/registry.js";
+import type { FileRef, LibraryContext, ScanServices } from "../adapters/adapter.js";
 import type { LocalDefinition } from "../local-index/types.js";
-import { isParsable, parseByExt, syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
-import { emitVueFile } from "../emit-vue-file.js";
+import { syntaxErrorWarning, type ParsedFile } from "../parse-by-ext.js";
 import {
   angularDefinitions,
   buildAngularSelectorIndex,
@@ -81,7 +80,6 @@ import {
 } from "../workspace/index.js";
 import { createBoundedDefinitionResolver } from "../walker/bounded-definition-resolver.js";
 import { isInstalledPackage } from "../walker/installed-package.js";
-import { loadGlobalComponents, detectAutoImportFramework } from "../scan/global-components.js";
 import { type DiagnosticCollector, createDiagnosticCollector } from "../diagnostic.js";
 import { buildScanStats, type ScanStats } from "../artifact/scan-stats.js";
 import { validateArtifact, type AttributionTarget, type DeclaredPropApi, type ScanArtifact } from "@scoutui/scan-format";
@@ -478,37 +476,13 @@ export async function scanRepository(input: {
   // parse per file.
   const graphBuilder = createGraphBuilder({ moduleResolver: resolveImport, repoRoot: cfg.configDir });
 
-  // The generated GlobalComponents declaration (Nuxt and unplugin-vue-components
-  // write one) lists globally available Vue components. Problems with it become
-  // diagnostics, not failures.
-  const autoImports = loadGlobalComponents(cfg.configDir);
-  if (autoImports !== null) {
-    for (const s of autoImports.stale) {
-      collector.emit({
-        code: "auto-import-stale-entry",
-        severity: "warning",
-        filePath: autoImports.declarationPath,
-        componentName: s.componentName,
-        // s.target is absolute; the artefact stores repo-relative POSIX paths
-        // so it stays portable across machines.
-        target: posixPath(relative(outputRoot, s.target)),
-      });
-    }
-  } else {
-    const framework = detectAutoImportFramework(cfg.configDir);
-    if (framework !== null) {
-      const missing = {
-        code: "auto-import-manifest-missing",
-        severity: "warning",
-        filePath: framework.expectedPath,
-        detail:
-          "This Nuxt app hasn't been prepared, so auto-imported components aren't counted. Run npx nuxt prepare and scan again.",
-      } as const;
-      collector.emit(missing);
-      // Surface at scan time, not only in the artifact.
-      log.warn(formatWarning(missing));
-    }
-  }
+  const libraryContext: LibraryContext = {
+    scanRoot: cfg.configDir,
+    outputRoot,
+    emitDiagnostic: (d) => collector.emit(d),
+    warn: (d) => log.warn(formatWarning(d)),
+  };
+  const libraryServices: Partial<ScanServices> = Object.assign({}, ...ADAPTERS.map((adapter) => adapter.indexLibraries?.(libraryContext)));
 
   // Angular files wait until every file's selectors and NgModules are known: a
   // template names its components by selector, and what it can see by scope.
@@ -530,12 +504,12 @@ export async function scanRepository(input: {
     }
     return major;
   };
-  const scanServices: ScanServices = { reactMajorFor };
+  const scanServices: ScanServices = { ...libraryServices, reactMajorFor };
 
   // ── Phase 1: read + parse + emit local definitions ──────────────────────
   let filesScanned = 0;
   for (const file of files) {
-    if (!isParsable(file)) {
+    if (!isScannable(file)) {
       parseProgress.tick();
       continue;
     }
@@ -558,7 +532,7 @@ export async function scanRepository(input: {
     }
     let parsed: ParsedFile;
     try {
-      parsed = parseByExt(file, source, reportSyntaxErrors);
+      parsed = parseFile(file, source, reportSyntaxErrors);
     } catch (err) {
       collector.emit({
         code: "file-not-parsed",
@@ -601,19 +575,6 @@ export async function scanRepository(input: {
         imports: importsOf(parsed.ast),
         importedModules: importedModulesOf(parsed.ast),
       });
-    } else if (parsed.kind === "vue") {
-      try {
-        emitVueFile({
-          graphBuilder,
-          graphKey: relPath,
-          definitionPath: outRel,
-          parsed,
-          onDefinitions: (definitions) => localDefs.push(...definitions),
-          ...(autoImports !== null ? { resolveAutoImport: autoImports.lookup } : {}),
-        });
-      } catch (err) {
-        log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
-      }
     } else {
       const fileRef: FileRef = { graphKey: relPath, definitionPath: outRel, source, parsed };
       const adapter = adapterFor(fileRef);
@@ -624,7 +585,7 @@ export async function scanRepository(input: {
           localDefs.push(...indexed.definitions);
         }
         try {
-          adapter.emit(fileRef, graphBuilder, scanServices);
+          adapter.emit(fileRef, graphBuilder, scanServices, (definitions) => localDefs.push(...definitions));
         } catch (err) {
           log.warn(`Couldn't finish reading ${file} (${errorMessage(err)}), so some uses in it may be missing.`, errorStack(err));
         }
@@ -922,7 +883,7 @@ export async function scanRepository(input: {
     tagEvidence: tagEvidenceSources({
       localIndex,
       cemIndex,
-      globalComponents: autoImports,
+      globalComponents: scanServices.globalComponents ?? null,
       tagMapIndex,
       resolveTarget,
       outputRoot,

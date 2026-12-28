@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FrameworkAdapter } from "../../../src/adapters/adapter.js";
-import { ADAPTERS, adapterExtensions, adapterFor, isEntryPointPath } from "../../../src/adapters/registry.js";
-import { isParsable, parseByExt } from "../../../src/parse-by-ext.js";
+import { ADAPTERS, adapterById, adapterFor, isEntryPointPath, isScannable, parseFile, readsPackageApi } from "../../../src/adapters/registry.js";
+import { parseByExt } from "../../../src/parse-by-ext.js";
 
 const fileRef = (path: string, source: string) => ({ graphKey: path, definitionPath: path, source, parsed: parseByExt(path, source) });
 
@@ -22,12 +22,8 @@ describe("adapter registry", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("reads only extensions the parser can parse", () => {
-    for (const ext of adapterExtensions()) expect(isParsable(`file${ext}`)).toBe(true);
-  });
-
   it("has every optional member called by at least one adapter, so no member is speculative", () => {
-    const optional: (keyof FrameworkAdapter)[] = ["indexLocal", "isEntryPoint"];
+    const optional: (keyof FrameworkAdapter)[] = ["indexLibraries", "indexLocal", "isEntryPoint", "normalisePropName"];
     for (const member of optional) expect(ADAPTERS.some((a) => a[member] !== undefined), member).toBe(true);
   });
 
@@ -36,8 +32,40 @@ describe("adapter registry", () => {
     expect(adapterFor(fileRef("src/util.js", "export const x = 1;"))?.manifest.id).toBe("react");
   });
 
-  it("leaves a Vue single-file component to the Vue path", () => {
-    expect(adapterFor(fileRef("src/Button.vue", "<template><button /></template>"))).toBeUndefined();
+  it("hands a Vue single-file component to the Vue adapter", () => {
+    expect(adapterFor(fileRef("src/Button.vue", "<template><button /></template>"))?.manifest.id).toBe("vue");
+  });
+
+  it("gives each extension to one adapter, which parses it", () => {
+    const owners = ADAPTERS.flatMap((a) => a.manifest.extensions);
+    expect(new Set(owners).size).toBe(owners.length);
+    expect(parseFile("src/A.tsx", "export const A = () => <div/>;").kind).toBe("babel");
+    expect(parseFile("src/A.vue", "<template><div/></template>").kind).toBe("vue");
+    expect(parseFile("src/A.svelte", "<div/>").kind).toBe("unsupported");
+  });
+
+  it("scans the files some adapter parses, and no others", () => {
+    for (const path of ["a.tsx", "a.ts", "a.jsx", "a.js", "a.mts", "a.mjs", "a.cts", "a.cjs", "a.vue"]) expect(isScannable(path), path).toBe(true);
+    for (const path of ["a.svelte", "a.html", "a.css"]) expect(isScannable(path), path).toBe(false);
+  });
+
+  it("finds an adapter by a component row's framework", () => {
+    expect(adapterById("vue")?.manifest.id).toBe("vue");
+    expect(adapterById("angular")).toBeUndefined();
+    expect(adapterById(undefined)).toBeUndefined();
+  });
+
+  it("applies the shared package-API readers by framework", () => {
+    expect(readsPackageApi("react", "prop-types")).toBe(true);
+    expect(readsPackageApi("vue", "props-option")).toBe(true);
+    expect(readsPackageApi("vue", "prop-types")).toBe(false);
+    expect(readsPackageApi("vue", "wrapper-events")).toBe(false);
+    expect(readsPackageApi("angular", "wrapper-tags")).toBe(false);
+  });
+
+  it("normalises written prop names for Vue only", () => {
+    expect(adapterById("vue")?.normalisePropName?.("foo-bar")).toBe("fooBar");
+    expect(adapterById("react")?.normalisePropName).toBeUndefined();
   });
 
   it("asks the adapters which files are framework entry points", () => {
