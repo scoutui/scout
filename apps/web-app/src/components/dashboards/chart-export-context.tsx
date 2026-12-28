@@ -1,17 +1,19 @@
 "use client";
 import { createContext, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import type { ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
+import type { LineSlots } from "@/lib/dashboard-chart-data";
 
 /**
- * A chart as its page shows it: its config, its whole view, the range on screen, the search its table narrows it to,
- * the line shown on its own and its components' paths by cohortKey, which tell same-named components apart.
+ * A chart as its page shows it: its config, its whole view, the range on screen, the line shown on its own, the lines
+ * ticked to draw (undefined for the config's own) and its components' paths by cohortKey, which tell same-named
+ * components apart.
  */
 export type ShownChart = {
   config: DashboardConfig;
   view: DashboardView;
   range: ChartRange;
-  query: string;
   shown: string | null;
+  lines: LineSlots | undefined;
   paths?: Readonly<Record<string, string>> | undefined;
 };
 
@@ -27,13 +29,13 @@ export function ChartExportProvider({ title, children }: { title: string; childr
 }
 
 /** Offers a chart for export while it's on screen inside a `ChartExportProvider`. */
-export function useShowChart({ config, view, range, query, shown, paths }: ShownChart): void {
+export function useShowChart({ config, view, range, shown, lines, paths }: ShownChart): void {
   const show = useContext(ChartExportContext)?.show;
   useEffect(() => {
     if (!show) return;
-    show({ config, view, range, query, shown, paths });
+    show({ config, view, range, shown, lines, paths });
     return () => show(null);
-  }, [show, config, view, range, query, shown, paths]);
+  }, [show, config, view, range, shown, lines, paths]);
 }
 
 /** The chart on screen and the title to export it under, or null when no chart is shown. */

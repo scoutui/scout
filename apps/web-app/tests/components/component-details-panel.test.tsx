@@ -305,6 +305,17 @@ describe("ComponentDetailsPanel", () => {
     expect(screen.queryByRole("button", { name: "How this is counted" })).toBeNull();
   });
 
+  it("draws a migration's first four old parts and its replacement, and says how many more lines it leaves out", () => {
+    const migration = entry("g-button");
+    if (!migration) throw new Error("expected a migration");
+    const [old, replacement] = migration.series;
+    if (!old || !replacement) throw new Error("expected two series");
+    const parts = Array.from({ length: 7 }, (_, i) => ({ ...old, cohortKey: `record:p${i}`, label: `Part${i} · @acme/old` }));
+    panel({ entry: { ...migration, series: [...parts, replacement] } });
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Part0@acme/old370", "Part1@acme/old370", "Part2@acme/old370", "Part3@acme/old370", "Button@acme/new45", "3 more lines"]);
+    expect(screen.getByRole("img").getAttribute("aria-label")?.split(". ")).toHaveLength(5);
+  });
+
   it("names a record that covers a whole package behind an info button, which a press opens, a second press keeps open and Esc closes", async () => {
     panel({ row: { ...row, displayName: "Card" }, entry: entry("g-old") });
     expect(screen.getByRole("heading", { name: "Retirement" })).toBeInTheDocument();

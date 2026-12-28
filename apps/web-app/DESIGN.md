@@ -18,7 +18,7 @@ The interface is black, white, and grey, so any other colour on screen carries d
 
 - Green, orange, and red never stand alone: a word, icon, arrow, or sign says the same thing. They never tell ordinary lines or bars apart.
 - In a bar chart, every bar is teal, except a deprecated one, which is orange. `barColors` in [`dashboard-chart-data.ts`](src/lib/dashboard-chart-data.ts) does this.
-- In a chart over time, `lineColors` in the same file gives lines teal, violet, blue, berry, and orchid in turn. Those five have no fixed meaning. Deprecated lines are orange, Local is grey, and a tag keeps its own colour unless another line already has it.
+- A chart over time draws at most five lines, and `lineColors` in the same file gives each its own of teal, violet, blue, berry, and orchid, which it keeps while other lines are ticked or unticked. Those five have no fixed meaning. Deprecated lines are orange, Local is grey, and a tag keeps its own colour unless another line already has it.
 
 ## Spacing and size
 
@@ -50,7 +50,7 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 
 - Motion is small and shows what changed. There are no page transitions, staggered rows, or counting numbers.
 - A bare `transition-*` class has the shared speed and curve: 150ms, ease-out. Don't add `duration-*` or `ease-*`.
-- A chart's lines take 200ms to move to their new shape when the range or metric changes. They change at once for a search.
+- A chart's lines take 200ms to move to their new shape when the range or metric changes. They change at once when a tick draws or hides one.
 - `globals.css` turns every transition and animation off under reduced motion. Motion that a script starts has to check the setting itself.
 
 ## Icons

@@ -1,5 +1,5 @@
 import type { ChartRange, DashboardConfig, DashboardView } from "@scoutui/web-shared";
-import { barOrder, deprecatedOnlyKeys, expandRowShares, seriesToRows, shownSeries, visibleView } from "@/lib/dashboard-chart-data";
+import { barOrder, deprecatedOnlyKeys, expandRowShares, seriesToRows, visibleView } from "@/lib/dashboard-chart-data";
 import { DEPRECATED_ONLY, METRIC_LABEL } from "@/lib/dashboard-format";
 
 export type ExportTable = { columns: string[]; rows: string[][] };
@@ -11,10 +11,10 @@ function exportLabel(cohort: { cohortKey: string; label: string }, deprecatedOnl
 
 /**
  * The data a chart draws as a table: for a chart over time, one row per scan time inside `range` and one column per
- * series; for bars, one row per bar in the order the chart draws them, with its uses and its share of them. A chart over time has a column only for each
- * series it draws, as `shownSeries` gives them from `query` and `shown`.
+ * series; for bars, one row per bar in the order the chart draws them, with its uses and its share of them. A chart over time has a column for
+ * every series, drawn or not, or only for `shown`, the series shown on its own.
  */
-export function chartExportTable(config: DashboardConfig, view: DashboardView, range: ChartRange, query = "", shown: string | null = null): ExportTable {
+export function chartExportTable(config: DashboardConfig, view: DashboardView, range: ChartRange, shown: string | null = null): ExportTable {
   const deprecatedOnly = deprecatedOnlyKeys(config.cohorts);
   if (view.kind === "snapshot") {
     const total = view.points.reduce((sum, p) => sum + p.value, 0) || 1;
@@ -27,7 +27,7 @@ export function chartExportTable(config: DashboardConfig, view: DashboardView, r
   const share = config.metric === "share" || config.chartType === "stacked-share";
   const cell = (value: number) => (share ? `${(value * 100).toFixed(1)}%` : String(value));
   const { from } = visibleView(config, view, range);
-  const series = shownSeries(view.series, query, shown);
+  const series = shown === null ? view.series : view.series.filter((s) => s.cohortKey === shown);
   const keys = series.map((s) => s.cohortKey);
   const rows = seriesToRows(series).filter(({ ts }) => from === null || Number(ts) >= from);
   const values = config.chartType === "stacked-share" ? expandRowShares(rows, keys) : rows;
