@@ -220,6 +220,8 @@ export const DashboardConfigSchema = z.object({
   chartType: ChartTypeSchema,
   metric: DashboardMetricSchema,
   range: ChartRangeSchema.optional(),
+  // The cohortKeys a chart over time draws, one per colour slot, null for an empty slot. Absent: the first five.
+  lines: z.array(z.string().nullable()).max(5).optional(),
 });
 export type DashboardConfig = z.infer<typeof DashboardConfigSchema>;
 

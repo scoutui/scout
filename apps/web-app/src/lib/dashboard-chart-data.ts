@@ -53,25 +53,13 @@ export function visibleView<V extends DashboardView>(config: DashboardConfig, vi
 
 /**
  * The series whose label, or the package its label leaves out, holds `query`, ignoring case: a component's name or
- * package, a package or a tag. Null for a blank query or one nothing matches, so a chart searched for nothing still
- * draws every series.
+ * package, a package or a tag. Null for a blank query or one nothing matches.
  */
 export function searchedSeries<T extends { label: string; packageName?: string | undefined }>(series: readonly T[], query: string): T[] | null {
   const needle = query.trim().toLowerCase();
   if (needle === "") return null;
   const matched = series.filter((s) => s.label.toLowerCase().includes(needle) || (s.packageName?.toLowerCase().includes(needle) ?? false));
   return matched.length === 0 ? null : matched;
-}
-
-/** The series a chart over time draws: the one shown on its own, `shown`, or else those `query` matches, or else every series. */
-export function shownSeries<T extends { cohortKey: string; label: string }>(series: readonly T[], query: string, shown: string | null): T[] {
-  if (shown !== null) return series.filter((s) => s.cohortKey === shown);
-  return searchedSeries(series, query) ?? [...series];
-}
-
-/** A chart over time drawing only the series `shownSeries` gives; any other view as it is. */
-export function shownView<V extends DashboardView>(view: V, query: string, shown: string | null): V {
-  return view.kind === "series" ? { ...view, series: shownSeries(view.series, query, shown) } : view;
 }
 
 /** One x tick per distinct day (the day's first scan), in epoch ms for the numeric time axis. */
@@ -243,7 +231,8 @@ export function drawnChartCohorts(view: DashboardView): Array<ChartCohort & { la
 
 /**
  * A chart's saved cohorts in saved order, each with the colour and role of its
- * drawn cohort. A saved cohort the view doesn't draw keeps its place with no colour.
+ * drawn cohort, then any drawn cohort none of them names. A saved cohort the view doesn't
+ * draw keeps its place with no colour.
  * A governance chart's selectors name none of the series it draws, so those come
  * alone, in drawn order.
  */
@@ -263,12 +252,140 @@ export function barColors(cohorts: ChartCohort[]): Map<string, string> {
   return new Map(cohorts.map((c) => [c.cohortKey, c.role === "deprecated" ? DEPRECATED : "var(--viz-primary)"]));
 }
 
+/** The most lines a chart over time draws. */
+export const LINE_LIMIT = 5;
+
 /**
- * Each line's colour in a chart over time, by cohortKey, from `cohorts` in saved order. Deprecated, Local and
- * tags come first, as `ownColors` gives them. The other lines take the chart colours none of those wears, then the
- * rest, in turn, so beside deprecated and Local lines a colour repeats only from the sixth line.
+ * The lines a chart over time draws, one cohortKey per colour slot and null for an empty one. Slot n draws in
+ * `CHART_ORDER[n]`, but a deprecated or Local line holds a slot and keeps its own colour.
  */
-export function lineColors(cohorts: ChartCohort[]): Map<string, string> {
+export type LineSlots = readonly (string | null)[];
+
+/**
+ * The slots a chart over time draws with `lines` saved: a key no longer in `cohorts` leaves its slot empty. With no
+ * `lines`, or none still drawn, the first five cohorts, a successor among the rest in place of the fifth, each in the
+ * colour `turnColors` gives it. A chart of five or fewer draws every cohort: one with no slot takes an empty one,
+ * a tag first in its own colour's.
+ */
+export function lineSlots(cohorts: readonly ChartCohort[], lines: LineSlots | undefined): (string | null)[] {
+  const keys = new Set(cohorts.map((c) => c.cohortKey));
+  const saved = Array.from({ length: LINE_LIMIT }, (_, n) => lines?.[n] ?? null);
+  const slots = saved.map((key, n) => (key !== null && keys.has(key) && saved.indexOf(key) === n ? key : null));
+  if (slots.every((key) => key === null)) return defaultSlots(cohorts);
+  if (cohorts.length <= LINE_LIMIT) {
+    const undrawn = cohorts.filter((c) => !slots.includes(c.cohortKey));
+    for (const c of [...undrawn.filter((c) => ownSlot(c) >= 0), ...undrawn.filter((c) => ownSlot(c) < 0)]) {
+      slots[freeSlot(slots, c)] = c.cohortKey;
+    }
+  }
+  return slots;
+}
+
+/**
+ * The cohorts of a chart over time that take lines, of `cohorts` in saved order, and whether its table ticks which of
+ * them are drawn. Past LINE_LIMIT cohorts, one that isn't among the `drawn` cohorts takes no line; the table ticks
+ * when more than LINE_LIMIT take lines.
+ */
+export function chartLines(cohorts: readonly ChartCohort[], drawn: readonly ChartCohort[]): { cohorts: ChartCohort[]; ticks: boolean } {
+  const keys = new Set(drawn.map((c) => c.cohortKey));
+  const lined = cohorts.length > LINE_LIMIT ? cohorts.filter((c) => keys.has(c.cohortKey)) : [...cohorts];
+  return { cohorts: lined, ticks: lined.length > LINE_LIMIT };
+}
+
+/** The cohortKeys a chart over time draws, in `cohorts`' order. */
+export function drawnKeys(cohorts: readonly ChartCohort[], lines: LineSlots | undefined): string[] {
+  const slots = lineSlots(cohorts, lines);
+  return cohorts.filter((c) => slots.includes(c.cohortKey)).map((c) => c.cohortKey);
+}
+
+/**
+ * Each drawn line's colour in a chart over time, by cohortKey, in `cohorts`' order: orange for deprecated, grey for
+ * Local, and otherwise the chart colour of its slot in `lineSlots`.
+ */
+export function lineColors(cohorts: ChartCohort[], lines?: LineSlots): Map<string, string> {
+  const slots = lineSlots(cohorts, lines);
+  const colors = new Map<string, string>();
+  for (const c of cohorts) {
+    const n = slots.indexOf(c.cohortKey);
+    const color = n < 0 ? undefined : (fixedColor(c) ?? CHART_ORDER[n]);
+    if (color) colors.set(c.cohortKey, color);
+  }
+  return colors;
+}
+
+/**
+ * `lines` with `key` ticked or unticked. Unticking empties its slot, unless it's the last line drawn. Ticking puts it
+ * in an empty slot, a tag in its own colour's when that's empty, or changes nothing when all five are full.
+ */
+export function tickLine(cohorts: readonly ChartCohort[], lines: LineSlots | undefined, key: string): (string | null)[] {
+  const slots = lineSlots(cohorts, lines);
+  const at = slots.indexOf(key);
+  if (at >= 0) {
+    if (slots.filter((k) => k !== null).length > 1) slots[at] = null;
+    return slots;
+  }
+  const cohort = cohorts.find((c) => c.cohortKey === key);
+  const free = cohort ? freeSlot(slots, cohort) : -1;
+  if (free >= 0) slots[free] = key;
+  return slots;
+}
+
+/** The key of a stacked chart's band that holds every series it doesn't draw. */
+export const OTHERS_KEY = "others";
+
+/** The name and colour of a stacked chart's band that holds every series it doesn't draw. */
+export const OTHERS = { label: "Everything else", color: "var(--viz-other)" };
+
+/**
+ * A stacked chart's bands, bottom first: the `drawn` series in `series`' order, then, when some of `series` aren't
+ * drawn, an Everything else band, keyed `OTHERS_KEY`, holding their sum at each scan. `expandRowShares` over the bands
+ * divides over every series.
+ */
+export function stackBands(series: readonly CohortSeries[], drawn: readonly string[]): CohortSeries[] {
+  const shown = series.filter((s) => drawn.includes(s.cohortKey));
+  const rest = series.filter((s) => !drawn.includes(s.cohortKey));
+  if (rest.length === 0) return shown;
+  const points = seriesToRows([...series]).map(({ t, ...row }) => ({ t: String(t), value: rest.reduce((sum, s) => sum + (Number(row[s.cohortKey]) || 0), 0) }));
+  return [...shown, { cohortKey: OTHERS_KEY, label: OTHERS.label, color: "", points }];
+}
+
+/**
+ * The slots a chart over time draws with none saved: the first five cohorts, a successor among the rest in place of
+ * the fifth. Each line takes the slot of the colour `turnColors` gives it; deprecated and Local lines take the slots
+ * left, in order.
+ */
+function defaultSlots(cohorts: readonly ChartCohort[]): (string | null)[] {
+  const first = cohorts.slice(0, LINE_LIMIT);
+  const successor = first.some((c) => c.role === "successor") ? undefined : cohorts.find((c) => c.role === "successor");
+  const five = successor ? [...first.slice(0, -1), successor] : first;
+  const colors = turnColors(five);
+  const slots: (string | null)[] = Array.from({ length: LINE_LIMIT }, () => null);
+  const left: ChartCohort[] = [];
+  for (const c of five) {
+    const n = CHART_ORDER.indexOf(colors.get(c.cohortKey) ?? "");
+    if (n >= 0 && slots[n] === null) slots[n] = c.cohortKey;
+    else left.push(c);
+  }
+  for (const c of left) slots[slots.indexOf(null)] = c.cohortKey;
+  return slots;
+}
+
+/** The slot of a tag's own colour, or -1 for any other cohort. */
+function ownSlot(c: ChartCohort): number {
+  return CHART_ORDER.indexOf(paletteToken(c.color) ?? "");
+}
+
+/** The empty slot `c` takes: its own colour's when that's empty, else the first empty one, or -1 when all are full. */
+function freeSlot(slots: readonly (string | null)[], c: ChartCohort): number {
+  const own = ownSlot(c);
+  return own >= 0 && slots[own] === null ? own : slots.indexOf(null);
+}
+
+/**
+ * Each line's colour by cohortKey, from `cohorts` in saved order. Deprecated, Local and tags come first, as
+ * `ownColors` gives them. The other lines take the chart colours none of those wears, then the rest, in turn.
+ */
+function turnColors(cohorts: readonly ChartCohort[]): Map<string, string> {
   const colors = ownColors(cohorts);
   const free = CHART_ORDER.filter((color) => ![...colors.values()].some((placed) => looksAlike(placed, color)));
   const turn = [...free, ...CHART_ORDER.filter((color) => !free.includes(color))];
@@ -285,7 +402,7 @@ export function lineColors(cohorts: ChartCohort[]): Map<string, string> {
  * The colours cohorts own, by cohortKey: deprecated is orange and Local grey, then each tag, in order, keeps its
  * colour unless a colour already placed looks like it.
  */
-function ownColors(cohorts: ChartCohort[]): Map<string, string> {
+function ownColors(cohorts: readonly ChartCohort[]): Map<string, string> {
   const colors = new Map<string, string>();
   for (const c of cohorts) {
     const fixed = fixedColor(c);
