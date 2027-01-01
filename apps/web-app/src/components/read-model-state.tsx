@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { RecheckWhilePreparing, RefreshPageWhilePreparing } from "@/components/refresh-while-preparing";
 import { cn } from "@/lib/utils";
 import { type Crumb, PageHeader } from "@/components/ui/page-header";
+import { ContextBar, type ContextBarProps } from "@/components/nav/context-bar";
 
 const RETRY_GUIDE = "https://scoutui.dev/docs/guides/deploy-the-dashboard#retry-scans-that-failed-to-rebuild";
 
@@ -18,6 +19,8 @@ type PageHeading = { title: string; crumbs?: readonly Crumb[] };
 
 type Props = ReadModelUnavailable & {
   heading?: PageHeading;
+  /** The repo or package the page is about, whose bar takes the heading's place. */
+  subject?: Pick<ContextBarProps, "kind" | "name" | "children">;
   /** Shown inside a page, in place of a section or beside it. */
   embedded?: boolean;
   /** Shown beside stored numbers that the page still displays. */
@@ -146,7 +149,7 @@ export function SkippedScansNotice({ fallbacks = [], gaps = [], ownPage = false,
   );
 }
 
-export function ReadModelState({ state, scans, retryable, heading, embedded = false, besideNumbers = false, refresh }: Props) {
+export function ReadModelState({ state, scans, retryable, heading, subject, embedded = false, besideNumbers = false, refresh }: Props) {
   const failed = state !== "preparing";
   const Icon = failed ? CircleX : Clock;
   const title = besideNumbers && failed ? "Numbers may be out of date" : readModelTitle(state);
@@ -165,14 +168,14 @@ export function ReadModelState({ state, scans, retryable, heading, embedded = fa
 
   return (
     <div className="min-w-0 space-y-6">
-      {heading ? (
+      {subject ? <ContextBar {...subject} /> : heading ? (
         <PageHeader title={heading.title} crumbs={heading.crumbs} />
       ) : null}
       <div role={failed ? undefined : "status"}>
         <EmptyState
           icon={<Icon aria-hidden className={cn("size-6", failed && "text-status-err")} />}
           title={title}
-          titleAs={heading ? "h2" : "h1"}
+          titleAs={heading || subject ? "h2" : "h1"}
           description={text}
           action={scans.length || retryLink ? (
             <div className="space-y-3 text-sm">

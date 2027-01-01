@@ -94,13 +94,13 @@ describe("ComponentsTable", () => {
   });
 
   it.each<[string, number, boolean, number]>([
-    ["a short typical name keeps 14rem", 10, false, 10 + 14],
-    ["a 29-character typical name, beside a Change column", 29, true, 16 + 29 * 0.48 + 1.5],
-    ["a long typical name stops at 22rem", 47, false, 10 + 22],
+    ["a short typical name keeps 14rem", 10, false, 5 + 14],
+    ["a 29-character typical name, beside a Change column", 29, true, 11 + 29 * 0.48 + 1.5],
+    ["a long typical name stops at 22rem", 47, false, 5 + 22],
   ])("leaves Package the table's width less the fixed columns and Component's room: %s", (_title, nameChars, change, reserved) => {
     render(<ComponentsTable repoId="r1" rows={[row]} nameChars={nameChars} marks={change ? { c1: { kind: "changed", delta: 2 } } : undefined} />);
     const width = screen.getByRole("columnheader", { name: "Package" }).style.width;
-    expect(Number(/calc\(100cqw - ([\d.]+)rem\)/.exec(width)?.[1])).toBeCloseTo(reserved);
+    expect(Number(/calc\(100cqw - ([\d.]+)rem - var\(--uses-width\)\)/.exec(width)?.[1])).toBeCloseTo(reserved);
   });
 
   it("makes Component's room for the 95th percentile of name lengths, not the longest", () => {
@@ -289,12 +289,12 @@ describe("ComponentsTable", () => {
     const rowOf = (el: HTMLElement) => el.closest("tr") as HTMLElement;
 
     const headers = () =>
-      screen.getAllByRole("columnheader").map((h) => ({ name: h.textContent, width: /^[\d.]+rem$/.test(h.style.width) ? h.style.width : undefined }));
+      screen.getAllByRole("columnheader").map((h) => ({ name: h.textContent, width: /^([\d.]+rem|var\(--uses-width\))$/.test(h.style.width) ? h.style.width : undefined }));
     const FOUR = [
       { name: "Component", width: undefined },
       { name: "Package", width: undefined },
       { name: "Files", width: "5rem" },
-      { name: "Uses", width: "5rem" },
+      { name: "Uses", width: "var(--uses-width)" },
     ];
     const cells = (tr: HTMLElement) => within(tr).getAllByRole("cell");
     const usesCell = (tr: HTMLElement) => cells(tr).at(3) as HTMLElement;
@@ -466,5 +466,29 @@ describe("ComponentsTable", () => {
       const ghostTier = within(rowOf(screen.getByText("HeldGhost"))).getByText(/^uses/).parentElement as HTMLElement;
       expect(ghostTier.textContent).toBe("0 uses");
     });
+  });
+});
+
+describe("ComponentsTable usage bar", () => {
+  const rows: ComponentRow[] = [
+    { ...row, componentId: "c1", displayName: "Half", occurrenceCount: 5, deprecated: false },
+    { ...row, componentId: "c2", displayName: "Old", occurrenceCount: 2, deprecated: true },
+  ];
+  const bar = (name: string) => (screen.getByText(name).closest("tr") as HTMLElement).querySelector("[data-usage-bar]");
+  const fill = (name: string) => bar(name)?.firstElementChild as HTMLElement;
+
+  it("draws each row's uses against the given largest count, teal or orange, hidden from screen readers", () => {
+    render(<ComponentsTable repoId="r1" rows={rows} maxUses={10} />);
+    expect(bar("Half")).toHaveAttribute("aria-hidden", "true");
+    expect(fill("Half").style.width).toBe("50%");
+    expect(fill("Half").className).toContain("bg-viz-primary");
+    expect(fill("Old").style.width).toBe("20%");
+    expect(fill("Old").className).toContain("bg-status-warn");
+  });
+
+  it("leaves the bar out of the changed view", () => {
+    render(<ComponentsTable repoId="r1" rows={rows} maxUses={10} marks={{ c1: { kind: "changed", delta: 2 } }} since="2026-09-01T00:00:00.000Z" />);
+    expect(bar("Half")).toBeNull();
+    expect(screen.getByRole("columnheader", { name: /^Change since 1 Sep/ })).toBeInTheDocument();
   });
 });

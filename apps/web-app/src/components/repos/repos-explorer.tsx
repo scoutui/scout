@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { GitCompareArrows, } from "lucide-react";
+import { ListFilter } from "lucide-react";
 import type { RepoSummary } from "@scoutui/web-shared";
 import { plural, repoDeltaMoved } from "@scoutui/web-shared/client";
 import { SearchInput } from "@/components/ui/search-input";
@@ -41,30 +41,33 @@ export function ReposExplorer({
   const filtering = text.trim().length > 0 || changedActive;
 
   return (
-    <div className="space-y-2">
+    <div>
       {/* The narrowed count sits at the right edge (`ml-auto`), so its
           appearing only fills the free gap and never moves the chip. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="-mt-2 flex flex-wrap items-center gap-2 pb-3 sm:-mt-3">
         <SearchInput
-          aria-label="Search repos by id, remote, or branch"
+          icon={ListFilter}
+          aria-label="Filter repos by id, remote, or branch"
           value={text}
           onValueChange={setText}
-          placeholder={`Search ${plural(rows.length, "repo")}…`}
-          className="w-full sm:w-70"
+          placeholder={`Filter ${plural(rows.length, "repo")}…`}
+          className="w-full sm:w-60"
         />
         {/* Counts repos that moved; pressing it again clears it. */}
         {movedCount > 0 ? (
           <StatusFilterChip
-            icon={GitCompareArrows}
+            quiet
+            className="max-sm:-ms-2.5"
             tone="neutral"
             label="Changed since previous scan"
+            idleText={`${movedCount.toLocaleString()} changed since previous scan`}
             count={movedCount}
             active={changedActive}
             onToggle={() => setQuery({ ...query, changed: !changedActive })}
           />
         ) : null}
-        {/* Only a narrowed count shows here: the total is in the page meta
-            and the placeholder. */}
+        {/* Only a narrowed count shows here: the total is in the
+            placeholder. */}
         {filtering ? (
           <span className="ml-auto hidden shrink-0 text-xs text-muted-foreground tabular-nums sm:inline">
             <span className="font-medium text-foreground">{filtered.length.toLocaleString()}</span> of {rows.length.toLocaleString()}

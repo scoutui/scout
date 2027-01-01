@@ -15,6 +15,7 @@ const buttonVariants = cva(
           "hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         destructive:
           "bg-destructive/6 text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] hover:bg-destructive/8 dark:bg-destructive/10 dark:hover:bg-destructive/15",
+        avatar: "avatar rounded-full border-0 text-xs font-normal",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {

@@ -1,10 +1,10 @@
 import { DashboardChart } from "@/components/dashboards/dashboard-chart";
 import { TextLink } from "@/components/ui/text-link";
-import { formatChange, formatChangeArrow, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
+import { formatReposAdded } from "@/lib/dashboard-format";
 import { hrefWithQuery } from "@/lib/query-string";
 import type { PackageUses } from "@/lib/package-uses";
 
-/** A package's uses now, their change since the chart starts, and the chart. */
+/** The chart of a package's uses, and how many repos joined since it starts. The count and change are in the page's bar. */
 export function PackageUsesSection({ packageName, uses, canChart }: {
   packageName: string;
   uses: PackageUses;
@@ -20,19 +20,7 @@ export function PackageUsesSection({ packageName, uses, canChart }: {
           <TextLink href={hrefWithQuery("/charts/new", [["package", packageName]])} className="text-xs">Open as chart</TextLink>
         ) : null}
       </div>
-      <p className="mb-2 flex flex-wrap items-baseline gap-x-3 text-xs/6 tabular-nums text-muted-foreground">
-        <span className="text-sm font-medium text-foreground">{uses.now.toLocaleString()}</span>
-        <span>
-          {uses.change === 0 ? "no change" : (
-            <>
-              <span aria-hidden>{formatChangeArrow(uses.change)}</span>
-              <span className="sr-only">{formatChange(uses.change)}</span>
-            </>
-          )}{" "}
-          since {formatShortDay(uses.since)}
-        </span>
-        {reposAdded ? <span>{reposAdded}</span> : null}
-      </p>
+      {reposAdded ? <p className="mb-2 text-xs/6 tabular-nums text-muted-foreground">{reposAdded}</p> : null}
       <DashboardChart title={`Uses of ${packageName} over time`} config={uses.config} view={uses.view} compact />
     </section>
   );

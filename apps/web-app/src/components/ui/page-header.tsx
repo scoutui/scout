@@ -9,6 +9,8 @@ export type Crumb = { href: string; label: string };
 
 type PageHeaderProps = {
   title: React.ReactNode;
+  /** Keeps the title for screen readers only, on a page the top bar already names. The facts take its place, on one row with the actions. */
+  titleHidden?: boolean;
   /** The pages this one sits under, outermost first. Below `sm` only the last shows, as a back link above the title. */
   crumbs?: readonly Crumb[] | undefined;
   /** Chips beside the title for the thing's own state, such as the Deprecated badge or a package's tags. */
@@ -30,7 +32,21 @@ type PageHeaderProps = {
  * The top of every page: a breadcrumb that ends in the h1 with its chips, the page's actions at the end of that line,
  * and a line of facts under it.
  */
-export function PageHeader({ title, crumbs = [], chips, actions, belowTitle, meta, warnings, children, className }: PageHeaderProps) {
+export function PageHeader({ title, titleHidden = false, crumbs = [], chips, actions, belowTitle, meta, warnings, children, className }: PageHeaderProps) {
+  if (titleHidden) {
+    return (
+      <header className={cn(meta || actions || children ? "-mt-2 space-y-2 sm:-mt-3" : "contents", className)}>
+        <h1 {...MAIN_HEADING} className="sr-only">{title}</h1>
+        {meta || actions ? (
+          <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-1 text-xs/6 tabular-nums text-muted-foreground">
+            {meta}
+            {actions ? <div className="ms-auto flex flex-wrap items-center gap-2">{actions}</div> : null}
+          </div>
+        ) : null}
+        {children}
+      </header>
+    );
+  }
   return (
     <header className={cn("space-y-2", className)}>
       <div className="flex min-h-8 flex-wrap items-center gap-2">

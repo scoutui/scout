@@ -48,13 +48,10 @@ describe("PackagesPage", () => {
     window.history.replaceState(null, "", "/packages");
   });
 
-  it.each([
-    [["@example/button"], "1 package"],
-    [["@example/button", "@example/card"], "2 packages"],
-  ])("counts %j as %s", async (names, count) => {
-    packageNames = names;
+  it("keeps its title for screen readers, since the top bar names the page on screen", async () => {
+    packageNames = ["@example/button"];
     render(await PackagesPage());
-    expect(screen.getByText(count, { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Packages" })).toHaveClass("sr-only");
   });
 
   it("tells the package list that an Editor can edit and a Viewer can't", async () => {

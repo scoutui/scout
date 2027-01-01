@@ -8,6 +8,7 @@ import { typing } from "@/components/component-detail/usage/usage-layout-hooks";
 import { DeprecatedBadge } from "@/components/deprecated-mark";
 import { ANNOUNCE_AFTER_MS, count, localLabel, marked, WrittenAs } from "@/components/grouped-search";
 import { PackageName } from "@/components/package-name";
+import { HoverLabel } from "@/components/ui/hover-label";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import { componentHref } from "@/lib/component-href";
@@ -15,7 +16,8 @@ import { CHART_KIND_LABEL } from "@/lib/dashboard-format";
 import { derivedChartHref } from "@/lib/derived-dashboards";
 import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { type ChartSummary, type ComponentRow, type RecordMatch, type SavedLists, searchEverything, type SummaryMatch } from "@/lib/identity-search";
-import { type ReadModelUnavailable, readModelTitle } from "@/lib/read-model-state";
+import { type Loaded, loadLists } from "@/lib/load-lists";
+import { hrefWithQuery } from "@/lib/query-string";
 import { componentAcrossReposHref } from "@/lib/package-facets";
 import { claimRecentPages, dropRecentPages, PAGE_KIND_LABEL, type RecentPage, recentHref, recentPages } from "@/lib/recent-pages";
 import { relativeTime } from "@/lib/relative-time";
@@ -25,8 +27,6 @@ import { cn } from "@/lib/utils";
 
 /** What the scans hold: components, packages and repos. */
 type ScanLists = [ComponentSummary[], PackageSummary[], RepoSummary[]];
-/** Lists search looks through, or the line that says why they can't be shown. */
-type Loaded<T> = { data: T } | { problem: string };
 
 /** A row of the list: the page it opens, and what it shows. `id` tells it from a row that opens the same page. */
 type Row = { href: string; id?: string; content: ReactNode };
@@ -44,22 +44,6 @@ const useCommandKey = () => useSyncExternalStore(noSubscribe, () => (onMac() ? "
 
 /** Whether a dialog or drawer is open. */
 const modalOpen = () => document.querySelector('[data-slot="dialog-content"][data-open], [data-slot="drawer-content"][data-open]') !== null;
-
-/** What each of `urls` answers, in order, or the line that says why it can't be shown. */
-async function load<T extends unknown[]>(...urls: string[]): Promise<Loaded<T>> {
-  try {
-    const responses = await Promise.all(urls.map((url) => fetch(url)));
-    const unavailable = responses.find((r) => r.status === 503);
-    if (unavailable) {
-      const { state } = (await unavailable.json()) as ReadModelUnavailable;
-      return { problem: readModelTitle(state) };
-    }
-    if (responses.some((r) => !r.ok)) return { problem: COULDNT_LOAD };
-    return { data: (await Promise.all(responses.map((r) => r.json()))) as T };
-  } catch {
-    return { problem: COULDNT_LOAD };
-  }
-}
 
 /** Whether the scans no longer hold the repo, package or component `page` shows, or the repo it shows a component in. */
 function goneFromScans({ type, id, repoId = type === "repo" ? id : undefined }: RecentPage, [components, packages, repos]: ScanLists): boolean {
@@ -117,7 +101,7 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
     if (loading.current || (scanned && "data" in scanned)) return;
     loading.current = true;
     setScanned(null);
-    load<ScanLists>("/api/components", "/api/packages", "/api/repos").then((result) => {
+    loadLists<ScanLists>(COULDNT_LOAD, "/api/components", "/api/packages", "/api/repos").then((result) => {
       loading.current = false;
       setScanned(result);
       if ("data" in result) forget((page) => goneFromScans(page, result.data));
@@ -129,7 +113,7 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
     opens.current += 1;
     const opening = opens.current;
     setSaved((last) => (last && "data" in last ? last : null));
-    load<[SavedLists]>("/api/search").then((result) => {
+    loadLists<[SavedLists]>(COULDNT_LOAD, "/api/search").then((result) => {
       if (opening !== opens.current) return;
       setSaved((last) => ("data" in result ? result : last ?? result));
       if ("data" in result) forget((page) => goneFromSaved(page, result.data[0]));
@@ -172,17 +156,16 @@ export function GlobalSearch({ person, canEdit }: { person: string; canEdit: boo
   return (
     <>
       <Button
-        variant="outline"
-        size="icon"
+        variant="ghost"
         aria-label="Search"
         aria-haspopup="dialog"
         aria-keyshortcuts="Meta+K Control+K"
         onClick={(e) => show(e.currentTarget)}
-        className="font-normal text-muted-foreground md:w-44 md:justify-start md:gap-2 md:border-control md:ps-3 md:pe-1.5 lg:w-60"
+        className="group/label relative cursor-pointer px-2 text-muted-foreground hover:text-current-page focus-visible:text-current-page"
       >
-        <Search aria-hidden strokeWidth={1.75} />
-        <span className="flex-1 text-start max-md:hidden">Search</span>
+        <Search aria-hidden strokeWidth={1.75} className="look-around" />
         {commandKey ? <Key className="max-md:hidden">{commandKey}K</Key> : null}
+        <HoverLabel align="end">Search</HoverLabel>
       </Button>
       <Dialog
         open={open}
@@ -377,12 +360,20 @@ function resultGroups(scanned: Loaded<ScanLists>, saved: Loaded<[SavedLists]> | 
   const [{ records, charts }] = saved && "data" in saved ? saved.data : [{ records: [], charts: [] }];
   const found = searchEverything({ components, packages, repos, records, charts, query });
   return [
-    { value: "Components", total: found.components.length, items: found.components.slice(0, MAX_GROUP_ROWS).map(componentRow) },
-    { value: "Packages", total: found.packages.length, items: found.packages.slice(0, MAX_GROUP_ROWS).map(packageRow) },
+    { value: "Components", total: found.components.length, items: withSeeAll(found.components, componentRow, "components", query) },
+    { value: "Packages", total: found.packages.length, items: withSeeAll(found.packages, packageRow, "packages", query) },
     { value: "Repos", total: found.repos.length, items: found.repos.slice(0, MAX_GROUP_ROWS).map(repoRow) },
     { value: "Migrations", total: found.records.length, items: found.records.slice(0, MAX_GROUP_ROWS).map(recordRow) },
     { value: "Charts", total: found.charts.length, items: found.charts.slice(0, MAX_GROUP_ROWS).map(chartRow) },
   ].filter((g) => g.total > 0);
+}
+
+/** A group's first rows, then, when it has more matches than it shows, one that opens them all on the results page. */
+function withSeeAll<T>(matches: T[], toRow: (match: T) => Row, type: "components" | "packages", query: string): Row[] {
+  const rows = matches.slice(0, MAX_GROUP_ROWS).map(toRow);
+  if (matches.length <= MAX_GROUP_ROWS) return rows;
+  const href = hrefWithQuery("/search", [["q", query], ["type", type]]);
+  return [...rows, { href, content: <span className="text-sm text-muted-foreground">See all {matches.length.toLocaleString()} {type}</span> }];
 }
 
 /**

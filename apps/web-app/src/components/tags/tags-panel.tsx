@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { tagColourName } from "@/lib/chart-palette";
 import { cn } from "@/lib/utils";
+import { BESIDE_TABS } from "@/components/packages/packages-tabs";
 
 const CELL = "whitespace-normal max-md:py-0";
 
@@ -55,7 +56,7 @@ export function TagsPanel({
 
   return (
     <>
-      <div className="mb-4 flex min-h-8 items-center gap-4">
+      <div className={cn("mb-3 flex min-h-8 items-center gap-4", BESIDE_TABS)}>
         <p className="max-w-prose text-sm text-muted-foreground">
           Group packages by library for adoption charts and filtering.
         </p>

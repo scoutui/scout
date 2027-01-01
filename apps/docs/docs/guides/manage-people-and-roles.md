@@ -122,7 +122,7 @@ It needs `auth.adminGroup` or `auth.editorGroup`, or the upgrade fails with `aut
 
 ## Change someone's role
 
-1. Open the account menu, your initials at the right of the top bar, and select **Settings**. Only Admins see it.
+1. Select **Settings**, the gear at the right of the top bar. On a phone, it's in the menu at the end of the bar. Only Admins see it.
 2. On the **People** tab, choose the person's new role in the **Role** column.
 
 The new role counts from their next click in the dashboard or their next upload, without signing in again.

@@ -12,7 +12,10 @@ const repoSettings = vi.hoisted(() => vi.fn(async () => ({ scanCount: 5, token: 
 vi.mock("@/lib/identity", () => ({ identify: async () => identity }));
 vi.mock("@/db/client", () => ({ getPool: () => ({}) }));
 vi.mock("@/lib/repo-upload-tokens", () => ({ repoSettings }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", async () => ({
+  ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
+  useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => window.location.pathname,
   notFound: vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   }),
@@ -45,13 +48,13 @@ describe("RepoSettingsPage", () => {
     expect(screen.queryByRole("heading", { name: "Delete repo" })).toBeNull();
   });
 
-  it("shows an Admin the CI upload token and Delete repo, under a link back to the repo", async () => {
+  it("shows an Admin the CI upload token and Delete repo, with a link back to the repo's components", async () => {
     identity.role = "admin";
     render(await page());
 
     expect(screen.getByRole("heading", { level: 2, name: "CI upload token" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Delete repo" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "payloadcms/payload" })).toHaveAttribute("href", "/repos/payloadcms%2Fpayload");
+    expect(screen.getByRole("link", { name: "Components" })).toHaveAttribute("href", "/repos/payloadcms%2Fpayload");
     expect(repoSettings).toHaveBeenCalledExactlyOnceWith({}, "payloadcms/payload");
   });
 

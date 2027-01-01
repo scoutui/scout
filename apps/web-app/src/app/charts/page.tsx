@@ -52,7 +52,8 @@ export default async function DashboardsPage() {
     <div>
       <PageHeader
         title="Charts"
-        className="mb-6"
+        titleHidden
+        className="mb-3"
         meta={
           <>
             <span>{listed.length.toLocaleString()} {listed.length === 1 ? "chart" : "charts"}</span>

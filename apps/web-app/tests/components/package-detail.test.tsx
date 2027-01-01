@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { formatShortDay } from "@/lib/dashboard-format";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, render, screen, fireEvent, within } from "@testing-library/react";
 
@@ -55,18 +56,27 @@ const rowsWithDeadLocal: PackageDetail["components"] = [
 ];
 
 describe("PackageDetailHeader", () => {
-  it("titles the page with the package name, under Packages", () => {
+  it("titles the page with the package name alone, on the button that switches packages", () => {
     render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     const heading = screen.getByRole("heading", { level: 1 });
-    expect(heading).toHaveTextContent("@x/lib");
-    expect(screen.getByRole("link", { name: "Packages" })).toHaveAttribute("href", "/packages");
+    expect(heading).toHaveAccessibleName("@x/lib");
+    expect(within(heading).getByRole("button", { name: "@x/lib" })).toHaveAttribute("aria-haspopup", "dialog");
   });
 
   it("counts the repos and the components in use", () => {
     render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     expect(screen.getByText("2 repos")).toBeInTheDocument();
     expect(screen.getByText("4 components in use")).toBeInTheDocument();
-    expect(screen.queryByText("11 uses")).toBeNull();
+  });
+
+  it("counts the uses, with their change since the first day when there's a history", () => {
+    const { container, rerender } = render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
+    expect(container).toHaveTextContent("11 uses");
+    expect(container).not.toHaveTextContent(/since/);
+    rerender(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} uses={{ now: 169, change: 114, since: "2024-12-12T00:00:00.000Z" }} canEdit />);
+    expect(container).toHaveTextContent(/169 uses\+114114 more since 12 Dec 2024/);
+    rerender(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} uses={{ now: 11, change: 0, since: "2024-12-12T00:00:00.000Z" }} canEdit />);
+    expect(container).toHaveTextContent("11 uses" + "no change since 12 Dec 2024");
   });
 
   it("links the one repo that uses a package and dates its scan", () => {
@@ -87,11 +97,16 @@ describe("PackageDetailHeader", () => {
   });
 
   it("counts a single use as `1 use`", () => {
-    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={{ ...baseDetail, totalOccurrences: 1 }} showUses canEdit />);
-    expect(screen.getByText("1 use")).toBeInTheDocument();
+    const { container } = render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={{ ...baseDetail, totalOccurrences: 1 }} canEdit />);
+    expect(container).toHaveTextContent(/1 use(?!s)/);
   });
 
-  it("shows the oldest to the newest version in the meta line", () => {
+  it("says all uses are on a version when there's one", () => {
+    render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={{ ...baseDetail, distinctVersionCount: 1, versionRange: { oldest: "1.17.0", newest: "1.17.0" } }} canEdit />);
+    expect(screen.getByTitle("1 version")).toHaveTextContent("All on 1.17.0");
+  });
+
+  it("shows the oldest to the newest version in the bar", () => {
     render(<PackageDetailHeader migrationStatus={{ status: "active" }} detail={baseDetail} canEdit />);
     expect(screen.getByTitle("2 versions")).toHaveTextContent("1.2.3 – 2.0.0");
   });
@@ -110,7 +125,7 @@ describe("PackageDetailHeader", () => {
     expect(alarm.className).not.toMatch(/underline/);
   });
 
-  it("puts the package's replacement in the warning row, beside the deprecated count", () => {
+  it("puts the package's replacement in the line under the bar, beside the deprecated count", () => {
     render(<PackageDetailHeader migrationStatus={{ status: "superseded", by: { packageName: "@x/next" } }} detail={baseDetail} canEdit />);
     const alarm = screen.getByText(/deprecated in use/);
     const replaced = screen.getByText("Replaced by").closest("p");
@@ -227,6 +242,32 @@ describe("PackageConsumersTable", () => {
     expect(screen.getByText("—")).toBeInTheDocument();
   });
 
+  it("shows each repo's change once, and counts the repos gone since then, so the two add up", () => {
+    const cell = (repoId: string, version: string, occurrenceCount: number) => ({ repoId, version, occurrenceCount, committedAt: "2026-05-15T10:00:00Z" });
+    const change = { since: "2024-12-12T00:00:00.000Z", byRepo: { a: 38, b: -2, c: null, left: -5 } };
+    render(<PackageConsumersTable of={{ packageName: "@x/lib" }} change={change} cells={[cell("a", "1.0.0", 1), cell("a", "2.0.0", 9), cell("b", "2.0.0", 4), cell("c", "2.0.0", 2)]} />);
+    expect(screen.getByRole("button", { name: "Change since 12 Dec 2024" })).toHaveTextContent(/^Since 12 Dec 2024$/);
+    const changes = () => screen.getAllByRole("row").slice(1).map(r => within(r).getAllByRole("cell")[3]?.textContent);
+    expect(changes()).toEqual(["+3838 more", "−22 fewer", "—unknown", "—counted on this repo's other row"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Change since/ }));
+    expect(changes().slice(0, 2)).toEqual(["−22 fewer", "+3838 more"]);
+    expect(screen.getByText(/gone since/)).toHaveTextContent("1 repo gone since 12 Dec 2024 · −5");
+  });
+
+  it("sorts from a menu where the headings are hidden, in step with them", async () => {
+    const cell = (repoId: string, occurrenceCount: number) => ({ repoId, version: null, occurrenceCount, committedAt: "2026-05-15T10:00:00Z" });
+    render(<PackageConsumersTable of={{ packageName: "@x/lib" }} cells={[cell("b", 9), cell("a", 2)]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Sort: Most used" }));
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Repo" }));
+    expect(screen.getByRole("columnheader", { name: /^Repo/ })).toHaveAttribute("aria-sort", "ascending");
+    expect(screen.getAllByRole("row").slice(1).map(r => r.querySelector("a")?.title)).toEqual(["a", "b"]);
+  });
+
+  it("has no change column without a history", () => {
+    render(<PackageConsumersTable of={{ packageName: "@x/lib" }} cells={baseDetail.cells} />);
+    expect(screen.queryByRole("columnheader", { name: /^Change/ })).toBeNull();
+  });
+
   it("renders an empty-state when no cells provided", () => {
     render(<PackageConsumersTable of={{ packageName: "@x/lib" }} cells={[]} />);
     expect(screen.getByText(/No repos use this package yet/i)).toBeInTheDocument();
@@ -279,7 +320,7 @@ describe("PackageComponentsTable", () => {
     expect(screen.queryByText("Address")).toBeNull();
     expect(screen.queryByRole("link", { name: /Tree/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Button deprecated/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^deprecated/ }).textContent).toBe("deprecated1");
+    expect(screen.getByRole("button", { name: /^Deprecated/ }).textContent).toBe("Deprecated1");
   });
 
   it("filters by the name search input", () => {
@@ -330,9 +371,9 @@ describe("PackageComponentsTable", () => {
     const components = [row("c1", "Address", 8, ["acme/shop"]), row("c2", "Button", 3, ["acme/shop"]), row("c3", "Card", 2, ["acme/shop"]), row("c4", "Dialog", 1, ["acme/docs"])];
     const { rerender } = render(<PackageComponentsTable severalRepos={false} components={components} change={{ since: "2026-06-01T00:00:00.000Z", byId: { c1: 5, c2: -127, c3: 0, c4: null } }} />);
     const header = screen.getByRole("button", { name: /^Change/ });
-    expect(header).toHaveAttribute("title", "Change since 1 Jun");
+    expect(header).toHaveAccessibleName(`Change since ${formatShortDay("2026-06-01T00:00:00.000Z")}`);
     fireEvent.click(header);
-    expect(screen.getAllByRole("row").slice(1).map(r => within(r).getAllByRole("cell").at(-1)?.textContent)).toEqual(["↓\u202F127127 fewer", "–no change", "↑\u202F55 more", "—unknown"]);
+    expect(screen.getAllByRole("row").slice(1).map(r => within(r).getAllByRole("cell").at(-1)?.textContent)).toEqual(["−127127 fewer", "0no change", "+55 more", "—unknown"]);
     rerender(<PackageComponentsTable severalRepos={false} components={components} />);
     expect(screen.queryByRole("columnheader", { name: /^Change/ })).toBeNull();
   });
@@ -340,7 +381,7 @@ describe("PackageComponentsTable", () => {
   it("counts the components gone since then under the table, until a search hides rows", () => {
     const change = { since: "2026-06-01T00:00:00.000Z", byId: { c1: 5, c2: -12, c3: -4, c4: 0 } };
     render(<PackageComponentsTable severalRepos={false} components={[row("c1", "Address", 8, ["acme/shop"])]} change={change} />);
-    expect(screen.getByText(/gone since/)).toHaveTextContent("2 components gone since 1 Jun · ↓ 16");
+    expect(screen.getByText(/gone since/)).toHaveTextContent("2 components gone since 1 Jun · −16");
     fireEvent.change(screen.getByLabelText("Search components by name"), { target: { value: "addr" } });
     expect(screen.queryByText(/gone since/)).toBeNull();
   });
@@ -373,9 +414,9 @@ describe("PackageComponentsTable", () => {
 
   it("filters to the components with no uses, one status filter at a time", () => {
     render(<PackageComponentsTable severalRepos components={[...baseDetail.components, row("c9", "Tree", 0, ["r1"])]} />);
-    const unused = screen.getByRole("button", { name: /^no uses/ });
-    expect(unused).toHaveTextContent("no uses1");
-    fireEvent.click(screen.getByRole("button", { name: /^deprecated/ }));
+    const unused = screen.getByRole("button", { name: /^No uses/ });
+    expect(unused).toHaveTextContent("No uses1");
+    fireEvent.click(screen.getByRole("button", { name: /^Deprecated/ }));
     fireEvent.click(unused);
     expect(window.location.search).toBe("?unused=true");
     expect(screen.getAllByRole("row").slice(1).map(r => r.querySelector("a, button")?.getAttribute("title"))).toEqual(["Tree"]);

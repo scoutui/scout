@@ -175,7 +175,7 @@ describe("GovernanceManager", () => {
 
   it("shows one Records table, each column named, under a count of the records in each state", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={["4 in progress", "1 complete"]} authors={{}} notice={null} />);
-    expect(screen.getByText("4 in progress").parentElement?.childNodes).toHaveLength(2);
+    expect(screen.getByText("4 in progress").nextElementSibling).toHaveTextContent("1 complete");
     expect(screen.getByText("1 complete")).toBeInTheDocument();
     const table = screen.getByRole("table", { name: "Records" });
     expect(within(table).getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Name", "Replacement", "Used in", "Migrated", "Uses left", "Since 31 Jul", "Edit"]);
@@ -186,7 +186,7 @@ describe("GovernanceManager", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     const header = groupHeader("@acme/old");
     expect(cells(header).slice(0, 2)).toEqual(["@acme/old 2 components", "2 components ,"]);
-    expect(figures(header)).toEqual(["50% migrated", "23 left", "↓ 10"]);
+    expect(figures(header)).toEqual(["50% migrated", "23 left", "−10since 31 Jul"]);
     expect(spoken(header.children[5])).toBe("10 fewer uses left since 31 Jul");
     expect(trendOf("package-@acme/old")).toEqual([[33, 23]]);
     const moving = records.map((r) => (r.id === "r2" ? { ...r, disposition: { kind: "superseded", by: { packageName: "@acme/new", exportName: "Tag" } } as const } : r));
@@ -236,16 +236,16 @@ describe("GovernanceManager", () => {
   it("reads each record's replacement or reason, share migrated, uses left and change, and draws trends only on package rows", () => {
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={tracking} summary={[]} authors={{}} notice={null} />);
     openPackages();
-    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓ 12"]);
+    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "−12since 31 Jul"]);
     expect(row("r1").children[1]).toHaveTextContent("Button · @acme/new");
-    expect(figures(row("r2"))).toEqual(["–", "3 left", "↑ 2"]);
+    expect(figures(row("r2"))).toEqual(["–", "3 left", "+2since 31 Jul"]);
     expect(row("r2").children[1]).toHaveTextContent(/^Retired No replacement$/);
-    expect(changeText(row("r3"))).toBe("–");
+    expect(changeText(row("r3"))).toBe("0since 31 Jul");
     expect(spoken(row("r3").children[5])).toBe("No change in uses left since 31 Jul");
     expect(figures(row("r-icons")).slice(0, 2)).toEqual(["75% migrated", "5 left"]);
-    expect([...row("r-icons").children[5]?.children ?? []].map(shown)).toEqual(["↓ 4", "1 repo added"]);
-    expect(screen.getByText("↓ 12")).toHaveClass("text-status-ok");
-    expect(screen.getByText("↑ 2")).toHaveClass("text-status-err");
+    expect([...row("r-icons").children[5]?.children ?? []].map(shown)).toEqual(["−4since 31 Jul", "1 repo added"]);
+    expect(screen.getByText("−12")).toHaveClass("text-status-ok");
+    expect(screen.getByText("+2")).toHaveClass("text-status-err");
     expect([trendOf("r1"), trendOf("r-icons"), trendOf("package-old-icons")]).toEqual([undefined, undefined, [[9, 5]]]);
     expect(cells(groupHeader("old-icons"))[0]).toBe("old-icons Whole package");
   });
@@ -254,8 +254,8 @@ describe("GovernanceManager", () => {
     const apart = tracking.map((t) => (t.recordIds[0] === "r2" ? { ...t, change: { all: { since: `${year}-09-14T00:00:00.000Z`, delta: 2, reposAdded: 0 } } } : t));
     render(<GovernanceManager canEdit records={records} sources={sources} stats={stats} tracking={apart} summary={[]} authors={{}} notice={null} />);
     openPackages();
-    expect(screen.getByRole("columnheader", { name: "Change" })).toBeInTheDocument();
-    expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "31 Jul ↓ 12", "14 Sep ↑ 2"]);
+    expect(screen.getByRole("columnheader", { name: "Change since" })).toBeInTheDocument();
+    expect([groupHeader("@acme/old"), row("r1"), row("r2")].map(changeText)).toEqual(["", "31 Jul −12since 31 Jul", "14 Sep +2since 14 Sep"]);
   });
 
   it("links each record to its trend, and leaves one in no scan plain", () => {
@@ -323,7 +323,7 @@ describe("GovernanceManager", () => {
     expect(figures(row("r2"))).toEqual(["", "No data", ""]);
     expect(figures(groupHeader("@acme/old"))).toEqual(["", "No data", ""]);
     expect(trendOf("package-@acme/old")).toBeUndefined();
-    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "↓ 12"]);
+    expect(figures(row("r1"))).toEqual(["50% migrated", "20 left", "−12since 31 Jul"]);
     expect(countText(groupHeader("@acme/forms"))).toContain("17");
   });
 

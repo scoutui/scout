@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DashboardSparkline } from "@/components/dashboards/dashboard-sparkline";
 import { RecordSearch } from "@/components/governance/record-search";
 import { PackageName } from "@/components/package-name";
-import { changeInWords, deltaDirection, formatChangeArrow, formatPct, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
+import { changeInWords, deltaDirection, formatDelta, formatPct, formatReposAdded, formatShortDay } from "@/lib/dashboard-format";
 import { derivedChartHref } from "@/lib/derived-dashboards";
 import {
   countLabel,
@@ -82,7 +82,9 @@ export function MigrationTable({
 }) {
   const completeShown = searching || completeOpen;
   const isOpen = (group: PackageGroup, complete: boolean) => searching || (opened.get(group.packageName) ?? complete);
-  const since = sharedDay(map.groups, (group) => isOpen(group, false));
+  const days = changeDays(map.groups, (group) => isOpen(group, false));
+  const since = days.length === 1 ? days[0] ?? null : null;
+  const changeHeading = since !== null ? `Since ${formatShortDay(since)}` : days.length === 0 ? "Change" : "Change since";
 
   const recordRow = (row: MapRow, group: PackageGroup) => (
     <RecordRow
@@ -134,7 +136,7 @@ export function MigrationTable({
           {scope.kind === "all" ? <th scope="col" className={cn(headClass, "text-left")}>Used in</th> : null}
           <th scope="col" className={cn(headClass, "text-right")}>Migrated</th>
           <th scope="col" className={cn(headClass, "text-right")}>Uses left</th>
-          <th scope="col" className={cn(headClass, "text-right")}>{since === null ? "Change" : `Since ${formatShortDay(since)}`}</th>
+          <th scope="col" className={cn(headClass, "text-right")}>{changeHeading}</th>
           {scope.kind === "all" && onEdit ? <th scope="col"><span className="sr-only">Edit</span></th> : <td className="@max-6xl:hidden" />}
         </tr>
       </thead>
@@ -164,12 +166,10 @@ export function MigrationTable({
   );
 }
 
-/** The day every change shown counts from, or null when two count from different days. */
-function sharedDay(groups: PackageGroup[], isOpen: (group: PackageGroup) => boolean): string | null {
+/** The days the changes shown count from, each once. */
+function changeDays(groups: PackageGroup[], isOpen: (group: PackageGroup) => boolean): string[] {
   const shown = groups.flatMap((group) => [inUse(group.left) ? group.change : null, ...(isOpen(group) ? group.rows.map(rowChangeOf) : [])]);
-  const days = new Set(shown.flatMap((change) => (change && change.delta !== null ? [change.since.slice(0, 10)] : [])));
-  const [day] = days;
-  return days.size === 1 && day !== undefined ? day : null;
+  return [...new Set(shown.flatMap((change) => (change && change.delta !== null ? [change.since.slice(0, 10)] : [])))];
 }
 
 const inUse = (left: Left) => left.kind === "count" && left.n > 0;
@@ -397,7 +397,8 @@ function UsesLeft({ left, selected }: { left: Left; selected: boolean }) {
   );
 }
 
-/** How the uses left have changed, as an arrow and a number, after the day it counts from when `showDay`. */
+/** How the uses left have changed, as a signed number, after the day it counts from when `showDay`. Stacked, with no
+ *  heading above it, it always says that day. */
 function ChangeCell({ change, showDay }: { change: RowChange; showDay: boolean }) {
   const read = change !== null && change.delta !== null ? { ...change, delta: change.delta } : null;
   const reposAdded = read ? formatReposAdded(read.reposAdded) : null;
@@ -408,6 +409,7 @@ function ChangeCell({ change, showDay }: { change: RowChange; showDay: boolean }
           <span className="inline-flex items-baseline gap-3 whitespace-nowrap">
             {showDay ? <span aria-hidden className="text-xs text-muted-foreground @max-3xl:hidden">{formatShortDay(read.since)} </span> : null}
             <Delta delta={read.delta} since={read.since} />
+            <span aria-hidden className="-ml-2 text-xs text-muted-foreground @3xl:hidden">since {formatShortDay(read.since)}</span>
           </span>
           {reposAdded ? <div className={SECOND_LINE}>{reposAdded}</div> : null}
         </>
@@ -449,7 +451,7 @@ function RetiredReason({ reason }: { reason: string }) {
   );
 }
 
-/** A change in uses left as an arrow and a number, in colour: more is backward, fewer forward. Read out in words. */
+/** A change in uses left as a signed number, in colour: more is backward, fewer forward. Read out in words. */
 function Delta({ delta, since }: { delta: number; since: string }) {
   const direction = deltaDirection(delta);
   return (
@@ -461,7 +463,7 @@ function Delta({ delta, since }: { delta: number; since: string }) {
           direction === "backward" ? "font-medium text-status-err" : direction === "forward" ? "font-medium text-status-ok" : "text-muted-foreground",
         )}
       >
-        {formatChangeArrow(delta)}
+        {formatDelta(delta, "count")}
       </span>
       <span className="sr-only">{`${changeInWords(delta)} since ${formatShortDay(since)}`}</span>
     </>

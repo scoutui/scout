@@ -127,9 +127,16 @@ describe("PackagesExplorer", () => {
   // seed the next one.
   beforeEach(() => window.history.replaceState(null, "", "http://localhost:3000/packages"));
 
+  it("counts the packages in the filter's placeholder, and keeps counting them all while it narrows", () => {
+    render(<PackagesExplorer rows={rows} canEdit />);
+    const all = `Filter ${rows.length} packages…`;
+    fireEvent.change(screen.getByPlaceholderText(all), { target: { value: "zzz" } });
+    expect(screen.getByPlaceholderText(all)).toBeInTheDocument();
+  });
+
   it("filters rows by the search input (substring, case-insensitive)", () => {
     render(<PackagesExplorer rows={rows} canEdit />);
-    const input = screen.getByPlaceholderText("Search packages…");
+    const input = screen.getByPlaceholderText(/^Filter \d+ packages…$/);
     fireEvent.change(input, { target: { value: "WC" } });
     expect(screen.queryByTitle("@x/lib")).toBeNull();
     expect(screen.getByTitle("@x/wc")).toBeInTheDocument();
@@ -154,7 +161,7 @@ describe("PackagesExplorer", () => {
 
   it("renders a no-results state with a clear affordance when filters exclude everything", () => {
     render(<PackagesExplorer rows={rows} canEdit />);
-    const input = screen.getByPlaceholderText("Search packages…");
+    const input = screen.getByPlaceholderText(/^Filter \d+ packages…$/);
     fireEvent.change(input, { target: { value: "zzzzz" } });
     expect(screen.getByText(/No packages match/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /clear filters/i }));
@@ -162,3 +169,17 @@ describe("PackagesExplorer", () => {
   });
 });
 
+
+describe("PackagesExplorer sort control", () => {
+  beforeEach(() => window.history.replaceState(null, "", "http://localhost:3000/packages"));
+
+  it("shares the headings' sort and shows only where they're hidden", async () => {
+    render(<PackagesExplorer rows={rows} canEdit />);
+    const control = screen.getByRole("button", { name: "Sort: Most used" });
+    expect(control.className).toContain("md:hidden");
+    fireEvent.click(control);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Name" }));
+    expect(screen.getByRole("button", { name: "Sort: Name" })).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Package" })).toHaveAttribute("aria-sort", "ascending");
+  });
+});

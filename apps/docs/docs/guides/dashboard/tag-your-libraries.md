@@ -55,13 +55,13 @@ A package that matches two tags counts under both. See [Why shares can overlap](
 
 ## Add a package from its page
 
-To add one package to a tag without opening the **Tags** tab, open the package from the **Packages** list and press the tag button beside its name. Tick a tag to add the package to that tag, or untick it to remove it. See [Tag a package from its page](/docs/guides/dashboard/packages#tag-a-package-from-its-page).
+To add one package to a tag without opening the **Tags** tab, open the package from the **Packages** list and press the tag button under its name. Tick a tag to add the package to that tag, or untick it to remove it. See [Tag a package from its page](/docs/guides/dashboard/packages#tag-a-package-from-its-page).
 
 ## Check it worked
 
-1. Select **Packages**, press **Filter**, and open **Tag**.
+1. Select **Packages**, press **Filters**, and open **Tag**.
 2. Select `acme-ui`. The list narrows to the packages the tag matches, each with an `acme-ui` chip.
-3. Select **Repos** and open a repo that uses `@acme/ui`. On its **Components** tab, press **Filter**, open **Tag**, and select `acme-ui`. The table narrows to the components from `@acme/ui`. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
+3. Select **Repos** and open a repo that uses `@acme/ui`. On its **Components** tab, press **Filters**, open **Tag**, and select `acme-ui`. The table narrows to the components from `@acme/ui`. See [Find components in a repo](/docs/guides/dashboard/repos#find-components-in-a-repo).
 
 If the tag is missing from the **Tag** filter, it matches no package in any repo's latest scan. Find the package in the packages list, compare its name in the **Package** column with the tag's **Packages**, character for character, and fix the entry. A package missing from the packages list isn't used in any latest scan yet, so the tag has nothing to match until someone uploads a scan that uses it.
 

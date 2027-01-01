@@ -149,6 +149,12 @@ describe.each(["light", "dark"] as const)("palette (%s)", (theme) => {
     }
   });
 
+  it("draws form-control borders at ≥ 3:1 on every fill a control sits on", () => {
+    for (const name of ["neutral-panel", "neutral-band", "neutral-canvas", "neutral-hover"]) {
+      expect(contrast(rgb(theme, "neutral-control"), rgb(theme, name)), name).toBeGreaterThanOrEqual(3);
+    }
+  });
+
   it("keeps the warn text readable on its own tint", () => {
     expect(contrast(rgb(theme, "orange-text"), rgb(theme, "orange-tint"))).toBeGreaterThanOrEqual(4.5);
   });

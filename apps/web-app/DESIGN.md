@@ -4,7 +4,7 @@ How the dashboard looks, and which shared component to use. [`globals.css`](src/
 
 ## Colour
 
-The interface is black, white, and grey, so any other colour on screen carries data or a status. Use the role classes below and never a colour value: each role has a light and a dark value.
+The interface is black, white, and grey, so any other colour on screen carries data or a status. The one exception is where you are: the current page in the top bar and the current section in a `LinkSwitcher` are teal (`current-page`, `current-page-tint`), and hovering another one previews that in a paler teal (`hover-runner`). The logo's name, search, the light and dark button, and Settings turn teal on hover too; teal words use `current-page-text`, which is deep enough to read. An avatar is violet, blue, berry, or orchid, picked by `avatarColor` from the person's email. Use the role classes below and never a colour value: each role has a light and a dark value.
 
 | For | Use |
 | --- | --- |
@@ -18,7 +18,8 @@ The interface is black, white, and grey, so any other colour on screen carries d
 
 - Green, orange, and red never stand alone: a word, icon, arrow, or sign says the same thing. They never tell ordinary lines or bars apart.
 - In a bar chart, every bar is teal, except a deprecated one, which is orange. `barColors` in [`dashboard-chart-data.ts`](src/lib/dashboard-chart-data.ts) does this.
-- A chart over time draws at most five lines, and `lineColors` in the same file gives each its own of teal, violet, blue, berry, and orchid, which it keeps while other lines are ticked or unticked. Those five have no fixed meaning. Deprecated lines are orange, Local is grey, and a tag keeps its own colour unless another line already has it.
+- A chart over time draws at most five lines, and `lineColors` in the same file gives each its own of teal, violet, blue, berry, and orchid, which it keeps while other lines are ticked or unticked. Those five have no fixed meaning. Deprecated lines are orange, Local is grey, and a tag keeps its own colour unless another line already has it. Each line is named at its end where there's room.
+- The small bar beside a count in a table is teal, or orange when the row is deprecated. It takes `aria-hidden`, since the number says the same thing.
 
 ## Spacing and size
 
@@ -40,7 +41,7 @@ The interface is black, white, and grey, so any other colour on screen carries d
 
 - Mona Sans is for words, including the names of packages, components, repos, charts, and series.
 - `font-mono` is for commits, branches, versions, props, values, and file paths.
-- Numbers that line up or change take `tabular-nums`, and number columns align right.
+- Numbers that line up or change take `tabular-nums`, and number columns align right. A change reads +9, −8, or 0 (`formatDelta`), under a heading that says since when.
 
 ## Corners
 
@@ -49,14 +50,14 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 ## Motion
 
 - Motion is small and shows what changed. There are no page transitions, staggered rows, or counting numbers.
-- A bare `transition-*` class has the shared speed and curve: 150ms, ease-out. Don't add `duration-*` or `ease-*`.
+- A bare `transition-*` class has the shared speed and curve: 150ms, ease-out. Don't add `duration-*` or `ease-*`. `hover-runner`, which slides between items, takes 220ms, and the top bar's icons (`swap-corner`, `look-around`, `sun-and-moon`, `gear-turn`, `avatar-to-exit`) take 280 to 480ms.
 - A chart's lines take 200ms to move to their new shape when the range or metric changes. They change at once when a tick draws or hides one.
 - `globals.css` turns every transition and animation off under reduced motion. Motion that a script starts has to check the setting itself.
 
 ## Icons
 
 - Icons come from `lucide-react`. They're 16px in buttons and fields, 14px beside 13px text, 12px in 24px buttons, and 24px in an `EmptyState`.
-- Use one where it's quicker to spot than a word, such as a status, the lock on a private chart, or a button's action. The top navigation has none, and column headings have only the sort arrow.
+- Use one where it's quicker to spot than a word, such as a status, the lock on a private chart, or a button's action. The top navigation gives each page one from `md` up, always with its word, and `PAGE_ICONS` holds them, so a repo, package, migration, or chart looks the same everywhere. Column headings have only the sort arrow.
 - `AlertTriangle` marks anything deprecated, and other warnings, such as a message that didn't send. `CircleX` marks a page, scan, sign-in, or copy that failed.
 - An icon beside its word takes `aria-hidden`. A button with only an icon needs an `aria-label`.
 
@@ -65,8 +66,9 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | To | Use |
 | --- | --- |
 | Start a page | `PageHeader`, with `crumbs`, `actions`, and the facts in `meta` |
+| Start a repo's or a package's page | [`ContextBar`](src/components/nav/context-bar.tsx): the name, then its sections or its uses, then the page's filter where `WithBarTools` gives it one, then actions. What needs attention goes in `notes` |
 | Offer an action | `Button`: `default` for the main one, `outline` or `ghost` for the rest, `destructive` to delete. Give a link `buttonVariants` |
-| Pick one of a few options that all stay visible | `Switcher` |
+| Pick one of a few options that all stay visible | `Switcher`, or `LinkSwitcher` when each is a page. `TabsList isSwitch` gives tabs the same look |
 | Pick one from a longer list in a form | `Select` |
 | Pick several from a list | `Checkbox` |
 | Offer a menu of actions | `DropdownMenu` |
@@ -83,6 +85,14 @@ There are two sizes: `rounded-md`, 6px, for controls and panels, and `rounded-sm
 | Show a tag | [`TagChip`](src/components/tags/tag-chip.tsx) |
 | Say there's nothing here, nothing matches, or it didn't load | `EmptyState`, `NoMatches`, `LoadError` |
 | Hold a table's place while it loads | `TableSkeleton` |
+| Link within a line of text | `TextLink` |
+| Join buttons that act on one thing | `ButtonGroup` |
+| Separate facts on one line | `SeparatorDot` |
+| Show the commands for a first scan | `FirstScanCta` |
+| Show Scout's icon | `BrandMark` |
+| Draw a chart over time | `ChartContainer`, `ChartTooltip` and `ChartTooltipContent` from `Chart` |
+| Sort a table whose headings are hidden on a phone | `SortSelect` |
+| Switch to another of many things by name | `SearchPicker`, as in the repo and package bar |
 | Fade one icon into another, such as copy into a tick | `SwapIcon` |
 
 If none fits, extend the closest one before you add another. [`ui-conventions.test.ts`](tests/ui-conventions.test.ts) fails when a file outside `src/components/ui` adds its own button, field, table, corner, or transition speed.

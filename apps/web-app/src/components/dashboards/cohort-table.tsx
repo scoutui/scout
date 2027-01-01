@@ -69,7 +69,7 @@ export function CohortTable({
             {hasDelta ? (
               <TableHead className="text-right" aria-sort={ariaSort("delta", sortKey, sortDir)}>
                 <SortButton
-                  label="Change"
+                  label={<><span className="@max-2xl:hidden">Change in </span><span className="@max-2xl:capitalize">last</span> 30 days</>}
                   title="Change over the last 30 days"
                   sortKey="delta"
                   current={sortKey}

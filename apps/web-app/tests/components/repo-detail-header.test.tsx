@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { RepoDetail, ScanFinding, ScanSummary } from "@scoutui/web-shared";
 import { RepoDetailHeader } from "@/components/repos/repo-detail-header";
+
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("next/navigation", async () => ({
+  ...(await import("../helpers/search-params-mock")).searchParamsNavigationMock(),
+  useRouter: () => nav,
+  usePathname: () => window.location.pathname,
+}));
 
 function makeDetail(overrides?: Partial<RepoDetail>): RepoDetail {
   return {
@@ -27,32 +34,40 @@ async function openScanMenu() {
 }
 
 describe("RepoDetailHeader forge links", () => {
-  it("links the remote and the commit on a github remote, each saying it leaves the dashboard", () => {
+  it("links the remote and the commit on a github remote, each saying it leaves the dashboard", async () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git" })} recentScans={[]} />);
     const remote = screen.getByRole("link", { name: "github.com/elk-zone/elk (external link)" });
-    const commit = screen.getByRole("link", { name: "abcdef1 (external link)" });
+    const commit = within(await openScanMenu()).getByRole("link", { name: "abcdef1 (external link)" });
     expect(remote).toHaveAttribute("href", "https://github.com/elk-zone/elk");
     expect(commit).toHaveAttribute("href", "https://github.com/elk-zone/elk/commit/abcdef1234");
     for (const link of [remote, commit]) expect(link).not.toHaveAttribute("target");
   });
 
-  it("links the remote but leaves the commit as plain mono text on an unknown host", () => {
+  it("links the remote from the scan menu too, for the widths where the bar has no room for it", async () => {
+    render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git" })} recentScans={[]} />);
+    expect(within(await openScanMenu()).getByRole("link", { name: "github.com/elk-zone/elk (external link)" })).toHaveAttribute("href", "https://github.com/elk-zone/elk");
+  });
+
+  it("links the remote but leaves the commit as plain mono text on an unknown host", async () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "https://code.example.com/elk-zone/elk.git" })} recentScans={[]} />);
     expect(screen.getByRole("link", { name: "code.example.com/elk-zone/elk (external link)" })).toHaveAttribute("href", "https://code.example.com/elk-zone/elk");
+    await openScanMenu();
     expect(screen.queryByRole("link", { name: /abcdef1/ })).toBeNull();
     expect(screen.getByText("abcdef1")).toBeInTheDocument();
   });
 
-  it("shows no remote and keeps the commit plain when there is no remote", () => {
+  it("shows no remote and keeps the commit plain when there is no remote", async () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: null })} recentScans={[]} />);
-    expect(screen.getByText("abcdef1")).toBeInTheDocument();
-    expect(screen.getAllByRole("link").map(a => a.textContent)).toEqual(["Repos"]);
+    expect(screen.queryByRole("link", { name: /external link/ })).toBeNull();
+    const menu = await openScanMenu();
+    expect(within(menu).getByText("abcdef1")).toBeInTheDocument();
+    expect(within(menu).queryByRole("link", { name: /abcdef1/ })).toBeNull();
   });
 
   it("links each scan's commit in the scan menu the same way", async () => {
     render(<RepoDetailHeader detail={makeDetail({ gitRemote: "git@github.com:elk-zone/elk.git", scanCount: 2 })} recentScans={scans} />);
     const menu = await openScanMenu();
-    expect(within(menu).getByRole("link", { name: "0123456" })).toHaveAttribute("href", "https://github.com/elk-zone/elk/commit/0123456789");
+    expect(within(menu).getByRole("link", { name: "0123456 (external link)" })).toHaveAttribute("href", "https://github.com/elk-zone/elk/commit/0123456789");
   });
 });
 
@@ -76,8 +91,7 @@ describe("RepoDetailHeader scan control", () => {
     render(<RepoDetailHeader detail={makeDetail()} recentScans={[scans[0] as ScanSummary, scan("S9", "999", false)]} />);
     const group = screen.getByRole("button", { name: /^Committed/ }).closest("[role=group]") as Element;
     expect(group.children).toHaveLength(1);
-    expect(group.previousElementSibling).toBeNull();
-    expect(group.nextElementSibling).toBeNull();
+    expect(screen.queryByRole("link", { name: /scan/i })).toHaveAttribute("href", "/repos/elk-zone%2Felk/scans");
   });
 
   it("lists the scans, marks the latest and the shown one, then the shown scan's details", async () => {
@@ -97,7 +111,7 @@ describe("RepoDetailHeader scan control", () => {
     expect(within(shown as HTMLElement).getByRole("link", { current: "page" })).toHaveAttribute("href", "/repos/elk-zone%2Felk?scan=S0");
     expect(within(menu).getByRole("link", { name: /All 2 scans/ })).toHaveAttribute("href", "/repos/elk-zone%2Felk/scans");
     const facts = Object.fromEntries(within(menu).getAllByRole("term").map(dt => [dt.textContent, dt.nextElementSibling?.textContent]));
-    expect(facts).toEqual({ Scan: "S0", Packages: "70", Frameworks: "React 5Svelte 3", Scanner: "0.14.2" });
+    expect(facts).toEqual({ Commit: "abcdef1 on main", Changes: "First scan, nothing to compare", Scan: "S0", Packages: "70", Frameworks: "React 5Svelte 3", Scanner: "0.14.2" });
   });
 
   it("names each scan by the day its commit was made, with both times in its tooltip and the year when it isn't the latest's", async () => {
@@ -149,14 +163,14 @@ describe("RepoDetailHeader older scan", () => {
     expect(screen.queryByRole("complementary", { name: "Older scan notice" })).toBeNull();
   });
 
-  it("puts Back to latest before the scan control from sm up, and on its own line after the title row below sm, only on an older scan", () => {
+  it("puts Back to latest before the scan control from sm up, and on its own line under the bar below sm, only on an older scan", () => {
     const { rerender } = render(<RepoDetailHeader detail={makeDetail({ scanId: "S0", scanCount: 2 })} recentScans={scans} olderScan />);
     const [wide, narrow] = screen.getAllByRole("link", { name: "Back to latest" });
     for (const back of [wide, narrow]) expect(back).toHaveAttribute("href", "/repos/elk-zone%2Felk");
     expect(wide).toHaveClass("max-sm:hidden");
     expect(wide?.nextElementSibling).toContainElement(screen.getByRole("button", { name: /^Committed/ }));
     expect(narrow).toHaveClass("sm:hidden");
-    expect(narrow?.previousElementSibling).toContainElement(screen.getByRole("heading", { level: 1 }));
+    expect(narrow?.parentElement?.previousElementSibling).toContainElement(screen.getByRole("heading", { level: 1 }));
     rerender(<RepoDetailHeader detail={makeDetail({ scanCount: 2 })} recentScans={scans} />);
     expect(screen.getByRole("button", { name: /^Committed/ })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Back to latest" })).toBeNull();

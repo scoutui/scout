@@ -9,6 +9,7 @@ import {
 import { CellLink } from "@/components/ui/cell-link";
 import { deprecatedComponentsHref } from "@/lib/package-facets";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
+import type { SortOption } from "@/components/ui/sort-select";
 import { SlashBreaks } from "@/components/dashboards/cohort-label";
 import { TagChips } from "@/components/tags/tag-chip";
 import { versionRangeLabel } from "@/lib/version-order";
@@ -18,6 +19,20 @@ type SortKey = "packageName" | "consumerCount" | "componentCount" | "distinctVer
 const NUMERIC_KEYS: ReadonlySet<SortKey> = new Set([
   "consumerCount", "componentCount", "distinctVersionCount", "totalOccurrences", "deprecatedCount",
 ]);
+
+export const PACKAGE_SORT_OPTIONS: readonly SortOption<SortKey>[] = [
+  { key: "totalOccurrences", dir: "desc", label: "Most used" },
+  { key: "packageName", dir: "asc", label: "Name" },
+  { key: "consumerCount", dir: "desc", label: "Most repos" },
+  { key: "componentCount", dir: "desc", label: "Most components" },
+  { key: "distinctVersionCount", dir: "desc", label: "Most versions" },
+  { key: "deprecatedCount", dir: "desc", label: "Most deprecated" },
+];
+
+/** The list's sort state, most used first, which matches the projection's own order. */
+export function usePackageSort() {
+  return useSort<SortKey>("totalOccurrences", "desc", NUMERIC_KEYS);
+}
 
 /**
  * `deprecatedOnly` carries the list's deprecated filter into the package the
@@ -29,12 +44,15 @@ const NUMERIC_KEYS: ReadonlySet<SortKey> = new Set([
 export function PackagesTable({
   rows,
   deprecatedOnly = false,
+  sort,
 }: {
   rows: PackageSummary[];
   deprecatedOnly?: boolean;
+  /** The sort state, when a control outside the table shares it. */
+  sort?: ReturnType<typeof usePackageSort> | undefined;
 }) {
-  // Default sort matches the projection's own default (occurrences desc).
-  const { sortKey, sortDir, toggleSort } = useSort<SortKey>("totalOccurrences", "desc", NUMERIC_KEYS);
+  const own = usePackageSort();
+  const { sortKey, sortDir, toggleSort } = sort ?? own;
 
   const visible = useMemo(
     () => sortRows(rows, sortKey, sortDir, (r, k) => r[k]),

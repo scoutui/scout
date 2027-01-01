@@ -1,4 +1,4 @@
-import { AlertTriangle, Package } from "lucide-react";
+import { PAGE_ICONS } from "@/components/nav/page-icons";
 import { attachTags, type StorageDriver } from "@scoutui/web-shared";
 import { getStorage } from "@/lib/storage";
 import { readModelPage } from "@/lib/read-model-page";
@@ -31,39 +31,24 @@ export default async function PackagesPage() {
   const ready = page.state === "ready";
   const { tags, packageNames } = ready ? page.value : await getStorage().withReadSnapshot(readTags);
   const decorated = ready ? attachTags(page.value.rows, tags) : [];
-  const multiVersion = decorated.filter(r => r.distinctVersionCount > 1).length;
-  const withDeprecated = decorated.filter(r => r.deprecatedCount > 0).length;
   const canEdit = can(await identify({ browser: true }), "edit");
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Packages"
-        meta={ready ? (
-          <>
-            <span>{decorated.length.toLocaleString()} {decorated.length === 1 ? "package" : "packages"}</span>
-            {multiVersion > 0 ? <span>{multiVersion.toLocaleString()} on multiple versions</span> : null}
-          </>
-        ) : null}
-        warnings={withDeprecated > 0 ? (
-          <span className="inline-flex items-center gap-1.5 text-status-warn-text">
-            <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-            <span className="font-medium tabular-nums">{withDeprecated.toLocaleString()}</span>
-            {withDeprecated === 1 ? "package with deprecated components in use" : "packages with deprecated components in use"}
-          </span>
-        ) : null}
-      />
+    <div className="space-y-4">
+      <PageHeader title="Packages" titleHidden />
       {ready ? <SkippedScansNotice fallbacks={page.fallbacks} /> : null}
       <PackagesTabs
         packages={!ready ? (
-          <ReadModelState {...page} embedded />
+          <div className="sm:pt-12"><ReadModelState {...page} embedded /></div>
         ) : decorated.length === 0 ? (
-          <EmptyState
-            icon={<Package className="size-6" />}
-            title="No packages tracked yet."
-            description="Packages appear here once a scan is uploaded."
-            action={<FirstScanCta />}
-          />
+          <div className="sm:pt-12">
+            <EmptyState
+              icon={<PAGE_ICONS.package className="size-6" />}
+              title="No packages tracked yet."
+              description="Packages appear here once a scan is uploaded."
+              action={<FirstScanCta />}
+            />
+          </div>
         ) : (
           /* No key needed: the explorer reads its facets from the live URL
              through useQueryParamsState. */

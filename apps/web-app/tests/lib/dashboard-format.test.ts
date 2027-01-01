@@ -4,8 +4,8 @@ import {
   deltaDirection,
   distinctPaths,
   changeInWords,
+  fitEndLabel,
   formatChange,
-  formatChangeArrow,
   formatDayTick,
   formatPct,
   formatMetric,
@@ -51,17 +51,6 @@ describe("formatChange", () => {
     [null, "—"],
   ] as const)("reads %s as %s", (delta, text) => {
     expect(formatChange(delta)).toBe(text);
-  });
-});
-
-describe("formatChangeArrow", () => {
-  it.each([
-    [9, "↑\u202F9"],
-    [-3, "↓\u202F3"],
-    [-1234, "↓\u202F1,234"],
-    [0, "–"],
-  ] as const)("reads %s as %s", (delta, text) => {
-    expect(formatChangeArrow(delta)).toBe(text);
   });
 });
 
@@ -125,5 +114,25 @@ describe("time-axis labels", () => {
 
   it("formatScanStamp renders a deterministic UTC stamp", () => {
     expect(formatScanStamp(Date.parse("2026-07-13T09:05:00.000Z"))).toBe("2026-07-13 · 09:05");
+  });
+});
+
+describe("fitEndLabel", () => {
+  const width = (parts: string[]) => parts.join(" ").length;
+
+  it("leaves lines that fit as they are", () => {
+    expect(fitEndLabel([["Button"], ["@example/ui"]], 20, width)).toEqual([["Button"], ["@example/ui"]]);
+  });
+
+  it("cuts the middle out of a long name, keeping both ends", () => {
+    expect(fitEndLabel([["SkeletonContainerHeader"]], 11, width)).toEqual([["Skele…eader"]]);
+  });
+
+  it("shortens the longest part of a line first, and never the deprecated only mark", () => {
+    expect(fitEndLabel([["Card", "@example/a-long-package", "deprecated only"]], 36, width)).toEqual([["Card", "@exampl…package", "deprecated only"]]);
+  });
+
+  it("stops at the shortest it can cut a name to", () => {
+    expect(fitEndLabel([["SkeletonContainerHeader"]], 0, width)).toEqual([["Ske…der"]]);
   });
 });

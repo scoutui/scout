@@ -9,7 +9,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, TableRowButton } from "@/components/ui/table";
 import { SortButton, ariaSort, sortRows, useSort } from "@/components/ui/sortable";
 import { LINE_LIMIT, searchedSeries } from "@/lib/dashboard-chart-data";
-import { METRIC_LABEL, dayTickFormatter, distinctPaths, formatChangeArrow, formatDelta, formatMetric, seriesChangeDirection, splitCohortLabel } from "@/lib/dashboard-format";
+import { METRIC_LABEL, dayTickFormatter, distinctPaths, formatDelta, formatMetric, seriesChangeDirection, splitCohortLabel } from "@/lib/dashboard-format";
 import type { UsedComponent } from "@/lib/derived-dashboards";
 import { componentHref } from "@/lib/component-href";
 import { cn } from "@/lib/utils";
@@ -155,7 +155,7 @@ export function TrendLegendTable({
             {hasDelta ? (
               <TableHead className="text-right @2xl:min-w-56" aria-sort={ariaSort("delta", sortKey, sortDir)}>
                 <SortButton
-                  label={<>Change<span className="@max-2xl:hidden"> since {since}</span></>}
+                  label={<><span className="@max-2xl:hidden">Change </span><span className="@max-2xl:capitalize">since</span> {since}</>}
                   title={`Change since ${since}`}
                   sortKey="delta"
                   current={sortKey}
@@ -253,7 +253,7 @@ export function TrendLegendTable({
                   </TableCell>
                   <TableCell className="text-right font-medium tabular-nums">{s.value === null ? "—" : formatMetric(s.value, metric)}</TableCell>
                   {hasDelta ? (
-                    <TableCell className={cn("text-right tabular-nums", tone)}>{change?.byRole && metric === "count" && s.delta ? formatChangeArrow(s.delta) : formatDelta(s.delta, metric)}</TableCell>
+                    <TableCell className={cn("text-right tabular-nums", tone)}>{formatDelta(s.delta, metric)}</TableCell>
                   ) : null}
                   {used ? <UsageCells repoId={used.repoId} component={named} /> : null}
                   {extra ? (

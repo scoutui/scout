@@ -1,17 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PanelRight } from "lucide-react";
 import type { ComponentRow, GovernanceTracking, ScanDiff } from "@scoutui/web-shared";
 import { plural, scanDiffRowCount } from "@scoutui/web-shared/client";
 import { changeText, ghostRow } from "@/lib/scan-diff-view";
 import { distinctPaths } from "@/lib/dashboard-format";
-import { ComponentsTable, longestPackageName, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
+import { ComponentsTable, componentSortOptions, longestPackageName, mostUses, type SelectHow, typicalNameLength, useSortedRows } from "@/components/repos/components-table";
 import { ComponentDetailsPanel, type PanelFactsResult, type PanelFactsState, type PanelMode } from "@/components/repos/component-details-panel";
 import { FilterBar } from "@/components/repos/filter-bar";
+import { RepoSectionPanel, useRepoTab } from "@/components/repos/repo-tabs";
+import { BarToolsSlot, WithBarTools } from "@/components/nav/bar-tools";
 import { useMedia } from "@/components/component-detail/usage/usage-layout-hooks";
 import { Drawer, DrawerContent } from "@/components/ui/drawer";
 import { Toggle } from "@/components/ui/toggle";
+import { SortSelect } from "@/components/ui/sort-select";
 import type { ComponentPanelFacts } from "@/lib/component-panel";
 import type { SourceRef } from "@/lib/source-link";
 import { cn } from "@/lib/utils";
@@ -149,7 +152,8 @@ function announcement(row: ComponentRow, change: string | null): string {
  * ships every row once and filtering runs here. Facet state lives in the URL
  * (via useQueryParamsState) and writes back with history.replaceState, so a
  * URL stays shareable; so does the selected row, in `?selected=`. The selected row's details sit beside the table from
- * 64rem, open on every visit; below that they open in a bottom sheet.
+ * 64rem, open on every visit; below that they open in a bottom sheet. The filters show in the page's bar, so the bar is
+ * rendered here, above whichever section `?tab=` names.
  */
 export function ComponentsExplorer({
   repoId,
@@ -163,6 +167,8 @@ export function ComponentsExplorer({
   canEdit,
   tracking = null,
   olderScanAt = null,
+  migrations = null,
+  children = <BarToolsSlot />,
 }: {
   repoId: string;
   /** The shown scan. */
@@ -182,7 +188,12 @@ export function ComponentsExplorer({
   tracking?: GovernanceTracking[] | null | undefined;
   /** Where the shown scan sits in the repo's history when it isn't the latest; null on the latest. */
   olderScanAt?: string | null | undefined;
+  /** The Migrations section, shown in place of the components when it's the one open. */
+  migrations?: ReactNode;
+  /** The page's bar, which shows the filters, and any notice under it. */
+  children?: ReactNode;
 }) {
+  const [section] = useRepoTab();
   const notInLatestIds = useMemo(() => new Set(notInLatest), [notInLatest]);
   const [facets, setFacets] = useQueryParamsState<FacetState>(FACET_PARAMS, paramsToFacets, facetsToParams);
 
@@ -210,6 +221,8 @@ export function ComponentsExplorer({
   const everyRow = useMemo(() => [...rows, ...(diff?.removedRows.map(ghostRow) ?? [])], [rows, diff]);
   const packageChars = useMemo(() => longestPackageName(everyRow), [everyRow]);
   const nameChars = useMemo(() => typicalNameLength(everyRow), [everyRow]);
+  // Over every row of the scan, so filtering never rescales the usage bars.
+  const maxUses = useMemo(() => mostUses(rows), [rows]);
   // The part of its path that tells each row from the others sharing its package and name, over the same rows.
   const shortPaths = useMemo(
     () =>
@@ -231,6 +244,16 @@ export function ComponentsExplorer({
     }
     return counts;
   }, [filtered, changedActive, diff]);
+  // The changed view's rows under the other filters, by kind, for its toggle.
+  const moves = useMemo(() => {
+    const counts = { added: 0, removed: 0, changed: 0 };
+    if (changedRows === null || diff === null) return counts;
+    for (const r of filterRows(changedRows, facets)) {
+      const kind = diff.marks[r.componentId]?.kind;
+      if (kind !== undefined) counts[kind]++;
+    }
+    return counts;
+  }, [changedRows, diff, facets]);
   // Each row's change since the previous scan, which the details and the
   // announcement say in both views: none on a first scan or under a Used in
   // package. The table gets it, for its Change column and ghost rows, only in
@@ -267,7 +290,7 @@ export function ComponentsExplorer({
   const mode: PanelMode = wide ? "column" : "sheet";
   const open = mode === "column" ? inlineOpen : sheetOpen;
   const setShown = mode === "column" ? setInlineOpen : setSheetOpen;
-  const facts = usePanelFacts(repoId, scanId, selected?.componentId ?? null, open);
+  const facts = usePanelFacts(repoId, scanId, selected?.componentId ?? null, open && section === "components");
   const otherRepoCounts = useOtherRepoCounts(repoId, scanId);
   /** The stored tracking entry that charts a row's governing record in this repo, if any. */
   const entryOf = (row: ComponentRow | null) => {
@@ -331,30 +354,37 @@ export function ComponentsExplorer({
       pressed={open}
       onPressedChange={setOpen}
       title="Show or hide details"
-      className="shrink-0 font-normal max-sm:hidden"
+      aria-label="Details"
+      className="w-8 shrink-0 border-transparent bg-transparent px-0 text-muted-foreground max-sm:hidden"
     >
       <PanelRight aria-hidden />
-      Details
     </Toggle>
   );
 
-  return (
+  const filters = (
+    <FilterBar
+      facets={facets}
+      onChange={setFacets}
+      options={options}
+      usedIn={usedIn}
+      packageFolders={packageFolders}
+      resultCount={filtered.length}
+      total={scoped.length}
+      deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
+      diffShown={diffShown}
+      moves={moves}
+      since={diff?.baselineCommittedAt}
+      filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
+      canEdit={canEdit}
+      // The table hides its headings by its own width, which is the bar's less the details beside it.
+      sort={<SortSelect options={componentSortOptions(changedActive)} sortKey={sort.sortKey} sortDir={sort.sortDir} onToggle={sort.toggleSort} className={column ? "@min-[68rem]:hidden" : "@min-[41.5rem]:hidden"} />}
+      actions={detailsToggle}
+    />
+  );
+
+  const table = (
     <div className={cn(column && "lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(24rem,32vw+1.5rem,29rem)] lg:gap-6")}>
-    <div className="min-w-0 space-y-2">
-      <FilterBar
-        facets={facets}
-        onChange={setFacets}
-        options={options}
-        usedIn={usedIn}
-        packageFolders={packageFolders}
-        resultCount={filtered.length}
-        total={scoped.length}
-        deprecatedTotal={facets.usedIn ? scoped.filter(deprecatedInUse).length : deprecatedTotal}
-        diffShown={diffShown}
-        filtering={isFiltering({ ...facets, changed: false, usedIn: null })}
-        canEdit={canEdit}
-        actions={detailsToggle}
-      />
+    <div className="min-w-0">
       {filtered.length === 0 ? (
         <NoMatches clearLabel="Clear filters" onClear={() => setFacets(emptyFacets())}>
           No components match these filters.
@@ -375,6 +405,8 @@ export function ComponentsExplorer({
           packageChars={packageChars}
           nameChars={nameChars}
           shortPaths={shortPaths}
+          maxUses={maxUses}
+          since={diff?.baselineCommittedAt}
         />
       )}
     </div>
@@ -396,6 +428,13 @@ export function ComponentsExplorer({
         </Drawer>
       ) : null}
       <p aria-live="polite" className="sr-only">{spoken}</p>
+    </div>
+  );
+
+  return (
+    <div>
+      <WithBarTools tools={section === "components" ? filters : null}>{children}</WithBarTools>
+      <RepoSectionPanel components={table} migrations={migrations} />
     </div>
   );
 }

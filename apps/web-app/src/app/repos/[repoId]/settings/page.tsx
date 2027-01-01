@@ -7,7 +7,8 @@ import { formatAbsoluteUtc } from "@/lib/format-absolute";
 import { identify } from "@/lib/identity";
 import { relativeTime } from "@/lib/relative-time";
 import { repoSettings } from "@/lib/repo-upload-tokens";
-import { PageHeader } from "@/components/ui/page-header";
+import { ContextBar } from "@/components/nav/context-bar";
+import { RepoSections } from "@/components/repos/repo-tabs";
 
 export const dynamic = "force-dynamic";
 
@@ -24,10 +25,14 @@ export default async function RepoSettingsPage({ params }: { params: Promise<{ r
   const { token } = settings;
   const created = token ? { when: relativeTime(token.createdAt), at: formatAbsoluteUtc(token.createdAt), by: token.createdByEmail } : null;
   return (
-    <div className="flex max-w-190 flex-col gap-6">
-      <PageHeader crumbs={[{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId }]} title="Settings" />
-      <UploadTokenSection repoId={repoId} created={created} />
-      {can(identity, "manage-repos", { repoId }) ? <DeleteRepoSection repoId={repoId} scanCount={settings.scanCount} hasToken={created !== null} /> : null}
+    <div className="space-y-6">
+      <ContextBar kind="repo" name={repoId}>
+        <RepoSections repoId={repoId} within="settings" canOpenSettings />
+      </ContextBar>
+      <div className="flex max-w-190 flex-col gap-6">
+        <UploadTokenSection repoId={repoId} created={created} />
+        {can(identity, "manage-repos", { repoId }) ? <DeleteRepoSection repoId={repoId} scanCount={settings.scanCount} hasToken={created !== null} /> : null}
+      </div>
     </div>
   );
 }

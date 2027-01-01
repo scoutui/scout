@@ -23,15 +23,15 @@ describe("a package's uses over time", () => {
     expect(uses).toMatchObject({ now: 44, change: 4, reposAdded: 1, since: "2026-06-01T00:00:00.000Z", changeById: { [ui.id]: 4 } });
     if (!uses) throw new Error("Expected uses");
     render(<PackageUsesSection packageName="@example/ui" uses={uses} canChart />);
-    expect(screen.getByRole("region", { name: "Uses" })).toHaveTextContent(/^UsesOpen as chart44↑\s?44 more since 1 Jun.*1 repo added/);
+    expect(screen.getByRole("region", { name: "Uses" })).toHaveTextContent(/^UsesOpen as chart1 repo added/);
     expect(screen.getByRole("link", { name: "Open as chart" })).toHaveAttribute("href", "/charts/new?package=@example/ui");
   });
 
-  it("says so when nothing changed, and offers no chart to someone who can't make one", () => {
+  it("offers no chart to someone who can't make one", () => {
     const uses = packageUses("@example/ui", [scan("shop", "01", 10), scan("shop", "05", 10)], []);
     if (!uses) throw new Error("Expected uses");
     render(<PackageUsesSection packageName="@example/ui" uses={uses} canChart={false} />);
-    expect(screen.getByRole("region", { name: "Uses" })).toHaveTextContent(/10no change since 1 Jun/);
+    expect(uses).toMatchObject({ now: 10, change: 0 });
     expect(screen.queryByRole("link")).toBeNull();
   });
 
@@ -42,6 +42,12 @@ describe("a package's uses over time", () => {
     const idle = { ...unused, stats: { occurrenceCount: 0 } };
     const uses = packageUses("@example/ui", [first, { ...second, components: [...second.components, idle] }, { ...docs, components: [{ ...fresh, stats: { occurrenceCount: 3 } }] }], []);
     expect(uses?.changeById).toEqual({ [ui.id]: 4, [unused.id]: 0, [fresh.id]: null });
+  });
+
+  it("gives each repo's change, adding up to the total, with an unknown one for a single scan", () => {
+    const uses = packageUses("@example/ui", [scan("shop", "01", 10), scan("shop", "05", 14), scan("web", "02", 7), scan("web", "06", 4), scan("docs", "08", 30), scan("gone", "01", 5), scan("gone", "07", 0), scan("never", "01", 0)], []);
+    expect(uses?.changeByRepo).toEqual({ shop: 4, web: -3, docs: null, gone: -5 });
+    expect(uses?.change).toBe(-4);
   });
 
   it("has none until a repo that uses the package has two scans", () => {

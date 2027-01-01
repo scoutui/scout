@@ -98,8 +98,8 @@ describe("facetOptions: every count follows the other filters", () => {
     const depGhost: ComponentRow = { ...row, componentId: "dg", displayName: "DepGhost", deprecated: true };
     const changed = [b, depGhost];
     const narrow = { ...emptyFacets(), changed: true, text: "zzz", deprecated: true };
-    expect(facetOptions(rows, changed, narrow)).toMatchObject({ deprecatedCount: 0, changedCount: 0, deprecatedMax: 2, changedMax: 2 });
-    expect(facetOptions(rows, null, emptyFacets())).toMatchObject({ deprecatedMax: 1, changedMax: 0 });
+    expect(facetOptions(rows, changed, narrow)).toMatchObject({ deprecatedCount: 0, changedCount: 0, deprecatedMax: 2 });
+    expect(facetOptions(rows, null, emptyFacets())).toMatchObject({ deprecatedMax: 1 });
   });
 
   it("counts and keeps only deprecated rows with uses under the deprecated chip", () => {

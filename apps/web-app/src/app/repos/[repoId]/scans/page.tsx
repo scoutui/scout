@@ -14,7 +14,9 @@ import { relativeTime } from "@/lib/relative-time";
 import { shortScanId } from "@/lib/scan-id";
 import { SeparatorDot } from "@/components/ui/separator-dot";
 import { Badge } from "@/components/ui/badge";
-import { PageHeader } from "@/components/ui/page-header";
+import { ContextBar } from "@/components/nav/context-bar";
+import { RemoteLink } from "@/components/repos/repo-detail-header";
+import { RepoSections } from "@/components/repos/repo-tabs";
 import {
   Table,
   TableBody,
@@ -44,33 +46,34 @@ export default async function RepoScansPage({
   const { repoId: rawRepoId } = await params;
   // repoIds can contain "/" (monorepo per-app ids); decode the %2F-encoded param.
   const repoId = decodeURIComponent(rawRepoId);
-  const crumbs = [{ href: "/repos", label: "Repos" }, { href: `/repos/${encodeURIComponent(repoId)}`, label: repoId }];
   const page = await readModelPage(getStorage(), async snapshot => ({
     detail: await snapshot.getRepo(repoId), scans: await snapshot.listScans(repoId),
+    tracking: await snapshot.getStoredTracking({ kind: "repo", repoId }),
   }));
   if (page.state !== "ready") return (
-    <ReadModelState {...page} heading={{ title: "Scan history", crumbs }} />
+    <ReadModelState {...page} subject={{ kind: "repo", name: repoId, children: <RepoSections repoId={repoId} within="scans" /> }} />
   );
-  const { detail, scans } = page.value;
+  const { detail, scans, tracking } = page.value;
   if (!detail) notFound();
   const unready = await getReadModelProgress(getPool(), scans.filter(scan => !scan.ready).map(scan => scan.scanId));
   const states = new Map(unready.map(scan => [scan.scanId, skippedState(scan)]));
-  const canManage = can(await identify({ browser: true }), "manage-repos", { repoId });
+  const identity = await identify({ browser: true });
+  const canManage = can(identity, "manage-repos", { repoId });
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        crumbs={crumbs}
-        title={
-          <>
-            Scan history
-            <span className="ml-2 text-sm tabular-nums text-muted-foreground">
-              {scans.length.toLocaleString()}
-            </span>
-          </>
-        }
-      />
-      <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
+    <div>
+      <ContextBar kind="repo" name={repoId} actions={<RemoteLink gitRemote={detail.gitRemote} />}>
+        <RepoSections
+          repoId={repoId}
+          within="scans"
+          canOpenSettings={can(identity, "upload", { repoId })}
+          counts={{ components: detail.componentCount, migrations: tracking?.length ?? null, scans: scans.length }}
+        />
+      </ContextBar>
+      <h2 className="sr-only">Scan history</h2>
+      <div className="pb-2 empty:hidden">
+        <SkippedScansNotice fallbacks={page.fallbacks} ownPage />
+      </div>
 
       {scans.length === 0 ? (
         <p className="text-sm text-muted-foreground">No scans found for this repo.</p>

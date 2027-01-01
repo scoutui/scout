@@ -73,7 +73,7 @@ The row shows the branch and commit we scanned, with the commit's date. **Compon
 
 ## 3. Read the repo page
 
-We click the `acme/storefront` row. The repo page opens on its **Components** tab. The line under its name gives the commit we scanned, then reads `First scan, nothing to compare`. After the next scan, it says what changed since this one.
+We click the `acme/storefront` row. The repo page opens on its **Components** tab. The button at the end of the bar shows the day of the commit we scanned. Pressing it gives the commit, then reads `First scan, nothing to compare`. After the next scan, it says what changed since this one.
 
 The table has one row per component, sorted by **Uses**, highest first. A [use](/docs/reference/glossary#use) is one place in the code that uses a component. We see:
 
@@ -83,7 +83,7 @@ The table has one row per component, sorted by **Uses**, highest first. A [use](
 
 Beside the table, the details of the first row, `Button`, are open. Under its name they show the package and its installed version, `@acme/ui 4.2.0`. Clicking anywhere on another row except its name shows that component's details instead.
 
-![The storefront repo page on its Components tab, with the first scan status line, six components, and Button's details beside them](/img/tutorial/repo-page.png)
+![The storefront repo page on its Components tab, with six components and Button's details beside them](/img/tutorial/repo-page.png)
 
 We click the **Migrations** tab. It reads `No migrations or retirements tracked yet.`, with an **Open Migrations** link. We'll give it a migration in step 6. [Repos](/docs/guides/dashboard/repos#read-a-repo-page) describes the rest of this page.
 
@@ -135,11 +135,11 @@ We select **Migrations** in the top navigation and press **Add record**. In the 
 3. We type `button` in **Replacement** and pick `Button` under `@acme/ui`. It shows in a card too.
 4. We press **Create record**. The dialog stays open for another record, and its foot reads `1 added · last LegacyButton`, so we press **Done**.
 
-The page now has a row for the old package, `@acme/ui-legacy`, with `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line under the page's heading then reads `1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once. We click the row to open it. Our record is under it: `LegacyButton`, with `Button` under **Replacement**.
+The page now has a row for the old package, `@acme/ui-legacy`, with `@acme/ui` under **Replacement**. Its count reads **No data** for a moment, then appears on its own. The line at the top of the page then reads `1 in progress`, and **Uses left** reads `1`, because `acme/storefront` still uses `LegacyButton` once. We click the row to open it. Our record is under it: `LegacyButton`, with `Button` under **Replacement**.
 
 We select **Repos** and open `acme/storefront`:
 
-- The line under the repo's name now reads `1 deprecated in use` after the commit.
+- The repo's bar now reads `1 deprecated`.
 - In the **Components** table, `LegacyButton` has a warning icon after its name.
 - The **Migrations** tab has the same `@acme/ui-legacy` row, for this repo alone. It reads `66.7%` under **Migrated** and `1` under **Uses left**. That percentage is `Button`'s 2 uses out of the 3 uses of the two buttons together. [Reading the numbers](/docs/explanation/dashboard/reading-the-numbers#how-a-migrations-progress-is-counted) explains the count.
 
